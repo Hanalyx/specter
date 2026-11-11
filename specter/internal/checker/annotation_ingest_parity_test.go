@@ -366,7 +366,7 @@ func s5ParityCompare(t *testing.T, r s5ParityRecord, selected []ingest.TestResul
 // @ac AC-52
 // @ac AC-53
 func TestAnnotationLiteralAndGoNameRuntimeControls(t *testing.T) {
-	t.Run("spec-check/AC-53/actual testing names and decoded Go emissions", func(t *testing.T) {
+	run := func(t *testing.T) {
 		dir := t.TempDir()
 		names := []string{"ma-spec/AC-01 prose", "ma-spec/AC-01/prose", "ma-spec/AC-01\tprose", "ma-spec/AC-01\x01/prose"}
 		// These literals are compiled, not interpreted by a test-side decoder.
@@ -438,7 +438,9 @@ func TestAnnotationLiteralAndGoNameRuntimeControls(t *testing.T) {
 			}
 			previous = measured
 		}
-	})
+	}
+	t.Run("spec-check/AC-52/actual decoded Go emissions and testing names", func(t *testing.T) { run(t) })
+	t.Run("spec-check/AC-53/actual testing names and decoded Go emissions", func(t *testing.T) { run(t) })
 }
 
 // @ac AC-58
