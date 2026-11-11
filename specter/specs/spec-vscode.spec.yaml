@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "7.3.1"
+  version: "7.4.0"
   status: draft
   tier: 2
 
@@ -514,6 +514,39 @@ spec:
 
     - id: C-34
       description: "The extension MUST keep the CLI it runs separate from the CLI the user's shell and git hooks run. Its own copy lives at ~/.specter/cli/specter-<version> (with .exe on Windows), one file per version, and the extension MAY download, replace, or delete files there. The extension MUST NOT write, replace, or delete ~/.specter/bin/specter, any binary found on PATH, or the file named by specter.binaryPath: not at activation, not on a version mismatch, and not from the Re-download command. The one permitted write to ~/.specter/bin/specter is the Add CLI to Shell PATH command copying the private binary there when no file exists, as an explicit user action; when a file exists the command MUST leave it alone and say so. The extension MUST declare, in package.json under `specterCli.range`, the CLI version range it supports, in the form `>=A.B.C <X.Y.Z`. A PATH or ~/.specter/bin binary whose `--version` satisfies the range MUST be used as is, with no download. A candidate outside the range MUST be skipped, with a line in the Output channel naming its version and the range, and the private copy used instead. The range MUST include the CLI version the repository ships, and a test binds that. Rationale: an auto-update on version mismatch, present since v0.6.5 and never specified, replaced a newer CLI in ~/.specter/bin with the extension's older one on every activation, silently. The shell PATH command had placed ~/.specter/bin first on PATH, so the pre-push hook ran whatever the extension pinned, and a CLI-only release could not reach hook users at all. The range keeps C-27's concern: deviation is allowed only within the versions the extension's wire types were built against. That holds only while patch releases leave every --json shape the extension reads unchanged, which the type parity tests bind."
+      type: technical
+      enforcement: error
+
+    - id: C-35
+      description: >-
+        Nearest-spec lookup over supplied source text MUST use spec-annotation's
+        Source recognition and whole-token spec ID validation. Only a line-start
+        //, # or * marker after ASCII spaces or tabs can introduce @spec; marker
+        spacing and the required space/tab after the exact lowercase tag follow
+        that grammar. LF and CRLF delimit lines; a bare CR is payload, not a line
+        break or token delimiter. The first space/tab-delimited payload token is
+        the spec candidate, and later prose does not change it. Lookup uses a
+        zero-based inclusive line bound, clamped to the last line; a negative
+        bound returns null. The last recognized @spec record at or before that
+        bound determines scope: return its candidate only if valid, otherwise
+        return null. An empty or invalid recognized record MUST clear earlier
+        scope; an unrecognized line or an @ac record MUST leave scope unchanged.
+        No workspace index is consulted by lookup.
+
+        AC completion construction MUST use that lookup strictly above the
+        zero-based cursor line. If the selected spec is indexed, return exactly
+        its ACs in index order, with each ID as label, insertText and detail and
+        its description as documentation. If lookup returns null or the selected
+        spec is absent from the index, return no items; do not fall back to an
+        older indexed annotation. The existing completion provider supplies the
+        document text and cursor line to this construction. This clause governs
+        nearest-spec lookup and its completion consumer, not completion trigger
+        syntax, file discovery, hover @ac recognition, drift scanning or language
+        lexing. Its shared oracle is the source cases in
+        testdata/annotation/contract.json; consumers project the relevant spec
+        records without requiring a general-purpose TypeScript grammar API.
+        Rationale: the slash-only unanchored lookup misses # and * while accepting
+        inline prose, invalid IDs and stale scope after an empty @spec record.
       type: technical
       enforcement: error
 
@@ -1688,7 +1721,117 @@ spec:
       references_constraints: ["C-27", "C-34"]
       priority: critical
 
+    - id: AC-84
+      description: >-
+        Nearest-spec lookup agrees with the frozen shared corpus for every source
+        case and every line boundary, using expected records as the oracle rather
+        than reparsing inputs in the test.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        selection: Every case whose context is source; no case-ID allowlist.
+        invocation: >-
+          Read the same JSON file used by Go grammar tests from the Jest suite.
+          For each selected case call findNearestSpecAnnotation twice with its
+          text, at bounds -1, every zero-based line index, and one past the last
+          line. Count lines by LF separators (CRLF is one break). For each bound,
+          select the last expected.records element with tag spec and 1-based
+          line at most bound + 1. Expected lookup is its raw[0] only when
+          valid[0] is true; otherwise null, including when there is no record.
+      expected_output:
+        source_cases_exercised: All source cases in the shared file, with a nonzero count.
+        mismatches_with_expected_record_projection: 0
+        differences_between_repeated_runs: 0
+      references_constraints: [C-35]
+      priority: high
+
+    - id: AC-85
+      description: >-
+        A recognized empty or invalid nearest spec clears scope, while lines that
+        are not recognized spec records preserve it; CRLF and bare CR differ.
+      inputs:
+        construction: >-
+          For each suffix below, look up line 1 of the text formed from
+          "// @spec alpha", LF, and the suffix. Null is an actual null result.
+        suffixes:
+          - "# @spec beta"
+          - "* @spec gamma"
+          - "// @spec INVALID"
+          - "# @spec "
+          - "* @spec bad_id"
+          - "// @spec beta.suffix"
+          - "// @spec beta\r"
+          - "x // @spec beta"
+          - "// @spec"
+          - "// @SPEC beta"
+          - "// @specification beta"
+          - "// @ac AC-01"
+          - "\u00a0# @spec beta"
+          - "#\f@spec beta"
+          - "# @spec\u00a0beta"
+          - "\t*\t@spec\ta--b prose"
+          - "// @spec a-"
+        crlf_text: "// @spec alpha\r\n# @spec beta\r\n// @ac "
+        crlf_bounds: [0, 1, 2]
+      expected_output:
+        results: [beta, gamma, null, null, null, null, null, alpha, alpha, alpha, alpha, alpha, alpha, alpha, alpha, a--b, a-]
+        crlf_results: [alpha, beta, beta]
+      references_constraints: [C-35]
+      priority: high
+
+    - id: AC-86
+      description: >-
+        Lookup includes its bound, but AC completion construction excludes the
+        cursor line and all subsequent annotations, then projects the selected
+        index entry exactly.
+      inputs:
+        source_text: "// @spec alpha\n# @spec beta\n* @spec gamma"
+        lookup_bounds: [-1, 0, 1, 2, 99]
+        completion_cursor_lines: [0, 1, 2, 3]
+        index:
+          alpha: [{id: AC-02, description: second}, {id: AC-01, description: first}]
+          beta: [{id: AC-03, description: third}]
+          gamma: [{id: AC-04, description: fourth}]
+        invocation: >-
+          Build a SpecIndex with these ordered AC lists. Invoke
+          findNearestSpecAnnotation at each bound and buildACCompletions with
+          the same source text and index at each cursor line.
+      expected_output:
+        lookup_results: [null, alpha, beta, gamma, gamma]
+        completion_items_by_cursor:
+          - []
+          - [{label: AC-02, insertText: AC-02, detail: AC-02, documentation: second}, {label: AC-01, insertText: AC-01, detail: AC-01, documentation: first}]
+          - [{label: AC-03, insertText: AC-03, detail: AC-03, documentation: third}]
+          - [{label: AC-04, insertText: AC-04, detail: AC-04, documentation: fourth}]
+      references_constraints: [C-08, C-35]
+      priority: high
+
+    - id: AC-87
+      description: >-
+        Completion construction never revives an older indexed spec when the
+        nearest recognized spec is invalid, empty or absent from the index.
+      inputs:
+        index: Only alpha, with AC-01 description first.
+        construction: >-
+          For each middle line below, call buildACCompletions at cursor line 2
+          on "// @spec alpha", LF, the middle line, LF, "// @ac ".
+        middle_lines: ["# @spec missing", "* @spec INVALID", "# @spec ", "x // @spec missing", "// @ac AC-02", "# @spec alpha"]
+        lookup_control: findNearestSpecAnnotation("# @spec missing", 0).
+      expected_output:
+        completion_items_by_middle_line:
+          - []
+          - []
+          - []
+          - [{label: AC-01, insertText: AC-01, detail: AC-01, documentation: first}]
+          - [{label: AC-01, insertText: AC-01, detail: AC-01, documentation: first}]
+          - [{label: AC-01, insertText: AC-01, detail: AC-01, documentation: first}]
+        lookup_control: missing
+      references_constraints: [C-08, C-35]
+      priority: high
+
   depends_on:
+    - spec_id: spec-annotation
+      version_range: "^1.0.0"
+      relationship: requires
     - spec_id: spec-parse
       version_range: "^1.1.0"
       relationship: requires
@@ -1706,6 +1849,18 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "7.4.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        annotation grammar: add C-35 and AC-84 through AC-87 for nearest-spec Source
+        recognition and its AC completion consumer. Bind all three markers,
+        whole-token IDs, empty/invalid scope clearing, inclusive lookup versus
+        exclusive cursor bounds, and missing-index refusal. The Jest oracle
+        projects source records from the same frozen annotation corpus as Go.
+        Add the spec-annotation dependency. Provider triggers, hover marker and
+        drift scanners, discovery and language lexing remain outside this change.
     - version: "7.3.1"
       date: "2026-11-11"
       author: "specter-team"
