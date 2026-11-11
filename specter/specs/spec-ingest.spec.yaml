@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "4.0.0"
+  version: "5.0.0"
   status: approved
   tier: 1
 
@@ -19,7 +19,7 @@ spec:
     related_specs:
       - "spec-coverage.spec.yaml"
     assumptions:
-      - "Test names or classnames carry @spec and @ac annotations, OR test bodies contain // @spec and // @ac comments that the test runner surfaces in the results"
+      - "Test names or classnames carry spec-id/AC-id or spec-id:AC-id pairs, OR runner output contains comment-marked @spec and @ac records"
       - "Test runners emit JUnit XML or go test -json"
 
   objective:
@@ -55,7 +55,20 @@ spec:
       enforcement: error
 
     - id: C-03
-      description: "MUST extract spec_id and ac_id from one of: (a) test name matching pattern spec-id/AC-NN or spec-id:AC-NN, (b) classname field containing @spec and @ac hints, (c) the test's system-out or failure message body containing // @spec <id> and // @ac <AC-id> comments. First match wins in order (a) → (b) → (c)."
+      description: >-
+        MUST use the runner-name and runner-body grammar of spec-annotation
+        1.0.0, including complete canonical ID validation; invalid tokens MUST NOT
+        be shortened to valid substrings. Selection is per test: the first valid
+        pair in the test name wins; otherwise the first valid pair in the JUnit
+        classname wins; otherwise select body evidence per C-12. A selected name
+        or classname pair produces exactly one result and suppresses all lower
+        priority evidence. Go has no classname fallback and MUST NOT derive a
+        spec ID from Package. JUnit body evidence is the testcase's system-out
+        only: classname marker records, failure/error text or message attributes,
+        suite output and system-err are not annotation sources. These explicit
+        limits correct the old C-03 and AC-03 promises: measured v0.15.3 code reads
+        name-style classname pairs and testcase system-out, never failure bodies
+        or package mappings. Extending those sources requires a separate contract.
       type: technical
       enforcement: error
 
@@ -100,7 +113,23 @@ spec:
       enforcement: error
 
     - id: C-12
-      description: "The body-text annotation extractor used to scan JUnit `<system-out>` content (Convention B) MUST accept the same three comment markers as the source-file scanner in `internal/coverage`: `//` (Go / TS / JS), `#` (Python / shell), and `*` (JSDoc). The body extractor differs from the source scanner in two pre-existing ways that this constraint preserves: (a) the body extractor is unanchored (JUnit `<system-out>` is free-form text, not file lines, so a leading `^\\s*` would mis-match valid annotations embedded in surrounding output); (b) the body extractor uses a strict kebab-case spec-id pattern (`[a-z][a-z0-9-]*[a-z0-9]`) where the source scanner uses `[\\w-]+`. When multiple `@spec` lines appear in one body, first-occurrence wins (FindStringSubmatch behavior; deterministic across markers). Closes GH #79's cheap fix: a pytest user who writes `print('# @spec my-spec')` (or uses an autouse-fixture marker emitting `# @spec ...` lines) gets the same ingest behavior as a Go user writing `t.Log(\"// @spec my-spec\")`."
+      description: >-
+        Body evidence MUST follow spec-annotation's runner-body context, accepting
+        //, # and * markers embedded after runner prefixes, on the same or separate
+        lines, with canonical whole-token IDs and all valid AC candidates. Select
+        the first @spec record containing a valid spec ID and independently the
+        first @ac record containing at least one valid AC ID, in textual order.
+        Empty and invalid-only records do not win selection. Either kind may
+        precede the other. Emit one TestResult for every valid AC candidate in
+        the selected AC record, in candidate order, preserving duplicate IDs in
+        the parser result. Every emitted result has the selected spec ID and the
+        same original test name and status. Invalid siblings are skipped; later
+        spec records and later AC records contribute no results. This is one
+        selected spec paired with one selected AC record, never a Cartesian
+        product across records. Without both selections the test is dropped.
+        Bare name-style pairs in a body and bare @spec/@ac tags are not evidence.
+        Duplicate parser results collapse only under the existing C-08 writer rule.
+        The shared grammar replaces this constraint's former divergent regex.
       type: technical
       enforcement: error
 
@@ -129,9 +158,47 @@ spec:
       type: technical
       enforcement: error
 
+    - id: C-18
+      description: >-
+        Go body evidence MUST be the byte-for-byte concatenation, in event
+        order with no inserted separators, of Output strings on output actions
+        for the same (Package, Test), up to its terminal pass/fail/skip event.
+        Apply C-03/C-12 to the completed body at that terminal event, so marker
+        or candidate tokens split across chunks behave as one uninterrupted
+        body. Output from different tests, parent/subtests, packages or input
+        files MUST NOT mix. Package-level output supplies no test annotations.
+        Clear that test's body after each terminal event; a later occurrence
+        of the same key starts fresh. Non-terminal events alone emit no result
+        and do not count as scanned tests. Package zero-test-event counting
+        remains C-02/C-16 and is independent of annotation extraction.
+      type: technical
+      enforcement: error
+
+    - id: C-19
+      description: >-
+        For runner ingestion, scanned counts JUnit testcases or Go test terminal
+        pass/fail/skip events, once each, regardless of pair fan-out. Dropped
+        counts cases producing zero parser results, once each, in input order;
+        invalid siblings in a selected record do not drop their test. C-09's
+        extracted count and C-16's stream extracted count MUST both equal the
+        number of distinct (spec_id, ac_id, stream) keys after C-08 merging of
+        this invocation's parsed results across all its runner files. They do
+        not count raw candidates or pre-existing output entries. Consequently
+        extracted may exceed scanned, and scanned minus dropped need not equal
+        extracted. C-16's stream scanned count equals C-09's scanned count.
+        These definitions preserve existing deduplicated CLI counts while
+        extending parser output to multiple criteria per test; they satisfy
+        spec-coverage C-42/C-44 without treating a duplicate as a new result.
+      type: technical
+      enforcement: error
+
   depends_on:
     - spec_id: spec-coverage
       version_range: "^1.24.0"
+      relationship: requires
+
+    - spec_id: spec-annotation
+      version_range: "^1.0.0"
       relationship: requires
 
   acceptance_criteria:
@@ -159,24 +226,24 @@ spec:
       priority: critical
 
     - id: AC-03
-      description: "ParseGoTest given `{\"Action\":\"pass\",\"Package\":\"p\",\"Test\":\"TestAuthService/AC-03\"}\\n` returns one TestResult with ACID='AC-03', Status='passed'. SpecID derived from the package path's final component mapping (`auth-service` for `.../auth-service`) or explicit annotation in a preceding output line."
+      description: >-
+        ParseGoTest extracts the explicit name pair without guessing a package
+        mapping or salvaging the suffix of an uppercase test component.
       inputs:
-        parser: "ParseGoTest"
-        line: "{\"Action\":\"pass\",\"Package\":\"p\",\"Test\":\"TestAuthService/AC-03\"}"
+        parser: ParseGoTest
+        construction: Each listed Test is a pass event with Package example/auth-service.
+        tests: ["TestAuthService/auth-service/AC-03", "TestAuthService/AC-03"]
       expected_output:
-        result_count: 1
-        ac_id: "AC-03"
-        status: "passed"
-        spec_id_source: "final component of the package path, or an explicit annotation in a preceding output line"
-      references_constraints: ["C-02", "C-03"]
+        results_per_event: [[[auth-service, AC-03, passed]], []]
+      references_constraints: [C-02, C-03]
       priority: critical
 
     - id: AC-04
-      description: "ParseGoTest actions `pass`, `fail`, `skip` map to statuses `passed`, `failed`, `skipped` respectively. Action `output` with body containing `// @spec foo\\n// @ac AC-NN` is absorbed as annotation context for the current test."
+      description: "ParseGoTest actions `pass`, `fail`, `skip` map to statuses `passed`, `failed`, `skipped` respectively. Action `output` with body containing `// @spec foo\\n// @ac AC-01` is absorbed as annotation context for the current test."
       inputs:
         parser: "ParseGoTest"
         actions: ["pass", "fail", "skip", "output"]
-        output_body: "// @spec foo\n// @ac AC-NN"
+        output_body: "// @spec foo\n// @ac AC-01"
       expected_output:
         status_per_action: ["passed", "failed", "skipped", "absorbed as annotation context"]
       references_constraints: ["C-02", "C-05"]
@@ -412,7 +479,213 @@ spec:
       references_constraints: ["C-17"]
       priority: high
 
+    - id: AC-19
+      description: >-
+        Canonical IDs and token boundaries agree in both runner formats and
+        in name and body evidence; invalid candidates cannot yield substrings.
+      inputs:
+        pairs: ["a/AC-01", "ma-/AC-001", "a--b/AC-00", "Spec-aa/AC-01", "spec_aa/AC-01", "1spec-aa/AC-01", "spec-aa/AC-1", "spec-aa/AC-01x", "spec-aa/AC-01é"]
+        construction: >-
+          For each pair, parse a passed JUnit testcase and a Go pass event with
+          that name. Repeat each with name Plain and body formed by replacing
+          the slash with LF followed by '// @ac ', and prefixing '// @spec '.
+          For Go supply that body in an output event for the same Package p
+          and Test Plain before its pass event. Test each case independently.
+      expected_output:
+        pairs_per_case_in_every_context: [[[a, AC-01]], [[ma-, AC-001]], [[a--b, AC-00]], [], [], [], [], [], []]
+        errors: 0
+      references_constraints: [C-03, C-12]
+      priority: critical
+
+    - id: AC-20
+      description: Name wins over classname and body; invalid name pairs allow classname or body fallback.
+      inputs:
+        body: "// @spec body-spec\n// @ac AC-04 AC-05"
+        junit_cases:
+          - {name: "[name-spec/AC-01] [other-spec:AC-02]", classname: "pkg.class-spec:AC-03"}
+          - {name: "Bad/AC-01", classname: "pkg.class-spec:AC-03 other-spec/AC-06"}
+          - {name: "Bad/AC-01", classname: "Bad/AC-03"}
+        construction: >-
+          Give each JUnit testcase the same system-out body and no status child.
+          Also run the first and third names as Go pass events with that body's
+          output preceding each event, using Package p and isolated inputs.
+      expected_output:
+        junit_pairs_per_case: [[[name-spec, AC-01]], [[class-spec, AC-03]], [[body-spec, AC-04], [body-spec, AC-05]]]
+        go_pairs_per_case: [[[name-spec, AC-01]], [[body-spec, AC-04], [body-spec, AC-05]]]
+        statuses: passed
+      references_constraints: [C-03, C-12]
+      priority: critical
+
+    - id: AC-21
+      description: >-
+        Both parsers select the first valid spec and first AC record with valid
+        siblings, retain duplicate ACs in parser output and ignore later records.
+      inputs:
+        body: "runner: // @spec \n# @spec Bad\n* @ac \n// @ac AC-1 nope\n# @ac bad AC-02,AC-03;AC-02 AC-04x\n// @spec a- // @ac AC-99\n// @spec other-spec\n// @ac AC-98"
+        construction: >-
+          Parse a JUnit testcase named Plain with this system-out and a failure
+          child. Parse the same body as Go output for Package p, Test Plain,
+          followed by its fail event. Compare each parser result before merging.
+          Repeat the JUnit case independently with no status child, a skipped
+          child and an error child; repeat the Go case independently with pass
+          and skip terminal events. Every repetition retains all three results
+          in the same candidate order, including the duplicate and name Plain.
+      expected_output:
+        ordered_results: [[a-, AC-02, failed, Plain], [a-, AC-03, failed, Plain], [a-, AC-02, failed, Plain]]
+        merged_pairs: [[a-, AC-02], [a-, AC-03]]
+        junit_status_of_every_result_by_child: {none: passed, failure: failed, skipped: skipped, error: errored}
+        go_status_of_every_result_by_action: {pass: passed, fail: failed, skip: skipped}
+        scanned_per_parser: 1
+        dropped_per_parser: []
+      references_constraints: [C-03, C-05, C-08, C-12, C-19]
+      priority: critical
+
+    - id: AC-22
+      description: >-
+        Incomplete and unsupported evidence drops without error, alongside a
+        supported system-out control, so rejecting every source cannot pass.
+      inputs:
+        junit_cases:
+          - {name: Plain, classname: "// @spec aa // @ac AC-01"}
+          - {name: Plain, failure_body: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, failure_message: "// @spec aa // @ac AC-01"}
+          - {name: Plain, error_body: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, error_message: "// @spec aa // @ac AC-01"}
+          - {name: Plain, system_err: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, suite_system_out: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, system_out: "aa/AC-01"}
+          - {name: Plain, system_out: "@spec aa\n@ac AC-01"}
+          - {name: Plain, system_out: "// @spec aa"}
+          - {name: Plain, system_out: "// @ac AC-01"}
+          - {name: Plain, system_out: "// @spec Bad\n// @ac AC-01"}
+          - {name: Plain, system_out: "// @spec aa\n// @ac AC-1"}
+          - {name: Plain, system_out: "prefix # @spec aa * @ac AC-01"}
+        construction: >-
+          Parse each testcase in its own suite, placing the named fields in
+          the corresponding XML element or attribute; omitted fields are empty.
+      expected_output:
+        pairs_per_case: [[], [], [], [], [], [], [], [], [], [], [], [], [], [[aa, AC-01]]]
+        errors: 0
+        scanned_each: 1
+        dropped_counts: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      references_constraints: [C-03, C-04, C-12, C-19]
+      priority: high
+
+    - id: AC-23
+      description: >-
+        Go output chunks form one body per exact package/test key and never
+        leak across siblings, parents, packages, terminal events or input files.
+      inputs:
+        events:
+          - {Action: output, Package: p, Test: Plain, Output: "// @spe"}
+          - {Action: output, Package: p, Test: Plain/child, Output: "// @ac AC-90\n"}
+          - {Action: output, Package: q, Test: Plain, Output: "// @ac AC-91\n"}
+          - {Action: output, Package: p, Test: "", Output: "// @spec wrong\n// @ac AC-92\n"}
+          - {Action: output, Package: p, Test: Plain, Output: "c aa\n# @ac AC-0"}
+          - {Action: output, Package: p, Test: Plain, Output: "1 AC-02\n"}
+          - {Action: pass, Package: p, Test: Plain}
+          - {Action: pass, Package: p, Test: Plain/child}
+          - {Action: pass, Package: q, Test: Plain}
+          - {Action: pass, Package: p, Test: Plain}
+          - {Action: output, Package: p, Test: Unfinished, Output: "// @spec aa\n// @ac AC-03\n"}
+          - {Action: fail, Package: silent, Test: ""}
+        construction: >-
+          Parse the event sequence as one JSON-lines input. Separately ingest
+          two files together: the first contains only an output event for p/T
+          with '// @spec aa'; the second contains only an output event for p/T
+          with '// @ac AC-01' then a pass event for p/T.
+      expected_output:
+        ordered_results: [[aa, AC-01, passed, Plain], [aa, AC-02, passed, Plain]]
+        scanned: 4
+        dropped: [Plain/child, Plain, Plain]
+        zero_test_event_packages: 1
+        separate_files_results: []
+        separate_files_scanned: 1
+        separate_files_dropped: 1
+      references_constraints: [C-02, C-12, C-18, C-19]
+      priority: critical
+
+    - id: AC-24
+      description: >-
+        Fan-out counts tests separately from deduplicated extracted pairs in
+        both CLI summaries and stream metadata, while preserving worst status.
+      inputs:
+        cases:
+          - {name: First, body: "// @spec aa\n// @ac AC-01 AC-02 AC-02 AC-03", status: passed}
+          - {name: Second, body: "// @spec aa\n// @ac AC-02", status: failed}
+          - {name: Missing, body: "// @spec aa\n// @ac AC-1", status: passed}
+        construction: >-
+          Run ingest with --stream unit and a fresh output path for each format.
+          Encode the cases as JUnit testcases with system-out and a failure
+          child for Second, or Go output and pass/fail events in Package p.
+          Add one terminal package event for silent with no test events in Go.
+          Repeat with First alone to exercise extracted greater than scanned,
+          and split the three cases across three repeated runner-file flags to
+          verify invocation-wide counts. Use a fresh output for every run.
+          Repeat the all-cases run over an output containing old-spec/AC-99
+          passed in stream unit; summary and stream counts still describe only
+          the three current cases. The writer replaces the output, so the old
+          pair is absent and the result rows equal the fresh-output run.
+      expected_output:
+        all_cases_summary: "Scanned 3 test cases; extracted 3 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+        all_cases_stream: {name: unit, scanned: 3, extracted: 3}
+        zero_test_event_packages: {junit: 0, go: 1}
+        written_results: [[aa, AC-01, passed, true, unit], [aa, AC-02, failed, false, unit], [aa, AC-03, passed, true, unit]]
+        first_alone_summary: "Scanned 1 test cases; extracted 3 (spec_id, ac_id) pairs; dropped 0 with no runner-visible annotation."
+        first_alone_stream: {name: unit, scanned: 1, extracted: 3}
+        repeated_flags_counts_match_single_file: true
+        preexisting_output_does_not_change_invocation_counts: true
+        preexisting_old_pair_absent_after_write: true
+        preexisting_output_results_match_fresh_output_run: true
+      references_constraints: [C-08, C-09, C-11, C-14, C-16, C-19]
+      priority: critical
+
+    - id: AC-25
+      description: >-
+        Ingest agrees with the shared grammar corpus using consumer selection,
+        with expected pairs derived from recorded expectations, not a second
+        call to the grammar implementation under test.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        cases: Every case whose context is name or body.
+        construction: >-
+          For name cases, use text verbatim as a JUnit name, then as a classname
+          with name Plain, then as a Go Test name on a pass event in Package p.
+          For body cases, use text verbatim as testcase system-out with name
+          Plain, then as Output for Package p, Test Plain preceding a pass event.
+          Derive name expectations from the first expected.pairs entry, or none.
+          Derive body expectations from expected.records: the first spec record
+          with a valid candidate, paired with every valid candidate of the first
+          ac record having one, preserving candidate order and duplicates. If
+          either selection is absent, expect no results. Each input is isolated.
+          Run every construction twice through the public parsers.
+      expected_output:
+        mismatches_against_projected_corpus: 0
+        differences_between_repeated_runs: 0
+        result_status: passed
+        scanned_per_construction: 1
+        dropped_per_construction: 1 if no expected pairs, otherwise 0
+      references_constraints: [C-03, C-12, C-18, C-19]
+      priority: critical
+
   changelog:
+    - version: "5.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        annotation grammar consumes spec-annotation 1.0.0 for canonical runner names and
+        bodies. Select first valid name, classname or body evidence; fan out
+        all valid AC siblings from the selected body record. Preserve parser
+        duplicates until merge and existing deduplicated CLI/stream counts.
+        Concatenate Go output chunks per exact test key before selection.
+        Measurements at 7879bc2 found a/AC-01 dropped, AC-01x truncated,
+        TestAuthService/AC-03 emitted as ervice/AC-03, and split markers dropped.
+        Correct C-03's unsupported classname-marker/failure-body promises and
+        AC-03's package mapping instead of expanding annotation sources.
+        Major because existing criteria inputs change and promised sources are
+        removed. Status mapping, output ordering and merge rules are unchanged.
+
     - version: "4.0.0"
       date: "2026-08-30"
       author: "specter-team"
