@@ -174,8 +174,10 @@ configure source discovery with `settings.tests_glob` instead.
 
 The body record assigns the test status to both criteria. If the test name
 or JUnit classname already contains a valid pair, that pair takes precedence.
-Check the reporter output when using another runner: it must put the markers
-in the captured output that ingest reads.
+JUnit ingest reads body markers from each testcase's `<system-out>`. It does
+not use `<system-err>` or suite output for body evidence. Check the actual
+report: a console or logging call alone does not establish where its bytes go.
+Capture settings can also change the order of stdout and log records.
 
 ## Migrating to v0.16
 
@@ -212,9 +214,21 @@ suffixes such as `#01`. The checker reports unknown because it does not execute
 or expand the helper. In a supported Go test record, a selected name pair still
 wins when body output is uncertain. Script helpers keep generic name rules.
 
-`specter check --test` forecasts whether source annotations can reach runner
-evidence for supported test shapes. This is static analysis, not proof that a
-test ran or passed. A missing recognizable route can produce
+`specter check --test` cannot verify script body transport from source alone.
+TS/JS `console.log`, `info`, `debug`, `warn` and `error`, plus Python `print`
+and logging-like method calls, make body selection unknown. This includes
+complete literal markers and methods on arbitrary receivers such as
+`warnings.warn`. The checker does not read reporter capture settings or join
+these calls into a presumed output stream.
+
+A selected pair in a supported TS/JS test title still takes priority over
+uncertain body output. Matching that pair gives no reachability diagnostic;
+a different selected pair makes the source target unreachable. Go's supported
+name and body routes retain their existing rules. Script tests with no possible
+output or material helper route remain definite negatives.
+
+The checker forecasts supported routes; it does not prove that a test ran or
+passed. A missing recognizable route can produce
 `unreachable_annotation`; an unsupported or uncertain shape can produce
 `unreachable_annotation_unknown`. Fix missing runner evidence, or inspect the
 runner output when the shape is uncertain.

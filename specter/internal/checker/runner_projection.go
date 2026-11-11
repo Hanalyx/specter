@@ -131,31 +131,3 @@ func decodeQuoted(s string, python bool) (string, bool) {
 	}
 	return b.String(), true
 }
-
-// literalCallArgument accepts exactly one ordinary literal followed by a close
-// parenthesis. Other expressions remain uncertain rather than being evaluated.
-func literalCallArgument(s string, python bool) (string, bool) {
-	s = strings.TrimSpace(s)
-	prefix := 0
-	if python && len(s) > 0 && (s[0] == 'r' || s[0] == 'R') {
-		prefix = 1
-	}
-	if len(s) <= prefix || (s[prefix] != '\'' && s[prefix] != '"') {
-		return "", false
-	}
-	quote := s[prefix]
-	for i := prefix + 1; i < len(s); i++ {
-		if s[i] == '\\' {
-			i++
-			continue
-		}
-		if s[i] == quote {
-			tail := strings.TrimSpace(s[i+1:])
-			if !strings.HasPrefix(tail, ")") {
-				return "", false
-			}
-			return decodeQuoted(s[:i+1], python)
-		}
-	}
-	return "", false
-}

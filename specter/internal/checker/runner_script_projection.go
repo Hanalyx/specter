@@ -29,8 +29,6 @@ func projectTsEntry(entries tsTestEntries, e *tsTestEntry, lines []string) *runn
 	if e.ambiguous {
 		r.name = ""
 	}
-	depth := 0
-	controlDepth := -1
 	var inBlock bool
 	var inBacktick, inDouble, inSingle bool
 	for i := e.headerLine - 1; i < e.endLine && i < len(lines); i++ {
@@ -58,33 +56,19 @@ func projectTsEntry(entries tsTestEntries, e *tsTestEntry, lines []string) *runn
 		if child {
 			continue
 		}
-		code := stripTsStringsAndComments(clean)
-		if tsControl.MatchString(code) {
-			controlDepth = depth
-		}
-		matches := tsOutputStart.FindAllStringIndex(maskScriptData(clean, false), -1)
-		for _, m := range matches {
-			text, ok := literalCallArgument(clean[m[1]:], false)
-			if !ok || controlDepth >= 0 {
-				r.uncertain = true
-			} else {
-				r.body += text + "\n"
-			}
+		// Source text cannot establish the reporter channel or testcase
+		// attachment of console output, regardless of its payload.
+		if tsOutputStart.MatchString(maskScriptData(clean, false)) {
+			r.uncertain = true
 		}
 		if uncertainScriptHelper(clean, false) {
 			r.uncertain = true
-		}
-
-		depth += strings.Count(code, "{") - strings.Count(code, "}")
-		if controlDepth >= 0 && depth <= controlDepth {
-			controlDepth = -1
 		}
 	}
 	return r
 }
 func projectPyDef(d *pyTestDef, lines []string) *runnerRecord {
 	r := &runnerRecord{unsupported: pyRegistrationConditional(d, lines)}
-	controlIndent := -1
 	var inBacktick, inDouble, inSingle bool
 	for i := d.headerLine; i < d.endLine && i < len(lines); i++ {
 		line := lines[i]
@@ -97,21 +81,10 @@ func projectPyDef(d *pyTestDef, lines []string) *runnerRecord {
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		indent := pyIndent(line)
-		if controlIndent >= 0 && indent <= controlIndent {
-			controlIndent = -1
-		}
-		if pyControl.MatchString(trimmed) {
-			controlIndent = indent
-		}
-		matches := pyOutputStart.FindAllStringIndex(maskScriptData(line, true), -1)
-		for _, m := range matches {
-			text, ok := literalCallArgument(line[m[1]:], true)
-			if !ok || controlIndent >= 0 {
-				r.uncertain = true
-			} else {
-				r.body += text + "\n"
-			}
+		// A print or logging-shaped method call is possible output, even
+		// when its receiver is not a verified logging channel.
+		if pyOutputStart.MatchString(maskScriptData(line, true)) {
+			r.uncertain = true
 		}
 		if uncertainScriptHelper(line, true) {
 			r.uncertain = true
