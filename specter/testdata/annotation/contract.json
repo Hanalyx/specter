@@ -1,0 +1,2694 @@
+{
+  "spec": "spec-annotation",
+  "version": "1.0.0",
+  "description": "Final grammar expectations; historical baseline files are not expected results. Contexts source/body/name/spec-id/ac-id are independent pure text operations. Every case is run twice.",
+  "cases": [
+    {
+      "id": "AC-01-001",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// @spec a",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-002",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "#@spec a",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-003",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "*\t@ac AC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-004",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// @ac ",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [],
+            "valid": []
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-005",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "@spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-006",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// prose @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-007",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// @SPEC a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-008",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// @specification a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-009",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// @spec",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-010",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "//\n@spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-02-011",
+      "ac": "AC-02",
+      "context": "source",
+      "text": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 3,
+            "raw": [
+              "AC-02"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [
+          "AC-02"
+        ]
+      }
+    },
+    {
+      "id": "AC-02-012",
+      "ac": "AC-02",
+      "context": "body",
+      "text": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 3,
+            "raw": [
+              "AC-02"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ],
+        "complete": true
+      }
+    },
+    {
+      "id": "AC-03-013",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "a",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-03-014",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "a-",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-03-015",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "a--b",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-03-016",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "a0",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-03-017",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "spec-coverage",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-03-018",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "A",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-03-019",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "a_b",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-03-020",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "1a",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-03-021",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "-a",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-03-022",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-03-023",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "a.b",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-03-024",
+      "ac": "AC-03",
+      "context": "spec-id",
+      "text": "a ",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-025",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC-00",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-04-026",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC-01",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-04-027",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC-001",
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "AC-04-028",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC-1",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-029",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "ac-01",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-030",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC_01",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-031",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC-01x",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-032",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "xAC-01",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-033",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC-01.",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-034",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "AC-１２",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-04-035",
+      "ac": "AC-04",
+      "context": "ac-id",
+      "text": "",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "AC-05-036",
+      "ac": "AC-05",
+      "context": "source",
+      "text": "// @spec Bad_spec explanation\n// @ac AC-01, AC-1;\tAC-02 AC-01 note AC-03.\n// @ac ",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "Bad_spec"
+            ],
+            "valid": [
+              false
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-01",
+              "AC-1",
+              "AC-02",
+              "AC-01",
+              "note",
+              "AC-03."
+            ],
+            "valid": [
+              true,
+              false,
+              true,
+              true,
+              false,
+              false
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 3,
+            "raw": [],
+            "valid": []
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01",
+          "AC-02",
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-06-037",
+      "ac": "AC-06",
+      "context": "source",
+      "text": "// @ac AC-01 AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ]
+      }
+    },
+    {
+      "id": "AC-06-038",
+      "ac": "AC-06",
+      "context": "source",
+      "text": "# @ac AC-01,AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ]
+      }
+    },
+    {
+      "id": "AC-06-039",
+      "ac": "AC-06",
+      "context": "source",
+      "text": "* @ac AC-01;AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ]
+      }
+    },
+    {
+      "id": "AC-06-040",
+      "ac": "AC-06",
+      "context": "source",
+      "text": "// @ac AC-01\tAC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ]
+      }
+    },
+    {
+      "id": "AC-06-041",
+      "ac": "AC-06",
+      "context": "source",
+      "text": "// @ac ,; AC-01,,AC-02;;",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ]
+      }
+    },
+    {
+      "id": "AC-07-042",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "TestX/a/AC-01",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-07-043",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "[a-:AC-001] details",
+      "expected": {
+        "pairs": [
+          [
+            "a-",
+            "AC-001"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-07-044",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "Bad-spec/AC-01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-07-045",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "a_b/AC-01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-07-046",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "a/AC-01x",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-07-047",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "a/AC-1",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-07-048",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "[a/AC-01] [a/AC-01] [b:AC-02]",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ],
+          [
+            "a",
+            "AC-01"
+          ],
+          [
+            "b",
+            "AC-02"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-07-049",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "pkg.a/AC-01.",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-07-050",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "a/AC-01é",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-07-051",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "éa/AC-01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-08-052",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @spec a",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-053",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @ac AC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-054",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "a/AC-01",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-055",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @spec A\n// @ac AC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "A"
+            ],
+            "valid": [
+              false
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-056",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @spec a\n// @ac AC-1",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-1"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-057",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "# @ac AC-01\nrunner: * @spec a",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "spec",
+            "line": 2,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [
+          "AC-01"
+        ],
+        "complete": true
+      }
+    },
+    {
+      "id": "AC-08-058",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-059",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @spec \n// @ac ",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [],
+            "valid": []
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [],
+            "valid": []
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-060",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @spec A\n// @ac AC-1",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "A"
+            ],
+            "valid": [
+              false
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-1"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-08-061",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @spec a\n// @ac AC-1 AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-1",
+              "AC-02"
+            ],
+            "valid": [
+              false,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [
+          "AC-02"
+        ],
+        "complete": true
+      }
+    },
+    {
+      "id": "AC-08-062",
+      "ac": "AC-08",
+      "context": "body",
+      "text": "// @spec a // @ac AC-01 AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ],
+        "complete": true
+      }
+    },
+    {
+      "id": "AC-08-063",
+      "ac": "AC-08",
+      "context": "source",
+      "text": "// @spec a // @ac AC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-09-064",
+      "ac": "AC-09",
+      "context": "body",
+      "text": "// @spec a\n# @spec b\n* @ac AC-01 AC-02\n// @ac AC-03",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "spec",
+            "line": 2,
+            "raw": [
+              "b"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 3,
+            "raw": [
+              "AC-01",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 4,
+            "raw": [
+              "AC-03"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a",
+          "b"
+        ],
+        "valid_acs": [
+          "AC-01",
+          "AC-02",
+          "AC-03"
+        ],
+        "complete": true
+      }
+    },
+    {
+      "id": "AC-10-065",
+      "ac": "AC-10",
+      "context": "source",
+      "text": "// @ac AC-1",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-1"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-10-066",
+      "ac": "AC-10",
+      "context": "source",
+      "text": "prefix // @ac AC-01",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-10-067",
+      "ac": "AC-10",
+      "context": "body",
+      "text": "prefix // @ac AC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-10-068",
+      "ac": "AC-10",
+      "context": "name",
+      "text": "[a:AC-01]",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-11-069",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "//\f@spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-070",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "// @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-071",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "// @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-072",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "// @spec\na",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-073",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "\f// @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-074",
+      "ac": "AC-11",
+      "context": "source",
+      "text": " // @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-075",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "\t//\t@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-076",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "// @spec a explanation",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-077",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "// @ac AC-01 AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01 AC-02"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-078",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "// @ac AC-01/AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01/AC-02"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-11-079",
+      "ac": "AC-11",
+      "context": "source",
+      "text": "// @ac AC-01\fAC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01\fAC-02"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-12-080",
+      "ac": "AC-12",
+      "context": "name",
+      "text": " a/AC-01 ",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-081",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "\ta/AC-01\t",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-082",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "\ra/AC-01\r",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-083",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "\na/AC-01\n",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-084",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "\fa/AC-01\f",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-085",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "\u000ba/AC-01\u000b",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-086",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "/a/AC-01/",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-087",
+      "ac": "AC-12",
+      "context": "name",
+      "text": ":a/AC-01:",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-088",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "[a/AC-01[",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-089",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "]a/AC-01]",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-090",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "(a/AC-01(",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-091",
+      "ac": "AC-12",
+      "context": "name",
+      "text": ")a/AC-01)",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-092",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "{a/AC-01{",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-093",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "}a/AC-01}",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-094",
+      "ac": "AC-12",
+      "context": "name",
+      "text": ",a/AC-01,",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-095",
+      "ac": "AC-12",
+      "context": "name",
+      "text": ";a/AC-01;",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-096",
+      "ac": "AC-12",
+      "context": "name",
+      "text": ".a/AC-01.",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-12-097",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "a/AC-01+suffix",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-098",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "prefix+a/AC-01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-099",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "a/AC-01_",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-100",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "a/AC-01-",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-101",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "a/AC-01 suffix",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-01-102",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "//@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-103",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// @spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-104",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "//\t@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-105",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// \t@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-106",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "//@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-107",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// @ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-108",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "//\t@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-109",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "// \t@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-110",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "#@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-111",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "# @spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-112",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "#\t@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-113",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "# \t@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-114",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "#@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-115",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "# @ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-116",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "#\t@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-117",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "# \t@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-118",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "*@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-119",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "* @spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-120",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "*\t@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-121",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "* \t@spec\ta",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-01-122",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "*@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-123",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "* @ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-124",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "*\t@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-01-125",
+      "ac": "AC-01",
+      "context": "source",
+      "text": "* \t@ac\tAC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01"
+        ]
+      }
+    },
+    {
+      "id": "AC-05-126",
+      "ac": "AC-05",
+      "context": "source",
+      "text": "// @spec \n// @spec a\tignored prose",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [],
+            "valid": []
+          },
+          {
+            "tag": "spec",
+            "line": 2,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-02-127",
+      "ac": "AC-02",
+      "context": "body",
+      "text": "\r\nprefix // @ac AC-01 # @spec a\r\n",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-01"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "spec",
+            "line": 2,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a"
+        ],
+        "valid_acs": [
+          "AC-01"
+        ],
+        "complete": true
+      }
+    },
+    {
+      "id": "AC-02-128",
+      "ac": "AC-02",
+      "context": "source",
+      "text": "// @ac AC-01 // @ac AC-02",
+      "expected": {
+        "records": [
+          {
+            "tag": "ac",
+            "line": 1,
+            "raw": [
+              "AC-01",
+              "//",
+              "@ac",
+              "AC-02"
+            ],
+            "valid": [
+              true,
+              false,
+              false,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": [
+          "AC-01",
+          "AC-02"
+        ]
+      }
+    },
+    {
+      "id": "AC-12-129",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "prefix+a/AC-01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-130",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "a/AC-01２",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-131",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "aé/AC-01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-132",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "a/AC-01!",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-12-133",
+      "ac": "AC-12",
+      "context": "name",
+      "text": "a/AC-01?",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "AC-07-134",
+      "ac": "AC-07",
+      "context": "name",
+      "text": "a/AC-01 b:AC-02",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ],
+          [
+            "b",
+            "AC-02"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "AC-05-135",
+      "ac": "AC-05",
+      "context": "source",
+      "text": "// @spec a,b",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a,b"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-05-136",
+      "ac": "AC-05",
+      "context": "source",
+      "text": "// @spec a;b",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a;b"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-05-137",
+      "ac": "AC-05",
+      "context": "source",
+      "text": "// @spec a b",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a b"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-05-138",
+      "ac": "AC-05",
+      "context": "source",
+      "text": "// @spec a\fb",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a\fb"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "valid_specs": [],
+        "valid_acs": []
+      }
+    },
+    {
+      "id": "AC-09-139",
+      "ac": "AC-09",
+      "context": "body",
+      "text": "// @spec a\n// @spec a\n// @ac AC-01 AC-01",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "spec",
+            "line": 2,
+            "raw": [
+              "a"
+            ],
+            "valid": [
+              true
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 3,
+            "raw": [
+              "AC-01",
+              "AC-01"
+            ],
+            "valid": [
+              true,
+              true
+            ]
+          }
+        ],
+        "valid_specs": [
+          "a",
+          "a"
+        ],
+        "valid_acs": [
+          "AC-01",
+          "AC-01"
+        ],
+        "complete": true
+      }
+    },
+    {
+      "id": "AC-01-140",
+      "ac": "AC-01",
+      "context": "body",
+      "text": "@spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-01-141",
+      "ac": "AC-01",
+      "context": "body",
+      "text": "// prose @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-01-142",
+      "ac": "AC-01",
+      "context": "body",
+      "text": "// @SPEC a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-01-143",
+      "ac": "AC-01",
+      "context": "body",
+      "text": "// @specification a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-01-144",
+      "ac": "AC-01",
+      "context": "body",
+      "text": "// @spec",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-01-145",
+      "ac": "AC-01",
+      "context": "body",
+      "text": "//\n@spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-11-146",
+      "ac": "AC-11",
+      "context": "body",
+      "text": "//\f@spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-11-147",
+      "ac": "AC-11",
+      "context": "body",
+      "text": "// @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-11-148",
+      "ac": "AC-11",
+      "context": "body",
+      "text": "// @spec a",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    },
+    {
+      "id": "AC-11-149",
+      "ac": "AC-11",
+      "context": "body",
+      "text": "// @spec\na",
+      "expected": {
+        "records": [],
+        "valid_specs": [],
+        "valid_acs": [],
+        "complete": false
+      }
+    }
+  ]
+}
