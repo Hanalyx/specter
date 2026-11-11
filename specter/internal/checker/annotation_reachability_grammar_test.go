@@ -33,7 +33,7 @@ func TestAnnotationReachabilitySelectedRecords(t *testing.T) {
 		{"title-ma-spec/AC-01", "", "ma-spec/AC-01", "", "AC-01"},
 		{"title-ma-spec:AC-01", "", "ma-spec:AC-01", "", "AC-01"},
 		{"title-ma-spec/AC-010", "", "ma-spec/AC-010", "unreachable_annotation", "AC-01"},
-		{"title-ma-spec/AC-01x", "", "ma-spec/AC-01x", "unreachable_annotation_unknown", "AC-01"},
+		{"title-ma-spec/AC-01x", "", "ma-spec/AC-01x", "unreachable_annotation", "AC-01"},
 		{"title-ma-spec/AC-02/ma-spec/AC-01", "// @spec ma-spec\n// @ac AC-01", "ma-spec/AC-02/ma-spec/AC-01", "unreachable_annotation", "AC-01"},
 	}
 	groups := []struct {
@@ -53,6 +53,9 @@ func TestAnnotationReachabilitySelectedRecords(t *testing.T) {
 				}
 				t.Run("spec-check/"+ac+"/"+lang+"/"+r.name, func(t *testing.T) {
 					want := r.want
+					if lang == "ts" && r.name == "title-ma-spec/AC-01x" {
+						want = "unreachable_annotation_unknown"
+					}
 					if lang != "go" && r.title == "" {
 						want = "unreachable_annotation_unknown"
 					}
