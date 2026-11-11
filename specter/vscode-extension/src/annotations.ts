@@ -53,14 +53,21 @@ export function buildSpecCompletions(index: SpecIndex, fromFile: string): Comple
 // ---------------------------------------------------------------------------
 
 /**
- * Walks backwards from `line` through `content` to find the closest
- * `// @spec <id>` annotation.  Returns the spec ID or null.
+ * Walks backwards from the inclusive zero-based `line` bound. The closest
+ * recognized Source @spec record sets scope; an empty or invalid ID clears it.
+ * This projects spec-annotation's Source grammar without language lexing:
+ * spacing is ASCII space/tab, and only LF or CRLF ends a line (bare CR is payload).
  */
 export function findNearestSpecAnnotation(content: string, line: number): string | null {
-  const lines = content.split('\n');
+  const lines = content.split(/\r?\n/);
   for (let i = Math.min(line, lines.length - 1); i >= 0; i--) {
-    const m = lines[i].match(/\/\/\s*@spec\s+(\S+)/);
-    if (m) return m[1];
+    const record = lines[i].match(/^[ \t]*(?:\/\/|#|\*)[ \t]*@spec[ \t]+/);
+    if (!record) continue;
+
+    const candidate = lines[i].slice(record[0].length).split(/[ \t]/)[0];
+    // Validate the complete candidate without salvaging a valid substring.
+    const valid = candidate.match(/^[a-z][a-z0-9-]*$/);
+    return valid && valid[0] === candidate ? candidate : null;
   }
   return null;
 }
@@ -80,6 +87,7 @@ export function buildACCompletions(
 ): CompletionItem[] {
   const specID = findNearestSpecAnnotation(fileContent, cursorLine - 1);
   if (!specID) return [];
+  if (!Object.prototype.hasOwnProperty.call(index.specs, specID)) return [];
 
   const spec = index.specs[specID];
   if (!spec) return [];
