@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "1.2.0"
+  version: "1.2.1"
   status: draft
   tier: 2
 
@@ -168,7 +168,7 @@ spec:
       priority: high
 
     - id: AC-07
-      description: "`specter explain annotation` output contains both a 'Convention A' section (with runner-visible `t.Run(\"spec-id/AC-NN ...\", ...)` example) and a 'Convention B' section (with source comments `// @spec` and `// @ac`)"
+      description: "`specter explain annotation` output contains both a 'Convention A' section (with runner-visible `t.Run(\"spec-id/AC-NN/description\", ...)` example) and a 'Convention B' section (with runtime log markers `// @spec` and `// @ac`)"
       inputs:
         invocation: "specter explain annotation"
       expected_output:
@@ -260,6 +260,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "1.2.1"
+      date: "2026-11-11"
+      author: "specter-team"
+      type: patch
+      description: "Correct the AC-07 Go example to separate its description with a slash. Go replaces spaces in test names with underscores, which the shared annotation grammar rejects as part of an AC ID. Clarify that Convention B uses runtime log markers. No output requirements change."
     - version: "1.2.0"
       date: "2026-04-27"
       author: "specter-team"
