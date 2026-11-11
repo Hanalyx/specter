@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "7.0.0"
+  version: "7.1.0"
   status: approved
   tier: 1
 
@@ -74,7 +74,7 @@ spec:
       enforcement: error
 
     - id: C-04
-      description: "A test lacking any discoverable (spec_id, ac_id) pair MUST be silently dropped from the output (not emitted with empty fields, not an error). Rationale: projects in migration will have tests without annotations; ingest must not fail on them."
+      description: "A test lacking any discoverable (spec_id, ac_id) pair MUST be silently dropped from the results output (not emitted with empty fields, not an error). This does not suppress operator diagnostics under C-09, C-10 or C-21. Rationale: projects in migration will have tests without annotations; ingest must not fail on them."
       type: technical
       enforcement: error
 
@@ -208,6 +208,42 @@ spec:
         of a name's resemblance to Go output. Source and Body IDs remain strict.
       type: technical
       enforcement: error
+
+    - id: C-21
+      description: >-
+        On successful runner ingestion, the CLI MUST warn on stderr for each
+        dropped JUnit testcase whose name has at least one spec-annotation
+        GoName pair and no generic Name pair. Evaluate only names of cases
+        actually dropped after C-03/C-12 selection, using the two existing
+        grammar contexts. Detection MUST be pure internal logic; the CLI owns
+        printing. Do not apply GoName to JUnit result selection. The warning
+        describes a name pattern, never a claim that Go produced the case.
+        Decision for owner review: warn without --verbose and retain the existing exit
+        code, so ordinary CI logs expose lost evidence without changing gates.
+        Decision for owner review: warn only for actual drops; a classname or body that
+        keeps a case needs no warning. Decision for owner review: cap named warnings at
+        five per invocation to keep logs bounded, then report omitted cases.
+        Preserve eligible occurrence order within the existing JUnit traversal
+        and expanded input-file order, including duplicate names and repeated
+        files. Go input drops MUST NOT qualify, even in a mixed-format run.
+        After C-09's summary and before C-10's verbose lines, emit this exact
+        template once per shown occurrence, followed by LF:
+        Warning: dropped JUnit testcase <quoted-name> has a Go-style duplicate
+        suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).
+        Here <quoted-name> is the raw decoded testcase name formatted as a Go
+        double-quoted string literal (strconv.Quote), so control characters,
+        quotes and backslashes cannot add physical lines. The template itself
+        is one physical line. When more than five qualify, append exactly
+        "Warning: 1 additional JUnit duplicate-suffix warning omitted." for
+        one omitted occurrence, or "Warning: N additional JUnit duplicate-suffix
+        warnings omitted." for N greater than one, then LF. Emit no omission
+        line otherwise and no warning lines when none qualify. --verbose MUST
+        NOT change this warning block or its cap. Diagnostics MUST NOT alter
+        result rows, statuses, merge rules, stream counts, files, stdout,
+        summary/drop lines, coverage behavior or exit codes. The public CLI
+        observations below bind detection without prescribing an internal API.
+      type: technical
+      enforcement: warning
 
   depends_on:
     - spec_id: spec-coverage
@@ -821,7 +857,175 @@ spec:
       references_constraints: [C-12, C-18, C-19, C-20]
       priority: critical
 
+    - id: AC-30
+      description: A real gotestsum duplicate export warns while retaining the measured JUnit result.
+      inputs:
+        construction: >-
+          In a fresh Go module, TestDup calls t.Run("user-create/AC-03", ...)
+          twice; the first callback passes and the second calls t.Fail(). No
+          callback logs annotation markers. Run gotestsum --junitfile junit.xml
+          --jsonfile go.json -- -count=1 ./... and save both exports and exit.
+          The measured exporter is gotestsum v1.13.0 with Go 1.27.3. Ingest
+          junit.xml into a fresh results.json with no --verbose or --stream.
+        command: specter ingest --junit junit.xml --output results.json
+        measured_prechange_stderr: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.\n"
+        measured_prechange_ingest_exit: 0
+      expected_output:
+        exporter_exit: 1
+        ingest_exit: 0
+        stdout: "Wrote 1 result entries to results.json\n"
+        stderr: |
+          Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.
+          Warning: dropped JUnit testcase "TestDup/user-create/AC-03#01" has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).
+        results: [{spec_id: user-create, ac_id: AC-03, status: passed, passed: true}]
+        result_bytes: "{\n  \"results\": [\n    {\n      \"spec_id\": \"user-create\",\n      \"ac_id\": \"AC-03\",\n      \"status\": \"passed\",\n      \"passed\": true\n    }\n  ]\n}"
+      references_constraints: [C-01, C-03, C-04, C-09, C-20, C-21]
+      priority: critical
+
+    - id: AC-31
+      description: Only dropped JUnit names with Go-only evidence qualify.
+      inputs:
+        construction: >-
+          Ingest each row as one JUnit testcase in its own fresh output. All
+          cases have a failure child, no classname and no body unless stated.
+          Classname evidence is keep/AC-02. Body evidence is the two lines
+          // @spec keep and // @ac AC-02 in testcase system-out.
+        names:
+          - "a/AC-01#01"
+          - "a/AC-01#99"
+          - "a/AC-01#100"
+          - "a/AC-01#01#02"
+          - "TestX/a#01/AC-01"
+          - "a/AC-01#001"
+          - "a/AC-01#00"
+          - "a/AC-01#1"
+          - "a/AC-01#01x"
+          - "a/AC-01"
+          - "test_x[AC-01#01]"
+          - "a/AC-01#01/b/AC-02"
+        extra_cases:
+          - {name: "a/AC-01#01", classname: keep/AC-02}
+          - {name: "a/AC-01#01", body: valid body evidence}
+      expected_output:
+        warning_counts_in_order: [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        dropped_counts_in_order: [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0]
+        selected_pairs_in_order: [[], [], [], [], [], [], [], [], [], [[a, AC-01]], [], [[b, AC-02]], [[keep, AC-02]], [[keep, AC-02]]]
+        retained_status: failed
+        exit_each: 0
+        warning_text: C-21's exact template with each original name, without asserting its runner of origin.
+      references_constraints: [C-03, C-04, C-12, C-20, C-21]
+      priority: critical
+
+    - id: AC-32
+      description: The warning cap counts ordered occurrences across JUnit files.
+      inputs:
+        construction: >-
+          Each testcase is unannotated except its listed name and has no body
+          or classname. Run fresh invocations with 0, 1, 5, 6 and 7 eligible
+          occurrences. For the seven-case run, first.xml contains names
+          z/AC-01#01, a/AC-01#01, z/AC-01#01 and second.xml contains
+          b/AC-01#01, c/AC-01#01, d/AC-01#01, e/AC-01#01. Pass first.xml
+          then second.xml as repeated --junit flags. Smaller runs use the
+          corresponding prefix; the zero run contains only Plain. Also pass
+          first.xml twice, giving six eligible occurrences. All outputs start
+          absent. Each run includes one extra Plain case, except the zero run.
+      expected_output:
+        named_warning_counts: [0, 1, 5, 5, 5]
+        omitted_counts: [0, 0, 0, 1, 2]
+        seven_case_named_order: [z/AC-01#01, a/AC-01#01, z/AC-01#01, b/AC-01#01, c/AC-01#01]
+        repeated_file_named_order: [z/AC-01#01, a/AC-01#01, z/AC-01#01, z/AC-01#01, a/AC-01#01]
+        repeated_file_omitted_count: 1
+        omission_text: Exactly C-21's singular or plural line; no line for zero omitted.
+        extracted_each: 0
+        exit_each: 0
+      references_constraints: [C-09, C-11, C-19, C-21]
+      priority: critical
+
+    - id: AC-33
+      description: Warning quoting and verbose output preserve separate diagnostic contracts.
+      inputs:
+        construction: >-
+          Encode a JUnit testcase name as the decoded string shown below,
+          preserving LF with the XML attribute reference &#10;. Give it no
+          body or classname. Ingest once normally and once with --verbose,
+          with fresh outputs. Also repeat AC-32's seven-case run in both modes.
+        decoded_name: "line\nquote\"\\/a/AC-01#01"
+      expected_output:
+        quoted_name: '"line\nquote\"\\/a/AC-01#01"'
+        warning_physical_lines_for_single_case: 1
+        warning_block_identical_between_modes: true
+        seven_case_named_warning_count_in_both_modes: 5
+        seven_case_omitted_warning_count_in_both_modes: 1
+        verbose_lines: C-10's unchanged drop lines for every dropped case, including omitted warning cases, after the warning block.
+        summary_and_stdout: Unchanged between modes and equal to C-09 and the existing write message.
+        result_bytes_equal_between_modes: true
+        exit_each: 0
+      references_constraints: [C-09, C-10, C-21]
+      priority: critical
+
+    - id: AC-34
+      description: Go input retains failed duplicate evidence and cannot trigger JUnit warnings.
+      inputs:
+        construction: >-
+          Ingest AC-30's raw go.json alone, then together with its junit.xml.
+          In a separate mixed run add a Go fail terminal event named
+          a/AC-01#001 and a Go fail terminal event named test_x[AC-01#01],
+          both with Package p and no body. Each output starts absent.
+      expected_output:
+        go_only_summary: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+        mixed_summary: "Scanned 6 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 3 with no runner-visible annotation."
+        mixed_with_extra_drops_summary: "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 5 with no runner-visible annotation."
+        warning_counts: [0, 1, 1]
+        mixed_warning: Exactly AC-30's warning; no Go drop contributes a warning or omitted count.
+        result_each: [{spec_id: user-create, ac_id: AC-03, status: failed, passed: false}]
+        exit_each: 0
+      references_constraints: [C-02, C-03, C-08, C-19, C-20, C-21]
+      priority: critical
+
+    - id: AC-35
+      description: Warnings leave results, streams, merge and strict coverage unchanged.
+      inputs:
+        construction: >-
+          Use AC-30's two exports. Create fresh JUnit-only, Go-only and combined
+          results, each without a stream and with --stream unit. Merge the two
+          stream results in both input orders, into absent outputs and into
+          outputs prefilled with an unrelated passed entry. Also ingest JUnit
+          into an existing output containing failed user-create/AC-03 to check
+          replacement of that prefilled output. Use a workspace with only approved Tier 1 user-create
+          at version 1.0.0, C-01 and AC-03 referencing C-01, one Go test source
+          annotated @spec user-create and @ac AC-03, and default threshold
+          strictness. For each artifact run coverage --strict --json. Compare
+          stdout, result bytes and coverage bytes against a baseline captured
+          with spec-ingest 7.0.0 using the same workspace and output paths;
+          only C-21 warning lines may differ on stderr.
+      expected_output:
+        junit_status_and_coverage: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        go_combined_and_merged_status_and_coverage: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
+        junit_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
+        go_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
+        combined_stream_counts: {scanned: 6, extracted: 1, zero_test_event_packages: 0}
+        merged_stream_counts: {scanned: 6, extracted: 2, zero_test_event_packages: 0}
+        prefilled_junit_output_after_replacement: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        merge_orders_and_prefilled_outputs_byte_equal: true
+        baseline_stdout_results_and_coverage_byte_equal: true
+        no_warning_metadata_in_results_or_streams: true
+        merge_warning_count: 0
+        ingest_and_merge_exit_each: 0
+      references_constraints: [C-04, C-07, C-08, C-13, C-14, C-15, C-16, C-19, C-21]
+      priority: critical
+
   changelog:
+    - version: "7.1.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        Add bounded stderr warnings for dropped JUnit names with Go-only suffix
+        evidence. Keep generic JUnit selection, results, counts and exits intact.
+        Clarify that C-04 drops results without suppressing operator diagnostics.
+        Bind real gotestsum exports, negative controls, quoting, warning order,
+        mixed formats and unchanged merge and coverage behavior.
+
     - version: "7.0.0"
       date: "2026-11-11"
       author: specter-team
