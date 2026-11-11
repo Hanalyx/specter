@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"strings"
 )
 
 // goTestEvent is the subset of `go test -json` event fields we care about.
@@ -20,8 +21,8 @@ type goTestEvent struct {
 }
 
 // ParseGoTest consumes newline-delimited go-test-json output and returns one
-// TestResult per completed (pass/fail/skip) test that carries a discoverable
-// (spec, AC) annotation.
+// TestResult per selected (spec, AC) candidate from each completed test.
+// Multiple body ACs share the test's status, and duplicates are preserved.
 //
 // Annotations can come from (in order of preference):
 //  1. The test name itself: `TestXyz/spec-id/AC-NN`.
@@ -46,12 +47,9 @@ func ParseGoTestStats(data []byte) (results []TestResult, scanned int, dropped [
 // ParseGoTestStreamStats is ParseGoTestStats plus the count of packages that
 // produced zero test events, which C-16 records in the stream block.
 func ParseGoTestStreamStats(data []byte) (results []TestResult, scanned int, dropped []string, silent int, err error) {
-	// Per-test annotation context accumulated from output-action lines.
-	type pending struct {
-		specFromOutput string
-		acFromOutput   string
-	}
-	state := make(map[string]*pending) // key: Package+"\x00"+Test
+	// Concatenate output byte-for-byte until this exact test key terminates.
+	type testKey struct{ packageName, testName string }
+	state := make(map[testKey]*strings.Builder)
 	// C-16: packages the runner reported on that produced no test event.
 	// pkgHasTest guards against ordering: a terminal package event can arrive
 	// before or after its tests depending on the runner's buffering.
@@ -86,47 +84,27 @@ func ParseGoTestStreamStats(data []byte) (results []TestResult, scanned int, dro
 		}
 		pkgHasTest[ev.Package] = true
 		delete(silentPkgs, ev.Package)
-		key := ev.Package + "\x00" + ev.Test
-		if _, ok := state[key]; !ok {
-			state[key] = &pending{}
-		}
-
+		key := testKey{ev.Package, ev.Test}
 		switch ev.Action {
 		case "output":
-			p := state[key]
-			if p.specFromOutput == "" {
-				if m := bodySpecAnnotation.FindStringSubmatch(ev.Output); m != nil {
-					p.specFromOutput = m[1]
-				}
+			if state[key] == nil {
+				state[key] = &strings.Builder{}
 			}
-			if p.acFromOutput == "" {
-				if m := bodyACAnnotation.FindStringSubmatch(ev.Output); m != nil {
-					p.acFromOutput = m[1]
-				}
-			}
+			state[key].WriteString(ev.Output)
 
 		case "pass", "fail", "skip":
 			scanned++
-			specID, acID := "", ""
-			if m := testNameAnnotation.FindStringSubmatch(ev.Test); m != nil {
-				specID = m[1]
-				acID = m[2]
-			} else if p := state[key]; p.specFromOutput != "" && p.acFromOutput != "" {
-				specID = p.specFromOutput
-				acID = p.acFromOutput
+			body := ""
+			if pending := state[key]; pending != nil {
+				body = pending.String()
 			}
-			if specID == "" || acID == "" {
+			delete(state, key)
+			selected := resultsFromAnnotations(ev.Test, "", body, actionToStatus(ev.Action))
+			if len(selected) == 0 {
 				dropped = append(dropped, ev.Test)
-				delete(state, key)
 				continue // C-04: silent drop
 			}
-			results = append(results, TestResult{
-				SpecID: specID,
-				ACID:   acID,
-				Status: actionToStatus(ev.Action),
-				Name:   ev.Test,
-			})
-			delete(state, key)
+			results = append(results, selected...)
 		}
 	}
 

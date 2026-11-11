@@ -87,8 +87,8 @@ func collectFromSuitesStats(suites []junitSuite) (results []TestResult, scanned 
 	for _, s := range suites {
 		for _, tc := range s.TestCase {
 			scanned++
-			if r, ok := testResultFromCase(tc); ok {
-				results = append(results, r)
+			if r := testResultsFromCase(tc); len(r) > 0 {
+				results = append(results, r...)
 			} else {
 				dropped = append(dropped, tc.Name)
 			}
@@ -96,8 +96,8 @@ func collectFromSuitesStats(suites []junitSuite) (results []TestResult, scanned 
 		for _, ns := range s.Nested {
 			for _, tc := range ns.TestCase {
 				scanned++
-				if r, ok := testResultFromCase(tc); ok {
-					results = append(results, r)
+				if r := testResultsFromCase(tc); len(r) > 0 {
+					results = append(results, r...)
 				} else {
 					dropped = append(dropped, tc.Name)
 				}
@@ -107,12 +107,7 @@ func collectFromSuitesStats(suites []junitSuite) (results []TestResult, scanned 
 	return results, scanned, dropped
 }
 
-func testResultFromCase(tc junitTC) (TestResult, bool) {
-	specID, acID := extractAnnotations(tc.Name, tc.Classname, tc.SystemOut)
-	if specID == "" || acID == "" {
-		return TestResult{}, false // C-04: silent drop
-	}
-
+func testResultsFromCase(tc junitTC) []TestResult {
 	status := StatusPassed
 	switch {
 	case tc.Errored != nil:
@@ -123,10 +118,5 @@ func testResultFromCase(tc junitTC) (TestResult, bool) {
 		status = StatusSkipped
 	}
 
-	return TestResult{
-		SpecID: specID,
-		ACID:   acID,
-		Status: status,
-		Name:   tc.Name,
-	}, true
+	return resultsFromAnnotations(tc.Name, tc.Classname, tc.SystemOut, status)
 }
