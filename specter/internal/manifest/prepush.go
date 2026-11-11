@@ -14,6 +14,8 @@ import (
 	"io"
 	"regexp"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/annotation"
 )
 
 // ZeroSha is git's "no commit" sentinel. Used as the remote sha for new
@@ -75,20 +77,14 @@ func ParsePushSpecs(r io.Reader) ([]PushSpec, error) {
 	return specs, nil
 }
 
-// annotationLineRE matches a real `@spec` or `@ac` annotation — i.e. one
-// preceded by a source-comment marker (`//`, `#`, or `*`). Prose mentions
-// like "fixes the @spec foo issue" no longer count, since the AC-28 gate
-// is about test-annotation deltas, not arbitrary text containing @spec.
-var annotationLineRE = regexp.MustCompile(`(?://|#|\*)\s*@(?:spec|ac)\s`)
-
 // HasAnnotationDelta reports whether the unified-diff output contains any
-// added or removed line carrying `@spec ` or `@ac `. Pure scan over the
-// diff text. Headers (+++ / ---) and context lines (no leading + or -)
-// are ignored.
+// added or removed line recognized by the shared Source annotation grammar.
+// Headers (+++ / ---) and context lines (no leading + or -) are ignored.
+// Exactly one diff prefix is removed, preserving source indentation and spacing.
 //
-// We count both additions and removals as "delta" — a removed @ac is
-// still a change to the annotation set, and a code commit that drops a
-// test annotation should not be invisible to the gate.
+// Either tag alone counts, including empty payloads and invalid candidates,
+// across every file category. This recognizes supplied text without lexing a
+// language, validating references, or requiring complete spec/AC evidence.
 func HasAnnotationDelta(diff string) bool {
 	for _, line := range strings.Split(diff, "\n") {
 		if len(line) == 0 {
@@ -103,7 +99,7 @@ func HasAnnotationDelta(diff string) bool {
 		}
 		// `+` or `-` followed by the line content.
 		body := line[1:]
-		if annotationLineRE.MatchString(body) {
+		if len(annotation.Source(body).Records) > 0 {
 			return true
 		}
 	}

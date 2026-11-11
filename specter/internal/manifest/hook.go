@@ -15,8 +15,10 @@ import (
 // PushDiffSummary describes a single push's diff in terms the hook needs to
 // decide block vs. allow. Implementation files are .go / .ts / .js / .py /
 // etc; test files match *_test.* / *.test.*; spec files end in .spec.yaml;
-// doc files are .md or under docs/. AnnotationDelta is true when ANY line
-// added in the diff (across any file) contains "@spec " or "@ac ".
+// doc files are .md or under docs/. AnnotationDelta is true when an added or
+// removed source line in any file category has a shared Source grammar record,
+// including an empty payload or invalid candidate. Diff headers and context
+// lines do not count; recognition does not establish language comment syntax.
 type PushDiffSummary struct {
 	ImplFilesChanged []string
 	TestFilesChanged []string
@@ -33,11 +35,12 @@ type PushDiffSummary struct {
 //
 // The rule (AC-28): block if and only if the diff includes implementation
 // file changes AND no annotation delta. Pure docs / spec / test changes are
-// always allowed; impl changes paired with an @spec/@ac delta are allowed.
+// always allowed; impl changes paired with an added or removed Source record
+// in any file category are allowed, even with an empty or invalid payload.
 //
-// Rationale: the discipline being enforced is "every code change traces to
-// a test annotation that traces to a spec." Pure docs/spec/test pushes
-// don't need a code-side annotation; impl changes do.
+// Rationale: the gate encourages tracing code changes to specifications.
+// It observes annotation changes without validating test evidence or requiring
+// the changed record to be in a test file.
 func ShouldBlockPush(diff PushDiffSummary) bool {
 	if len(diff.ImplFilesChanged) == 0 {
 		return false
@@ -61,8 +64,9 @@ func ShouldBlockPush(diff PushDiffSummary) bool {
 func PrePushHookScript() string {
 	const body = `# Specter pre-push hook (v0.11+).
 #
-# Blocks pushes that change implementation files without adding or
-# updating @spec / @ac annotations. Bypass with: git push --no-verify
+# Blocks pushes that change implementation files without adding or removing
+# a Source-recognized @spec / @ac record in any file category. Empty or invalid
+# payloads count. Bypass with: git push --no-verify
 #
 # Reads git's standard pre-push stdin format and delegates to
 # 'specter pre-push-check' for the diff analysis.
