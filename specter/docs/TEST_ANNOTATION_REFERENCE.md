@@ -69,6 +69,21 @@ Name pairs use whole adjacent components. ASCII whitespace and `/`, `:`,
 component cannot contribute a valid substring. A name or classname selects
 one pair even if it contains more. A body record can select several ACs.
 
+Go names have one extra rule. Before matching pairs, Specter removes a chain
+of duplicate suffixes from the end of each slash-delimited segment. Accepted
+suffixes are `#01` through `#09`, then `#10` and higher without leading zeros.
+Thus `user-create/AC-03#01` and `user-create#01/AC-03` select `user-create/AC-03`.
+Chains such as `AC-03#01#01` select `AC-03` too. `#00`, `#1`, `#001`, and
+`#01x` are not removed, and an invalid base such as `AC-03x#01` stays invalid.
+
+This suffix syntax is reserved in Go names, even when written literally.
+Runner output cannot distinguish a literal suffix from a generated one.
+Source and body IDs and JUnit names keep their rules; `#` is not a generic
+name delimiter. Go results retain their raw names and statuses, and output
+is joined only for the same raw package and test name. A failed duplicate
+therefore contributes failed evidence for the selected pair. The checker uses
+the same suffix rule for supported static Go names.
+
 Body markers use the same prefixes and payload rules as source markers, but
 may occur anywhere in a line. A body line can contain multiple markers; each
 payload ends at the next recognized marker or the end of the line. Both a
@@ -165,7 +180,10 @@ in the captured output that ingest reads.
 3. Change Go subtest names such as `user-create/AC-01 description` to
    `user-create/AC-01/description` so Go's space rewriting cannot alter
    the AC token.
-4. Keep source markers and add runner names or captured body markers where
+4. Check Go names that end in a suffix such as `#01`, including literal ones.
+   A pair recognized by the Go suffix rule takes priority over body markers.
+   Re-ingest prior Go output to recover results dropped because of these suffixes.
+5. Keep source markers and add runner names or captured body markers where
    outcome-verified coverage is required. Check the ingest summary and use
    `--verbose` to inspect dropped test names.
 

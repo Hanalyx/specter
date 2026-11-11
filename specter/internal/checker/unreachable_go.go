@@ -345,7 +345,7 @@ func goRecordVerdict(decl *ast.FuncDecl, fs *token.FileSet, line int, spec, ac s
 	return aggregateGo(r, spec, ac)
 }
 func projectGo(decl *ast.FuncDecl, fs *token.FileSet) *runnerRecord {
-	root := &runnerRecord{name: decl.Name.Name}
+	root := &runnerRecord{name: decl.Name.Name, goName: true}
 	receiver := "t"
 	if len(decl.Type.Params.List) > 0 && len(decl.Type.Params.List[0].Names) > 0 {
 		receiver = decl.Type.Params.List[0].Names[0].Name
@@ -401,7 +401,7 @@ func projectGo(decl *ast.FuncDecl, fs *token.FileSet) *runnerRecord {
 							normalized.WriteString(v[1 : len(v)-1])
 						}
 					}
-					child := &runnerRecord{name: r.name + "/" + normalized.String(), unsupported: r.unsupported || conditional || !lit}
+					child := &runnerRecord{name: r.name + "/" + normalized.String(), goName: true, unsupported: r.unsupported || conditional || !lit}
 					if fs != nil {
 						child.start = fs.Position(cb.Pos()).Line
 						child.end = fs.Position(cb.End()).Line

@@ -9,6 +9,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/runnerannotation"
 )
 
 // goTestEvent is the subset of `go test -json` event fields we care about.
@@ -99,7 +101,7 @@ func ParseGoTestStreamStats(data []byte) (results []TestResult, scanned int, dro
 				body = pending.String()
 			}
 			delete(state, key)
-			selected := resultsFromAnnotations(ev.Test, "", body, actionToStatus(ev.Action))
+			selected := resultsFromPairs(ev.Test, actionToStatus(ev.Action), runnerannotation.SelectGo(ev.Test, body))
 			if len(selected) == 0 {
 				dropped = append(dropped, ev.Test)
 				continue // C-04: silent drop

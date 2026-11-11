@@ -12,6 +12,19 @@ func Select(name, classname, body string) []annotation.Pair {
 			return pairs[:1]
 		}
 	}
+	return selectBody(body)
+}
+
+// SelectGo prefers the first valid Go-name pair, then uses the same strict
+// body selection as Select. Projection is independent of runner event history.
+func SelectGo(name, body string) []annotation.Pair {
+	if pairs := annotation.GoName(name).Pairs; len(pairs) > 0 {
+		return pairs[:1]
+	}
+	return selectBody(body)
+}
+
+func selectBody(body string) []annotation.Pair {
 	parsed := annotation.Body(body)
 	if !parsed.Complete {
 		return nil

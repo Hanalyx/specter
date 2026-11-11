@@ -17,7 +17,10 @@ func extractAnnotations(name, classname, body string) []annotation.Pair {
 
 // resultsFromAnnotations attaches one test's name and status to every pair.
 func resultsFromAnnotations(name, classname, body string, status Status) []TestResult {
-	pairs := extractAnnotations(name, classname, body)
+	return resultsFromPairs(name, status, extractAnnotations(name, classname, body))
+}
+
+func resultsFromPairs(name string, status Status, pairs []annotation.Pair) []TestResult {
 	var results []TestResult
 	for _, pair := range pairs {
 		results = append(results, TestResult{

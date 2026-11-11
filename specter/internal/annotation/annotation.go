@@ -83,6 +83,38 @@ func Name(text string) Result {
 	return result
 }
 
+// GoName extracts pairs after removing canonical duplicate suffix chains at
+// slash segment ends. This projection never changes a runner's raw identity.
+func GoName(text string) Result {
+	segments := strings.Split(text, "/")
+	for i, segment := range segments {
+		for {
+			start := strings.LastIndexByte(segment, '#')
+			if start < 0 || !goDuplicateSuffix(segment[start+1:]) {
+				break
+			}
+			segment = segment[:start]
+		}
+		segments[i] = segment
+	}
+	return Name(strings.Join(segments, "/"))
+}
+
+func goDuplicateSuffix(digits string) bool {
+	if len(digits) < 2 || digits[0] < '0' || digits[0] > '9' {
+		return false
+	}
+	if digits[0] == '0' && (len(digits) != 2 || digits[1] == '0') {
+		return false
+	}
+	for i := 1; i < len(digits); i++ {
+		if digits[i] < '0' || digits[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func horizontal(c byte) bool { return c == ' ' || c == '\t' }
 
 func nameDelimiter(c byte) bool {

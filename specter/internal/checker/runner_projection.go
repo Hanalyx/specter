@@ -10,6 +10,7 @@ import (
 
 type runnerRecord struct {
 	name, body  string
+	goName      bool
 	uncertain   bool
 	unsupported bool
 	start, end  int
@@ -20,10 +21,19 @@ func (r *runnerRecord) verdict(spec, ac string) reachVerdict {
 	if r.unsupported {
 		return ambiguous
 	}
-	if len(annotation.Name(r.name).Pairs) == 0 && r.uncertain {
+	var name annotation.Result
+	var selected []annotation.Pair
+	if r.goName {
+		name = annotation.GoName(r.name)
+		selected = runnerannotation.SelectGo(r.name, r.body)
+	} else {
+		name = annotation.Name(r.name)
+		selected = runnerannotation.Select(r.name, "", r.body)
+	}
+	if len(name.Pairs) == 0 && r.uncertain {
 		return ambiguous
 	}
-	for _, p := range runnerannotation.Select(r.name, "", r.body) {
+	for _, p := range selected {
 		if p == (annotation.Pair{spec, ac}) {
 			return reachable
 		}
