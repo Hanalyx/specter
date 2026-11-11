@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "5.0.0"
+  version: "6.0.0"
   status: approved
   tier: 1
 
@@ -647,12 +647,28 @@ spec:
         call to the grammar implementation under test.
       inputs:
         corpus: testdata/annotation/contract.json
-        cases: Every case whose context is name or body.
+        cases: Every name or body case through Go; every XML 1.0 representable name or body case through JUnit.
         construction: >-
-          For name cases, use text verbatim as a JUnit name, then as a classname
-          with name Plain, then as a Go Test name on a pass event in Package p.
-          For body cases, use text verbatim as testcase system-out with name
-          Plain, then as Output for Package p, Test Plain preceding a pass event.
+          For every name case, use text verbatim as a Go Test name on a pass
+          event in Package p. For every body case, use text verbatim as Output
+          for Package p, Test Plain preceding a pass event. JSON escaping must
+          preserve the original text after decoding; no Go cases are excluded.
+          For JUnit, first check whether every code point in the original text
+          is an XML 1.0 character: U+0009, U+000A, U+000D, U+0020 through U+D7FF,
+          U+E000 through U+FFFD, or U+10000 through U+10FFFF. Only representable
+          strings enter JUnit constructions. Use each representable name text
+          as a testcase name, then as a classname with name Plain; use each
+          representable body text as testcase system-out with name Plain.
+          Escape XML syntax and whitespace as needed to recover the exact
+          original text after decoding. Never replace forbidden characters,
+          strip them, or treat a sanitized string as the original corpus case.
+          Assert the exact excluded case IDs and counts below before running
+          the supported constructions. Exclusions apply only to JUnit; the
+          original excluded texts still exercise the public Go parser. Tab,
+          CR and LF controls AC-12-081, AC-12-082 and AC-12-083 MUST remain in
+          both JUnit name surfaces and return their recorded pair. Counts and
+          IDs below bind the frozen 1.0.0 corpus; a corpus change requires
+          reviewing this inventory rather than silently expanding exclusions.
           Derive name expectations from the first expected.pairs entry, or none.
           Derive body expectations from expected.records: the first spec record
           with a valid candidate, paired with every valid candidate of the first
@@ -660,6 +676,17 @@ spec:
           either selection is absent, expect no results. Each input is isolated.
           Run every construction twice through the public parsers.
       expected_output:
+        junit_excluded_name_case_ids: [AC-12-084, AC-12-085]
+        junit_excluded_body_case_ids: [AC-11-146]
+        excluded_junit_constructions: 5
+        junit_whitespace_control_case_ids: [AC-12-081, AC-12-082, AC-12-083]
+        junit_whitespace_control_pair_on_each_surface: [a, AC-01]
+        go_name_constructions: 39
+        go_body_constructions: 26
+        junit_name_constructions: 37
+        junit_classname_constructions: 37
+        junit_body_constructions: 25
+        total_constructions_per_run: 164
         mismatches_against_projected_corpus: 0
         differences_between_repeated_runs: 0
         result_status: passed
@@ -669,6 +696,24 @@ spec:
       priority: critical
 
   changelog:
+    - version: "6.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Correct AC-25's unreachable verbatim JUnit fixtures. Measured Go XML
+        encoding replaces form feed and vertical tab with U+FFFD, while XML
+        decoding rejects both literal characters and their numeric references.
+        Two name cases and one body case contain these XML 1.0 forbidden
+        characters. The body case retained the same empty result after silent
+        replacement, hiding that its declared input never reached the parser.
+        Preserve all 65 original cases through Go JSON and explicitly exclude
+        five JUnit constructions, leaving 164 constructions per run. Assert
+        excluded IDs and counts and prohibit silent sanitization. Grammar and
+        production XML handling remain unchanged. Major because AC-25 inputs
+        change, per spec-diff C-13; this corrects the criterion's transport
+        assumption before the test and implementation phases are refrozen.
+
     - version: "5.0.0"
       date: "2026-11-11"
       author: specter-team
