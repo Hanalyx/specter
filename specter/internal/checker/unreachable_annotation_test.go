@@ -60,7 +60,7 @@ func TestCheckUnreachableAnnotations_GoReachability(t *testing.T) {
 // @spec foo-spec
 // @ac AC-01
 func TestFoo(t *testing.T) {
-	t.Run("foo-spec/AC-01 valid input", func(t *testing.T) {})
+	t.Run("foo-spec/AC-01/valid input", func(t *testing.T) {})
 }
 `,
 		// Reachable: body emits the pair via fmt.Println (Convention B).
@@ -129,7 +129,7 @@ func helper() {}
 
 // @ac AC-02
 func TestFoo(t *testing.T) {
-	t.Run("foo-spec/AC-02 valid", func(t *testing.T) {})
+	t.Run("foo-spec/AC-02/valid", func(t *testing.T) {})
 }
 `,
 		}
