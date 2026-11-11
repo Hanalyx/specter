@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "7.1.0"
+  version: "8.0.0"
   status: approved
   tier: 1
 
@@ -108,9 +108,10 @@ spec:
         belonging to the same runner record. Bare pairs in body logs, one-marker
         bodies, invalid IDs and later unselected pairs MUST NOT establish reachability.
         C-23 defines which static records can be constructed. This is a forecast
-        of supported literal routes, not execution or a guarantee that runner
-        capture is enabled, branches execute or tests pass. When those routes
-        determine that no selected pair matches, emit unreachable_annotation
+        of supported literal routes, not execution or a guarantee that branches
+        execute or tests pass. Reporter-dependent body transport is unsupported
+        when checker inputs do not establish its channel and record attachment.
+        When supported routes determine that no selected pair matches, emit unreachable_annotation
         naming file:line and the exact target pair. Unsupported or dynamic
         routes that prevent that determination emit unreachable_annotation_unknown,
         never a claim of reachability from a coincidental literal argument.
@@ -214,21 +215,39 @@ spec:
         token boundaries are modeled. Body projection is not just the decoded
         user strings. A Log after an unterminated Print inserts the Log prefix,
         so it cannot be modeled as a plain continuation of the user's string.
-        Supported TS/JS routes are single-line literal, unmodified it/test/describe
-        headers and single-string-argument console.log/info/debug/warn/error;
+        Supported TS/JS name routes are single-line literal, unmodified
+        it/test/describe headers;
         inherited describe titles precede the test title with a space in outer
         to inner order. Modifiers such as .each, .skip and .only are unsupported
         test shapes and yield unknown. Supported source shapes supply no reliable
         JUnit classname pair, so their static classname input is empty; the
         classname fallback describes the shared selection policy, not a guessed
         classname derived from a filename.
-        Supported Python routes are existing test functions and single-string
-        print or logging level calls; function names supply no name pair.
+        Python source attribution recognizes existing test functions; their names
+        supply no name pair. No Python body route is statically supported.
         TS/JS and Python ordinary single/double-quoted literals MUST decode
         escaped quote, backslash, n, r, t, b, f, ASCII hex and Unicode escapes
         used by the corpus wrappers. Python raw literals preserve their content.
-        These emission routes append a newline. Body streams are supported only
-        for straight-line literal emission calls in lexical order. A conditional
+        Literal decoding alone MUST NOT establish transport. The checker receives
+        source text, not a verified reporter configuration. TS/JS console
+        log/info/debug/warn/error and Python print or methods named debug, info, warning, warn, error, critical,
+        log or exception on any receiver are possible output routes. They MUST
+        therefore make body selection unknown, even with complete literal
+        markers. A logging-like method name on an arbitrary receiver, including
+        warnings.warn, MUST NOT establish a logging channel. Unknown applies
+        to one-marker, bare-pair, invalid-marker and ordinary payloads too.
+        The checker MUST NOT synthesize a script body by joining calls in source
+        order or assume stdout, stderr, logs and warnings share one testcase.
+        A real reporter may omit these bytes, attach them to a suite or another
+        channel, add framing, or group channels in a different order. The same
+        source can thus produce different ingest selections. Actual JUnit ingest
+        still selects from testcase name, classname and testcase system-out;
+        suite output and system-err do not become testcase body evidence.
+        A no-output test, inert assignment or ordinary assertion with no
+        material helper argument remains a definite negative. No reporter API,
+        Python name support or additional registration analysis is introduced.
+        Go body streams remain supported for straight-line literal emission
+        calls in lexical order. A conditional
         or loop containing an emission or candidate test registration is unknown;
         conditions are not evaluated, even when written as literal booleans.
         Other escape forms, template interpolation, concatenation, formatting or
@@ -243,8 +262,8 @@ spec:
         forecast unknown. Discarded fmt.Sprintf results are known non-emissions,
         even when their literal contains markers or a pair. Passing a computed
         result to a recognized output call is unknown, not a discarded result.
-        A known complete name selection takes precedence over uncertain body
-        output; no body uncertainty changes its selected pair. Without a name
+        A known complete name selection from a supported registration takes
+        precedence over uncertain body output; no body uncertainty changes its selected pair. Without a name
         selection, any uncertain output/helper route in that record makes body
         selection unknown, rather than treating an incomplete stream as definitive.
         Body selection MUST NOT concatenate arbitrary literal arguments or
@@ -412,24 +431,27 @@ spec:
       priority: high
 
     - id: AC-15
-      description: "Python: a test that prints `// @spec foo-spec` and `// @ac AC-01` to stdout (Convention B) is reachable when JUnit XML is generated with `-o junit_logging=all`. A Python test declaring source comments only (no runtime prints) is unreachable — pytest function names cannot carry `/` or `:` so Convention A is structurally unavailable for Python."
+      description: "Python: a test that prints `// @spec foo-spec` and `// @ac AC-01` to stdout has unknown static transport. A pytest capture option is not an input to this checker. A Python test declaring source comments only (no runtime prints) is unreachable — the supported Python function-name projection supplies no pair. Runtime parameter IDs may carry a pair, but projecting them is outside this contract."
       inputs:
-        reachable: "Python test function body: print('// @spec foo-spec'); print('// @ac AC-01')"
+        body_transport_unknown: "Python test function body: print('// @spec foo-spec'); print('// @ac AC-01')"
         unreachable: "Python test with source `# @ac AC-01` comment only, no print calls"
       expected_output:
-        reachable_case_no_diagnostic: true
+        body_case_unknown_warnings: 1
+        body_case_unreachable_diagnostics: 0
         unreachable_case_emits_unreachable_annotation: true
       references_constraints: ["C-10"]
       priority: high
 
     - id: AC-16
-      description: "TS/Jest/Vitest: a test that uses `it('[foo-spec/AC-01] desc', ...)` or `describe('foo-spec/AC-01', ...)` is reachable. A TS test declaring `// @ac AC-01` in source comments but using a title that does not carry the pair AND no `console.log('// @spec ...')` body call is unreachable."
+      description: "TS/Jest/Vitest: a test that uses `it('[foo-spec/AC-01] desc', ...)` or `describe('foo-spec/AC-01', ...)` is reachable. A neutral-title test with runtime console output has unknown transport. A TS test declaring `// @ac AC-01` in source comments but using a title that does not carry the pair AND no possible output or material helper route is unreachable."
       inputs:
         reachable_via_title: "it('[foo-spec/AC-01] valid input returns 200', ...)"
-        reachable_via_runtime_log: "console.log('// @spec foo-spec'); console.log('// @ac AC-01')"
+        unknown_via_runtime_log: "console.log('// @spec foo-spec'); console.log('// @ac AC-01')"
         unreachable: "source comments only; title does not carry the pair; no body logs"
       expected_output:
-        reachable_cases_no_diagnostic: true
+        title_case_no_diagnostic: true
+        runtime_log_unknown_warnings: 1
+        runtime_log_unreachable_diagnostics: 0
         unreachable_case_emits_unreachable_annotation: true
       references_constraints: ["C-10"]
       priority: high
@@ -1028,7 +1050,7 @@ spec:
       description: One marker and a bare body pair cannot establish reachability.
       inputs:
         fixtures: >-
-          Isolated supported Go, TS and Python tests with source ma-spec/AC-01
+          Isolated Go, TS and Python tests with source ma-spec/AC-01
           and neutral test names. Bodies separately emit only // @ac AC-01,
           only // @spec ma-spec, or the bare text ma-spec/AC-01. Positive controls
           emit both valid marker records in separate calls, in both orders,
@@ -1036,10 +1058,11 @@ spec:
           marker with invalid spec MA or invalid AC-1. Source IDs are valid in
           the workspace. Go uses t.Log or fmt.Println, TS console.log, Python print.
       expected_output:
-        negative_diagnostic: One unreachable_annotation per source AC occurrence.
-        positive_diagnostics: 0
-        unknown_diagnostics: 0
-        negative_message: Contains original file:line and ma-spec/AC-01.
+        go_negative_diagnostic: One unreachable_annotation per source AC occurrence.
+        go_positive_diagnostics: 0
+        go_unknown_diagnostics: 0
+        script_cases: One unreachable_annotation_unknown warning per source AC occurrence, for every listed body.
+        go_negative_message: Contains original file:line and ma-spec/AC-01.
       references_constraints: [C-10, C-23]
       priority: critical
 
@@ -1047,22 +1070,25 @@ spec:
       description: Reachability uses ingest's selected exact pairs rather than any textual match.
       inputs:
         cases: >-
-          Supported literal routes with target ma-spec/AC-01. Names separately
-          contain ma-spec/AC-01, ma-spec:AC-01, ma-spec/AC-010, ma-spec/AC-01x,
+          Supported name routes and Go body routes with target ma-spec/AC-01.
+          Names separately contain ma-spec/AC-01, ma-spec:AC-01, ma-spec/AC-010, ma-spec/AC-01x,
           and ma-spec/AC-02/ma-spec/AC-01. Neutral-name bodies separately emit
           first spec other-spec then ma-spec with AC-01; first AC record AC-02
           then AC-01; invalid-only spec and AC records followed by valid records;
           and one AC record AC-02,AC-01;AC-01 AC-1 prose. A name selecting AC-02
           overrides body markers selecting AC-01. For the multi-ID body annotate
           AC-01,AC-02,AC-03,AC-03 on one source line. Repeat with star source markers
-          in Go/TS block comments and hash source markers in Python.
+          in Go/TS block comments and hash source markers in Python. Script body
+          cases without a selected name have unknown transport, including each
+          occurrence on the multi-ID source line.
       expected_output:
         exact_slash_and_colon_name_targets: reachable
         suffix_and_later_name_targets: unreachable
-        later_body_spec_or_record_target: unreachable
-        invalid_records_before_valid_target: reachable
-        selected_multi_id_body_targets: AC-01 and AC-02 reachable; two AC-03 diagnostics at the same original line.
+        go_later_body_spec_or_record_target: unreachable
+        go_invalid_records_before_valid_target: reachable
+        go_selected_multi_id_body_targets: AC-01 and AC-02 reachable; two AC-03 diagnostics at the same original line.
         name_precedence_target: unreachable
+        script_body_only_targets: One unknown warning per valid source AC occurrence; four warnings for the multi-ID source line.
         recognized_invalid_or_empty_source_spec: Clears active reachability association and yields unknown for following valid ACs.
         invalid_source_ac_candidates: No reachability diagnostics; C-09 handles malformed candidates.
       references_constraints: [C-09, C-10, C-23]
@@ -1078,7 +1104,8 @@ spec:
           backslashes, tabs, CR, backspace and form feed in surrounding text.
           Go also uses a raw literal; Python uses raw literals where backslash-n
           remains two characters. Compare the decoded output with the literal's
-          actual language runtime before asserting checker/ingest pair equality.
+          actual language runtime before asserting Go checker/ingest pair equality.
+          For scripts, retain the decoded-byte checks but require unknown static body transport.
         go_join_controls: >-
           fmt.Print("// @spec ma-"); fmt.Println("spec");
           fmt.Println("// @ac AC-01") selects ma-spec/AC-01. Replacing Print
@@ -1094,7 +1121,8 @@ spec:
           version; use both a literal boolean and a dynamic condition. Also pass
           a computed fmt.Sprintf result to fmt.Println as an unknown output route.
       expected_output:
-        decoded_literal_selected_target: reachable
+        decoded_go_literal_selected_target: reachable
+        decoded_script_literal_targets: unreachable_annotation_unknown, warning
         literal_runtime_roundtrip_mismatches: 0
         go_print_join_target: reachable
         go_println_split_target: unreachable
@@ -1102,7 +1130,8 @@ spec:
         plain_no_output: unreachable_annotation
         discarded_sprintf_and_ordinary_assertion_only: unreachable_annotation
         conditional_or_loop_emission: unreachable_annotation_unknown, even with a literal boolean condition.
-        straight_line_complete_emission: reachable
+        straight_line_complete_go_emission: reachable
+        straight_line_complete_script_emission: unreachable_annotation_unknown, warning
         computed_output_and_pair_bearing_custom_helper: unreachable_annotation_unknown
         complete_literal_name_target_with_dynamic_body: reachable
         complete_literal_name_selecting_other_pair_with_dynamic_body: unreachable_annotation
@@ -1145,7 +1174,7 @@ spec:
       priority: critical
 
     - id: AC-54
-      description: Corpus parity compares checker verdicts with actual ingest selection.
+      description: Corpus projections preserve grammar checks and distinguish verified routes from unknown script transport.
       inputs:
         corpus: testdata/annotation/contract.json at spec-annotation 1.0.0, all 149 cases
         body_construction: >-
@@ -1160,7 +1189,10 @@ spec:
           in testcase system-out, with XML escaping that round trips exactly.
           For every target in the independent inventory below, add a source
           annotation in an isolated wrapper and compare exact pair membership
-          with public ingest's selected results. Include all actual selected
+          with public ingest's selected results for supported Go routes. For
+          each script body query require exactly one unknown warning instead.
+          Retain the synthetic JUnit selection checks; they test parser inputs,
+          not reporter transport. Unknown is not a false pair-membership result. Include all actual selected
           pairs outside that inventory and an absent valid sentinel pair.
           A dropped result MUST NOT remove its candidate target from the checks.
           The existing ingest corpus criteria independently bind selection to
@@ -1224,10 +1256,14 @@ spec:
         independent_inventory_verdicts_per_run: 15270
         actual_selected_extra_pairs_and_absent_sentinel: Also checked for every construction.
         transport_roundtrip_mismatches: 0
-        checker_ingest_pair_membership_mismatches: 0
-        supported_wrapper_unknown_diagnostics: 0
+        supported_checker_ingest_pair_membership_mismatches: 0
+        supported_constructions_per_run: 225
+        script_body_unknown_constructions_per_run: 284
+        script_body_unknown_inventory_queries_per_run: 8520
+        script_body_unknown_per_query: Exactly one warning, including extra selected pairs and the absent sentinel.
+        supported_name_and_go_wrapper_unknown_diagnostics: 0
         differences_between_runs: 0
-        deliberate_checker_or_ingest_selection_divergence: Fails a runtime assertion in this parity suite.
+        deliberate_divergence: Wrong supported selection, script reachability or a definite script body negative fails a runtime assertion.
       references_constraints: [C-10, C-23]
       priority: critical
 
@@ -1236,7 +1272,7 @@ spec:
       inputs:
         invocation: check --test in text and JSON, with and without --strict
         fixture: >-
-          An otherwise clean workspace with one known test whose only output
+          An otherwise clean workspace with one supported Go test whose only output
           is // @ac AC-01 and one unsupported dynamic test. Compare zero-tolerance,
           threshold and annotation strictness. Then add the language-appropriate
           @reachable manual marker to each file. Keep a separate unknown-spec
@@ -1305,7 +1341,7 @@ spec:
         inherited_target_ac01_and_ac03: unreachable_annotation
         neutral_describes_ac01_target: reachable
         filename_pair_target: unreachable_annotation
-        neutral_title_complete_body_target: reachable
+        neutral_title_complete_body_target: unreachable_annotation_unknown, warning
         modified_test_headers: unreachable_annotation_unknown
       references_constraints: [C-09, C-10, C-23]
       priority: high
@@ -1505,7 +1541,234 @@ spec:
       references_constraints: [C-10, C-23]
       priority: critical
 
+    - id: AC-64
+      description: Real reporter records expose channels that source-only script forecasts cannot establish.
+      inputs:
+        evidence: >-
+          Store a portable recipe and measured artifacts in
+          testdata/annotation/transport/. Include source, pinned dependency
+          versions and lock information, reporter configs, exact invocations,
+          exit codes, raw JUnit and Go JSON, and normalized ingest results.
+          Retain each testcase name, classname, system-out and system-err,
+          including absent fields, and suite output. Tests assert a reviewed
+          manifest of those fields and selected pairs, not expectations computed
+          by the production selector. Preserve raw artifacts; when replay paths
+          or timestamps change, document only those normalization rules.
+        js_ts_matrix: >-
+          Use Node 24.14.1, Jest 29.7.0 with jest-junit 17.0.0, and Vitest
+          4.1.12. Run Jest defaults, includeConsoleOutput true, and that option
+          with verbose false. Repeat the buffered case with TypeScript 5.9.3
+          and ts-jest 29.4.9. Run Vitest with both JS and TS wrappers.
+          In separate neutral-name tests emit // @spec transport-spec and
+          // @ac AC-01 through each console method log, info, debug, warn,
+          error. Use separate calls and valid source markers for that target.
+          Pair each with a literal transport-spec/AC-01 title emitting
+          other-spec/AC-02 to stderr. Also use a describe title carrying the
+          target around a neutral test.
+        python_matrix: >-
+          Use Python 3.12.3 and pytest 9.0.2 with -c /dev/null -q --junitxml,
+          default fd capture, xunit2, and junit_log_passing_tests true. Test
+          default junit_logging, explicit no, all, system-out, system-err,
+          using log_format=%(message)s; also test all with default log format.
+          Separate neutral test functions emit both target markers through
+          print, logging.warning, warnings.warn, and a unittest.mock.Mock
+          receiver's warn method. Each has source transport-spec/AC-01.
+          A runtime name control uses pytest.mark.parametrize with one value
+          and ids=['transport-spec/AC-01']; its body prints other-spec/AC-02.
+          Parameter IDs are a runtime ingest control, not a supported static
+          name route. Use the TS name controls and the Go control below as
+          supported static positive controls for Python body uncertainty too.
+        go_control: >-
+          Run Go 1.27.3 go test -json -count=1 with a neutral TestComplete
+          that emits both target markers through separate t.Log calls. A
+          TestName subtest named transport-spec/AC-01 emits other-spec/AC-02.
+          Feed complete raw streams to public ingest and check their exact pairs.
+      expected_output:
+        jest_body_pairs_each: []
+        jest_testcase_output_fields_each: Both system-out and system-err absent.
+        jest_buffered_capture: Console entries occur only in suite system-out; no testcase gains body evidence.
+        vitest_log_info_debug_pairs_each: [[transport-spec, AC-01]]
+        vitest_warn_error_pairs_each: []
+        vitest_channels: log/info/debug in testcase system-out; warn/error in testcase system-err.
+        python_default_no_pairs_each: []
+        python_all_print_and_logging_pairs_each: [[transport-spec, AC-01]]
+        python_system_out_print_pairs: [[transport-spec, AC-01]]
+        python_system_out_logging_pairs: []
+        python_system_err_pairs_each: []
+        python_warnings_and_mock_pairs_each: []
+        python_default_log_format: Same pairs as all with the message-only format.
+        supported_ts_name_controls_pairs_each: [[transport-spec, AC-01]]
+        supported_ts_name_controls_diagnostics: 0
+        python_runtime_name_control_pairs_each: [[transport-spec, AC-01]]
+        script_body_static_diagnostics: Exactly one unknown warning per source occurrence in every configuration, even when actual ingest selects the target.
+        go_controls_pairs_each: [[transport-spec, AC-01]]
+        go_controls_reachability_diagnostics: 0
+        runner_and_ingest_exit_codes_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-65
+      description: Actual capture order and record boundaries determine ingest pairs without granting script transport certainty.
+      inputs:
+        reporters: The exact JS, TS and Python versions and configurations in AC-64.
+        ts_mixed_order: >-
+          In one neutral test emit console.log('// @spec transport-spec'),
+          console.warn('// @spec other-spec'),
+          console.error('// @ac AC-02,AC-01;AC-01'), then
+          console.info('// @ac AC-01'), in that order.
+        ts_first_record: >-
+          In one neutral test emit through console.log, in order:
+          // @spec other-spec, // @spec transport-spec,
+          // @ac AC-02,AC-01;AC-01, then // @ac AC-01.
+        python_mixed_order: >-
+          In one neutral test print // @spec transport-spec, log at warning
+          // @spec other-spec, log at warning // @ac AC-02, then print
+          // @ac AC-01, in that order.
+        python_duplicate_order: >-
+          In one neutral test print // @spec transport-spec, log at warning
+          // @spec other-spec, print // @ac AC-01 AC-01, log at warning
+          // @ac AC-02 AC-02, print // @spec other-spec, then print
+          // @ac AC-02. Preserve this source order.
+        record_isolation: >-
+          In each script language two independent tests emit one marker each:
+          the first emits // @spec transport-spec, the second // @ac AC-01.
+          In JS/TS also emit the spec marker from describe's registration body
+          and the AC marker from its child test. Use neutral titles throughout.
+          In Go emit the spec marker from TestSplit and the AC marker from
+          TestSplit/child. Put source target markers on both records. Pair
+          these with the complete Go body and supported TS names in AC-64.
+        checker_queries: >-
+          For each script body record, independently query source targets
+          transport-spec/AC-01, other-spec/AC-02 and other-spec/AC-01.
+          Duplicate each source AC once to prove occurrences remain separate.
+          Read parser results before writer deduplication, then verify CLI
+          normalized results collapse only duplicate selected pairs.
+      expected_output:
+        jest_mixed_and_first_record_pairs: []
+        vitest_mixed_pairs: [[transport-spec, AC-01]]
+        vitest_first_record_parser_pairs: [[other-spec, AC-02], [other-spec, AC-01], [other-spec, AC-01]]
+        vitest_first_record_cli_pair_set: [[other-spec, AC-01], [other-spec, AC-02]]
+        python_all_mixed_pairs: [[other-spec, AC-02]]
+        python_system_out_mixed_pairs: [[transport-spec, AC-01]]
+        python_all_duplicate_parser_pairs: [[other-spec, AC-02], [other-spec, AC-02]]
+        python_system_out_duplicate_parser_pairs: [[transport-spec, AC-01], [transport-spec, AC-01]]
+        python_all_duplicate_cli_pairs: [[other-spec, AC-02]]
+        python_system_out_duplicate_cli_pairs: [[transport-spec, AC-01]]
+        python_default_no_and_system_err_pairs: []
+        python_all_default_format: Same selection as all with message-only format.
+        python_all_capture_order: Captured logging precedes captured stdout in testcase system-out.
+        split_script_records_pairs_each: []
+        split_go_records_pairs_each: []
+        split_go_unreachable_diagnostics: One per source occurrence in each record.
+        script_checker_queries: Exactly two unknown warnings per query at the duplicate source line; no definite unreachable diagnostic.
+        runner_and_ingest_exit_codes_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-66
+      description: Supported names win over unknown transport without granting new registration support.
+      inputs:
+        ts_template: |
+          // @spec transport-spec
+          // @ac AC-01
+          test("transport-spec/AC-01", () => {
+              console.warn("// @spec other-spec");
+              console.error("// @ac AC-02");
+          });
+        cases: >-
+          Independently keep the shown title, replace it with other-spec/AC-02,
+          and replace it with neutral. Run each with the shown body and with
+          console.log(value) instead. Keep all source lines unchanged.
+          Repeat the three titles with a literal describe parent named
+          transport-spec/AC-01 and a literal child test. The inherited first
+          pair wins. Repeat with the existing unsupported .skip, .only and
+          .each registration headers; those remain unknown despite title pairs.
+          Supply both specs and criteria to avoid reference errors.
+        go_control: >-
+          Use a standard Test function with t.Run("transport-spec/AC-01", a
+          literal callback) and t.Logf("%s", "ordinary") in that callback.
+          Place source markers for transport-spec/AC-01 inside the callback.
+          Preserve AC-59 through AC-63, including reserved suffix and helper cases.
+      expected_output:
+        ts_plain_titles_in_order: [reachable, unreachable_annotation, unreachable_annotation_unknown]
+        same_verdict_for_both_bodies: true
+        inherited_first_pair_cases: No reachability diagnostic.
+        unsupported_headers: Exactly one unknown warning per source occurrence.
+        go_control: No reachability diagnostic.
+        unknown_severity: warning
+        source_coordinates: Original file and line 2 for each plain TS template.
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-67
+      description: Script transport uncertainty preserves diagnostics, exits and definite no-output controls.
+      inputs:
+        ts_source: |
+          // @spec transport-spec
+          // @ac AC-01 AC-01
+          test("neutral", () => {
+              console.log("// @spec transport-spec");
+              console.log("// @ac AC-01");
+          });
+        python_source: |
+          # @spec transport-spec
+          # @ac AC-01 AC-01
+          def test_neutral():
+              print('// @spec transport-spec')
+              print('// @ac AC-01')
+        cli_matrix: >-
+          Test each source alone in an otherwise clean workspace with a valid
+          transport-spec declaring AC-01. Use check --test in text and JSON,
+          with and without --strict. Set settings.strictness to threshold,
+          zero-tolerance and annotation in turn. Leave settings.annotation
+          unset; it does not control this strictness matrix. Then prepend the
+          language's @reachable manual comment. Keep a separate manual-marked
+          source file with @spec absent, where absent is an unknown spec ID,
+          to verify C-09 remains active.
+        no_output_controls: >-
+          For each language replace the two output calls with an empty body
+          (pass in Python), an inert assignment containing both marker strings,
+          and ordinary('plain') in turn. Each valid source occurrence remains
+          a definite negative. Also test Python custom.warn('plain') and
+          custom.warn('// @spec transport-spec\n// @ac AC-01') separately:
+          the method shape is possible output, not proof of a logging channel.
+      expected_output:
+        script_output_unknown_warnings_each: 2
+        script_output_unreachable_diagnostics_each: 0
+        script_output_errors_each: 0
+        script_output_exit_codes_each: 0
+        script_output_coordinates: Both warnings name the original file and line 2.
+        strict_unknown_promotion: Never, in any strictness mode.
+        manual_marker: No reachability diagnostics; exit 0 in both formats.
+        manual_reference_error: One unknown_spec_ref error; exit 1 in both formats.
+        no_output_threshold: Two unreachable warnings; exit 0, or two errors and exit 1 with --strict.
+        no_output_zero_tolerance: Two unreachable errors; exit 1, with or without --strict.
+        no_output_annotation: No reachability diagnostics; exit 0, with or without --strict.
+        custom_warn_cases: Two unknown warnings each, with no definite unreachable diagnostic.
+        json_fields: Each diagnostic has kind, severity, spec_id and a nonempty message.
+        json_summary: Errors, warnings and info match the final diagnostic counts.
+        text_json_verdict_parity: true
+      references_constraints: [C-07, C-09, C-10, C-11, C-14, C-23]
+      priority: critical
+
   changelog:
+    - version: "8.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Restrict static script forecasts to supported names. Source-only inputs
+        do not establish reporter channels, testcase attachment or capture order.
+        C-10 and C-23 now require unknown for script output without a selected
+        supported name. Amend AC-15, AC-16, AC-50, AC-51, AC-52, AC-54 and AC-57;
+        clarify AC-55's Go negative control. Preserve the grammar corpus and all
+        509 AC-54 constructions, while separating 284 unknown script body routes
+        from 225 supported routes. These changes require a reviewed test-phase
+        amendment to old checker expectations. Preserve Go framing, name suffixes,
+        helper uncertainty, source lines, duplicates, severity and manual markers.
+        Add AC-64 through AC-67 for measured transport, ordering, name priority
+        and public diagnostics. No ingest, discovery or registration behavior changes.
+
     - version: "7.1.0"
       date: "2026-11-11"
       author: specter-team

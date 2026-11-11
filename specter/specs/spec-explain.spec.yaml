@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "1.2.1"
+  version: "1.2.2"
   status: draft
   tier: 2
 
@@ -81,7 +81,7 @@ spec:
       enforcement: error
 
     - id: C-09
-      description: "MUST print the test-annotation reference to stdout when invoked as `specter explain annotation`; content covers Convention A (runner-visible spec-id/AC-NN in the test title), Convention B (runner-visible spec-id/AC-NN via runtime log output), and the source-comment annotations (`// @spec`, `// @ac`) that pair with either convention"
+      description: "MUST print the test-annotation reference to stdout when invoked as `specter explain annotation`; content covers Convention A (runner-visible spec-id/AC-NN in the test title), Convention B (runtime output containing both `// @spec` and `// @ac` Body markers in one ingest-visible testcase record), and the source-comment annotations (`// @spec`, `// @ac`) that pair with either convention"
       type: technical
       enforcement: error
 
@@ -260,6 +260,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "1.2.2"
+      date: "2026-11-11"
+      author: specter-team
+      type: patch
+      description: "Correct C-09's stale bare runtime-pair wording to require emitted Body markers. Preserve AC-07 and its existing output requirements."
     - version: "1.2.1"
       date: "2026-11-11"
       author: "specter-team"

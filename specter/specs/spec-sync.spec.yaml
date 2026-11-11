@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "2.5.4"
+  version: "2.5.5"
   status: approved
   tier: 2
 
@@ -111,7 +111,7 @@ spec:
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-check
-      version_range: "^7.0.0"
+      version_range: "^8.0.0"
       relationship: requires
     - spec_id: spec-coverage
       version_range: "^1.23.0"
@@ -372,6 +372,11 @@ spec:
       references_constraints: ["C-13"]
       priority: high
   changelog:
+    - version: "2.5.5"
+      date: "2026-11-11"
+      author: specter-team
+      type: patch
+      description: "Require spec-check 8.0.0 for conservative script transport forecasts. No local output requirements change."
     - version: "2.5.4"
       date: "2026-11-11"
       author: specter-team
