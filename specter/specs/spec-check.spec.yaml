@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "7.0.0"
+  version: "7.1.0"
   status: approved
   tier: 1
 
@@ -235,7 +235,10 @@ spec:
         nonliteral arguments in a recognized output or test-registration call
         are unknown. An otherwise unrecognized call is an uncertain helper only
         when a literal argument contains a recognized Body marker or a valid
-        Name pair; that literal MUST NOT itself establish reachability.
+        pair in the language's name context: go-name for Go, generic Name for
+        TS/JS and Python. Go reserved suffix ownership applies to these helper
+        arguments as well as direct test names. That literal MUST NOT itself
+        establish reachability; helper calls are not executed or expanded.
         Ordinary calls and assertions without such arguments do not make the
         forecast unknown. Discarded fmt.Sprintf results are known non-emissions,
         even when their literal contains markers or a pair. Passing a computed
@@ -1414,7 +1417,106 @@ spec:
       references_constraints: [C-10, C-23]
       priority: critical
 
+    - id: AC-62
+      description: Go helper arguments use Go-name material recognition without making helper calls statically reachable.
+      inputs:
+        go_source_template: |
+          package fixture
+          import "testing"
+          func helper(t *testing.T, name string) {
+              t.Run(name, func(t *testing.T) { t.Log("ordinary") })
+          }
+          func TestActual(t *testing.T) {
+              // @spec user-create
+              // @ac AC-03
+              helper(t, "user-create/AC-03#01")
+          }
+        go_arguments: >-
+          In independent fixtures replace only the literal argument of the
+          TestActual helper call with each of "user-create/AC-03#01",
+          "user-create/AC-03", "user-create/AC-03#001",
+          "user-create/AC-03#01x", "ordinary", and
+          "// @spec user-create\n// @ac AC-03" in that order.
+        script_source_template: |
+          test("ordinary", () => {
+              // @spec user-create
+              // @ac AC-03
+              helper("user-create/AC-03#01");
+          });
+        script_arguments: >-
+          Use independent fixture.test.ts files with the shown literal and
+          with "user-create/AC-03". These source-only controls preserve generic
+          Name recognition; Go suffix ownership does not apply to script helpers.
+        checks: >-
+          Supply a valid workspace spec declaring user-create/AC-03. Run
+          check --test --json at both threshold and zero-tolerance strictness
+          for every fixture. Run each Go fixture through go test -json -count=1
+          and public ingest --go-test using the complete emitted stream.
+          Inspect exact result pairs independently of the static forecast.
+      expected_output:
+        go_unknown_warning_counts: [1, 1, 0, 0, 0, 1]
+        go_unreachable_counts: [0, 0, 1, 1, 1, 0]
+        go_threshold_exit_codes: [0, 0, 0, 0, 0, 0]
+        go_zero_tolerance_exit_codes: [0, 0, 1, 1, 1, 0]
+        go_ingest_selected_pairs: ["user-create/AC-03", "user-create/AC-03", none, none, none, none]
+        go_runner_and_ingest_exit_codes_each: 0
+        script_unknown_warning_counts: [0, 1]
+        script_unreachable_counts: [1, 0]
+        script_threshold_exit_codes: [0, 0]
+        script_zero_tolerance_exit_codes: [1, 0]
+        unreachable_severity: Warning at threshold; error at zero-tolerance.
+        unknown_severity: Warning in both modes, including when real Go ingest selects the target pair.
+        other_diagnostics_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-63
+      description: A reserved Go name keeps priority over uncertain output, while a malformed name leaves that output unknown.
+      inputs:
+        source_template: |
+          package fixture
+          import "testing"
+          func TestActual(t *testing.T) {
+              t.Run("user-create/AC-03#01", func(t *testing.T) {
+                  // @spec user-create
+                  // @ac AC-03
+                  t.Logf("%s", "ordinary")
+              })
+          }
+        names: >-
+          Construct independent fixtures using "user-create/AC-03#01" and
+          "user-create/AC-03#001" as the literal t.Run name, in that order.
+          Keep the source comments inside the callback and the Logf statement
+          after them. Logf is unsupported output even with literal arguments.
+        checks: >-
+          Supply a valid workspace spec declaring user-create/AC-03. Run
+          check --test --json at threshold and zero-tolerance strictness.
+          Execute each fixture through go test -json -count=1 and public
+          ingest --go-test using the complete emitted stream. Assert the exact
+          selected pairs as well as all reachability diagnostic counts; an
+          exit-code-only assertion cannot detect a spurious unknown warning.
+      expected_output:
+        unknown_warning_counts_both_modes: [0, 1]
+        unreachable_counts_both_modes: [0, 0]
+        other_diagnostics_each: 0
+        check_exit_codes_each_both_modes: 0
+        ingest_selected_pairs: ["user-create/AC-03", none]
+        runner_and_ingest_exit_codes_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
   changelog:
+    - version: "7.1.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        Clarify Go-name material recognition for helper arguments while keeping
+        generic Name recognition for script helpers. Add AC-62 and AC-63 for
+        helper uncertainty and reserved-name priority over uncertain output,
+        with real Go ingest controls and both strictness modes. Preserve AC-60
+        and the existing limits of the static forecast.
+
     - version: "7.0.0"
       date: "2026-11-11"
       author: specter-team
