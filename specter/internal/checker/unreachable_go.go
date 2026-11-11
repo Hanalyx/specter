@@ -1,60 +1,13 @@
-// Go test-file reachability detection for unreachable_annotation (C-10).
-//
-// Uses go/parser + go/ast to identify test functions and inspect their
-// bodies. AST-based detection eliminates the false-positive classes
-// inherent to regex/brace-count source scanning:
-//
-//   - Multi-line t.Run( calls — AST walks the whole CallExpr regardless of layout.
-//   - String-concatenated subtest names — non-literal arg routes to _unknown
-//     (we can't statically determine the string value), avoiding false positives.
-//   - Helper wrappers like runSpec(t, "foo/AC-01", ...) — AST inspects all
-//     call expressions, not just t.Run by name.
-//   - Brace counter corruption from braces inside strings/comments —
-//     irrelevant under AST parsing.
-//
-// Supported test-function shapes:
-//   - func TestXxx(t *testing.T) { ... } — the standard pattern
-//
-// Known limitations (routed to _unknown rather than false-positive
-// unreachable_annotation):
-//   - Table-driven tests where t.Run(tc.name, ...) uses a struct-field
-//     identifier as the subtest name. The literal is in a CompositeLit
-//     elsewhere in the function body; static linking is non-trivial. v0.13
-//     routes to _unknown; v0.13.1+ may extend the walker to inspect
-//     CompositeLit elements when an ambiguous .Run is observed.
-//   - String concatenations involving constants (SpecID + "/AC-01") —
-//     requires go/types for constant folding. Routed to _unknown.
-//   - testify pointer-receiver methods with zero params (func (s *Suite)
-//     TestFoo()) — testify drives t via suite.T() rather than the param.
-//     Not currently recognized as a test function. v0.13.1+ may add a
-//     receiver-aware path.
-//   - Go 1.18+ generic test functions — parsed but not runner-visible
-//     to `go test` (the runner won't instantiate them), so reachability
-//     analysis is moot.
-//
-// Algorithm:
-//  1. Parse the file with go/parser. If parsing fails (incomplete file
-//     or syntax error), fall back to emitting _unknown for every @ac.
-//  2. Collect every @spec / @ac source comment with its line number
-//     using the file's comment list from go/ast.
-//  3. Collect every Go test function (regular or pointer-receiver
-//     methods that satisfy the testing.T signature shape).
-//  4. For each @ac, attach to its enclosing or next-following test
-//     function by line position. If none, emit _unknown.
-//  5. Walk the function body's AST looking for reachability tokens
-//     (Convention A: any CallExpr's first string-literal arg containing
-//     spec-id/AC-NN; Convention B: any print-family call containing
-//     @spec/<id> or @ac/<id> as a string-literal arg).
-//  6. Emit diagnostics per the strictness routing rules.
-//
-// @spec spec-check
+// Go reachability projects independent testing records under spec-check C-10/C-23.
 package checker
 
 import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"strconv"
 	"strings"
+	"unicode"
 )
 
 // scanGoFile implements the C-10 contract for Go test files using
@@ -154,7 +107,7 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 			// Not in CommentMap — check inside-body containment.
 			fn = funcs.containing(ac.line)
 		}
-		if fn == nil {
+		if fn == nil || specID == "" {
 			diags = append(diags, CheckDiagnostic{
 				Kind:     "unreachable_annotation_unknown",
 				Severity: "warning",
@@ -163,7 +116,7 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 			continue
 		}
 
-		reach := walkFunctionForReachability(fn.decl, specID, ac.id)
+		reach := goRecordVerdict(fn.decl, fset, ac.line, specID, ac.id)
 		switch reach {
 		case reachable:
 			continue
@@ -203,7 +156,7 @@ func emitCommentLines(fset *token.FileSet, c *ast.Comment, visit func(line int, 
 	text := c.Text
 	switch {
 	case strings.HasPrefix(text, "//"):
-		visit(start, strings.TrimPrefix(text, "//"))
+		visit(start, text)
 	case strings.HasPrefix(text, "/*"):
 		body := strings.TrimSuffix(strings.TrimPrefix(text, "/*"), "*/")
 		for i, line := range strings.Split(body, "\n") {
@@ -269,18 +222,7 @@ func collectAstAnnotations(fset *token.FileSet, file *ast.File) astAnnotations {
 	for _, cg := range file.Comments {
 		for _, c := range cg.List {
 			emitCommentLines(fset, c, func(line int, text string) {
-				trimmed := strings.TrimSpace(text)
-				if strings.HasPrefix(trimmed, "@spec ") {
-					id := strings.TrimSpace(strings.TrimPrefix(trimmed, "@spec "))
-					if id != "" {
-						out.specs = append(out.specs, specComment{line: line, id: id})
-					}
-				} else if strings.HasPrefix(trimmed, "@ac ") {
-					id := strings.TrimSpace(strings.TrimPrefix(trimmed, "@ac "))
-					if id != "" {
-						out.acs = append(out.acs, acComment{line: line, id: id})
-					}
-				}
+				appendSource(&out.specs, &out.acs, line, text)
 			})
 		}
 	}
@@ -299,18 +241,6 @@ type astGoTestFunc struct {
 // astGoTestFuncs is a typed slice with a helper to attach an
 // @ac comment to a test function by line position.
 type astGoTestFuncs []astGoTestFunc
-
-func (fs astGoTestFuncs) enclosingOrNext(line int) *astGoTestFunc {
-	for i := range fs {
-		if line >= fs[i].startLine && line <= fs[i].endLine {
-			return &fs[i]
-		}
-		if fs[i].startLine >= line {
-			return &fs[i]
-		}
-	}
-	return nil
-}
 
 // collectAstGoTestFuncs returns every Go test function in the file.
 // Accepts both regular tests (func TestXxx(t *testing.T)) and
@@ -383,170 +313,149 @@ func isTestingTParam(field *ast.Field) bool {
 	return pkg.Name == "testing" && sel.Sel != nil && sel.Sel.Name == "T"
 }
 
-// walkFunctionForReachability walks the function body looking for
-// reachability tokens. Returns:
-//   - reachable: at least one call argument carries the spec-id/AC-NN
-//     pair (Convention A subtest-name OR Convention B print emission)
-//   - ambiguous: a "subtest-shaped" call's first arg is not a string
-//     literal — we can't statically determine whether the runner will
-//     see the pair; emit _unknown rather than risk a false positive
-//   - unreachable: neither reachable nor ambiguous applies
-//
-// A "subtest-shaped" call is one whose function selector ends in
-// `.Run` (e.g., t.Run, s.Run, suite.T().Run). We accept any selector
-// because helper-wrapped subtest patterns are common.
-func walkFunctionForReachability(decl *ast.FuncDecl, specID, acID string) reachVerdict {
-	if decl == nil || decl.Body == nil {
-		return unreachable
-	}
-	pair := acID
-	if specID != "" {
-		pair = specID + "/" + acID
-	}
-
-	var (
-		foundReachable    bool
-		nonLiteralSubtest bool
-	)
-
-	ast.Inspect(decl.Body, func(n ast.Node) bool {
-		if foundReachable {
-			return false
+func aggregateGo(r *runnerRecord, spec, ac string) reachVerdict {
+	v := r.verdict(spec, ac)
+	for _, c := range r.children {
+		w := aggregateGo(c, spec, ac)
+		if w == reachable {
+			return reachable
 		}
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
+		if w == ambiguous && v != reachable {
+			v = ambiguous
 		}
-
-		// Convention A — subtest-shaped call (any selector ending
-		// in .Run). String-literal first arg matches; non-literal
-		// first arg is "ambiguous" (route to _unknown later).
-		if isSubtestShaped(call) {
-			if literal, isLit := stringLiteralArg(call, 0); isLit {
-				if pair != "" && strings.Contains(literal, pair) {
-					foundReachable = true
+	}
+	return v
+}
+func goRecordVerdict(decl *ast.FuncDecl, fs *token.FileSet, line int, spec, ac string) reachVerdict {
+	r := projectGo(decl, fs)
+	var owner *runnerRecord
+	var find func(*runnerRecord)
+	find = func(p *runnerRecord) {
+		for _, c := range p.children {
+			if line >= c.start && line <= c.end {
+				owner = c
+				find(c)
+			}
+		}
+	}
+	find(r)
+	if owner != nil {
+		return owner.verdict(spec, ac)
+	}
+	return aggregateGo(r, spec, ac)
+}
+func projectGo(decl *ast.FuncDecl, fs *token.FileSet) *runnerRecord {
+	root := &runnerRecord{name: decl.Name.Name}
+	receiver := "t"
+	if len(decl.Type.Params.List) > 0 && len(decl.Type.Params.List[0].Names) > 0 {
+		receiver = decl.Type.Params.List[0].Names[0].Name
+	}
+	var walk func(*runnerRecord, ast.Node, string, bool)
+	walk = func(r *runnerRecord, n ast.Node, recv string, conditional bool) {
+		ast.Inspect(n, func(node ast.Node) bool {
+			if node == nil {
+				return false
+			}
+			switch q := node.(type) {
+			case *ast.IfStmt, *ast.ForStmt, *ast.RangeStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt:
+				if node != n {
+					walk(r, node, recv, true)
 					return false
 				}
-			} else {
-				nonLiteralSubtest = true
-			}
-		}
-
-		// Helper-wrapped subtest pattern — any function call whose
-		// first or second string-literal arg contains the pair
-		// counts as reachable. Catches patterns like
-		// runSpec(t, "foo-spec/AC-01", ...) common in the
-		// dogfood-strict migration.
-		if pair != "" {
-			if literal, isLit := stringLiteralArg(call, 0); isLit && strings.Contains(literal, pair) {
-				foundReachable = true
+			case *ast.FuncLit:
 				return false
+			case *ast.CallExpr:
+				sel, ok := q.Fun.(*ast.SelectorExpr)
+				obj := ""
+				method := ""
+				if ok {
+					method = sel.Sel.Name
+					if id, yes := sel.X.(*ast.Ident); yes {
+						obj = id.Name
+					}
+				}
+				if obj == recv && method == "Run" {
+					name, lit := stringLiteralArg(q, 0)
+					var cb *ast.FuncLit
+					if len(q.Args) == 2 {
+						cb, _ = q.Args[1].(*ast.FuncLit)
+					}
+					if !lit || cb == nil || conditional {
+						r.uncertain = true
+					}
+					if cb == nil {
+						return false
+					}
+					name = strings.Map(func(c rune) rune {
+						if unicode.IsSpace(c) {
+							return '_'
+						}
+						return c
+					}, name)
+					var normalized strings.Builder
+					for _, c := range name {
+						if unicode.IsPrint(c) {
+							normalized.WriteRune(c)
+						} else {
+							v := strconv.QuoteRune(c)
+							normalized.WriteString(v[1 : len(v)-1])
+						}
+					}
+					child := &runnerRecord{name: r.name + "/" + normalized.String(), unsupported: r.unsupported || conditional || !lit}
+					if fs != nil {
+						child.start = fs.Position(cb.Pos()).Line
+						child.end = fs.Position(cb.End()).Line
+					}
+					r.children = append(r.children, child)
+					cr := recv
+					if len(cb.Type.Params.List) > 0 && len(cb.Type.Params.List[0].Names) > 0 {
+						cr = cb.Type.Params.List[0].Names[0].Name
+					}
+					walk(child, cb.Body, cr, false)
+					child.body += "--- PASS: " + child.name + " (0.00s)\n"
+					return false
+				}
+				supported := obj == recv && method == "Log" || obj == "fmt" && (method == "Print" || method == "Println")
+				if supported {
+					text, lit := stringLiteralArg(q, 0)
+					if !lit || len(q.Args) != 1 || conditional {
+						r.uncertain = true
+						return false
+					}
+					if method == "Log" {
+						r.body += "    source.go:1: " + strings.ReplaceAll(text, "\n", "\n        ") + "\n"
+					} else {
+						r.body += text
+						if method == "Println" {
+							r.body += "\n"
+						}
+					}
+					return false
+				}
+				if obj == "fmt" && method == "Sprintf" {
+					return false
+				}
+				// Other output forms are unknown; ordinary calls only matter with annotation-bearing literals.
+				if obj == recv && (method == "Logf" || method == "Logln") || obj == "fmt" && (method == "Printf" || method == "Fprint" || method == "Fprintln" || method == "Fprintf") {
+					r.uncertain = true
+					return false
+				}
+				for i := range q.Args {
+					if text, ok := stringLiteralArg(q, i); ok && materialLiteral(text) {
+						r.uncertain = true
+					}
+				}
+				return true
 			}
-			if literal, isLit := stringLiteralArg(call, 1); isLit && strings.Contains(literal, pair) {
-				foundReachable = true
-				return false
-			}
-		}
-
-		// Convention B — print-family call with @spec/<id> or @ac/<id>
-		// as any string-literal arg.
-		if isPrintFamilyCall(call) {
-			if acID != "" && callHasLiteralContaining(call, "@ac "+acID) {
-				foundReachable = true
-				return false
-			}
-			if specID != "" && callHasLiteralContaining(call, "@spec "+specID) {
-				foundReachable = true
-				return false
-			}
-		}
-
-		return true
-	})
-
-	switch {
-	case foundReachable:
-		return reachable
-	case nonLiteralSubtest:
-		return ambiguous
-	default:
-		return unreachable
+			return true
+		})
 	}
+	if decl.Body != nil {
+		walk(root, decl.Body, receiver, false)
+	}
+	root.body += "--- PASS: " + root.name + " (0.00s)\n"
+	return root
 }
-
-// isSubtestShaped reports whether a call expression has the shape
-// "<receiver>.Run(...)" — common for t.Run, s.Run, and helper-style
-// "runner.Run". A bare Run(...) (no selector) does not match.
-func isSubtestShaped(call *ast.CallExpr) bool {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	return sel.Sel != nil && sel.Sel.Name == "Run"
-}
-
-// isPrintFamilyCall reports whether the call invokes a print/log
-// function from the standard library, the test framework, or a
-// common log package. We over-include rather than under-include —
-// false negatives here cause false positives upstream (a real
-// reachable test misclassified as unreachable).
-func isPrintFamilyCall(call *ast.CallExpr) bool {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	pkg, ok := sel.X.(*ast.Ident)
-	if !ok {
-		// Could be a method on `t` named Log — handled via the .Sel
-		// check below.
-		if sel.Sel == nil {
-			return false
-		}
-		switch sel.Sel.Name {
-		case "Log", "Logf", "Logln":
-			return true
-		}
-		return false
-	}
-	if sel.Sel == nil {
-		return false
-	}
-	switch pkg.Name {
-	case "fmt":
-		switch sel.Sel.Name {
-		case "Print", "Println", "Printf",
-			"Fprint", "Fprintln", "Fprintf",
-			"Sprint", "Sprintln", "Sprintf":
-			return true
-		}
-	case "log":
-		switch sel.Sel.Name {
-		case "Print", "Println", "Printf":
-			return true
-		}
-	case "t":
-		switch sel.Sel.Name {
-		case "Log", "Logf", "Logln", "Error", "Errorf", "Fatal", "Fatalf":
-			return true
-		}
-	}
-	// Also accept any selector ending in Log/Logf/Logln/Println/Printf
-	// regardless of package — covers logging helpers and method
-	// receivers other than `t` (e.g., `suite.T().Log(...)`).
-	switch sel.Sel.Name {
-	case "Println", "Printf", "Print",
-		"Log", "Logf", "Logln",
-		"Fprintln", "Fprintf", "Fprint":
-		return true
-	}
-	return false
-}
-
-// stringLiteralArg returns the unquoted value of the call's
-// argument at index `idx` if it is a bare string literal. Returns
-// ("", false) for any non-string-literal expression (including
-// string concatenations like `"foo-" + id`, function calls, or
-// non-string types).
 func stringLiteralArg(call *ast.CallExpr, idx int) (string, bool) {
 	if idx >= len(call.Args) {
 		return "", false
@@ -555,33 +464,6 @@ func stringLiteralArg(call *ast.CallExpr, idx int) (string, bool) {
 	if !ok || lit.Kind != token.STRING {
 		return "", false
 	}
-	// strconv.Unquote handles both interpreted and raw strings.
-	if len(lit.Value) < 2 {
-		return "", false
-	}
-	// Hand-unquote to avoid the strconv import in this hot path.
-	v := lit.Value
-	if v[0] == '`' && v[len(v)-1] == '`' {
-		return v[1 : len(v)-1], true
-	}
-	if v[0] == '"' && v[len(v)-1] == '"' {
-		// We accept the raw inner text without unescaping — for
-		// reachability purposes, `\/` and `/` are equivalent
-		// matches against the pair string.
-		return v[1 : len(v)-1], true
-	}
-	return "", false
-}
-
-// callHasLiteralContaining reports whether any string-literal
-// argument of the call contains the given substring.
-func callHasLiteralContaining(call *ast.CallExpr, sub string) bool {
-	for i := range call.Args {
-		if literal, ok := stringLiteralArg(call, i); ok {
-			if strings.Contains(literal, sub) {
-				return true
-			}
-		}
-	}
-	return false
+	value, err := strconv.Unquote(lit.Value)
+	return value, err == nil
 }

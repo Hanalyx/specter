@@ -1,35 +1,9 @@
-// Unreachable annotation detection per spec-check C-10.
-//
-// Detects source-comment @ac annotations whose corresponding test
-// produces no runner-visible <spec-id>/<AC-NN> token — either as
-// Convention A (in the test title/subtest name) or as Convention B
-// (a runtime print/log call inside the test body emitting
-// "// @spec" / "// @ac"). Such annotations would silently demote
-// under `coverage --strict` because `specter ingest` never sees them.
-//
-// Language-aware reachability:
-//   - Go: testing.T.Run subtest names + fmt.Println / t.Log / t.Logf body calls
-//   - TS/Jest/Vitest: it / describe / test titles + console.log body calls
-//   - Python: print / logging.* body calls (function names cannot carry / or :,
-//     so Convention A is structurally unavailable)
-//
-// For unsupported test shapes (custom runners, dynamically-generated tests,
-// non-standard helpers), the parser emits unreachable_annotation_unknown
-// (severity always warning, never error) rather than a false-positive
-// unreachable_annotation diagnostic.
-//
-// Strictness mode routing (per C-10):
-//   - "annotation":     unreachable_annotation diagnostics suppressed
-//   - "threshold":      unreachable_annotation severity = warning (exits 0)
-//   - "zero-tolerance": unreachable_annotation severity = error (exits non-zero)
-//
-// unreachable_annotation_unknown is always severity = warning regardless
-// of strictness.
-//
-// @spec spec-check
+// Static runner-evidence forecasts under spec-check C-10/C-23.
+// Unsupported routes report warning-only unknown diagnostics.
 package checker
 
 import (
+	"github.com/Hanalyx/specter/internal/annotation"
 	"path/filepath"
 	"strings"
 )
@@ -185,75 +159,17 @@ func findAcSourceComments(content string) []acComment {
 			continue
 		}
 
-		// Match `// @ac AC-NN` or `# @ac AC-NN`.
-		acID, ok := extractAcID(line)
-		if !ok {
-			continue
+		for _, r := range annotation.Source(line).Records {
+			if r.Tag == "ac" {
+				for j, id := range r.Raw {
+					if r.Valid[j] {
+						out = append(out, acComment{i + 1, id})
+					}
+				}
+			}
 		}
-		out = append(out, acComment{line: i + 1, id: acID})
 	}
 	return out
-}
-
-// extractAcID returns the AC id and true if the line declares
-// `// @ac <id>` or `# @ac <id>`. Trims surrounding whitespace.
-// Does not validate the id format here — the malformed_ac_id check
-// in CheckTestAnnotations covers that.
-func extractAcID(line string) (string, bool) {
-	trimmed := strings.TrimSpace(line)
-
-	// Strip leading comment markers.
-	switch {
-	case strings.HasPrefix(trimmed, "// "):
-		trimmed = strings.TrimPrefix(trimmed, "// ")
-	case strings.HasPrefix(trimmed, "//"):
-		trimmed = strings.TrimPrefix(trimmed, "//")
-	case strings.HasPrefix(trimmed, "# "):
-		trimmed = strings.TrimPrefix(trimmed, "# ")
-	case strings.HasPrefix(trimmed, "#"):
-		trimmed = strings.TrimPrefix(trimmed, "#")
-	default:
-		return "", false
-	}
-
-	trimmed = strings.TrimSpace(trimmed)
-	if !strings.HasPrefix(trimmed, "@ac ") {
-		return "", false
-	}
-	id := strings.TrimSpace(strings.TrimPrefix(trimmed, "@ac "))
-	if id == "" {
-		return "", false
-	}
-	return id, true
-}
-
-// extractSpecID returns the spec id and true if the line declares
-// `// @spec <id>` or `# @spec <id>`.
-func extractSpecID(line string) (string, bool) {
-	trimmed := strings.TrimSpace(line)
-
-	switch {
-	case strings.HasPrefix(trimmed, "// "):
-		trimmed = strings.TrimPrefix(trimmed, "// ")
-	case strings.HasPrefix(trimmed, "//"):
-		trimmed = strings.TrimPrefix(trimmed, "//")
-	case strings.HasPrefix(trimmed, "# "):
-		trimmed = strings.TrimPrefix(trimmed, "# ")
-	case strings.HasPrefix(trimmed, "#"):
-		trimmed = strings.TrimPrefix(trimmed, "#")
-	default:
-		return "", false
-	}
-
-	trimmed = strings.TrimSpace(trimmed)
-	if !strings.HasPrefix(trimmed, "@spec ") {
-		return "", false
-	}
-	id := strings.TrimSpace(strings.TrimPrefix(trimmed, "@spec "))
-	if id == "" {
-		return "", false
-	}
-	return id, true
 }
 
 // formatUnreachableMessage builds the user-visible message for an

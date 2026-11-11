@@ -22,24 +22,13 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Hanalyx/specter/internal/annotation"
 	"github.com/Hanalyx/specter/internal/schema"
 )
 
-// Regexes scoped to the test-annotation check. Intentionally separate from
-// internal/coverage's extraction regexes — the checker wants the raw @ac
-// value to classify malformed vs. unknown, whereas coverage wants only the
-// strictly-parsable AC ids.
-//
-// tacLooseAcRE catches near-attempts: `\d+\w*` extends past the digit run so
-// suffixed forms like `AC-1A` still flag as malformed instead of slipping
-// past both regexes silently. Anchoring on a digit keeps prose words like
-// "acceleration" from falsely matching.
-var (
-	tacSpecRefRE  = regexp.MustCompile(`^\s*(?://|#|\*)\s*@spec\s+([\w-]+)`)
-	tacAcRefRE    = regexp.MustCompile(`^\s*(?://|#|\*)\s*@ac\s+(.+)`)
-	tacStrictAcRE = regexp.MustCompile(`^AC-\d{2,}$`)
-	tacLooseAcRE  = regexp.MustCompile(`(?i)\bac[-_]?\d+\w*\b`)
-)
+// Keep the diagnostic policy for malformed AC-like candidates separate from
+// shared grammar recognition. Other invalid candidates are free-form prose.
+var tacLooseAcRE = regexp.MustCompile(`(?i)\bac[-_]?\d+\w*\b`)
 
 // CheckTestAnnotations scans test-file contents and returns diagnostics for
 // @spec / @ac references that don't resolve against the parsed spec set.
@@ -89,8 +78,8 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 	// internal/coverage.ExtractAnnotations.
 	var inBacktick, inTripleDouble, inTripleSingle bool
 
-	for lineIdx, line := range strings.Split(content, "\n") {
-		lineNum := lineIdx + 1
+	lines := strings.Split(content, "\n")
+	for lineIdx, line := range lines {
 		lineStartsInString := inBacktick || inTripleDouble || inTripleSingle
 
 		trimmed := strings.TrimSpace(line)
@@ -99,21 +88,28 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 			strings.HasPrefix(trimmed, "*"))
 
 		if !isCommentLine {
-			// Update string state on non-comment lines, then move on. Real
-			// annotations only live in comment lines.
 			inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(
 				line, inBacktick, inTripleDouble, inTripleSingle,
 			)
-			continue
+			// Mask payload without changing the original source coordinates.
+			lines[lineIdx] = ""
 		}
+	}
 
-		if m := tacSpecRefRE.FindStringSubmatch(line); len(m) > 1 {
-			specID := m[1]
+	for _, record := range annotation.Source(strings.Join(lines, "\n")).Records {
+		lineNum := record.Line
+		if record.Tag == "spec" {
+			specID := ""
+			valid := false
+			if len(record.Raw) > 0 {
+				specID = record.Raw[0]
+				valid = record.Valid[0]
+			}
 			if !specSeen[specID] {
 				specSeen[specID] = true
 				declaredSpecs = append(declaredSpecs, specID)
 			}
-			if _, known := validACs[specID]; !known {
+			if _, known := validACs[specID]; !valid || !known {
 				diags = append(diags, CheckDiagnostic{
 					Kind:     "unknown_spec_ref",
 					Severity: "error",
@@ -125,19 +121,9 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 			continue
 		}
 
-		m := tacAcRefRE.FindStringSubmatch(line)
-		if len(m) <= 1 {
-			continue
-		}
-		raw := strings.TrimSpace(m[1])
-
-		// An @ac line may carry one or more ids separated by commas/whitespace.
-		tokens := strings.FieldsFunc(raw, func(r rune) bool {
-			return r == ',' || r == ' ' || r == '\t' || r == ';'
-		})
-		for _, tok := range tokens {
+		for candidateIdx, tok := range record.Raw {
 			switch {
-			case tacStrictAcRE.MatchString(tok):
+			case record.Valid[candidateIdx]:
 				if len(declaredSpecs) == 0 {
 					// @ac without any preceding @spec — out of scope for v0.11.
 					continue
@@ -147,7 +133,7 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 				// already flagged as unknown_spec_ref).
 				var knownDeclared []string
 				for _, sid := range declaredSpecs {
-					if _, ok := validACs[sid]; ok {
+					if _, ok := validACs[sid]; annotation.ValidSpecID(sid) && ok {
 						knownDeclared = append(knownDeclared, sid)
 					}
 				}

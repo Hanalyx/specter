@@ -1,34 +1,4 @@
-// Python test-file reachability detection for unreachable_annotation (C-10).
-//
-// Python's function names cannot contain `/` or `:`, so Convention A
-// (spec-id/AC-NN in the test title) is structurally unavailable. Only
-// Convention B (runtime print emissions of "// @spec ..." / "// @ac ...")
-// can make a Python @ac source comment reachable to specter ingest.
-//
-// pytest reads `<system-out>` from JUnit XML when run with
-// `-o junit_logging=all`, which carries the runtime prints into the
-// ingest pipeline. This scanner detects whether the test function
-// body contains such prints.
-//
-// Indentation-based block scoping replaces the brace counting used in
-// the TS scanner. A test function's body spans from the line below
-// `def test_<name>(...):` until the first non-blank, non-comment line
-// whose indentation is <= the def's own indentation.
-//
-// Supported shapes:
-//   - def test_<name>(...) — top-level function
-//   - async def test_<name>(...) — async test
-//   - def test_<name>(self, ...) — class method (pytest class-based tests)
-//   - Conventions B emission via print("..." or '...') / print(r"..." or r'...')
-//   - logging.<level>("// @spec ...") for any logger method name
-//
-// Routed to unreachable_annotation_unknown (warning, never error):
-//   - f-strings: print(f"// @ac {ac_id}") — runtime values not statically resolvable
-//   - .format() / % string interpolation in print args
-//   - Multi-line print() calls
-//   - Decorated test functions with non-trivial decorator (unrecognized shape)
-//
-// @spec spec-check
+// Bounded Python runner-record projection under spec-check C-10/C-23.
 package checker
 
 import (
@@ -40,30 +10,6 @@ import (
 // leading whitespace (group 1) and the function name (group 2).
 var rePyTestDef = regexp.MustCompile(`^(\s*)(?:async\s+)?def\s+(test_\w*)\s*\(`)
 
-// rePyPrintCall matches `print(...)` or any logger-shaped call
-// (`<receiver>.<level>(...)`) whose first arg is a string literal
-// (single or double quote, optionally prefixed with `r` or `R` for
-// raw strings — NOT `f` or `F`, which indicate runtime interpolation).
-//
-// Logger-shaped recognition: any selector chain ending in one of the
-// canonical Python logging method names (`debug`, `info`, `warning`,
-// `error`, `critical`, `log`, `exception`). Matches:
-//   - logging.info(...)                    — stdlib
-//   - log.info(...)                        — common alias
-//   - logger.info(...)                     — common alias
-//   - LOG.info(...)                        — uppercase convention
-//   - my_log.info(...)                     — local logger
-//   - self.logger.info(...)                — class attribute
-//   - logging.getLogger(__name__).info(...) — inline get-logger
-//
-// Group 1 = double-quoted content; group 2 = single-quoted content.
-//
-// f-strings deliberately do NOT match: `print(f"...")` falls through
-// to non-emit, so the test routes to unreachable. (An f-string in a
-// print MIGHT statically expand to the target string, but we can't
-// know without evaluating expressions.)
-var rePyPrintCall = regexp.MustCompile(`(?:\bprint|[\w.()]+\.(?:debug|info|warning|warn|error|critical|log|exception))\s*\(\s*r?(?:"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)')\s*[,)]`)
-
 // scanPyFile implements C-10 for Python test files.
 func scanPyFile(path, content string, strictness string) []CheckDiagnostic {
 	lines := strings.Split(content, "\n")
@@ -73,7 +19,7 @@ func scanPyFile(path, content string, strictness string) []CheckDiagnostic {
 	var diags []CheckDiagnostic
 	for _, ac := range comments.acs {
 		specID := comments.activeSpecAt(ac.line)
-		def := defs.attributeAc(ac.line)
+		def := defs.attributeSourceAc(ac.line, lines)
 		if def == nil {
 			diags = append(diags, CheckDiagnostic{
 				Kind:     "unreachable_annotation_unknown",
@@ -82,9 +28,18 @@ func scanPyFile(path, content string, strictness string) []CheckDiagnostic {
 			})
 			continue
 		}
-		if def.reachesViaPrint(lines, specID, ac.id) {
+		verdict := projectPyDef(def, lines).verdict(specID, ac.id)
+		if specID == "" {
+			verdict = ambiguous
+		}
+		if verdict == reachable {
 			continue
 		}
+		if verdict == ambiguous {
+			diags = append(diags, CheckDiagnostic{Kind: "unreachable_annotation_unknown", Severity: "warning", Message: formatUnknownMessage(path, ac.line, ac.id)})
+			continue
+		}
+
 		sev, suppress := routeSeverity(strictness)
 		if suppress {
 			continue
@@ -106,37 +61,13 @@ type pyTestDef struct {
 	indent     int // # of leading-whitespace columns of the def
 }
 
-func (d *pyTestDef) reachesViaPrint(lines []string, specID, acID string) bool {
-	bodyStart := d.headerLine // include def line; print is in body below
-	bodyEnd := d.endLine
-	if bodyEnd > len(lines) {
-		bodyEnd = len(lines)
-	}
-	for i := bodyStart; i < bodyEnd; i++ {
-		matches := rePyPrintCall.FindAllStringSubmatch(lines[i], -1)
-		for _, m := range matches {
-			content := m[1]
-			if content == "" {
-				content = m[2]
-			}
-			if acID != "" && strings.Contains(content, "@ac "+acID) {
-				return true
-			}
-			if specID != "" && strings.Contains(content, "@spec "+specID) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 type pyTestDefs []pyTestDef
 
-// attributeAc returns the test def that owns the @ac comment.
-// Priority: enclosing body, then next-following def, else nil.
-func (ds pyTestDefs) attributeAc(line int) *pyTestDef {
+// attributeSourceAc distinguishes a dedented declaration comment from a comment
+// inside the preceding function; Python ignores comment indentation for execution.
+func (ds pyTestDefs) attributeSourceAc(line int, lines []string) *pyTestDef {
 	for i := range ds {
-		if line > ds[i].headerLine && line <= ds[i].endLine {
+		if line > ds[i].headerLine && line <= ds[i].endLine && line <= len(lines) && pyIndent(lines[line-1]) > ds[i].indent {
 			return &ds[i]
 		}
 	}
@@ -264,13 +195,7 @@ func collectPyAnnotations(lines []string) pyAnnotations {
 		if preD || preS || preB {
 			continue
 		}
-		if id, ok := extractSpecID(line); ok {
-			out.specs = append(out.specs, specComment{line: i + 1, id: id})
-			continue
-		}
-		if id, ok := extractAcID(line); ok {
-			out.acs = append(out.acs, acComment{line: i + 1, id: id})
-		}
+		appendSource(&out.specs, &out.acs, i+1, line)
 	}
 	return out
 }

@@ -1,24 +1,4 @@
-// TS/Jest/Vitest test-file reachability detection for
-// unreachable_annotation (C-10).
-//
-// TypeScript / JavaScript don't have a Go-native parser comparable to
-// go/ast, so this scanner uses a careful regex + state-machine
-// approach. It handles the common test shapes without false positives
-// by routing ambiguous cases to unreachable_annotation_unknown:
-//
-//   - it("title", ...)         — Convention A via title literal
-//   - test("title", ...)       — Convention A
-//   - describe("title", ...)   — Convention A (parent title)
-//   - it(name, ...)            — name is identifier → AMBIGUOUS → _unknown
-//   - console.log("// @spec ...") inside the test body — Convention B
-//
-// Supported shapes are scoped to single-line `it(...)` / `test(...)` /
-// `describe(...)` header patterns. Multi-line headers (opening paren on
-// one line, name string on next), template-literal titles
-// (it(`[${spec}/${ac}] desc`, ...)), and string-concatenated titles
-// route to _unknown. These are documented v0.13.1 candidates.
-//
-// @spec spec-check
+// Bounded TS/JS runner-record projection under spec-check C-10/C-23.
 package checker
 
 import (
@@ -53,29 +33,10 @@ var reTsTestCall = regexp.MustCompile(`\b(?:it|test|describe)(?:\.\w+)?\s*\(\s*(
 // confirm we're looking at a test entry (not, say, `myit(`).
 var reTsTestCallHeader = regexp.MustCompile(`\b(?:it|test|describe)(?:\.\w+)?\s*\(`)
 
-// Match a console.log / console.info / console.debug call with any
-// single-line string literal arg. Group 1 = quoted content (single
-// quotes), Group 2 = double quotes.
-var reTsConsoleEmit = regexp.MustCompile(`\bconsole\.(?:log|info|debug|warn|error)\s*\(\s*(?:"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)')\s*[,)]`)
-
-// scanTsFile implements the C-10 contract for TS/JS test files.
-//
-// Algorithm:
-//  1. Scan lines, tracking multi-line string state. Collect every
-//     @spec / @ac source comment (matches the existing test_annotations
-//     scanner shape).
-//  2. Identify test-entry boundaries: each line where a recognized
-//     test-call header (it/test/describe with literal title) appears.
-//     A test entry's body spans from the header line to the matching
-//     closing brace/paren (depth-tracked).
-//  3. Attribute each @ac to the next test entry following its line.
-//     If the next test-entry header is "ambiguous" (non-literal first
-//     arg), route the @ac to _unknown.
-//  4. For the attributed test entry: check the title literal for
-//     spec-id/AC-NN (Convention A). Then scan the body for
-//     console.log emits carrying @spec/<id> or @ac/<id>
-//     (Convention B). If neither, the @ac is unreachable.
-//  5. If no test entry follows an @ac, route to _unknown.
+// scanTsFile attributes source ACs using existing entry boundaries, then compares
+// each exact active pair against shared selection over the projected record.
+// Inherited describe titles precede the test title; unsupported registrations
+// are unknown, while known name selection wins over uncertain body emissions.
 func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
 	lines := strings.Split(content, "\n")
 	entries := collectTsTestEntries(lines)
@@ -94,22 +55,18 @@ func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
 			})
 			continue
 		}
-		if entry.ambiguous {
-			// Test header's first arg is not a string literal —
-			// runner-visible title is dynamic; emit _unknown.
-			diags = append(diags, CheckDiagnostic{
-				Kind:     "unreachable_annotation_unknown",
-				Severity: "warning",
-				Message:  formatUnknownMessage(path, ac.line, ac.id),
-			})
+		verdict := projectTsEntry(entries, entry, lines).verdict(specID, ac.id)
+		if specID == "" {
+			verdict = ambiguous
+		}
+		if verdict == reachable {
 			continue
 		}
-		if entry.reachesViaTitle(specID, ac.id) {
+		if verdict == ambiguous {
+			diags = append(diags, CheckDiagnostic{Kind: "unreachable_annotation_unknown", Severity: "warning", Message: formatUnknownMessage(path, ac.line, ac.id)})
 			continue
 		}
-		if entry.reachesViaConsoleLog(lines, specID, ac.id) {
-			continue
-		}
+
 		sev, suppress := routeSeverity(strictness)
 		if suppress {
 			continue
@@ -131,46 +88,6 @@ type tsTestEntry struct {
 	title      string // literal title (empty when ambiguous)
 	ambiguous  bool   // true when the header's first arg is not a literal
 	kind       string // "it", "test", or "describe"
-}
-
-// reachesViaTitle reports whether the test entry's title literal
-// carries the spec-id/AC-NN pair.
-func (e *tsTestEntry) reachesViaTitle(specID, acID string) bool {
-	if e.ambiguous {
-		return false
-	}
-	pair := acID
-	if specID != "" {
-		pair = specID + "/" + acID
-	}
-	return pair != "" && strings.Contains(e.title, pair)
-}
-
-// reachesViaConsoleLog reports whether any console.log line in the
-// entry's body emits "@spec <specID>" or "@ac <acID>".
-func (e *tsTestEntry) reachesViaConsoleLog(lines []string, specID, acID string) bool {
-	bodyStart := e.headerLine - 1 // include header line; console.log usually below it
-	bodyEnd := e.endLine
-	if bodyEnd > len(lines) {
-		bodyEnd = len(lines)
-	}
-	for i := bodyStart; i < bodyEnd; i++ {
-		matches := reTsConsoleEmit.FindAllStringSubmatch(lines[i], -1)
-		for _, m := range matches {
-			// m[1] is double-quoted content, m[2] is single-quoted.
-			content := m[1]
-			if content == "" {
-				content = m[2]
-			}
-			if acID != "" && strings.Contains(content, "@ac "+acID) {
-				return true
-			}
-			if specID != "" && strings.Contains(content, "@spec "+specID) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // tsTestEntries is a typed slice with helpers.
@@ -334,6 +251,26 @@ func collectTsTestEntries(lines []string) tsTestEntries {
 
 		// Find the body's closing brace via paren/brace tracking.
 		entry.endLine = findTsEntryEnd(lines, i)
+		header := reTsTestCallHeader.FindString(cleanedHeader)
+		if strings.Contains(header, ".") {
+			entry.ambiguous = true
+		}
+		if m := reTsTestCall.FindStringSubmatchIndex(cleanedHeader); m != nil {
+			start := m[2]
+			end := m[3]
+			if start < 0 {
+				start = m[4]
+				end = m[5]
+			}
+			if start >= 1 {
+				value, ok := decodeQuoted(cleanedHeader[start-1:end+1], false)
+				if ok {
+					entry.title = value
+				} else {
+					entry.ambiguous = true
+				}
+			}
+		}
 		out = append(out, entry)
 	}
 	return out
@@ -572,13 +509,7 @@ func collectTsAnnotations(lines []string) tsAnnotations {
 		if preBacktick || preTripleD || preTripleS {
 			continue
 		}
-		if id, ok := extractSpecID(line); ok {
-			out.specs = append(out.specs, specComment{line: i + 1, id: id})
-			continue
-		}
-		if id, ok := extractAcID(line); ok {
-			out.acs = append(out.acs, acComment{line: i + 1, id: id})
-		}
+		appendSource(&out.specs, &out.acs, i+1, line)
 	}
 	return out
 }
