@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "1.26.0"
+  version: "1.27.0"
   status: approved
   tier: 2
 
@@ -17,7 +17,7 @@ spec:
       - "spec-parse.spec.yaml"
     assumptions:
       - "Test files use @spec and @ac annotations in comments or decorators"
-      - "Annotation format: // @spec <spec-id> and // @ac <AC-id>"
+      - "Annotation syntax follows spec-annotation source-line context"
 
   objective:
     summary: >
@@ -39,12 +39,42 @@ spec:
 
   constraints:
     - id: C-01
-      description: "MUST recognize @spec annotations in single-line comments (// @spec <id> and # @spec <id>)"
+      description: >
+        ExtractAnnotations MUST consume spec-annotation source-line recognition
+        and whole-token spec ID validation, including //, # and * markers.
+        C-11 string suppression applies before interpreting a record; suppressed
+        lines cannot change the active spec. Each valid @spec sets the active
+        spec for subsequent AC records in the same file and creates one match
+        for that spec even if no AC follows. A recognized @spec with an invalid
+        or empty candidate MUST clear the active association without creating
+        an invalid match or deleting evidence already collected. An unrecognized
+        line, including prose mentioning @spec or a bare tag without required
+        trailing whitespace, leaves the association unchanged. ACs before any
+        valid spec or after a clearing marker are ignored until a valid spec
+        appears. This clearing rule is a coverage consumer decision: the grammar
+        reports recognition and validity but does not assign ownership. Keeping
+        the previous association would credit a different spec with evidence
+        following an explicit but malformed attempt to select another spec.
+        Syntax-valid IDs need not exist in the workspace to be extracted.
       type: technical
       enforcement: error
 
     - id: C-02
-      description: "MUST recognize @ac annotations in single-line comments (// @ac <AC-id> and # @ac <AC-id>)"
+      description: >
+        ExtractAnnotations MUST consume every valid AC candidate from
+        spec-annotation source-line records, including //, # and * markers,
+        and associate it with the active spec under C-01. Invalid whole tokens
+        MUST NOT yield a valid substring and MUST NOT discard valid siblings.
+        Empty or invalid AC records leave the active spec unchanged. Coverage
+        deduplicates AC IDs per file and spec and retains the original 1-based
+        source line of each pair's first occurrence, including across repeated
+        @spec records. The supplied file path is preserved. Match and ACID slice
+        order remain unspecified; coverage-report ordering is unchanged.
+        Consumer conformance MUST use the source cases in the shared final
+        testdata/annotation/contract.json, projected through C-01 association,
+        C-11 filtering and these deduplication and line-number rules. Historical
+        baseline observations are not expected results. Grammar records alone
+        are not coverage matches: a valid AC without an active spec adds none.
       type: technical
       enforcement: error
 
@@ -273,6 +303,9 @@ A shape is required rather than left to the implementation because asserting onl
       enforcement: error
 
   depends_on:
+    - spec_id: spec-annotation
+      version_range: "^1.0.0"
+      relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
@@ -1260,7 +1293,137 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: ["C-44"]
       priority: critical
 
+    - id: AC-75
+      description: Star markers in a JSDoc block preserve file attribution and original line numbers.
+      inputs:
+        file_path: case.test.ts
+        source: "/**\n * @spec a\n * @ac AC-01\n */\n"
+      expected_output:
+        matches: [{file: case.test.ts, spec_id: a, ac_ids: [AC-01], lines: {AC-01: 3}}]
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-76
+      description: Whole spec tokens follow the schema and never produce salvaged prefixes or invalid matches.
+      inputs:
+        candidates: [a, a-, a--b, a0, A, a_b, 1a, -a, a.b, "a,b", "a;b", "a\u00a0b", ""]
+        construction: For each candidate x independently extract "// @spec " + x + "\n// @ac AC-01" with file path case.test.ts and no workspace lookup.
+      expected_output:
+        spec_ids_per_case: [[a], [a-], [a--b], [a0], [], [], [], [], [], [], [], [], []]
+        ac_ids_for_each_valid_case: [AC-01]
+        first_line_for_ac_01: 2
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-77
+      description: Recognized invalid and empty spec markers clear association; unrecognized prose and bare tags do not.
+      inputs:
+        clearing_lines: ["// @spec A", "// @spec a.b", "// @spec ", "* @spec a_b", "# @spec 1a"]
+        preserving_lines: ["// prose @spec b", "// @spec", "// @SPEC b", "prefix // @spec b"]
+        construction: For each line x independently extract "// @ac AC-00\n// @spec a\n// @ac AC-01\n" + x + "\n// @ac AC-02\n// @spec b\n// @ac AC-03" as case.test.ts.
+      expected_output:
+        clearing_case_pairs: [[a, AC-01, 3], [b, AC-03, 7]]
+        preserving_case_pairs: [[a, AC-01, 3], [a, AC-02, 5], [b, AC-03, 7]]
+        comparison: Exact sets of spec ID, AC ID and first source line; no other spec matches.
+      references_constraints: [C-01, C-02]
+      priority: critical
+
+    - id: AC-78
+      description: Every valid AC survives mixed lists while duplicates retain their first line, even after reselecting the spec.
+      inputs:
+        file_path: case.test.ts
+        source: "// @spec a\n// @ac AC-00,AC-001;\tAC-02 AC-02 AC-1 ac-03 AC_04 AC-05x xAC-06 AC-07. AC-１２ AC-08/AC-09 note\n// @ac \n// @ac AC-1\n// @ac AC-03\n// @spec b\n// @ac AC-02\n// @spec a\n// @ac AC-02 AC-10"
+      expected_output:
+        matches_by_spec:
+          a: {file: case.test.ts, ac_ids: [AC-00, AC-001, AC-02, AC-03, AC-10], lines: {AC-00: 2, AC-001: 2, AC-02: 2, AC-03: 5, AC-10: 9}}
+          b: {file: case.test.ts, ac_ids: [AC-02], lines: {AC-02: 7}}
+        comparison: AC ID sets and exact line maps; no slice-order assertion.
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-79
+      description: Coverage consumes the shared source corpus through association rather than comparing raw grammar records to matches.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        selection: Every case with context source, including future additions.
+        construction: >
+          Extract each case's text unchanged as case.test.ts, then extract again
+          with "// @spec seed\n" prepended. Derive expected matches from the
+          corpus expected.records, never by calling the grammar under test:
+          process records in order, set or clear active spec per C-01, retain
+          valid specs even with no AC, and collect every valid AC only under
+          an active spec. For the prefixed run start with the seed match and
+          shift every expected line by one. Apply C-11 exclusion when a corpus
+          record is within a multiline string; it neither selects nor clears.
+          Compare spec sets, AC sets, file paths and exact first-line maps.
+          Name, body and isolated ID contexts are not source consumer inputs.
+          Repeat both extractions to check semantic stability without requiring
+          slice order or distinguishing nil from empty AC sets.
+      expected_output:
+        mismatches: 0
+        repeat_differences: 0
+        examples:
+          source_ac_without_spec: []
+          prefixed_source_ac_01: [{spec_id: seed, ac_ids: [AC-01], lines: {AC-01: 2}}]
+          source_spec_a_only: [{spec_id: a, ac_ids: []}]
+      references_constraints: [C-01, C-02, C-11]
+      priority: high
+
+    - id: AC-80
+      description: Shared recognition preserves multiline-string suppression and the active spec around hidden invalid markers.
+      inputs:
+        wrappers: ["`", "\"\"\"", "\u0027\u0027\u0027"]
+        construction: For each delimiter d extract "// @spec a\n// @ac AC-01\nx = " + d + "\n// @spec A\n// @spec ghost\n// @ac AC-99\n" + d + "\n// @ac AC-02" as case.test.ts.
+      expected_output:
+        matches: [{file: case.test.ts, spec_id: a, ac_ids: [AC-01, AC-02], lines: {AC-01: 2, AC-02: 8}}]
+        comparison: Exact spec and AC sets and first-line map for each wrapper.
+      references_constraints: [C-01, C-02, C-11]
+      priority: high
+
+    - id: AC-81
+      description: The coverage CLI rejects false evidence from suffixed AC tokens and cleared spec context while retaining JSDoc coverage.
+      inputs:
+        workspace: One approved Tier 2 spec a declaring AC-01 and AC-02 in that order, default threshold 80; settings.strictness annotation, no annotation settings block, no results file, only case.test.ts discovered.
+        command: "specter coverage --json --tests '*.test.ts'"
+        suffix_source: "// @spec a\n// @ac AC-01x AC-02\n"
+        empty_source: "// @spec a\n// @ac AC-01\n// @spec \n// @ac AC-02\n"
+        control_source: "/**\n * @spec a\n * @ac AC-01 AC-02\n */\n"
+      expected_output:
+        suffix: {exit_code: 1, covered_acs: [AC-02], uncovered_acs: [AC-01], coverage_pct: 50, passes_threshold: false}
+        empty: {exit_code: 1, covered_acs: [AC-01], uncovered_acs: [AC-02], coverage_pct: 50, passes_threshold: false}
+        control: {exit_code: 0, covered_acs: [AC-01, AC-02], uncovered_acs: [], coverage_pct: 100, passes_threshold: true}
+        each_entry: {spec_id: a, total_acs: 2, threshold: 80, test_files: [case.test.ts]}
+      references_constraints: [C-01, C-02, C-03, C-04]
+      priority: critical
+
+    - id: AC-82
+      description: CRLF terminates source lines without changing first-occurrence coordinates; a lone final carriage return remains token content.
+      inputs:
+        file_path: case.test.ts
+        crlf_source: "// @spec a\r\n// @ac AC-01\r\n// @ac AC-01 AC-02\r\n"
+        lone_cr_source: "// @spec a\n// @ac AC-01\r"
+      expected_output:
+        crlf: [{file: case.test.ts, spec_id: a, ac_ids: [AC-01, AC-02], lines: {AC-01: 2, AC-02: 3}}]
+        lone_cr: [{file: case.test.ts, spec_id: a, ac_ids: []}]
+        comparison: Exact spec and AC sets; exact first-line maps, absent or empty when no AC exists.
+      references_constraints: [C-01, C-02]
+      priority: high
+
   changelog:
+    - version: "1.27.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >
+        Bind coverage to spec-annotation source grammar and whole-token ID
+        validation. Recognized invalid or empty spec markers clear association
+        to prevent evidence leaking to the preceding spec. Preserve all valid
+        ACs, deduplication, first source lines and string suppression. AC-75
+        through AC-82 bind JSDoc, exact IDs, association, shared corpus
+        projection, CRLF coordinates and CLI effects. Measured before integration: AC-01x and
+        an AC after an empty spec marker both falsely gave the two-criterion
+        fixture 100 percent coverage and exit 0; each now requires 50 percent
+        and exit 1. The valid JSDoc control stays at 100 percent and exit 0.
     - version: "1.26.0"
       date: "2026-08-30"
       author: "specter-team"
