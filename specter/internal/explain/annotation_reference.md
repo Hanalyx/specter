@@ -173,6 +173,12 @@ An unmatched input glob or missing input file is an error. Check the reporter
 path before running ingest. See `CLI_REFERENCE.md` for ingest, coverage,
 `--scope`, and test discovery options.
 
+The coverage `--tests` option does not change `check --test` discovery.
+The checker currently uses built-in filename suffixes and ignores
+`settings.tests_glob`. A file named `test_registration.py` is not selected,
+while `registration_test.py` is. A clean checker result does not establish
+that the pytest file was scanned.
+
 ## Reachability diagnostics
 
 `specter check --test` forecasts whether source annotations can reach runner
