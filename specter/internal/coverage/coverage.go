@@ -8,28 +8,16 @@ package coverage
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/Hanalyx/specter/internal/annotation"
 	"github.com/Hanalyx/specter/internal/schema"
 )
 
 // ErrMissingResults is returned by BuildCoverageReportStrict when strict mode
 // is requested with no results file. See C-20 / AC-20.
 var ErrMissingResults = errors.New("--strict requires .specter-results.json — run 'specter ingest' first")
-
-// C-01, C-02: Recognize @spec and @ac in //, #, and * (JSDoc) comments.
-// Anchored to the start of the trimmed line: an annotation must be the sole
-// subject of its comment. Previously, a comment like
-//
-//	// Mentions "// @spec other-spec" for explanatory purposes
-//
-// matched and hijacked currentSpecID — caught when spec-coverage's own tests
-// described string-literal handling in prose.
-var specAnnotationRE = regexp.MustCompile(`^\s*(?://|#|\*)\s*@spec\s+([\w-]+)`)
-var acTagRE = regexp.MustCompile(`^\s*(?://|#|\*)\s*@ac\s+(.+)`)
-var acIDRE = regexp.MustCompile(`AC-\d{2,}`)
 
 // AnnotationMatch represents annotations found in a test file.
 //
@@ -398,6 +386,10 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 	// this to surface file:line precision in source-only hints.
 	lineMap := make(map[string]map[string]int)
 
+	// Parse the original text so the shared grammar retains CRLF boundaries
+	// and treats a lone final carriage return as candidate content.
+	records := annotation.Source(fileContent).Records
+	recordIndex := 0
 	lines := strings.Split(fileContent, "\n")
 	var currentSpecID string
 
@@ -405,6 +397,11 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 
 	for i, line := range lines {
 		lineNum := i + 1
+		var record annotation.Record
+		if recordIndex < len(records) && records[recordIndex].Line == lineNum {
+			record = records[recordIndex]
+			recordIndex++
+		}
 		lineStartsInString := inBacktick || inTripleDouble || inTripleSingle
 
 		trimmed := strings.TrimSpace(line)
@@ -413,21 +410,29 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 			strings.HasPrefix(trimmed, "*"))
 
 		if isCommentLine {
-			if m := specAnnotationRE.FindStringSubmatch(line); len(m) > 1 {
-				currentSpecID = m[1]
-				if matchMap[currentSpecID] == nil {
-					matchMap[currentSpecID] = make(map[string]bool)
-					lineMap[currentSpecID] = make(map[string]int)
+			switch record.Tag {
+			case "spec":
+				// Recognition is independent of validity: an explicit invalid or
+				// empty selection clears ownership without losing prior evidence.
+				currentSpecID = ""
+				if len(record.Raw) > 0 && record.Valid[0] {
+					currentSpecID = record.Raw[0]
+					if matchMap[currentSpecID] == nil {
+						matchMap[currentSpecID] = make(map[string]bool)
+						lineMap[currentSpecID] = make(map[string]int)
+					}
 				}
-			}
-
-			if m := acTagRE.FindStringSubmatch(line); len(m) > 1 && currentSpecID != "" {
-				for _, acID := range acIDRE.FindAllString(m[1], -1) {
-					matchMap[currentSpecID][acID] = true
-					// First occurrence wins — don't overwrite on subsequent
-					// lines that re-annotate the same AC.
-					if _, seen := lineMap[currentSpecID][acID]; !seen {
-						lineMap[currentSpecID][acID] = lineNum
+			case "ac":
+				if currentSpecID != "" {
+					for j, acID := range record.Raw {
+						if !record.Valid[j] {
+							continue
+						}
+						matchMap[currentSpecID][acID] = true
+						// First occurrence wins, including after reselecting a spec.
+						if _, seen := lineMap[currentSpecID][acID]; !seen {
+							lineMap[currentSpecID][acID] = lineNum
+						}
 					}
 				}
 			}

@@ -10,6 +10,7 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `specter coverage` now accepts only whole, valid spec and AC IDs in source annotations. For example, `AC-01x` no longer counts as `AC-01`. A recognized `@spec` marker with an invalid or empty ID clears the current spec, so later ACs do not count toward the previous spec. The `//`, `#` and `*` markers and multiple valid AC IDs on one line remain supported. **Action:** Check annotations for invalid IDs and add a valid `@spec` before any ACs that need one.
 - `specter resolve` prints its resolution order, its diagnostics and its "did you mean" suggestions in the same order on every run. Before, the same workspace produced a different order each run, in text and in `--json`. So byte comparison of `resolve --json` churned on unchanged input, and a reader comparing two runs could suspect the workspace had changed. Dependencies still come before dependents. Among specs that are ready at the same step, the smallest spec id goes first. Tied suggestions are ordered by spec id. Upgrade Specter; nothing in your specs or manifest changes. spec-resolve C-07, C-10, AC-16, AC-17 and AC-18.
 
 ---
