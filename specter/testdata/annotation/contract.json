@@ -1,7 +1,7 @@
 {
   "spec": "spec-annotation",
-  "version": "1.0.0",
-  "description": "Final grammar expectations; historical baseline files are not expected results. Contexts source/body/name/spec-id/ac-id are independent pure text operations. Every case is run twice.",
+  "version": "1.1.0",
+  "description": "Final grammar expectations; historical baseline files are not expected results. Contexts source/body/name/go-name/spec-id/ac-id are independent pure text operations. Every case is run twice and Go names also in reverse invocation order.",
   "cases": [
     {
       "id": "AC-01-001",
@@ -2688,6 +2688,456 @@
         "valid_specs": [],
         "valid_acs": [],
         "complete": false
+      }
+    },
+    {
+      "id": "go-name-ac13-01",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "TestX/user-create/AC-03#01",
+      "expected": {
+        "pairs": [
+          [
+            "user-create",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac13-02",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "TestX/user-create#01/AC-03",
+      "expected": {
+        "pairs": [
+          [
+            "user-create",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac13-03",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "TestX/user-create#02/AC-03#01#02",
+      "expected": {
+        "pairs": [
+          [
+            "user-create",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac13-04",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "TestX/user-create/AC-03/row#01",
+      "expected": {
+        "pairs": [
+          [
+            "user-create",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac13-05",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "a/AC-01#99",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac13-06",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "a/AC-01#100",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac13-07",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "a/AC-01#123456789012345678901234567890",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac13-08",
+      "ac": "AC-13",
+      "context": "go-name",
+      "text": "a/AC-01#01/b/AC-02#02/a/AC-01",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-01"
+          ],
+          [
+            "b",
+            "AC-02"
+          ],
+          [
+            "a",
+            "AC-01"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-01",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#00",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-02",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#1",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-03",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#001",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-04",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#010",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-05",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#+01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-06",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#-01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-07",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#x",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-08",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#01x",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-09",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#01#x",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-10",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#00#01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-11",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-3#01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-12",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03x#01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-13",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "A/AC-03#01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-14",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a_b#01/AC-03",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-15",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a#01:AC-03",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-16",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#01]tail",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-17",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#01 more",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-18",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "TestX/#00",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-rejected-19",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#０１",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-name-ac14-control-01",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#01",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac14-control-02",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a:AC-03#01",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac14-control-03",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "[a/AC-03]#01",
+      "expected": {
+        "pairs": [
+          [
+            "a",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-name-ac14-control-04",
+      "ac": "AC-14",
+      "context": "go-name",
+      "text": "a/AC-03#001/b/AC-02#01",
+      "expected": {
+        "pairs": [
+          [
+            "b",
+            "AC-02"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-context-ac15-name",
+      "ac": "AC-15",
+      "context": "name",
+      "text": "user-create/AC-03#01",
+      "expected": {
+        "pairs": []
+      }
+    },
+    {
+      "id": "go-context-ac15-go-name",
+      "ac": "AC-15",
+      "context": "go-name",
+      "text": "user-create/AC-03#01",
+      "expected": {
+        "pairs": [
+          [
+            "user-create",
+            "AC-03"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "go-context-ac15-source",
+      "ac": "AC-15",
+      "context": "source",
+      "text": "// @spec user-create#01\n// @ac AC-03#01",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "user-create#01"
+            ],
+            "valid": [
+              false
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-03#01"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "complete": false
+      }
+    },
+    {
+      "id": "go-context-ac15-body",
+      "ac": "AC-15",
+      "context": "body",
+      "text": "// @spec user-create#01\n// @ac AC-03#01",
+      "expected": {
+        "records": [
+          {
+            "tag": "spec",
+            "line": 1,
+            "raw": [
+              "user-create#01"
+            ],
+            "valid": [
+              false
+            ]
+          },
+          {
+            "tag": "ac",
+            "line": 2,
+            "raw": [
+              "AC-03#01"
+            ],
+            "valid": [
+              false
+            ]
+          }
+        ],
+        "complete": false
+      }
+    },
+    {
+      "id": "go-context-ac15-spec-id",
+      "ac": "AC-15",
+      "context": "spec-id",
+      "text": "user-create#01",
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "go-context-ac15-ac-id",
+      "ac": "AC-15",
+      "context": "ac-id",
+      "text": "AC-03#01",
+      "expected": {
+        "valid": false
       }
     }
   ]

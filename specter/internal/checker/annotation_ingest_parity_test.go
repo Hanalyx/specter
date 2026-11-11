@@ -36,6 +36,15 @@ func TestAnnotationCheckerIngestRuntimeParity(t *testing.T) {
 	t.Run("spec-check/AC-54/all corpus constructions twice", func(t *testing.T) {
 		var corpus struct{ Cases []s5ParityCase }
 		s5ParityLoad(t, "contract.json", &corpus)
+		// AC-54 freezes the original 149 texts; AC-13 through AC-15 are additive.
+		original := corpus.Cases[:0]
+		for _, c := range corpus.Cases {
+			if strings.HasPrefix(c.ID, "go-name-ac13-") || strings.HasPrefix(c.ID, "go-name-ac14-") || strings.HasPrefix(c.ID, "go-context-ac15-") {
+				continue
+			}
+			original = append(original, c)
+		}
+		corpus.Cases = original
 		if len(corpus.Cases) != 149 {
 			t.Fatalf("corpus inventory: %d", len(corpus.Cases))
 		}

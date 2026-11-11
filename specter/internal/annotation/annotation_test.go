@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Hanalyx/specter/internal/annotation"
+	"github.com/Hanalyx/specter/internal/ingest"
 )
 
 type expectation struct {
@@ -38,7 +39,7 @@ func contractCases(t *testing.T) []contractCase {
 	if err := decoder.Decode(&corpus); err != nil {
 		t.Fatal(err)
 	}
-	if corpus.Spec != "spec-annotation" || corpus.Version != "1.0.0" || len(corpus.Cases) == 0 {
+	if corpus.Spec != "spec-annotation" || corpus.Version != "1.1.0" || len(corpus.Cases) == 0 {
 		t.Fatal("missing or incorrect grammar contract")
 	}
 	return corpus.Cases
@@ -63,6 +64,9 @@ func runCriterion(t *testing.T, ac string) {
 					got.Result = annotation.Body(c.Text)
 				case "name":
 					got.Result = annotation.Name(c.Text)
+				case "go-name":
+					goNameConsumer(t, c)
+					return
 				case "spec-id":
 					v := annotation.ValidSpecID(c.Text)
 					got.Valid = &v
@@ -167,4 +171,87 @@ func TestHorizontalASCII(t *testing.T) {
 // @ac AC-12
 func TestNameDelimiters(t *testing.T) {
 	t.Run("spec-annotation/AC-12", func(t *testing.T) { runCriterion(t, "AC-12") })
+}
+
+// goNameConsumer exercises the existing public Go runner surface during the
+// test-first phase. No pure GoName API exists yet. This checks its observable
+// first-pair selection; the full ordered corpus pairs (including duplicates)
+// must additionally be checked through that pure API when implementation adds it.
+func goNameConsumer(t *testing.T, c contractCase) {
+	t.Helper()
+	var previous []byte
+	for invocation := 0; invocation < 2; invocation++ {
+		data, err := json.Marshal(map[string]string{"Action": "pass", "Package": "contract", "Test": c.Text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		results, scanned, dropped, err := ingest.ParseGoTestStats(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scanned != 1 {
+			t.Fatalf("scanned = %d; want 1", scanned)
+		}
+		wantCount := 0
+		if len(c.Expected.Pairs) > 0 {
+			wantCount = 1
+		}
+		if len(results) != wantCount {
+			t.Errorf("invocation %d, name %q: results = %+v; want %d selected pair(s) from %v", invocation+1, c.Text, results, wantCount, c.Expected.Pairs)
+		}
+		if len(results) > 0 && wantCount > 0 {
+			want := c.Expected.Pairs[0]
+			got := results[0]
+			if got.SpecID != want[0] || got.ACID != want[1] || got.Name != c.Text || got.Status != ingest.StatusPassed {
+				t.Errorf("invocation %d: got %+v; want pair %v, raw name %q and passed status", invocation+1, got, want, c.Text)
+			}
+		}
+		if wantCount == 0 && (len(dropped) != 1 || dropped[0] != c.Text) {
+			t.Errorf("dropped = %q; want raw name %q", dropped, c.Text)
+		}
+		actual, err := json.Marshal(struct {
+			Results []ingest.TestResult
+			Scanned int
+			Dropped []string
+		}{results, scanned, dropped})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if invocation > 0 && !bytes.Equal(previous, actual) {
+			t.Errorf("repeated invocation changed output: %s then %s", previous, actual)
+		}
+		previous = actual
+	}
+}
+
+// @spec spec-annotation
+// @ac AC-13
+func TestGoNameSuffixProjection(t *testing.T) {
+	t.Run("spec-annotation/AC-13", func(t *testing.T) { runCriterion(t, "AC-13") })
+}
+
+// @spec spec-annotation
+// @ac AC-14
+func TestGoNameSuffixRejections(t *testing.T) {
+	t.Run("spec-annotation/AC-14", func(t *testing.T) { runCriterion(t, "AC-14") })
+}
+
+// @spec spec-annotation
+// @ac AC-15
+func TestGoNameContextIsolation(t *testing.T) {
+	t.Run("spec-annotation/AC-15", func(t *testing.T) { runCriterion(t, "AC-15") })
+}
+
+// @spec spec-annotation
+// @ac AC-13
+func TestGoNameReverseInvocationOrder(t *testing.T) {
+	t.Run("spec-annotation/AC-13 reverse invocation order", func(t *testing.T) {
+		cases := contractCases(t)
+		for i := len(cases) - 1; i >= 0; i-- {
+			c := cases[i]
+			if c.Context == "go-name" {
+				t.Run(c.ID, func(t *testing.T) { goNameConsumer(t, c) })
+			}
+		}
+	})
 }

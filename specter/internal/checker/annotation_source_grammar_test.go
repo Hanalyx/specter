@@ -66,11 +66,16 @@ func TestReferenceGrammarSourceCorpus(t *testing.T) {
 		}
 		like := regexp.MustCompile(`(?i)\bac[-_]?\d+\w*\b`)
 		n := 0
+		addedSource := 0
 		for _, c := range corpus.Cases {
 			if c.Context != "source" {
 				continue
 			}
-			n++
+			if c.ID == "go-context-ac15-source" {
+				addedSource++
+			} else {
+				n++
+			}
 			for _, known := range []bool{true, false} {
 				t.Run(fmt.Sprintf("%s/known=%t", c.ID, known), func(t *testing.T) {
 					specs := []schema.SpecAST{makeSpecWithACs("seed", "AC-01")}
@@ -111,6 +116,9 @@ func TestReferenceGrammarSourceCorpus(t *testing.T) {
 					referenceGrammarAssert(t, "// @spec seed\n"+c.Text, specs, want)
 				})
 			}
+		}
+		if addedSource != 1 {
+			t.Fatalf("AC-15 source contexts=%d; want 1", addedSource)
 		}
 		if n != 61 {
 			t.Fatalf("source cases=%d; want 61", n)

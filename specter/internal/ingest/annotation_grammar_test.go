@@ -261,6 +261,19 @@ func TestIngestGrammarCorpusProjection(t *testing.T) {
 	if err := json.Unmarshal(data, &corpus); err != nil {
 		t.Fatal(err)
 	}
+	// AC-25 freezes the original 149-case transport contract. Go suffix
+	// additions are exercised separately under AC-28, without changing that
+	// inventory or its 164 existing transport constructions.
+	baseline := corpus.Cases[:0]
+	for _, tc := range corpus.Cases {
+		if strings.HasPrefix(tc.ID, "AC-") {
+			baseline = append(baseline, tc)
+		}
+	}
+	if len(baseline) != 149 {
+		t.Fatalf("frozen baseline cases = %d; want 149", len(baseline))
+	}
+	corpus.Cases = baseline
 	xmlRepresentable := func(text string) bool {
 		for _, r := range text {
 			if !(r == '\t' || r == '\n' || r == '\r' || r >= 0x20 && r <= 0xD7FF || r >= 0xE000 && r <= 0xFFFD || r >= 0x10000 && r <= 0x10FFFF) {
