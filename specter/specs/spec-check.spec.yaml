@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "8.0.0"
+  version: "8.1.0"
   status: approved
   tier: 1
 
@@ -115,6 +115,16 @@ spec:
         naming file:line and the exact target pair. Unsupported or dynamic
         routes that prevent that determination emit unreachable_annotation_unknown,
         never a claim of reachability from a coincidental literal argument.
+        Messages MUST describe the static forecast, not claim that a test ran.
+        A definite negative MUST say that no supported static route selects the
+        exact target pair. An unknown MUST say that static reachability cannot
+        be determined. It MUST allow for limits in names, output routes or test
+        registration, without claiming an exact cause the forecast did not retain.
+        It MUST NOT blame only an unrecognized test shape or imply that adding
+        a runtime print establishes script reachability. Preserve file:line and
+        the source AC in both messages, and the exact pair in definite negatives.
+        These wording rules change no diagnostic kind, severity, field shape,
+        source association, scan scope or exit decision.
         Severity routing remains: zero-tolerance gives unreachable_annotation
         error, threshold gives warning, annotation suppresses it.
         unreachable_annotation_unknown remains warning in every strictness
@@ -1751,7 +1761,67 @@ spec:
       references_constraints: [C-07, C-09, C-10, C-11, C-14, C-23]
       priority: critical
 
+    - id: AC-68
+      description: Reachability messages state static limits without inventing a cause or runtime remedy.
+      inputs:
+        workspace: >-
+          Use an otherwise clean workspace with a valid transport-spec declaring
+          AC-01. Run check --test in text and JSON, with and without --strict,
+          under settings.strictness threshold and zero-tolerance.
+        output_unknown: |
+          # @spec transport-spec
+          # @ac AC-01
+          def test_neutral():
+              print('// @spec transport-spec')
+              print('// @ac AC-01')
+        no_output: >-
+          Save output_unknown as transport_test.py, then replace both print
+          calls with pass for a separate run. Keep source lines unchanged.
+        unsupported_control: |
+          // @spec transport-spec
+          // @ac AC-01
+          test.skip("transport-spec/AC-01", () => {});
+        supported_control: >-
+          Save unsupported_control as transport.test.ts in a separate workspace.
+          Replace test.skip with test for a separate supported-name control.
+        measurement: >-
+          At 71961d3, the Python output case reports unknown at line 2 but claims
+          only that the test shape is unrecognized. The pass case reports a
+          definite negative at line 2 and describes runtime print as a route.
+          Both exit 0 at threshold without --strict, in text and JSON.
+      expected_output:
+        output_and_unsupported: >-
+          One unreachable_annotation_unknown warning at file:2, naming AC-01.
+          The message says static reachability cannot be determined and allows
+          for limits in names, output routes or test registration. It does not
+          assign an exact cause or claim only the test shape is unrecognized.
+        no_output: >-
+          One unreachable_annotation at transport_test.py:2, naming AC-01 and
+          transport-spec/AC-01. The message says no supported static route selects
+          that pair for the enclosing test. It does not claim runtime execution
+          or imply that adding a print would establish script reachability.
+        supported_control: No reachability diagnostic; exit 0.
+        unknown_modes: Warning and exit 0 in every listed mode, including --strict.
+        no_output_modes: Warning and exit 0 at threshold without --strict; error and exit 1 otherwise.
+        formats: Text and JSON carry the same message, kind and severity for each case.
+        scope: Existing JSON fields, source coordinates and diagnostic counts remain unchanged.
+      references_constraints: [C-10, C-23, C-07, C-14]
+      priority: critical
+
   changelog:
+    - version: "8.1.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        Add truthful static forecast wording to C-10 and AC-68. Script output
+        uncertainty must not blame only an unrecognized test shape. A definite
+        negative must not offer runtime print as proof of script reachability.
+        Preserve diagnostic kinds, severity, fields, locations and exits. No
+        scanner or verdict change. Existing AC-64 and AC-65 govern replay checks
+        for each Go control and reporter record; their evidence repairs need no
+        new behavior. The ^8.0.0 dependent ranges still accept this minor version.
+
     - version: "8.0.0"
       date: "2026-11-11"
       author: specter-team
