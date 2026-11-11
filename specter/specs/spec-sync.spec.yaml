@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "2.5.2"
+  version: "2.5.3"
   status: approved
   tier: 2
 
@@ -111,7 +111,7 @@ spec:
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-check
-      version_range: "^5.0.0"
+      version_range: "^6.0.0"
       relationship: requires
     - spec_id: spec-coverage
       version_range: "^1.23.0"
@@ -372,6 +372,15 @@ spec:
       references_constraints: ["C-13"]
       priority: high
   changelog:
+    - version: "2.5.3"
+      date: "2026-11-11"
+      author: "specter-team"
+      type: patch
+      description: >-
+        Require spec-check 6.0.0 for shared annotation grammar and exact
+        checker/ingest pair selection. This dependency update keeps resolution
+        compatible with the checker contract; no local constraint or criterion
+        changes.
     - version: "2.5.2"
       date: "2026-09-01"
       author: "specter-team"

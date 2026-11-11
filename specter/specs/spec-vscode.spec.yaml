@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "7.3.0"
+  version: "7.3.1"
   status: draft
   tier: 2
 
@@ -1693,7 +1693,7 @@ spec:
       version_range: "^1.1.0"
       relationship: requires
     - spec_id: spec-check
-      version_range: "^5.0.0"
+      version_range: "^6.0.0"
       relationship: requires
     - spec_id: spec-coverage
       version_range: "^1.26.0"
@@ -1706,6 +1706,15 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "7.3.1"
+      date: "2026-11-11"
+      author: "specter-team"
+      type: patch
+      description: >-
+        Require spec-check 6.0.0 for shared annotation grammar and exact
+        checker/ingest pair selection. This dependency update keeps resolution
+        compatible with the checker contract; no local constraint or criterion
+        changes.
     - version: "7.3.0"
       date: "2026-10-28"
       author: "specter-team"
