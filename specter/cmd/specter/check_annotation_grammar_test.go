@@ -162,7 +162,7 @@ func TestCheckGrammarVerdictsCLI(t *testing.T) {
 						}
 						ds := referenceGrammarCLI(t, dir, strict, want, exit)
 						for _, d := range ds {
-							if d.Kind == "unreachable_annotation" && (!strings.Contains(d.Message, "known_test.go:5") || !strings.Contains(d.Message, "a/AC-01")) {
+							if d.Kind == "unreachable_annotation" && (!strings.Contains(d.Message, "known_test.go:4") || !strings.Contains(d.Message, "a/AC-01")) {
 								t.Errorf("target/coordinate missing: %+v", d)
 							}
 						}
