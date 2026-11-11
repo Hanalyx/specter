@@ -15,7 +15,7 @@
 #
 # The round trip is the half the original harness could not see. It ran
 # `reverse --dry-run` and counted crashes, so a run that exits 0 and emits
-# valid JSON scored clean even when its output was unusable. bugs/SP-SP-060
+# valid JSON scored clean even when its output was unusable. generated spec ID collisions
 # was found the first time the pipeline was pointed at reverse output, on
 # Specter's own source.
 #
@@ -24,12 +24,12 @@
 # it would measure the repo's annotation habits, not Specter.
 #
 # One `reverse --json -o` per repo serves both stages: the JSON report on
-# stdout, the generated files on disk. That needed SP-SP-061 fixed, which
+# stdout, the generated files on disk. That needed JSON reverse output fixed, which
 # separated `--json` (report format) from `--dry-run` (whether files are
 # written). Before that the harness scanned every repo twice.
 #
 # One reading caution. `check` refuses to run structural checks while `resolve`
-# has errors, so a repo that trips SP-SP-060 reports zero structural conflicts
+# has errors, so a repo that trips generated spec ID collisions reports zero structural conflicts
 # because none were looked for, not because none exist.
 #
 # Mirrors the v0.2.x evidence-base test (docs/IMPROVEMENT_ROADMAP.md).
@@ -176,8 +176,8 @@ PYEOF
     #
     # This is a second `reverse` over the same tree. It costs a full re-scan and
     # it cannot be avoided: `--json` returns before the write loop, so
-    # `reverse --json -o DIR` reports specs generated and writes nothing
-    # (`bugs/SP-SP-061`). Stage 1 needs the JSON, stage 2 needs the files.
+    # `reverse --json -o DIR` reports specs generated and writes nothing.
+    # Stage 1 needs the JSON, stage 2 needs the files.
     local out_dir="${WORKDIR}/generated/${slug}"
     local parse_rc="-" resolve_rc="-" check_rc="-"
     local dup_ids="-" orphans="-" structconf="-" dupacs="-"
@@ -281,7 +281,7 @@ done
     echo "counts as covered only when an assertion's text contains the"
     echo "constraint's field name, and real test names rarely do, so most of"
     echo "this column is false. It is recorded to characterize the extractor,"
-    echo "not the repositories. See \`bugs/SP-SP-064\`, which is deferred: the"
+    echo "not the repositories. Gap detection remains deferred. The"
     echo "reverse compiler is a bootstrap tool and this number is not a claim"
     echo "it is being asked to support."
     echo
@@ -330,7 +330,7 @@ done
     echo "meaning something the day \`reverse\` emits dependency edges."
     echo
     echo "**A run over reverse output therefore cannot supply the number"
-    echo "\`bugs/SP-SP-004\` needs.** That defect is P0 and its"
+    echo "the conflict detector needs.** That defect is P0 and its"
     echo "false-positive rate has only ever"
     echo "been measured against the corpus the checker authors wrote"
     echo "themselves. Measuring it on foreign code needs a corpus of specs"
@@ -349,7 +349,7 @@ done
     echo "at the tier default, meaning info on the tier-3 specs \`reverse\`"
     echo "writes, so they do not fail the gate."
     echo
-    echo "That was not true before \`bugs/SP-SP-062\` was fixed on 2026-08-23."
+    echo "That was not true before \`generated constraint severity\` was fixed on 2026-08-23."
     echo "\`reverse\` stamped \`enforcement: error\` on every constraint it"
     echo "generated, which overrode the tier default. In the v0.14.1 run both"
     echo "repositories that cleared \`resolve\` failed \`check\` on it, 37 and"

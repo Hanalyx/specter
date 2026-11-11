@@ -1,5 +1,5 @@
 // coverage_json_stop_reason_test.go -- every return from `coverage --json`
-// emits a document, spec-coverage 1.26.0 C-10 and AC-74, bugs/SP-SP-032.
+// emits a document, spec-coverage 1.26.0 C-10 and AC-74, missing JSON diagnostics.
 //
 // C-10 says the document is emitted always, and names the boundary: once Cobra
 // has entered RunE, every JSON-mode return emits one. Seven early returns
@@ -537,7 +537,7 @@ func TestCoverageRendersThroughOneDiscoveredOwner(t *testing.T) {
 		// owner is instead whichever function calls the shared policy,
 		// coverage.GateVerdict, and that has to be exactly one function: a
 		// second is a second verdict for one workspace, which is how the text
-		// and JSON codes diverged in bugs/SP-SP-066.
+		// and JSON codes diverged in annotation gate exit status.
 		callsSharedPolicy := func(n ast.Node) bool {
 			ce, ok := n.(*ast.CallExpr)
 			if !ok {
@@ -557,7 +557,7 @@ func TestCoverageRendersThroughOneDiscoveredOwner(t *testing.T) {
 		//	coverage.GateVerdict(firstInputs)
 		//	return coverage.GateVerdict(secondInputs)
 		//
-		// One owner, two decisions for one workspace. That is the SP-SP-073
+		// One owner, two decisions for one workspace. That is the duplicated gate verdicts
 		// distinction between sharing a decision function and sharing a
 		// decision, and only the site count can see it.
 		policySites := funcSitesMatching(fset, files, callsSharedPolicy)

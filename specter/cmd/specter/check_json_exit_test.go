@@ -1,4 +1,4 @@
-// check_json_exit_test.go -- CLI integration tests for v0.15 SP-SP-021:
+// check_json_exit_test.go -- CLI integration tests for v0.15 JSON check exit status:
 // exit-code parity between `specter check` and `specter check --json`
 // (spec-check 1.7.0, C-14, AC-28 through AC-33).
 //

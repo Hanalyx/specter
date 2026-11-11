@@ -342,7 +342,7 @@ spec:
       date: "2026-10-29"
       author: "specter-team"
       type: minor
-      description: "Make resolve output the same on every run. C-07 now requires a topological order that is identical across runs: a spec appears after every spec it depends on, and among the specs whose dependencies are all already listed, the smallest spec id goes first. C-07 also requires the dangling_reference, version_mismatch and invalid-range diagnostics in spec id order. C-10 now requires suggestions ordered by edit distance, then by spec id for equal distance. Adds AC-16, AC-17 and AC-18. Before this, the resolution order, the diagnostics and the did-you-mean list followed Go map iteration order, so the same workspace printed a different order each run and byte comparison of resolve --json churned on unchanged input (SP-SP-098, SP-SP-051)."
+      description: "Make resolve output the same on every run. C-07 now requires a topological order that is identical across runs: a spec appears after every spec it depends on, and among the specs whose dependencies are all already listed, the smallest spec id goes first. C-07 also requires the dangling_reference, version_mismatch and invalid-range diagnostics in spec id order. C-10 now requires suggestions ordered by edit distance, then by spec id for equal distance. Adds AC-16, AC-17 and AC-18. Before this, the resolution order, the diagnostics and the did-you-mean list followed Go map iteration order, so the same workspace printed a different order each run and byte comparison of resolve --json churned on unchanged input."
     - version: "1.3.0"
       date: "2026-06-11"
       author: "specter-team"

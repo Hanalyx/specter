@@ -1,5 +1,5 @@
 // ingest_merge_refusal_test.go -- `--merge` refuses to write an artifact
-// `coverage` would reject, spec-ingest 2.0.0 C-15/AC-18, bugs/SP-SP-075.
+// `coverage` would reject under spec-ingest 2.0.0 C-15/AC-18.
 //
 // @spec spec-ingest
 package main

@@ -344,7 +344,7 @@ export function buildACDecorations(input: BuildACDecorationsInput): ACDecoration
 
   // No gap branch. spec-vscode 5.0.0 retracted the gray-dash promise from
   // C-07 and AC-05: `coverage --json` emits no gap criterion ids, so this loop
-  // only ever ran over an empty list (bugs/SP-SP-019).
+  // only ever ran over an empty list.
 
   return decs;
 }
@@ -563,13 +563,13 @@ export function buildCoverageTreeRoot(
     const candidates = report.specCandidatesCount ?? byFile.size;
     const top = report.parseErrorPatterns?.[0];
     // A pattern's count is its number of errors (spec-coverage C-13), so drift
-    // is decided by its distinct files. bugs/SP-SP-094.
+    // is decided by its distinct files.
     const topDominant = !!top && (top.files?.length ?? 0) === candidates && candidates > 1;
     // Label names the shape when it's a drift pattern; stays generic otherwise.
     const label = topDominant
       ? `Failed to parse: ${byFile.size} file(s) — schema drift (${top.type}${top.path ? ` at ${top.path}` : ''})`
       : `Failed to parse: ${byFile.size} file(s)`;
-    // bugs/SP-SP-097: drift is the case one command explains, so the tooltip
+    // sidebar diagnostic guidance: drift is the case one command explains, so the tooltip
     // points at it. A plain string: tree item tooltips here are not Markdown.
     const detail = topDominant
       ? 'Every failing spec hit the same error. This is the signature of schema drift: the specs may have been written against an older Specter schema. Run specter doctor for a full report.'

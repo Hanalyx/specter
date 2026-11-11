@@ -1,7 +1,7 @@
 # SSRB-102: `settings.diagnostics`, per-rule severity in the manifest
 
 Status: NEEDS-DESIGN
-Decided: TBD (target: alongside or after the SP-004 resolution)
+Decided: TBD (target: alongside or after the fix for false structural conflicts)
 Source: internal design discussion, 2026-08-15, arising from SSRB-101 Ask 1 analysis
 
 ## 1. Request
@@ -23,7 +23,7 @@ then the per-tier default. The proposal is a severity layer, not a new rule.
 
 Two unrelated threads converged on the same missing capability.
 
-The first is SP-004. The structural conflict scan matches substrings rather than
+The first is a false structural conflict. The structural conflict scan matches substrings rather than
 meaning, and produces reproducible false errors on ordinary phrasing. It is an
 error-severity diagnostic, so it failed the build, and an adopter hitting it had
 no way to silence it.
@@ -104,7 +104,7 @@ the layer is being invented incrementally and would be better designed once.
 
 ## 6. Alternatives
 
-**Fix the motivating defect directly.** SP-004 lists four remedies, the first
+**Fix the motivating defect directly.** Four remedies were proposed for false structural conflicts, the first
 being a one-line severity downgrade so an unsound heuristic warns instead of
 failing builds. This resolves the entire motivating case with no schema change,
 and it is strictly better than letting every adopter configure around a defect
@@ -139,11 +139,11 @@ per-project severity map lets a project silence true defects and weakens the
 claim that a passing `check` means the same thing everywhere, which is the
 property most of the toolchain exists to protect.
 
-Decisively, the motivating case does not require this change. SP-004 is better
-served by fixing the unsound check than by shipping a mechanism for adopters to
+Decisively, the motivating case does not require this change. False structural conflicts are better
+addressed by fixing the unsound check than by shipping a mechanism for adopters to
 configure around it. A defect should not become the justification for a schema
 commitment when a direct remedy is one line. This brief should not be cited as
-the reason to leave SP-004 unfixed.
+the reason to leave structural conflict false positives unfixed.
 
 ## 8. Reconsideration triggers
 
@@ -154,7 +154,7 @@ the reason to leave SP-004 unfixed.
   general layer cheaper than two private ones.
 - The concreteness rule ships and a project running the global warnings-as-errors
   setting reports being unable to adopt the release that introduces it.
-- SP-004 is resolved in a way that leaves adopters needing suppression anyway.
+- The conflict detector is repaired in a way that leaves adopters needing suppression anyway.
 - The post-v1.0 stability window opens, changing the cost calculus for manifest
   additions.
 - **A third feature grows its own per-feature severity switch.** Added
@@ -165,8 +165,7 @@ the reason to leave SP-004 unfixed.
 
 ## 9. References
 
-- `bugs/done/SP-SP-004-structural-conflict-scan-produces-false-positives-against-c-05`
-  in the Context Plane; carried as open item 4 in the project memory.
+- See the structural conflict example above.
 - Related SSRBs: SSRB-101 (source-file governance, REJECT and closed not-planned 2026-08-16, on the same
   universality standard); SSRB-104, which decided that the marker rule carries
   its own severity switch rather than routing through an existing mechanism, and

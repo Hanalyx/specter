@@ -1,4 +1,4 @@
-// parse_required_test.go -- CLI integration test for bugs/SP-SP-093: a spec
+// parse_required_test.go -- CLI integration test for missing required fields: a spec
 // missing several required fields gets one required error per field
 // (spec-parse 1.5.0, AC-22).
 //

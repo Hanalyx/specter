@@ -40,7 +40,7 @@ vulncheck:
 	govulncheck ./...
 
 # Documentation style gate (shared Hanalyx checker, v6).
-# Enforces the prohibited list from dev/DEVELOPER_DOCUMENTATION_STYLE_GUIDE: em dashes, emojis,
+# Enforces the prohibited list from specter/scripts/check-doc-style.py: em dashes, emojis,
 # AI speak, British spellings, and reading level. Grade 10 is the writing target; the failing
 # gate is 11.0, derived from this repo's own corpus (see the comment in the script).
 #
@@ -57,7 +57,7 @@ doc-style:
 # root (`specter/README.md`), and the checker opens them relative to its own working directory.
 # Run it from `specter/` and every path resolves to nothing, whereupon it reports the files clean
 # instead of failing. Measured 2026-08-09: identical input gave "2 file(s) clean" from `specter/`
-# and 66 findings from the root. Filed as bugs/SP-HP-026.
+# and 66 findings from the root.
 doc-style-changed:
 	python3 scripts/check-doc-style.py --selftest
 	cd .. && python3 specter/scripts/check-doc-style.py --changed

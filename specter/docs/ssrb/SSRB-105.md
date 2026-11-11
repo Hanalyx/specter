@@ -1,7 +1,7 @@
 # SSRB-105: retire the manifest registry section
 
-Status: ACCEPT. **Implemented 2026-08-22.** C-06, AC-09, AC-10, `internal/manifest/registry.go`, `Manifest.Registry` and `RegistryEntry` are removed. The `registry` key stays accepted with its value discarded and leaves the schema at v1.0.0. Closes `bugs/SP-SP-054`.
-Directed: 2026-08-22, founder, deciding `bugs/SP-SP-054` and `bugs/SP-SP-049` together.
+Status: ACCEPT. **Implemented 2026-08-22.** C-06, AC-09, AC-10, `internal/manifest/registry.go`, `Manifest.Registry` and `RegistryEntry` are removed. The `registry` key stays accepted with its value discarded and leaves the schema at v1.0.0.
+Directed: 2026-08-22, founder, deciding unused registry updates and tier inheritance together.
 Source: the phase 4 review of v0.15 item 1D-a, which found C-06 mandates behavior no command performs.
 
 ## 1. Request
@@ -51,7 +51,7 @@ believing the tool maintained it. The second case is a person the current state
 has already failed.
 
 The field it would most plausibly serve, `tier`, is a copy of a value the spec
-already declares, and `bugs/SP-SP-049` records that the resolution path feeding
+already declares, and the resolution path feeding
 it is itself dead.
 
 ## 4. Cost
@@ -79,7 +79,7 @@ a different sense. Domains, `--scope`, and coverage are untouched.
 
 C-06 is the only constraint mandating the behavior, and it has no
 implementation. AC-09 and AC-10 assert the builder at unit level and pass, which
-is why coverage reports C-06 covered. That is the P1 defect in `SP-SP-054`: the
+is why coverage reports C-06 covered. That is the P1 defect in unused registry updates: the
 gate reports a requirement satisfied while nothing implements it, in the corpus
 of the tool whose claim is that a requirement without a passing test fails the
 build.
@@ -126,18 +126,18 @@ migrating for one migrates for both.
 
 ### 7.3 This does not decide tier inheritance
 
-`bugs/SP-SP-049` is a separate question and this brief does not answer it.
+tier inheritance is a separate question and this brief does not answer it.
 
 Retiring the registry deletes `BuildRegistryFromSpecs`, which is one of the two
 call sites of `ResolveTier`. The other, `ResolveTierWithOverrides`, is also
 dead. So after this change `ResolveTier` has zero call sites of any kind.
 
-**That makes the SP-SP-049 decision more urgent, not less.** If tier inheritance
+**That makes the tier inheritance decision more urgent, not less.** If tier inheritance
 is wanted, `ResolveTier` is the starting point and should not be deleted here.
 If it is not, `ResolveTier` should be deleted in the same pass rather than left
 as the last orphan of a retired subsystem.
 
-`SP-SP-049` carries the recommendation and its reassessment.
+The report on tier inheritance carries the recommendation and its reassessment.
 
 ## 8. Reconsideration triggers
 
@@ -148,9 +148,9 @@ as the last orphan of a retired subsystem.
 
 ## 9. References
 
-- `bugs/SP-SP-054`, the P1 defect this closes.
-- `bugs/SP-SP-049`, the tier cascade. Decided alongside, answered separately.
+- unused registry updates, the P1 defect this closes.
+- tier inheritance, the tier cascade. Decided alongside, answered separately.
 - `docs/ssrb/SSRB-104.md`, whose deprecate-then-remove shape this follows.
 - `internal/manifest/manifest.go`, where `registry` remains in
-  `validTopLevelKeys` and its value is discarded, and `bugs/done/SP-SP-054`,
+  `validTopLevelKeys` and its value is discarded, and unused registry updates,
   which recorded that no command read or regenerated it.

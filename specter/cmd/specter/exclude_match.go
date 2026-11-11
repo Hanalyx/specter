@@ -38,7 +38,7 @@ func matchExcludePattern(pattern, relPath, dirName string) bool {
 // this directory. It is the single predicate C-29 requires every default
 // discovery walk to consult.
 //
-// One function rather than one loop per walk. bugs/SP-SP-016 is what the
+// One function rather than one loop per walk. The report on test discovery exclusions is what the
 // second copy looks like: the rule was written once, implemented in
 // discoverSpecs, and never reached discoverTestFiles, so a workspace could
 // exclude a vendored copy from spec discovery and still have its test files

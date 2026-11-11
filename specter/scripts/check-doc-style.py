@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Hanalyx documentation style check (language-neutral: runs anywhere python3 is present).
 
-Enforces the prohibited list from the developer documentation style guide (canonical copy:
-Context Plane dev/DEVELOPER_DOCUMENTATION_STYLE_GUIDE):
+Enforces the following documentation rules:
 
   1. Em dashes (the U+2014 character).            markdown prose             per line
   2. AI-speak filler and hype words and phrases.  markdown prose + comments  per line
@@ -27,11 +26,11 @@ to ignore the check.
 The finding label is "us-english". kensa called it "us-spelling" and openwatch called it
 "british"; anything grepping for those needs updating.
 
-Scope (HP-008). Em dashes, AI-speak and US English are prose rules and run on Markdown only. The
+Scope. Em dashes, AI-speak and US English are prose rules and run on Markdown only. The
 emoji rule is not a prose rule, so it also runs on structured files (.yml, .yaml, .json), where
 emoji in issue templates and workflows are otherwise invisible to the gate.
 
-Matching (HP-003).
+Matching.
 - Single always-hype words match their inflected forms (leverage / leverages / leveraging /
   streamlined), so the common half of AI speak no longer escapes the check.
 - Words that also have a legitimate technical sense (harness, unlock, elevate, delve, embark)
@@ -77,7 +76,7 @@ READING_TARGET = 10.0
 # A gate no file exceeds proves only that the check ran.
 #
 # Re-derived for v6, because the v5 measurement was biased: a bullet block counted as one long
-# sentence, so list-heavy documents read denser than they are (bugs/HP-OW-018 defect 3). Corrected
+# sentence, so list-heavy documents read denser than they are. Corrected
 # distribution over 87 scored files: median 9.4, p75 10.4, p90 11.5, max 14.9. The v5 numbers were
 # median 9.8 and max 15.2 over 77 files; ten more files now score, because splitting bullet blocks
 # pushes them past the MIN_SENTENCES floor.
@@ -166,8 +165,7 @@ HYPE_PHRASES = [
 # prose ("the single highest-leverage change"), where flagging it is a false positive. It fired
 # ten times across the OpenWatch corpus alone. So: always flag the unambiguous verb inflections,
 # and for the bare form flag it only when nothing marks it as a noun. The determiner and degree
-# cues below are openwatch's, which their v3 ran with no false positives on their corpus
-# (bugs/HP-OW-018 defect 2).
+# cues below are openwatch's, which their v3 ran with no false positives on their corpus.
 LEVERAGE_VERB = re.compile(r"\bleverag(?:es|ed|ing)\b", re.I)
 LEVERAGE_BARE = re.compile(r"\bleverage\b", re.I)
 _NOUN_CUE = ("the|a|an|of|most|more|much|high|higher|highest|greatest|low|lower|little|no|some"
@@ -287,7 +285,7 @@ def brit_re(stem, suffixes):
     -ation. The bare stem is then not a word, and matching it is a false positive: "emphasis" is an
     ordinary noun, and the suggestion built from it, "emphasiz", is not a word in any dialect.
     Truncated stems therefore REQUIRE a suffix. A stem is truncated exactly when its suffix list
-    offers a bare "e", which only a cut-before-the-e entry does (bugs/HP-OW-018 defect 1).
+    offers a bare "e", which only a cut-before-the-e entry does.
 
     This is the same class of defect as the analyses and dialogue false positives v4 removed,
     reached from the other side: those stems kept the "e" and matched too little, this one drops
@@ -479,8 +477,7 @@ def prose_units(text):
     eight words scored as one 80-word sentence, which at the Flesch-Kincaid coefficient of 0.39
     added roughly 31 grades. Documents heavy in lists then read far denser than they are, the gate
     gets raised to accommodate them, and real long-sentence prose slips under it. Measured on
-    openwatch's CONTRIBUTING.md: 14.7 as shipped, 10.1 list-aware, on a file already at the target
-    (bugs/HP-OW-018 defect 3).
+    openwatch's CONTRIBUTING.md: 14.7 as shipped, 10.1 list-aware, on a file already at the target.
 
     Terminating every unpunctuated line instead is the opposite error, and openwatch measured that
     one too: an 80-column wrapped sentence becomes three, and a whole corpus reads about two grades
@@ -651,7 +648,7 @@ def selftest():
         if hits:
             sys.stderr.write(f"  selftest: expected clean, got {hits}: {text!r}\n")
             fails += 1
-    # bugs/HP-OW-018 defect 1: a truncated stem must not match bare. "emphasis" is a noun and
+    # a truncated stem must not match bare. "emphasis" is a noun and
     # "emphasiz" is not a word, so the suggestion was nonsense as well as the finding.
     for clean_text in ("Place the emphasis on the first word.", "The analysis is complete.",
                        "On that basis we ship.", "The synthesis holds."):
@@ -665,7 +662,7 @@ def selftest():
             sys.stderr.write(f"  selftest: truncated stem stopped matching its inflections: {brit!r}\n")
             fails += 1
 
-    # bugs/HP-OW-018 defect 2: the padding verb is prohibited, the noun is ordinary English.
+    # the padding verb is prohibited, the noun is ordinary English.
     for noun in ("the single highest-leverage change", "business leverage and prerequisite chains",
                  "This is the highest leverage we have.", "a question of leverage",
                  "our leverage is limited", "leverage-first thinking"):
@@ -680,7 +677,7 @@ def selftest():
             sys.stderr.write(f"  selftest: the verb leverage was missed: {verb!r}\n")
             fails += 1
 
-    # bugs/HP-OW-018 defect 3: the sentence unit is a list item, not a paragraph and not a line.
+    # the sentence unit is a list item, not a paragraph and not a line.
     # Both directions, because the two obvious fixes are wrong in opposite directions.
     bullets = "\n".join(f"- item number {i} carries exactly eight words" for i in range(10))
     _, n_bullets, _ = grade_of(bullets + "\n")
@@ -849,7 +846,7 @@ def main():
         # The published hash verifies the file AS FETCHED. Adoption then tells you to set
         # READING_GATE and possibly add an exemption, which changes the file, so a correctly
         # adopted copy stops matching. That is expected, and saying so here is cheaper than
-        # every adopter rediscovering it (bugs/HP-OW-018 defect 4).
+        # every adopter rediscovering it.
         print("  the published hash verifies this file as fetched; setting READING_GATE or "
               "adding a READING_EXEMPT entry changes it, which is expected")
         return 0
@@ -877,7 +874,7 @@ def main():
     if findings:
         sys.stderr.write(
             f"\ndoc-style FAILED: {findings} finding(s). "
-            "See dev/DEVELOPER_DOCUMENTATION_STYLE_GUIDE.\n"
+            "See specter/scripts/check-doc-style.py.\n"
             "Fix the prose, or add `<!-- doc-style: allow -->` to a line a maintainer has cleared.\n"
         )
         return 1

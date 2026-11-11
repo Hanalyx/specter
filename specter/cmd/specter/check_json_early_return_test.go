@@ -1,6 +1,6 @@
 // check_json_early_return_test.go -- `check --json` writes a document in the
 // three states that end a run early, spec-check 3.2.0 C-14/AC-46,
-// bugs/SP-SP-032.
+// missing JSON diagnostics.
 //
 // C-14 already required the document to be written in full before the
 // exit-code decision. Three early returns write nothing, so a caller reading
@@ -345,7 +345,7 @@ func TestCheckRendersThroughOneNamedOwner(t *testing.T) {
 			t.Errorf("AC-46: checkCmd encodes a document itself at %v. Encoding belongs to the owner; a command that encodes is a second renderer whatever it is named", got)
 		}
 		if got := sitesIn("checkCmd", bareErrSilent); len(got) != 0 {
-			t.Errorf("AC-46: checkCmd returns errSilent directly at %v. That exit writes no document, which is exactly bugs/SP-SP-032", got)
+			t.Errorf("AC-46: checkCmd returns errSilent directly at %v. That exit writes no document on stdout", got)
 		}
 		if n := callees[owner]; n < 4 {
 			t.Errorf("AC-46: checkCmd routes to its render owner %s at %d site(s), want at least 4: three early returns and the ordinary path", owner, n)

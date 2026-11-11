@@ -6,10 +6,10 @@
 // C-35 binds five sites that print or emit a percentage. The 1.16.0 criteria
 // pinned the coverage table and the JSON field, so `explain`, doctor's
 // per-spec line, and the approval-gate demotion could each be reverted and
-// ship green (`bugs/SP-SP-041`). Each criterion here takes one of those three,
+// ship green. Each criterion here takes one of those three,
 // at a ratio where the wrong formatter and the right one print different
 // integers. AC-59 covers the header, which is not a per-spec value and has its
-// own rule (`bugs/SP-SP-040`).
+// own rule.
 //
 // Every criterion here names a process surface: a printed line, a serialized
 // field, or an exit code. None is observable from the pure functions, so all
@@ -137,7 +137,7 @@ func TestCoveragePercent_ExplainUsesTheSharedFormatter(t *testing.T) {
 // 80% for wide-spec.
 //
 // The criterion makes no claim about which strictness doctor applies
-// (`bugs/SP-SP-038`) and none about the manifest health line, so neither is
+// and none about the manifest health line, so neither is
 // asserted here.
 //
 // @ac AC-57

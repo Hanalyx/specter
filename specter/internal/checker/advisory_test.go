@@ -56,7 +56,7 @@ func structuralConflicts(result *CheckResult) []CheckDiagnostic {
 //
 // Without the strict half this test would pass on a fix that only lowered the
 // default severity, which C-07 promotes straight back. That is the refuted
-// remedy recorded in SP-004.
+// remedy for false structural conflict warnings.
 func TestStructuralConflictIsAdvisory(t *testing.T) {
 	t.Run("spec-check/AC-34 structural conflict is advisory", func(t *testing.T) {
 		for _, strict := range []bool{false, true} {

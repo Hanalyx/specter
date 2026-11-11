@@ -68,7 +68,7 @@ describe('[spec-vscode/AC-05] buildACDecorations', () => {
   // The gray-dash gap assertion was here. spec-vscode 5.0.0 retracted the
   // promise from C-07 and AC-05, because no code path could produce the
   // decoration: `coverage --json` emits no gap criterion ids, so the only
-  // caller passed an empty list and this branch never ran (bugs/SP-SP-019).
+  // caller passed an empty list and this branch never ran.
   //
   // It is removed rather than re-pointed. The assertion called the builder
   // directly with a hand-made gapACs list, so it passed on a feature no
@@ -555,12 +555,12 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label.toLowerCase()).toContain('schema drift');
     expect(nodes[0].label).toContain('spec.objective');
-    // bugs/SP-SP-097: the drift group's tooltip points at specter doctor.
+    // sidebar diagnostic guidance: the drift group's tooltip points at specter doctor.
     // Read through a cast so the test compiles before the type has the field.
     expect((nodes[0] as unknown as { detail?: string }).detail).toContain('Run specter doctor for a full report');
   });
 
-  // bugs/SP-SP-094: the pattern's count is its number of errors (spec-coverage
+  // sidebar drift detection: the pattern's count is its number of errors (spec-coverage
   // C-13), so drift is decided by its distinct files. These two cases are the
   // ones where count and files disagree.
   it('names schema drift when each spec carries several errors of the one pattern', () => {
@@ -585,7 +585,7 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label).toContain('schema drift');
     expect(nodes[0].label).toContain('required at spec');
-    // bugs/SP-SP-097: the drift group's tooltip points at specter doctor.
+    // sidebar diagnostic guidance: the drift group's tooltip points at specter doctor.
     // Read through a cast so the test compiles before the type has the field.
     expect((nodes[0] as unknown as { detail?: string }).detail).toContain('Run specter doctor for a full report');
   });
@@ -609,7 +609,7 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label).toBe('Failed to parse: 1 file(s)');
     expect(nodes[0].label).not.toContain('schema drift');
-    // bugs/SP-SP-097: no drift, so no doctor tooltip; the renderer's generic text applies.
+    // sidebar diagnostic guidance: no drift, so no doctor tooltip; the renderer's generic text applies.
     expect((nodes[0] as unknown as { detail?: string }).detail).toBeUndefined();
   });
 
@@ -631,7 +631,7 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     expect(nodes[0].kind).toBe('parseErrorGroup');
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label.toLowerCase()).not.toContain('schema drift');
-    // bugs/SP-SP-097: no drift, so no doctor tooltip; the renderer's generic text applies.
+    // sidebar diagnostic guidance: no drift, so no doctor tooltip; the renderer's generic text applies.
     expect((nodes[0] as unknown as { detail?: string }).detail).toBeUndefined();
   });
 

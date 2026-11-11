@@ -1,7 +1,7 @@
 // conflict_corpus_test.go -- roadmap 2A3. The three corpora structural-conflict
 // detection is measured against, committed as data.
 //
-// `bugs/done/SP-SP-004` records why these are the deliverable rather than any
+// the report on structural conflict false positives records why these are the deliverable rather than any
 // particular matcher: every pass on that bug measured false positives and true
 // positives, reported a rule that looked good, and missed the class that only
 // appears once you write down the sentences that must NOT fire.
@@ -92,11 +92,11 @@ var nearMisses = []conflictCase{
 }
 
 // ciProximitySurvivors are the two real-corpus cases that survive a word
-// boundary plus proximity tightening. SP-004 asks for them by name, so a later
+// boundary plus proximity tightening. The report on structural conflict false positives asks for them by name, so a later
 // simplification to a proximity rule cannot pass unnoticed.
 var ciProximitySurvivors = []conflictCase{
 	// Both silent under C-21. They survive word boundaries plus proximity,
-	// which is why SP-004 asks for them by name: a later simplification back
+	// which is why the report on structural conflict false positives asks for them by name: a later simplification back
 	// to a proximity rule would fire on them again and this table would catch
 	// it.
 	{"CI MUST validate the PR title", "in a ci environment without a controlling terminal", false, false,

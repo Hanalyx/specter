@@ -63,7 +63,7 @@ func annotationWorkspace(t *testing.T) string {
 // putManifest writes specter.yaml into dir, overwriting whatever is there.
 //
 // Rewriting per run is defensive, not required. C-06 says `sync` auto-updates
-// the registry section, but no command performs that update (bugs/SP-SP-054),
+// the registry section, but no command performs that update,
 // and a passing `sync` leaves specter.yaml byte-identical. An earlier version
 // of this comment stated the rewrite as fact.
 func putManifest(t *testing.T, dir, body string) {

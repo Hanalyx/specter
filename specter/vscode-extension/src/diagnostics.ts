@@ -28,7 +28,7 @@ export interface BuildDiagnosticsInput {
  * the start line at `Number.MAX_SAFE_INTEGER`, so the highlight runs to the end
  * of that line, and an end equal to the start is prohibited. The claim that VS
  * Code widens a zero-width range to the word it lands on was never checked in
- * an editor, so nothing here rests on it (SP-SP-034).
+ * an editor, so nothing here rests on it.
  */
 function rangeAtLine(line: number | undefined): ExtensionDiagnostic['range'] {
   const zeroBased = Math.max(0, (line ?? 1) - 1);
@@ -44,7 +44,7 @@ function rangeAtLine(line: number | undefined): ExtensionDiagnostic['range'] {
  *
  * Until v1.9.0 this read `err.col` and `diag.line`, which the CLI emits under
  * no name and in no form. Every range it produced from a real document was
- * `NaN` (SP-SP-025).
+ * `NaN`.
  */
 export function buildDiagnostics(input: BuildDiagnosticsInput): ExtensionDiagnostic[] {
   const result: ExtensionDiagnostic[] = [];
@@ -109,7 +109,7 @@ export function buildCoverageParseDiagnostics(
       // start line at `Number.MAX_SAFE_INTEGER`, the same end the parse and
       // check paths use. The same schema error reaches the Problems panel by
       // both paths, so one end has to serve both. Ending at the start was a
-      // test's choice and it removed a highlight users had (SP-SP-034).
+      // test's choice and it removed a highlight users had.
       range: {
         start: { line, character: char },
         end: { line, character: Number.MAX_SAFE_INTEGER },

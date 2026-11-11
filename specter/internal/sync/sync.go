@@ -35,7 +35,7 @@ type SyncResult struct {
 
 	// GateViolations and GateCode are the verdict this run computed, carried
 	// so the CLI reports and exits on the same decision rather than building a
-	// second one from a different set of inputs (bugs/SP-SP-073). Not
+	// second one from a different set of inputs. Not
 	// serialized: the JSON document's shape is a published contract and the
 	// codes already reach a consumer through the process exit.
 	GateViolations []coverage.GateViolation `json:"-"`
@@ -53,7 +53,7 @@ type SyncResult struct {
 	// The CLI maps a non-zero AnnotationRuleViolations to exit code 2 when
 	// AnnotationPermissive is false, matching `coverage`.
 	//
-	// bugs/SP-SP-058: 1D-b wired this decision into the coverage command
+	// annotation gate enforcement: 1D-b wired this decision into the coverage command
 	// alone, so `sync` returned 1 where `coverage` returned 2 for the same
 	// workspace, and named a different cause.
 	AnnotationRuleViolations int  `json:"annotation_rule_violations,omitempty"`
@@ -322,14 +322,14 @@ func RunSync(input SyncInput) *SyncResult {
 	}
 	// spec-coverage C-40: the approval gate fires under both models. Counting
 	// it inside the zero-tolerance branch alone is what made it silent for a
-	// workspace declaring settings.annotation (bugs/SP-SP-071).
+	// workspace declaring settings.annotation.
 	if input.AnnotationDeclared || zeroTolerance {
 		result.ApprovalGateViolations = coverage.CountApprovalGateViolations(specs)
 	}
 
 	// The ordering, the messages, and the codes all come from the shared
 	// verdict. sync used to carry its own copy of each, which is the shape of
-	// bugs/done/SP-SP-058 and bugs/done/SP-SP-066: a private sequence that was
+	// annotation gate enforcement and annotation gate exit status: a private sequence that was
 	// right when written and went stale when a gate was added beside it.
 	violations, code := coverage.GateVerdict(coverage.GateInputs{
 		AnnotationDeclared:       input.AnnotationDeclared,
@@ -344,7 +344,7 @@ func RunSync(input SyncInput) *SyncResult {
 	// Carried on the result rather than recomputed at the exit site. The CLI
 	// used to build a second verdict of its own and omit ThresholdFailing from
 	// it, so the two disagreed the moment a gate ordered after the threshold
-	// existed. That is bugs/SP-SP-073, and stream validation is exactly the
+	// existed. That is duplicated gate verdicts, and stream validation is exactly the
 	// gate that would have exposed it.
 	result.GateViolations = violations
 	result.GateCode = code

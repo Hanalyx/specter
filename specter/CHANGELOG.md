@@ -760,7 +760,7 @@ Two bugs surfaced during jwtms `--strict` rollout. Both are small; they ship tog
 
 ### Fixed
 
-#### BUG-2, `specter ingest --junit` and `--go-test` accept globs and repeated flags
+#### `specter ingest --junit` and `--go-test` accept globs and repeated flags
 
 The v0.10.0 CHANGELOG claimed `--junit <path>` supports globs. The code used `os.ReadFile` on a single path with `StringVar`, so:
 
@@ -784,7 +784,7 @@ specter ingest --go-test 'go-*.json'
 
 spec-ingest 1.1.0 → **1.2.0** (+C-11/AC-11 covering multi-file input).
 
-#### BUG-3 part 1, `approval_gate` docs parity
+#### `approval_gate` documentation matches the schema
 
 `docs/SPEC_SCHEMA_REFERENCE.md` claimed `specter coverage` demotes ACs with `approval_gate: true && approval_date == null`. The embedded JSON schema (the authoritative field definition) and the code both said the opposite, Specter does not enforce approval semantics; teams wire their own PR/CI gates. The human doc was the outlier.
 

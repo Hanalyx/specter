@@ -188,7 +188,7 @@ func CheckSpecs(graph *resolver.SpecGraph, opts *CheckOptions) *CheckResult {
 	// retracted C-04, AC-04 and AC-05, and `spec-diff` owns version comparison.
 	// Nothing ever populated CheckOptions.PreviousVersions, so this branch never
 	// ran while its three criteria reported covered off tests that called
-	// ClassifyChanges directly (bugs/SP-SP-018).
+	// ClassifyChanges directly.
 
 	// Rule 4: Duplicate acceptance criterion ids (AC-21 through AC-27)
 	//

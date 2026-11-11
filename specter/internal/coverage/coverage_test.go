@@ -192,7 +192,7 @@ func TestPythonAnnotations(t *testing.T) {
 	})
 }
 
-// Regression: BUG-001 — multiple AC IDs on a single @ac line must all be registered.
+// Regression: annotation grouping — multiple AC IDs on a single @ac line must all be registered.
 func TestAnnotationExtraction_MultiACOnOneLine(t *testing.T) {
 	content := "// @spec deadman-timer\n// @ac AC-02 AC-03 AC-04\n"
 	matches := ExtractAnnotations(content, "timer_test.go")

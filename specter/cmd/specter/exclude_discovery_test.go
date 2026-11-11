@@ -12,7 +12,7 @@ import (
 )
 
 // settings.exclude reaches every default discovery walk, spec-manifest C-29
-// and AC-66, closing bugs/SP-SP-016.
+// and AC-66.
 //
 // The defect: discoverSpecs consulted settings.exclude and discoverTestFiles
 // did not, so a workspace could exclude a git worktree or a vendored copy from
@@ -219,7 +219,7 @@ func TestSettingsExcludeReachesTestDiscovery(t *testing.T) {
 // Inlining an equivalent pattern loop into discoverSpecs produces identical
 // output for every input, so every behavioral assertion above stays green while
 // the second copy of exclusion policy is back. That second copy is the defect
-// C-29 exists to prevent, and bugs/SP-SP-016 is what it looks like once the two
+// C-29 exists to prevent, and the report on test discovery exclusions is what it looks like once the two
 // copies drift.
 func TestExclusionPolicyHasOneOwner(t *testing.T) {
 	t.Run("spec-manifest/AC-66 both default walks call the shared predicate and only it loops over patterns", func(t *testing.T) {

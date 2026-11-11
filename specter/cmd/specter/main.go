@@ -365,7 +365,7 @@ func discoverTestFiles(glob string) []string {
 
 	// Load the manifest for settings.exclude. discoverSpecs honored it and this
 	// walk did not, which let a workspace exclude a vendored copy from spec
-	// discovery and still have its test files counted (bugs/SP-SP-016).
+	// discovery and still have its test files counted.
 	m, _, _ := loadManifest()
 	excludePatterns := m.ExcludePatterns()
 
@@ -488,7 +488,7 @@ func parseCmd() *cobra.Command {
 				// C-11: the verdict is taken before the rendering branch, so
 				// the two modes cannot disagree about it. It used to be set
 				// inside the text branch only, and the JSON branch continued
-				// past it (`bugs/SP-SP-022`).
+				// past it.
 				if !result.OK {
 					hasErrors = true
 				}
@@ -797,7 +797,7 @@ func checkCmd() *cobra.Command {
 			// spec-check C-14 elsewhere is a different constraint) and the
 			// domain-tier assertion (C-35).
 			//
-			// bugs/SP-SP-002: these were once computed after the checker
+			// JSON tier-conflict diagnostics: these were once computed after the checker
 			// returned, printed by the text path, and counted separately at
 			// the summary line, but never appended to result.Diagnostics, so
 			// no JSON consumer saw them and the two modes disagreed on the
@@ -923,7 +923,7 @@ func checkCmd() *cobra.Command {
 // three early returns that end a run before the structural rules execute, and
 // the ordinary path. An encoder per early return would produce identical output
 // for every input while leaving the next early return to be forgotten, which is
-// how bugs/SP-SP-032 began.
+// how missing JSON diagnostics began.
 //
 // The document is written in full, then the exit code is taken from
 // checkExitVerdict, the same function the text path ends on. The verdict is a
@@ -933,7 +933,7 @@ func checkCmd() *cobra.Command {
 // nothing to stdout when it did not, because stderr already carries the
 // human-readable reason and a second account of it would change output that
 // existing callers parse. --json writes the document either way, which is the
-// point: SP-SP-032 is stdout being empty in exactly those states.
+// point: missing JSON diagnostics is stdout being empty in exactly those states.
 func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool) error {
 	if jsonOutput {
 		enc := json.NewEncoder(os.Stdout)
@@ -1003,12 +1003,12 @@ type coverageGateInputs struct {
 // Every return from coverageCmd routes here: the seven refusals and the
 // ordinary path. An encoder per early return satisfies every observable
 // assertion while leaving the next early return to be forgotten, which is how
-// bugs/SP-SP-032 began.
+// missing JSON diagnostics began.
 //
 // The verdict comes from coverageExitGates, called from exactly one site, so
 // this stays a renderer WITH a verdict rather than a JSON wrapper around
 // several. Two call sites would be two decisions for one workspace, which is
-// how the text and JSON codes diverged in bugs/SP-SP-066.
+// how the text and JSON codes diverged in annotation gate exit status.
 //
 // renderText prints the human table. It runs only when the run measured and
 // the format is text, which is what keeps text output byte-identical: a
@@ -1078,7 +1078,7 @@ func refuseCoverage(jsonOutput bool, kind coverage.StopKind, msg string, extraSt
 // carry a gate sequence each, and the JSON one was missing the annotation
 // rule: a workspace whose tier threshold was met exited 2 in text mode and 0
 // under --json, so a CI consumer reading JSON got a green build on a workspace
-// `coverage` fails (bugs/SP-SP-066). The JSON copy even carried a comment
+// `coverage` fails. The JSON copy even carried a comment
 // saying it mirrored the text checks, which was true when it was written.
 func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) error {
@@ -1104,8 +1104,7 @@ func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 	}
 	// C-40: the approval gate fires under both models, so it is counted under
 	// both. It used to be counted inside the zero-tolerance branch alone, which
-	// is why it went silent when a workspace declared settings.annotation
-	// (bugs/SP-SP-071).
+	// is why it went silent when a workspace declared settings.annotation.
 	if annotationDeclared || zeroTolerance {
 		in.ApprovalGateViolations = coverage.CountApprovalGateViolations(specs)
 	}
@@ -1123,7 +1122,7 @@ func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 // One enumeration, shared. `coverage` and `sync` each carried their own switch
 // over the same codes, and a code the shared verdict can return but a switch
 // does not name falls through: to 0 on one command and to a bare 1 on the
-// other. That is bugs/done/SP-SP-073's shape one level up. The verdict was
+// other. That is the duplicated gate verdicts report's shape one level up. The verdict was
 // shared and the propagation was not.
 //
 // The codes stay named rather than computed. `spec-sync` AC-17 refuses an
@@ -1417,8 +1416,8 @@ func coverageCmd() *cobra.Command {
 			// takes the verdict. The json branch, the --failing early exit and
 			// the ordinary path each ended on their own gate call before; three
 			// verdicts for one workspace is how the codes diverged in
-			// bugs/SP-SP-066, and the --failing one silently skipped every gate
-			// added after the threshold (bugs/SP-SP-074).
+			// annotation gate exit status, and the --failing one silently skipped every gate
+			// added after the threshold.
 			gates := &coverageGateInputs{
 				specs:          specs,
 				results:        results,
@@ -1483,8 +1482,7 @@ func coverageCmd() *cobra.Command {
 						// skipped every gate added afterward that reports without
 						// moving a coverage percentage: the approval gate under a
 						// declared annotation block, and streams validation. Both
-						// exited 0 here and non-zero without the flag
-						// (bugs/SP-SP-074).
+						// exited 0 here and non-zero without the flag.
 						fmt.Printf("All %d specs at 100%% coverage.\n", len(report.Entries))
 						return
 					}
@@ -1676,7 +1674,7 @@ func syncCmd() *cobra.Command {
 				// made a severity setting decide which defects were discovered:
 				// removing one manifest key made a broken spec reference
 				// invisible, and no promotion was involved because
-				// unknown_spec_ref is hardcoded to error. bugs/SP-SP-047.
+				// unknown_spec_ref is hardcoded to error.
 				CheckTestAnnotations: strict,
 			})
 
@@ -1687,8 +1685,8 @@ func syncCmd() *cobra.Command {
 			// structured state before the exit (spec-coverage C-29 pattern).
 			// One verdict, shared with `coverage`. This used to carry its own
 			// ordering, messages and codes, which is what let the approval gate
-			// go silent under settings.annotation while the ladder still fired
-			// (bugs/SP-SP-071). Renamed from zeroToleranceExit because the
+			// go silent under settings.annotation while the ladder still fired.
+			// Renamed from zeroToleranceExit because the
 			// gates it reports are no longer the ladder's alone.
 			gateExit := func() {
 				// One verdict, computed once inside RunSync and carried here.
@@ -1697,7 +1695,7 @@ func syncCmd() *cobra.Command {
 				// threshold was the last gate and its code matched the silent
 				// fallback. Stream validation is ordered after the threshold,
 				// which is exactly the shape that would have made them
-				// disagree (bugs/SP-SP-073).
+				// disagree.
 				violations, code := result.GateViolations, result.GateCode
 				// spec-coverage C-40(e): every violation is named before the
 				// process leaves, so one run tells the operator everything.

@@ -488,27 +488,27 @@ spec:
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-19/AC-29 and correct C-14/AC-30: the synthesized placeholder criterion stops carrying gap: true, and the handoff line stops naming a capability `specter explain` does not have. Closes SP-065 and the separable half of SP-064. The wider question of what `gap` should assert is deferred by owner decision; only what was broken is fixed here."
+      description: "Add C-19/AC-29 and correct C-14/AC-30: the synthesized placeholder criterion stops carrying gap: true, and the handoff line stops naming a capability `specter explain` does not have. Closes generated gap guidance and the separable half of gap detection. The wider question of what `gap` should assert is deferred by owner decision; only what was broken is fixed here."
     - version: "1.7.0"
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-18/AC-26..28: `--json` selects the report format and does not suppress writing; only `--dry-run` does. Closes SP-061. `--json` returned above the write loop, so `reverse --json -o DIR` reported SpecsGenerated and wrote nothing, at exit 0. Stdout stays a single JSON document because the per-spec lines move to stderr."
+      description: "Add C-18/AC-26..28: `--json` selects the report format and does not suppress writing; only `--dry-run` does. `--json` returned above the write loop, so `reverse --json -o DIR` reported SpecsGenerated and wrote nothing, at exit 0. Stdout stays a single JSON document because the per-spec lines move to stderr."
     - version: "1.6.0"
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-17/AC-24/AC-25 and extend C-01 with SourceKeyForTest: under file grouping a test file joins the source it tests. Closes SP-063. Every file was its own group, so a source file's constraints were compared against zero assertions and all of them were reported UNTESTED. Measured on the 12-repo corpus: go-playground/validator reported 86 constraints, 105 assertions and 86 gaps, every constraint flagged untested in a repository that tests them."
+      description: "Add C-17/AC-24/AC-25 and extend C-01 with SourceKeyForTest: under file grouping a test file joins the source it tests. Every file was its own group, so a source file's constraints were compared against zero assertions and all of them were reported UNTESTED. Measured on the 12-repo corpus: go-playground/validator reported 86 constraints, 105 assertions and 86 gaps, every constraint flagged untested in a repository that tests them."
     - version: "1.5.0"
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-16/AC-21..23: spec ids are unique within a run, disambiguated deterministically by path, and each rename is reported. Closes SP-060. Ids came from the file basename, with the parent directory prepended only for basenames on a hardcoded allowlist of generic names. Collisions come from domain vocabulary the allowlist cannot anticipate. Measured on the 12-repo real-world corpus: 10 of 12 repositories produced a workspace `resolve` rejected, 422 colliding ids in one of them."
+      description: "Add C-16/AC-21..23: spec ids are unique within a run, disambiguated deterministically by path, and each rename is reported. Ids came from the file basename, with the parent directory prepended only for basenames on a hardcoded allowlist of generic names. Collisions come from domain vocabulary the allowlist cannot anticipate. Measured on the 12-repo real-world corpus: 10 of 12 repositories produced a workspace `resolve` rejected, 422 colliding ids in one of them."
     - version: "1.4.0"
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-15/AC-20: generated constraints omit `enforcement` so the tier default applies. Closes SP-062. `reverse` stamped `enforcement: error` on every constraint it wrote, including the synthesized placeholder, which overrode the tier-3 `info` default and made every unreferenced generated constraint an error. Measured on the 12-repo real-world corpus: the two repositories whose output cleared `resolve` both failed `check`, 37 and 61 diagnostics, all `orphan_constraint`, none at info."
+      description: "Add C-15/AC-20: generated constraints omit `enforcement` so the tier default applies. `reverse` stamped `enforcement: error` on every constraint it wrote, including the synthesized placeholder, which overrode the tier-3 `info` default and made every unreferenced generated constraint an error. Measured on the 12-repo real-world corpus: the two repositories whose output cleared `resolve` both failed `check`, 37 and 61 diagnostics, all `orphan_constraint`, none at info."
     - version: "1.3.0"
       date: "2026-05-15"
       author: "specter-team"

@@ -130,7 +130,7 @@ func TestStructuralConflict(t *testing.T) {
 // ever reached it: no production code populated CheckOptions.PreviousVersions,
 // so the branch that would have used the classifier never ran. The two tests
 // kept AC-04 and AC-05 reporting covered at every strictness level while the
-// behavior they described was unreachable (bugs/SP-SP-018).
+// behavior they described was unreachable.
 //
 // spec-check 2.0.0 retracted C-04, AC-04 and AC-05. Version comparison belongs
 // to spec-diff, which carries the constraints, the corpora and the tests for

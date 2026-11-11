@@ -6,8 +6,8 @@
 // expected value below is read from that spec's `expected_output` blocks and
 // from nothing else.
 //
-// The five criteria close what the phase 4 mutation review of SP-SP-025 found
-// unpinned (SP-SP-033) and the range end no criterion stated (SP-SP-034):
+// The five criteria close what the phase 4 mutation review of the report on null diagnostic lists found
+// unpinned and the range end no criterion stated:
 //
 //   - AC-74: `client.parse()` on the document a clean parse produces returns
 //     `errors` as an empty array. Deleting the parse entry from the client's
@@ -321,7 +321,7 @@ const COVERAGE_DOC_VALIDATION_ERRORS_POPULATED = `{"entries": [],
  * convertible keys.
  *
  * This carried a fourth, `change_type`, under `kind: breaking_change`, until
- * spec-check 2.0.0 retracted version-change classification (bugs/SP-SP-018).
+ * spec-check 2.0.0 retracted version-change classification.
  * Neither the kind nor the key can be produced any more, so the fixture would
  * have been asserting a document the CLI cannot emit.
  */
@@ -481,7 +481,7 @@ const makeClient = () =>
   });
 
 // ---------------------------------------------------------------------------
-// AC-74: the field whose absence caused SP-SP-025, at the layer the fix lives.
+// AC-74: the field whose absence caused null diagnostic lists, at the layer the fix lives.
 //
 // AC-62 and AC-63 feed a document straight to the builder and never reach the
 // client, so an implementation that normalizes nothing on the parse path
@@ -1027,7 +1027,7 @@ describe('C-31 the single point where stdout becomes a document', () => {
 // that map also carries `spec_id` and would leave the other two untouched.
 //
 // There were four until spec-check 2.0.0 retracted version-change
-// classification (bugs/SP-SP-018). `change_type` was the fourth. C-32 forbids
+// classification. `change_type` was the fourth. C-32 forbids
 // declaring a member no document carries, so once no check diagnostic can carry
 // the key, `changeType` has to leave `types.ts`.
 //

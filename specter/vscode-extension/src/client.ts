@@ -204,7 +204,7 @@ export class SpecterClient {
    * v0.13 moved coverage() here and left parse() and check() on run(). The
    * v0.14 `check --json` exit-code fix then reached users while check() was
    * still on the rejecting path, so a workspace with one error-severity
-   * diagnostic lost its on-save diagnostics entirely (SP-SP-023).
+   * diagnostic lost its on-save diagnostics entirely.
    */
   private runAllowingNonZero(
     args: string[],
@@ -345,7 +345,7 @@ const CHECK_FIELD_MAP: Record<string, string> = {
   constraint_type: 'constraintType',
   // `change_type` was here until spec-check 2.0.0 retracted version-change
   // classification. No check diagnostic can carry it, and converting a key the
-  // CLI never sends is the mirror of the defect C-32 forbids (bugs/SP-SP-018).
+  // CLI never sends is the mirror of the defect C-32 forbids.
 };
 
 /** Rewrite every key in `value` through `fieldMap`, at every depth. */

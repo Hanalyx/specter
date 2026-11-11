@@ -73,7 +73,7 @@ func TestDomainTierConflict_WarnsAndChangesNothing(t *testing.T) {
 // @spec spec-manifest
 // @ac AC-64
 //
-// C-35 plus bugs/SP-SP-002: the diagnostic reaches check --json and the two
+// C-35 plus JSON tier-conflict diagnostics: the diagnostic reaches check --json and the two
 // modes agree on the count.
 func TestDomainTierConflict_ReachesJSONAndCountsAgree(t *testing.T) {
 	t.Run("spec-manifest/AC-64 domain tier conflict reaches json and counts agree", func(t *testing.T) {
@@ -98,14 +98,14 @@ func TestDomainTierConflict_ReachesJSONAndCountsAgree(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("SP-SP-002: domain_tier_conflict must appear in check --json, got kinds %+v", doc.Diagnostics)
+			t.Errorf("JSON tier-conflict diagnostics: domain_tier_conflict must appear in check --json, got kinds %+v", doc.Diagnostics)
 		}
 
 		textOut, textErr, _ := runCLISplit(t, dir, "check")
 		combined := textOut + textErr
 		textWarnings := strings.Count(combined, "warn [")
 		if doc.Summary.Warnings != textWarnings {
-			t.Errorf("SP-SP-002: json summary warnings = %d, text printed %d; the two modes must agree\ntext:\n%s",
+			t.Errorf("JSON tier-conflict diagnostics: json summary warnings = %d, text printed %d; the two modes must agree\ntext:\n%s",
 				doc.Summary.Warnings, textWarnings, combined)
 		}
 	})

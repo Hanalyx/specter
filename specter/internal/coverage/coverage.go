@@ -665,7 +665,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 	// C-44, in the core rather than in a constructor. The annotation path
 	// reaches the builder through a different constructor than the two ladder
 	// paths, so a rule added one level up would reach two modes of three while
-	// a surface count still read four. That is bugs/done/SP-SP-058 one layer
+	// a surface count still read four. That is annotation gate enforcement one layer
 	// down, and spec-sync AC-20 exists to keep it from happening again.
 	report.ResultsValidationErrors = ValidateStreams(results)
 

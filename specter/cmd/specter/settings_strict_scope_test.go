@@ -1,6 +1,6 @@
 // settings_strict_scope_test.go -- settings.strict promotes severity and does
 // not enable the test-annotation scan, spec-check 5.0.0 C-07/C-09, AC-47 and
-// AC-48, bugs/SP-SP-047 finding 3.
+// AC-48, diagnostic severity handling finding 3.
 //
 // A severity setting cannot decide which defects are discovered. The manifest
 // key did: removing it made a broken spec reference invisible.

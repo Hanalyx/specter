@@ -5,9 +5,9 @@
 // the code didn't implement:
 //
 //   - `specter ingest --junit` glob-support claim (v0.10.0 CHANGELOG /
-//     CLI_REFERENCE; surfaced as BUG-2 when jwtms tried it).
+//     CLI_REFERENCE; surfaced as multi-file ingest when jwtms tried it).
 //   - `approval_gate` enforcement claim in SPEC_SCHEMA_REFERENCE
-//     (BUG-3 — a schema-reference mismatch, parallel class).
+//     (schema reference parity — a schema-reference mismatch, parallel class).
 //   - VS Code extension-ID misdiagnosed twice during a real user's
 //     auto-download bug; the docs implied a behavior the code
 //     intentionally overrode.
@@ -27,7 +27,7 @@
 //   - Both long flags (e.g. `--strict`) and short aliases (e.g. `-s`)
 //     are normalized to their long-form name for comparison.
 //
-// @spec spec-check (closes the BUG-2/BUG-3 docs-vs-code mismatch class)
+// @spec spec-check (closes the multi-file ingest/schema reference parity docs-vs-code mismatch class)
 package main
 
 import (

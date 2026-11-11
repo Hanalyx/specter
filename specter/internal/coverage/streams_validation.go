@@ -13,7 +13,7 @@ import (
 // consumes the artifact as coverage evidence inherits it. That is `coverage`
 // and `sync` today, and the three strictness modes reach this file through
 // two different constructors. A rule wired into one command is
-// bugs/done/SP-SP-058, where `sync` returned a different verdict for the same
+// annotation gate enforcement, where `sync` returned a different verdict for the same
 // workspace.
 //
 // It deliberately does not reach `ingest --merge`, which reads the same file
@@ -54,7 +54,7 @@ func intPtr(v int) *int { return &v }
 // ParseResultsFile sorts ascending by name, and sort.Slice is not stable, so
 // two rows sharing a name can arrive in either order. Detecting a duplicate
 // over the sorted array would then report a different row on different runs,
-// which is the nondeterminism class bugs/done/SP-SP-009 already cost this
+// which is the nondeterminism class the report on coverage ordering already cost this
 // project once.
 //
 // Falls back to the given order when the recorded indexes are not a

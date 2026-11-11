@@ -20,7 +20,7 @@
 // succeeds once the manifest is removed, so a non-zero exit under the manifest
 // can have no cause but the rejection. AC-51 ran on the two-spec workspace
 // until 1.13.0, where coverage and sync exited non-zero at 0 percent coverage
-// whether or not they honored the rejection (`bugs/SP-SP-041`).
+// whether or not they honored the rejection.
 //
 // @spec spec-manifest
 package main

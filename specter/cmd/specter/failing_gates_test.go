@@ -1,5 +1,5 @@
 // failing_gates_test.go -- `coverage --failing` and the exit gates,
-// spec-coverage 1.25.0 C-17/AC-73, bugs/SP-SP-074.
+// spec-coverage 1.25.0 C-17/AC-73, gate filtering.
 //
 // @spec spec-coverage
 package main

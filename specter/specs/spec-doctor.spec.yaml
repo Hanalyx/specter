@@ -258,7 +258,7 @@ spec:
       priority: high
 
     - id: AC-34
-      description: "`specter doctor --fix` in a workspace whose one spec carries `trust_level: high` and one other unknown field under `spec:` applies `strip-trust-level` on every run, and `--fix --dry-run` reports the rewrite on every run. The other unknown field stays in the file and `specter parse` still reports it. Rationale: the rewrite matches a parse error that names `trust_level`. Before `bugs/SP-SP-091` was fixed, parse named one unknown field chosen by map order, so the rewrite fired on about half of runs."
+      description: "`specter doctor --fix` in a workspace whose one spec carries `trust_level: high` and one other unknown field under `spec:` applies `strip-trust-level` on every run, and `--fix --dry-run` reports the rewrite on every run. The other unknown field stays in the file and `specter parse` still reports it. Rationale: the rewrite matches a parse error that names `trust_level`. Before unknown field ordering was fixed, parse named one unknown field chosen by map order, so the rewrite fired on about half of runs."
       inputs:
         file_before: "spec with trust_level: high and legacy_owner: payments-team under spec:"
         commands: ["specter doctor --fix --dry-run", "specter doctor --fix --yes"]
@@ -533,7 +533,7 @@ spec:
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-34 pins `strip-trust-level` firing on every run when another unknown field sits beside `trust_level`, per `bugs/SP-SP-091`. Measured on 0.15.1 before the fix: with `trust_level` and one other unknown field, `--fix --dry-run` reported the rewrite in 10 of 20 runs and `--fix --yes` removed `trust_level` in 11 of 20. The control with `trust_level` alone was 20 of 20 in both. The rewrite was correct; the parse error it reads named a field chosen by map order. AC-34 sits after AC-13 because it extends AC-12."
+      description: "AC-34 pins `strip-trust-level` firing on every run when another unknown field sits beside `trust_level`. Measured on 0.15.1 before the fix: with `trust_level` and one other unknown field, `--fix --dry-run` reported the rewrite in 10 of 20 runs and `--fix --yes` removed `trust_level` in 11 of 20. The control with `trust_level` alone was 20 of 20 in both. The rewrite was correct; the parse error it reads named a field chosen by map order. AC-34 sits after AC-13 because it extends AC-12."
     - version: "1.10.2"
       date: "2026-08-30"
       author: "specter-team"
@@ -543,7 +543,7 @@ spec:
       date: "2026-08-28"
       author: "specter-team"
       type: patch
-      description: "Raise the `spec-manifest` dependency floor to `^2.0.0`. `spec-manifest` 2.0.0 requires every default discovery walk to apply `settings.exclude` through one shared predicate (`bugs/SP-SP-016`), and `^1.0.0` does not admit a 2.x version, so `resolve` would report a version mismatch on an unchanged workspace. No behavior of `doctor` changes."
+      description: "Raise the `spec-manifest` dependency floor to `^2.0.0`. `spec-manifest` 2.0.0 requires every default discovery walk to apply `settings.exclude` through one shared predicate, and `^1.0.0` does not admit a 2.x version, so `resolve` would report a version mismatch on an unchanged workspace. No behavior of `doctor` changes."
     - version: "1.10.0"
       date: "2026-08-16"
       author: "specter-team"

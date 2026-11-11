@@ -209,7 +209,7 @@ domains:
 // @spec spec-manifest
 // @ac AC-77
 //
-// bugs/SP-SP-093: init's drift note compared the pattern's error count with
+// missing required fields: init's drift note compared the pattern's error count with
 // the number of failing files. Each spec here carries three required errors at
 // spec, so the count is six for two files and the note used to go silent.
 func TestInit_DriftNote_CountsFilesNotErrors(t *testing.T) {

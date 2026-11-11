@@ -68,7 +68,7 @@ func TestClassify_DemotedCriterionKeepsDeclarationOrder(t *testing.T) {
 // @ac AC-65
 // An entry whose only covered criterion is demoted reports an empty array, not
 // null. The JSON contract declares these non-nullable and the extension's
-// client types agree, so a null is what SP-025 was.
+// client types agree, so a null list is a regression.
 func TestClassify_FullyDemotedEntryMarshalsEmptyArray(t *testing.T) {
 	t.Run("spec-coverage/AC-65 fully demoted entry marshals an empty array", func(t *testing.T) {
 		spec := schema.SpecAST{
@@ -108,8 +108,7 @@ func TestClassify_FullyDemotedEntryMarshalsEmptyArray(t *testing.T) {
 // @ac AC-64
 // The summary counters are derived from the same verdicts as the entries, so
 // one document cannot call a spec fully covered while showing it at 50 percent.
-// The pass this replaced rebuilt Passing and Failing and left these two alone
-// (bugs/SP-SP-068).
+// The pass this replaced rebuilt Passing and Failing and left these two alone.
 func TestClassify_SummaryCountersFollowTheDemotion(t *testing.T) {
 	t.Run("spec-coverage/AC-64 summary counters follow the demotion", func(t *testing.T) {
 		report, err := BuildCoverageReportMode(

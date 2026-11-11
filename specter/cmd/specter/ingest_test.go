@@ -192,7 +192,7 @@ func TestIngest_Verbose_EmitsPerTestDropReasons(t *testing.T) {
 	})
 }
 
-// --- v0.10.2 multi-file ingest (BUG-2 fix) ---
+// --- v0.10.2 multi-file ingest ---
 
 // @ac AC-11
 // Glob in --junit expands and all matched files merge into one results file.

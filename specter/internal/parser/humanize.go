@@ -60,7 +60,7 @@ func humanizeRequiredField(path, prop string) string {
 	case "id":
 		// A constraint or criterion id has its own form, so the spec-level
 		// kebab-case hint would send the author to a value parse rejects.
-		// bugs/SP-SP-095.
+		// identifier hints.
 		if strings.Contains(path, "constraints") {
 			return "Missing required field 'id'. Add an id in C-NN form, e.g. id: C-01"
 		}

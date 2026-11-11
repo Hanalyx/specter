@@ -526,7 +526,7 @@ func TestDoctor_Fix_BetaGate_NonTTY_WithContent_Errors(t *testing.T) {
 }
 
 // legacySpecWithTrustLevelAndOwner carries trust_level beside a second
-// unknown field under spec:, the shape bugs/SP-SP-091 measured.
+// unknown field under spec:, the shape the report on unknown field ordering measured.
 const legacySpecWithTrustLevelAndOwner = `spec:
   id: legacy-spec
   version: "1.0.0"

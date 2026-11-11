@@ -318,7 +318,7 @@ func TestDoctor_NoFileWrites(t *testing.T) {
 	})
 }
 
-// Regression: BUG-002 — settings.exclude in specter.yaml must prevent spec discovery
+// Regression: discovery exclusions — settings.exclude in specter.yaml must prevent spec discovery
 // in excluded directories. A duplicate spec under an excluded path must not produce
 // duplicate_id errors.
 func TestResolve_ExcludeList_SkipsDirectory(t *testing.T) {

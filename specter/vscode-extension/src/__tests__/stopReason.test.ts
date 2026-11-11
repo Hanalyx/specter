@@ -1,6 +1,6 @@
 /**
  * stopReason.test.ts -- a refused coverage run is not an empty workspace,
- * spec-vscode 5.1.0 C-33 / AC-79, bugs/SP-SP-032.
+ * spec-vscode 5.1.0 C-33 / AC-79, missing JSON diagnostics.
  *
  * spec-coverage C-10 chose the additive shape: a refused run still emits
  * `entries: []` and a zeroed summary, as uncomputed placeholders, with

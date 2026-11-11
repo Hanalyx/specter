@@ -485,8 +485,8 @@ describe('C-30 across every --json invocation', () => {
   it('[spec-vscode/AC-57] parse and coverage also consume a document written on a non-zero exit', async () => {
     const client = makeClient();
 
-    // parse --json does not exit non-zero on error-severity diagnostics yet
-    // (SP-SP-022). The client has to be correct for the day it does, which is
+    // parse --json does not exit non-zero on error-severity diagnostics yet.
+    // The client has to be correct for the day it does, which is
     // the whole reason C-30 was scoped to every invocation rather than check.
     mockCli.script('parse', { exitCode: 1, stdout: PARSE_DOC_WITH_ERROR });
     const parsed = await client.parse(path.join('specs', 'auth.spec.yaml'));
@@ -519,7 +519,7 @@ describe('C-30 across every --json invocation', () => {
 //
 // The behavioral tests above cover the three commands that exist today. They
 // cannot cover a fourth added next year. This one can, and it is the criterion
-// that would have caught SP-SP-023 at the source: v0.13 moved `coverage` to
+// that would have caught extension diagnostics on failure at the source: v0.13 moved `coverage` to
 // the tolerant path and left `parse` and `check` behind.
 //
 // Following the AC-52 precedent, the contract is the routing and not the name
@@ -727,7 +727,7 @@ describe('C-30 routing of --json call sites', () => {
     // All --json sites share one path. This is what closes the class: a new
     // --json invocation added on a different path fails here even though no
     // behavioral test knows the new command exists. A split is exactly what
-    // made SP-SP-023 possible, when v0.13 moved coverage and left parse and
+    // made extension diagnostics on failure possible, when v0.13 moved coverage and left parse and
     // check where they were.
     expect([...routes]).toHaveLength(1);
 

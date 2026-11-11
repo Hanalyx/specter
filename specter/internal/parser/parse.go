@@ -253,7 +253,7 @@ func flattenValidationErrors(ve *jsonschema.ValidationError) []ParseError {
 		// C-07 and C-09: the validator reports every missing required field
 		// in one error, and for two or more its message says "missing
 		// properties". Emit one required error per field so each gets its
-		// own message and none is dropped. bugs/SP-SP-093.
+		// own message and none is dropped.
 		if rq, ok := ve.ErrorKind.(*kind.Required); ok && len(rq.Missing) > 0 {
 			for _, name := range rq.Missing {
 				errors = append(errors, ParseError{

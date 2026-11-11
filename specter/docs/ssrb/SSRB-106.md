@@ -1,7 +1,7 @@
 # SSRB-106: settle the three inert tier mechanisms
 
-Status: ACCEPT. **Implemented 2026-08-22.** The `tier_conflict` message correction, the `domain_tier_conflict` check, the `system.tier` and `settings.tier_overrides` deprecation warnings, the deletion of `ResolveTier` and `ResolveTierWithOverrides`, and the `check --json` fix all shipped. Closes `bugs/SP-SP-001`, `bugs/SP-SP-002` and `bugs/SP-SP-049`. Removal of the two keys from the schema lands at v1.0.0.
-Directed: 2026-08-22, founder, carrying `bugs/SP-SP-049`, `system.tier`, and `bugs/SP-SP-001` as one decision.
+Status: ACCEPT. **Implemented 2026-08-22.** The `tier_conflict` message correction, the `domain_tier_conflict` check, the `system.tier` and `settings.tier_overrides` deprecation warnings, the deletion of `ResolveTier` and `ResolveTierWithOverrides`, and the `check --json` fix all shipped. Closes tier overrides, JSON tier-conflict diagnostics and tier inheritance. Removal of the two keys from the schema lands at v1.0.0.
+Directed: 2026-08-22, founder, carrying tier inheritance, `system.tier`, and tier overrides as one decision.
 Source: the lexicon review of 2026-08-20 and the phase 4 review of v0.15 item 1D-a.
 
 ## 1. Request
@@ -33,7 +33,7 @@ functions with no callers, and after `docs/ssrb/SSRB-105.md` retires the
 registry it will have zero call sites of any kind. Every live consumer reads
 `spec.Tier` raw at seven sites. Measured: a manifest declaring both
 `system.tier: 1` and a domain at `tier: 1` listing a spec that declares
-`tier: 3` still reports T3 everywhere. Nothing warns. `bugs/SP-SP-049`.
+`tier: 3` still reports T3 everywhere. Nothing warns.
 
 **`settings.tier_overrides` does nothing, and says it did.** Measured at
 `5cf5b59`:
@@ -45,7 +45,7 @@ coverage: tier=3 threshold=50
 ```
 
 The override is announced as applied. The orphan prints at `info`, which is
-Tier 3 severity, and coverage reports T3. `bugs/SP-SP-001`.
+Tier 3 severity, and coverage reports T3.
 
 **Both are advertised.** `specter init` writes `system.tier` and
 `domains.default.tier` into every new workspace, and
@@ -104,14 +104,14 @@ failed a gate.
 No constraint covers domain-tier disagreement, because the cascade that would
 have produced it was never reachable.
 
-`bugs/SP-SP-002` records that `tier_conflict` never reaches `check --json`, so
+At the time of this review, `tier_conflict` never reached `check --json`, so
 JSON consumers including the VS Code extension have never seen it. The new
 diagnostic must not repeat that, and fixing it for the existing one is in scope.
 
 ## 6. Alternatives
 
 **Make the cascade live: relax `spec.tier` to optional so a spec inherits from
-its domain.** This was the earlier recommendation in `SP-SP-049` and is
+its domain.** This was the earlier recommendation in tier inheritance and is
 **rejected on measurement**. Relaxing the schema does not produce inheritance,
 it produces three silent fallbacks: `CoverageThresholds()` populates keys 1, 2
 and 3 only, so a tier-0 spec falls back to threshold **80**;
@@ -165,8 +165,8 @@ hold one Tier 3 spec. `--strict` promotes it, which is the existing contract for
 warnings and gives a project that wants it enforced a way to say so without a
 new field.
 
-**It must appear in `check --json`.** `bugs/SP-SP-002` records that
-`tier_conflict` does not, because tier conflicts are computed after the JSON
+**It must appear in `check --json`.** At the time of this review,
+`tier_conflict` did not, because tier conflicts are computed after the JSON
 branch returns. Fix that for both diagnostics in the same change, or the new one
 ships with the defect already filed against the old one.
 
@@ -179,7 +179,7 @@ checked tier, a workspace-wide default adds a level and decides nothing.
 synthesized default domain. **Neither has landed as of v0.15.0.** `specter init`
 still writes `system.tier: 2` and `domains.default.tier: 2`, so a freshly
 scaffolded workspace warns on its own first `check`. Filed as
-`bugs/SP-SP-056`. The rest of this section shipped.
+deprecated manifest defaults. The rest of this section shipped.
 
 ### 7.3 `settings.tier_overrides` is deprecated, and its message is corrected now
 
@@ -224,10 +224,10 @@ migration for four removals.
 
 ## 9. References
 
-- `bugs/SP-SP-049`, the dead cascade, carrying the Option A reassessment this
+- tier inheritance, the dead cascade, carrying the Option A reassessment this
   brief adopts.
-- `bugs/SP-SP-001`, `tier_overrides` parsed and never applied.
-- `bugs/SP-SP-002`, `tier_conflict` absent from `check --json`. In scope for 7.1.
+- tier overrides, `tier_overrides` parsed and never applied.
+- JSON tier-conflict diagnostics, `tier_conflict` absent from `check --json`. In scope for 7.1.
 - `docs/ssrb/SSRB-105.md`, retiring the registry. Deletes one of the two
   `ResolveTier` call sites and shares the deprecate-then-remove shape.
 - `docs/ssrb/SSRB-104.md`, whose v1.0.0 removal this joins.

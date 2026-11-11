@@ -246,7 +246,7 @@ export interface CoverageParseError {
  *
  * Until v1.9.0 this declared `col` and `code`, which the CLI names `column`
  * and `type`, and declared `file` and `line` as required. Both reads yielded
- * `undefined`, and the arithmetic on them yielded `NaN` (SP-SP-025).
+ * `undefined`, and the arithmetic on them yielded `NaN`.
  */
 export interface SpecterParseError {
   path: string;
@@ -262,11 +262,11 @@ export interface SpecterParseError {
  * reads (C-32). The CLI emits `kind`, `severity`, `message`, and `spec_id` on
  * every diagnostic, and the three optional fields only when non-empty. There
  * were four until spec-check 2.0.0 retracted version-change classification and
- * `changeType` went with it (bugs/done/SP-SP-018).
+ * `changeType` went with it.
  *
  * A check diagnostic carries no position of any kind and names no file, so
  * neither is declared. Until v1.9.0 both were declared as required, alongside
- * a `specID` the unconverted document never carried (SP-SP-025).
+ * a `specID` the unconverted document never carried.
  */
 export interface SpecterCheckDiagnostic {
   kind: string;
@@ -277,7 +277,7 @@ export interface SpecterCheckDiagnostic {
   constraintType?: string;
   // No `changeType`. spec-check 2.0.0 retracted version-change classification,
   // so no check diagnostic carries `change_type`, and C-32 forbids declaring a
-  // member no document carries (bugs/SP-SP-018).
+  // member no document carries.
   details?: string;
 }
 
@@ -330,7 +330,7 @@ export interface QuickFixResult {
 // ---------------------------------------------------------------------------
 
 // No 'gap'. spec-vscode 5.0.0 retracted the gray-dash rendering, and a kind
-// nothing can produce is a declaration that reads as a guarantee (SP-SP-019).
+// nothing can produce is a declaration that reads as a guarantee.
 export type DecorationKind = 'covered' | 'uncovered';
 
 export interface ACDecoration {

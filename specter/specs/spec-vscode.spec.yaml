@@ -102,7 +102,7 @@ spec:
       enforcement: error
 
     - id: C-07
-      description: "MUST render coverage status on each AC line in spec files: green (covered), red (uncovered). MUST render gutter icons on test functions annotated with @spec/@ac. The gray-dash rendering for `gap: true` was retracted in 5.0.0 and is deliberately absent: no code path could produce it, because `coverage --json` emits no gap criterion ids, and the extension's only caller passed an empty list. Making the promise true would render a signal that is mostly wrong, since a constraint counts as covered only when an assertion's text contains its field name (`bugs/SP-SP-064`), so most `gap: true` values on a real repository are false. This spec is the source of truth and the code is normally the thing that is wrong; here the spec promised what no code path could deliver, so the spec was the defect (`bugs/SP-SP-019`)."
+      description: "MUST render coverage status on each AC line in spec files: green (covered), red (uncovered). MUST render gutter icons on test functions annotated with @spec/@ac. The gray-dash rendering for `gap: true` was retracted in 5.0.0 and is deliberately absent: no code path could produce it, because `coverage --json` emits no gap criterion ids, and the extension's only caller passed an empty list. Making the promise true would render a signal that is mostly wrong, since a constraint counts as covered only when an assertion's text contains its field name, so most `gap: true` values on a real repository are false. This spec is the source of truth and the code is normally the thing that is wrong; here the spec promised what no code path could deliver, so the spec was the defect."
       type: business
       enforcement: error
 
@@ -217,7 +217,7 @@ spec:
       enforcement: error
 
     - id: C-30
-      description: "Every invocation of the specter CLI that requests a machine-readable document with `--json` MUST use an invocation path that resolves on a non-zero process exit and hands the caller stdout, stderr, and the exit code. A non-zero exit MUST NOT by itself discard the document. The CLI exits non-zero whenever a run reports error-severity diagnostics, in JSON mode as well as text mode (spec-check C-14, spec-coverage C-29), so the workspace that most needs its diagnostics is the workspace whose exit code is non-zero. The rule covers every `--json` invocation the extension makes, currently `parse --json`, `check --json`, and `coverage --json`, and any added later. Invocations that read the exit code as their verdict instead of reading a document, such as the C-01 `--version` probe, are out of scope and MUST NOT be swept into this rule. The failure predicate is the absence of a parseable document, not the exit code. When stdout carries a document the client can parse, the invocation succeeded, and the document MUST be acted on rather than merely parsed: the diagnostics it reports MUST reach the per-folder DiagnosticCollection exactly as they would on a zero exit. When stdout carries no parseable document, at any exit code, the invocation failed: the client MUST route the failure to the Specter Output channel with a timestamp and context (C-26), MUST leave the existing diagnostics in place instead of replacing them with an empty set, and MUST NOT show a notification. An empty collection after a failed invocation asserts that the workspace has no problems, which is a false claim. This bounds C-05: a run that yields a parseable document replaces the collection atomically whatever its exit code, and an invocation that yields no parseable document is not such a run and MUST NOT touch the collection. A process that fails to spawn never produced a document and MUST take the same failure path; the tolerant invocation path MUST NOT absorb a spawn failure into a normal result. Deliberate cancellation through the C-18 AbortController on deactivation is not a failure and MUST NOT be reported as one. Ordinary error-severity diagnostics MUST stay silent beyond the Problems panel: no notification fires because a workspace has errors, since that would fire on every save in exactly the workspaces this rule serves. Rationale (SP-SP-023): the v0.14 `check --json` exit-code fix reached users while the client still rejected on a non-zero exit, so a workspace with one error-severity diagnostic lost its on-save diagnostics entirely, and an empty catch at the call site made the loss silent. The same defect is pre-armed on `parse --json` for when SP-SP-022 is fixed."
+      description: "Every invocation of the specter CLI that requests a machine-readable document with `--json` MUST use an invocation path that resolves on a non-zero process exit and hands the caller stdout, stderr, and the exit code. A non-zero exit MUST NOT by itself discard the document. The CLI exits non-zero whenever a run reports error-severity diagnostics, in JSON mode as well as text mode (spec-check C-14, spec-coverage C-29), so the workspace that most needs its diagnostics is the workspace whose exit code is non-zero. The rule covers every `--json` invocation the extension makes, currently `parse --json`, `check --json`, and `coverage --json`, and any added later. Invocations that read the exit code as their verdict instead of reading a document, such as the C-01 `--version` probe, are out of scope and MUST NOT be swept into this rule. The failure predicate is the absence of a parseable document, not the exit code. When stdout carries a document the client can parse, the invocation succeeded, and the document MUST be acted on rather than merely parsed: the diagnostics it reports MUST reach the per-folder DiagnosticCollection exactly as they would on a zero exit. When stdout carries no parseable document, at any exit code, the invocation failed: the client MUST route the failure to the Specter Output channel with a timestamp and context (C-26), MUST leave the existing diagnostics in place instead of replacing them with an empty set, and MUST NOT show a notification. An empty collection after a failed invocation asserts that the workspace has no problems, which is a false claim. This bounds C-05: a run that yields a parseable document replaces the collection atomically whatever its exit code, and an invocation that yields no parseable document is not such a run and MUST NOT touch the collection. A process that fails to spawn never produced a document and MUST take the same failure path; the tolerant invocation path MUST NOT absorb a spawn failure into a normal result. Deliberate cancellation through the C-18 AbortController on deactivation is not a failure and MUST NOT be reported as one. Ordinary error-severity diagnostics MUST stay silent beyond the Problems panel: no notification fires because a workspace has errors, since that would fire on every save in exactly the workspaces this rule serves. Rationale: the v0.14 `check --json` exit-code fix reached users while the client still rejected on a non-zero exit, so a workspace with one error-severity diagnostic lost its on-save diagnostics entirely, and an empty catch at the call site made the loss silent. The same defect is pre-armed on `parse --json` for when JSON parse exit status is fixed."
       type: technical
       enforcement: error
 
@@ -300,7 +300,7 @@ spec:
         six, `diagnostic_hints` and `invalid_status_warnings`, have no consumer
         in the extension today and are not declared in `types.ts`. They are
         normalized anyway, so the first consumer inherits the guarantee instead
-        of re-learning it. Rationale (SP-SP-025): the parse half
+        of re-learning it. Rationale: the parse half
         was iterated with no guard from the extension's first commit on
         2026-04-16, so every save of a spec that parses cleanly threw
         `TypeError: input.parseErrors is not iterable`, a catch swallowed it,
@@ -325,7 +325,7 @@ spec:
         non-empty, and carries no position of any kind. `change_type` was in
         this list until 2026-08-27 and no longer exists: `spec-check` 2.0.0
         retracted version-change classification, so no check diagnostic can
-        carry it (`bugs/SP-SP-018`).
+        carry it.
         Where a position field is absent the extension MUST use 0, giving a
         range at the start of the file, rather than arithmetic on `undefined`.
         The extension MUST NOT read `col` or `code` from a parse error under
@@ -374,8 +374,8 @@ spec:
         which is why `change_type` came out rather than staying as a harmless
         extra: `spec-check` 2.0.0 retracted version-change classification, so
         `types.ts` MUST NOT declare `changeType`, and no conversion the client
-        performs MUST produce a `changeType` key on a returned document
-        (`bugs/SP-SP-018`). **The rule binds on what is declared and what is
+        performs MUST produce a `changeType` key on a returned document.
+        **The rule binds on what is declared and what is
         produced, not on the contents of a private constant.** An entry in the
         key map that maps `change_type` to itself is permitted, because it is
         observationally identical to no entry: the converter resolves an
@@ -409,8 +409,8 @@ spec:
         has been bitten twice by exactly that: the guard for this clause was
         written first as a text search and then as a comment-stripped text
         search, and both were lexical approximations of a semantic claim.
-        Rationale
-        (SP-SP-025): `SpecterParseError`
+        Rationale:
+        `SpecterParseError`
         declared `col` and `code` where the CLI emits `column` and `type`, and
         `SpecterCheckDiagnostic` declared `specID`, `file`, and `line` as
         required against a document that carries `spec_id` and no position of
@@ -889,7 +889,7 @@ spec:
       priority: critical
 
     - id: AC-57
-      description: "The rule holds for every `--json` invocation, not only `check`. With the CLI exiting non-zero while writing a complete document, `specter parse --json` on type still publishes its parse diagnostics and `specter coverage --json` on save still replaces the folder's stored report. Neither discards the document because of the exit code. `parse --json` does not yet exit non-zero on error-severity diagnostics (SP-SP-022); the client MUST already behave correctly for when it does, so that fix does not break on-type feedback."
+      description: "The rule holds for every `--json` invocation, not only `check`. With the CLI exiting non-zero while writing a complete document, `specter parse --json` on type still publishes its parse diagnostics and `specter coverage --json` on save still replaces the folder's stored report. Neither discards the document because of the exit code. `parse --json` does not yet exit non-zero on error-severity diagnostics; the client MUST already behave correctly for when it does, so that fix does not break on-type feedback."
       inputs:
         row_parse: "parse --json on type, exit 1, complete document with one error-severity diagnostic"
         row_coverage: "coverage --json on save, exit 1, complete report document"
@@ -900,7 +900,7 @@ spec:
       priority: critical
 
     - id: AC-58
-      description: "An automated test asserts that no `--json` invocation in the extension's CLI client module routes through an invocation path that rejects on a non-zero exit. The test locates every call site that passes `--json` and verifies each one uses a path that resolves with stdout, stderr, and the exit code. Any implementation form is accepted, following the AC-52 precedent: the contract is the routing, not the name of the helper. A `--json` invocation added later on the rejecting path fails the build. This closes the class instead of the instance. The same correct fix was applied to `coverage` alone in v0.13 and left `parse` and `check` behind, which is how SP-SP-023 shipped."
+      description: "An automated test asserts that no `--json` invocation in the extension's CLI client module routes through an invocation path that rejects on a non-zero exit. The test locates every call site that passes `--json` and verifies each one uses a path that resolves with stdout, stderr, and the exit code. Any implementation form is accepted, following the AC-52 precedent: the contract is the routing, not the name of the helper. A `--json` invocation added later on the rejecting path fails the build. This closes the class instead of the instance. The same correct fix was applied to `coverage` alone in v0.13 and left `parse` and `check` behind, which is how extension diagnostics on failure shipped."
       inputs:
         invocation: "static analysis of the extension's CLI client module"
       expected_output:
@@ -1030,7 +1030,7 @@ spec:
         which highlights the first line of the file, and all four numbers are
         finite integers. The nameable assertions are the four literal
         comparisons and `Number.isFinite` returning true on each.
-        Amended at 1.10.0 (SP-SP-034). The end was `0` at 1.9.0, which was a
+        Amended at 1.10.0. The end was `0` at 1.9.0, which was a
         deliberate choice made while AC-71's end was unstated. The same schema
         parse error reaches the Problems panel by two paths, this one and the
         coverage refresh of AC-71, so the two ends have to be decided together
@@ -1061,7 +1061,7 @@ spec:
         implementation that defaults every position to 0 satisfies AC-64 and
         fails this one. The range ends on the same line it starts on, at
         character `Number.MAX_SAFE_INTEGER`, so the highlight covers the line
-        the CLI reported. Amended at 1.10.0 (SP-SP-034): the end was unstated
+        the CLI reported. Amended at 1.10.0: the end was unstated
         at 1.9.0, which is the gap that let a test choose it.
       inputs:
         parse_error: |-
@@ -1088,7 +1088,7 @@ spec:
         `Number.MAX_SAFE_INTEGER`, all four numbers finite, and the severity
         maps to error. This is the check-side mirror of AC-64 and is the
         criterion that fails if the declared but never-emitted `line` field is
-        read. Amended at 1.10.0 (SP-SP-034): the end was unstated at 1.9.0 and
+        read. Amended at 1.10.0: the end was unstated at 1.9.0 and
         a test chose `0` for it. A check diagnostic carries no position, so its
         range is a placeholder either way, and it takes the same end as the
         other two sites rather than a third shape of its own.
@@ -1235,8 +1235,8 @@ spec:
         code path in either the parser or the coverage package assigns that
         field. The resulting range starts at line 0, character 0 and ends at
         line 0, character `Number.MAX_SAFE_INTEGER`, all four numbers finite,
-        and the diagnostic still names the file. Amended at 1.10.0
-        (SP-SP-034): the end was unstated at 1.9.0, a test pinned it to `0`,
+        and the diagnostic still names the file. Amended at 1.10.0:
+        the end was unstated at 1.9.0, a test pinned it to `0`,
         and the implementation was changed to match, which removed a highlight
         users had. AC-78 is the same path with a line reported.
       inputs:
@@ -1270,7 +1270,7 @@ spec:
         members to the names the CLI uses, stamping the saved file's path, or
         marking a member optional. The contract is that the declaration and
         the object agree, not which side moves, following the AC-52
-        precedent. Amended at 1.10.0 (SP-SP-033): the presence assertion MUST
+        precedent. Amended at 1.10.0: the presence assertion MUST
         read the returned object through an untyped view, such as
         `Record<string, unknown>`, and MUST NOT read it through the declared
         interface. A criterion about a declaration cannot have its own file
@@ -1307,7 +1307,7 @@ spec:
         document rather than on each error inside it. Kept separate from
         AC-72 because the two interfaces are fed by different commands and a
         fix applied to one has repeatedly been left off the other. Amended at
-        1.10.0 (SP-SP-033) with the same untyped-view requirement AC-72
+        1.10.0 with the same untyped-view requirement AC-72
         carries, and with an honest note about its reach. The parse path
         applies no key conversion, so against today's implementation this
         criterion can fail only through a change to `types.ts`. It is a guard
@@ -1337,7 +1337,7 @@ spec:
         `parse --json` emits `{"errors": null, ...}` with `ok` true whenever a
         spec passes validation, which is every save of a working spec. The
         client returns `errors` as an array of length 0. This is the exact
-        field whose absence caused SP-SP-025, at the layer the fix lives, and
+        field whose absence caused null diagnostic lists, at the layer the fix lives, and
         it is the criterion AC-62 and AC-63 do not provide: both feed a
         document straight to the builder and never reach the client, so an
         implementation that normalizes nothing on the parse path satisfies
@@ -1493,7 +1493,7 @@ spec:
         because `types.ts` declares those two members. **This said four keys
         until 2026-08-27.** `change_type` was the fourth, and `spec-check` 2.0.0
         retracted the classification that produced it, so the `changeType`
-        member goes from `types.ts` (`bugs/SP-SP-018`).
+        member goes from `types.ts`.
 
         **Retraction.** The criterion also asserts what happens to a
         `change_type` key that arrives anyway, and it asserts it as **the
@@ -1562,7 +1562,7 @@ spec:
     - id: AC-78
       description: >-
         A coverage parse error that carries a line highlights that line. This
-        is the path SP-SP-034 reports: a YAML syntax error is the one coverage
+        is the path parse error ranges reports: a YAML syntax error is the one coverage
         parse error the CLI positions, it reports a 1-based line and no
         column, and the diagnostic ran from the start of that line to the end
         of it until an implementation change made the range empty. The range
@@ -1710,17 +1710,17 @@ spec:
       date: "2026-10-28"
       author: "specter-team"
       type: minor
-      description: "C-04 and AC-03 are reworded, not added, per SP-SP-099. Both promised feedback while typing: parse on type, and errors in the Problems panel within 800ms of stopping. The on-type handler passes the file path to specter parse --json, and the CLI reads the file on disk. An error that exists only in the unsaved buffer produces no diagnostic until the file is saved. C-04 now says the parse runs against the file on disk 400ms after the last edit, and that unsaved edits do not reach the CLI. AC-03 says the same from the editor's side and drops the 800ms clause, which no test measured. The handler is unchanged; a buffer-to-CLI parse mode is a later candidate."
+      description: "C-04 and AC-03 are reworded, not added. Both promised feedback while typing: parse on type, and errors in the Problems panel within 800ms of stopping. The on-type handler passes the file path to specter parse --json, and the CLI reads the file on disk. An error that exists only in the unsaved buffer produces no diagnostic until the file is saved. C-04 now says the parse runs against the file on disk 400ms after the last edit, and that unsaved edits do not reach the CLI. AC-03 says the same from the editor's side and drops the 800ms clause, which no test measured. The handler is unchanged; a buffer-to-CLI parse mode is a later candidate."
     - version: "7.2.0"
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-35 is reworded, not added, per `bugs/SP-SP-097`. Since v0.9.0 it said the drift message points at `specter doctor` and that mixed failures get `open the Problems panel` guidance, and the sidebar showed neither. The drift group's tooltip now tells the user to run `specter doctor` for a full report. For mixed failures the criterion now describes what the sidebar does: a bare failure count, the generic tooltip, and each failing file's error on its own node. It names the label's text, `schema drift`, in place of `schema version drift`. The drift condition is unchanged from 7.1.0."
+      description: "AC-35 is reworded, not added. Since v0.9.0 it said the drift message points at `specter doctor` and that mixed failures get `open the Problems panel` guidance, and the sidebar showed neither. The drift group's tooltip now tells the user to run `specter doctor` for a full report. For mixed failures the criterion now describes what the sidebar does: a bare failure count, the generic tooltip, and each failing file's error on its own node. It names the label's text, `schema drift`, in place of `schema version drift`. The drift condition is unchanged from 7.1.0."
     - version: "7.1.0"
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-35 is reworded, not added, per `bugs/SP-SP-094`. Its drift condition was `count == spec_candidates_count > 1`, which compares a pattern's error count with a file count. spec-coverage C-13 defines `count` as matching parse errors, so the criterion encoded the same mistake as the sidebar's code until this version. The condition is now the top pattern's distinct file count, `files.length`, which spec-coverage C-37 and AC-13 define, equal to spec_candidates_count and greater than one. Two sentences pin the cases that separate the readings: several errors per file still name drift, and one file whose error count equals the candidate count does not."
+      description: "AC-35 is reworded, not added. Its drift condition was `count == spec_candidates_count > 1`, which compares a pattern's error count with a file count. spec-coverage C-13 defines `count` as matching parse errors, so the criterion encoded the same mistake as the sidebar's code until this version. The condition is now the top pattern's distinct file count, `files.length`, which spec-coverage C-37 and AC-13 define, equal to spec_candidates_count and greater than one. Two sentences pin the cases that separate the readings: several errors per file still name drift, and one file whose error count equals the candidate count does not."
     - version: "7.0.0"
       date: "2026-09-17"
       author: "specter-team"
@@ -1741,7 +1741,7 @@ spec:
       date: "2026-08-30"
       author: "specter-team"
       type: minor
-      description: "C-33 and AC-79 carry the consumer half of spec-coverage C-10. That constraint chose the additive shape for a refused coverage run: the document still emits entries [] and a zeroed summary, as uncomputed placeholders, with stop_reason as the only field that distinguishes them. This extension keys its empty state on exactly that pair, an empty entries list with no parse errors, so the producer fix arrives here as a new way to be wrong: the sidebar would report nothing to show for a workspace whose manifest was rejected, which leaves bugs/SP-SP-032 semantically open while the CLI half is closed. C-33 requires stop_reason to be read before entries or summary are interpreted, requires the state to be distinguishable from both the empty and the parse-failed states, and requires the reason to reach the Output channel so an operator can tell which of the seven refusals fired. AC-79 carries a negative control: the same document without stop_reason must still render as nothing to show, since the two are identical on every other field and asserting only the refusal case would pass on an implementation that merely renamed the empty state. The spec-coverage floor rises from ^1.23.0 to ^1.26.0, because stop_reason does not exist below it. C-33 also binds the two boundaries the first draft left open. The wire boundary: the CLI emits stop_reason and this extension speaks camelCase, and client.ts FIELD_MAP had no entry for it, so the raw key would have survived untyped and AC-79 could have passed while the real client returned it. The criterion now reads the document through SpecterClient rather than handing it to the tree builder, which is the only way to see that. The multi-root boundary: the store merges per-folder reports by reconstructing the document field by field, so a field not named there is silently dropped. One refused folder must not erase a successful one, and the merged report carries a per-folder map of refusals rather than one aggregate reason, because a lone reason on an aggregate has no owner and concatenating several loses which folder each belongs to. Both shapes are declared in the constraint rather than left to a test to invent: an exported CoverageStopReason with kind and message, an optional stopReason on CoverageReport, and a distinct MergedCoverageReport carrying folderStopReasons keyed by the store's own folder key, the value createClientKey produces. A distinct merged type keeps a single-folder report and an aggregate from being one type wearing different fields. The four kinds are declared once, with no second union, no widening to string, and no private copy in a fixture, because a duplicate declaration is a copy of policy that will not know when the set changes. Minor per the classifier: specter diff reports [additive]."
+      description: "C-33 and AC-79 carry the consumer half of spec-coverage C-10. That constraint chose the additive shape for a refused coverage run: the document still emits entries [] and a zeroed summary, as uncomputed placeholders, with stop_reason as the only field that distinguishes them. This extension keys its empty state on exactly that pair, an empty entries list with no parse errors, so the producer fix arrives here as a new way to be wrong: the sidebar would report nothing to show for a workspace whose manifest was rejected, which leaves missing JSON diagnostics semantically open while the CLI half is closed. C-33 requires stop_reason to be read before entries or summary are interpreted, requires the state to be distinguishable from both the empty and the parse-failed states, and requires the reason to reach the Output channel so an operator can tell which of the seven refusals fired. AC-79 carries a negative control: the same document without stop_reason must still render as nothing to show, since the two are identical on every other field and asserting only the refusal case would pass on an implementation that merely renamed the empty state. The spec-coverage floor rises from ^1.23.0 to ^1.26.0, because stop_reason does not exist below it. C-33 also binds the two boundaries the first draft left open. The wire boundary: the CLI emits stop_reason and this extension speaks camelCase, and client.ts FIELD_MAP had no entry for it, so the raw key would have survived untyped and AC-79 could have passed while the real client returned it. The criterion now reads the document through SpecterClient rather than handing it to the tree builder, which is the only way to see that. The multi-root boundary: the store merges per-folder reports by reconstructing the document field by field, so a field not named there is silently dropped. One refused folder must not erase a successful one, and the merged report carries a per-folder map of refusals rather than one aggregate reason, because a lone reason on an aggregate has no owner and concatenating several loses which folder each belongs to. Both shapes are declared in the constraint rather than left to a test to invent: an exported CoverageStopReason with kind and message, an optional stopReason on CoverageReport, and a distinct MergedCoverageReport carrying folderStopReasons keyed by the store's own folder key, the value createClientKey produces. A distinct merged type keeps a single-folder report and an aggregate from being one type wearing different fields. The four kinds are declared once, with no second union, no widening to string, and no private copy in a fixture, because a duplicate declaration is a copy of policy that will not know when the set changes. Minor per the classifier: specter diff reports [additive]."
 
     - version: "5.0.2"
       date: "2026-08-30"
@@ -1757,7 +1757,7 @@ spec:
       date: "2026-08-28"
       author: "specter-team"
       type: major
-      description: "Retract the gray-dash `gap: true` rendering from C-07 and AC-05. The extension could not produce it: `coverage --json` emits no gap criterion ids, so the only caller passed an empty list and the builder branch never ran (`bugs/SP-SP-019`). Retracted rather than implemented, because making the promise true would render a mostly wrong signal: a constraint counts as covered only when an assertion's text contains its field name, so most `gap: true` values on a real repository are false (`bugs/SP-SP-064`, deferred). The dead plumbing goes with the promise, so no unowned private feature is left behind. Major. `specter diff` reports patch, because it sees description text; `docs/SPEC_SCHEMA_REFERENCE.md` reserves PATCH for non-functional changes that do not alter meaning, and removing a normative promise alters meaning. The doc lists removing a constraint or criterion as MAJOR without an impact test, and this is the same act one level down. Recorded honestly: no implementation is invalidated, because none produced the decoration, so the conservative reading is chosen rather than an argued-down one."
+      description: "Retract the gray-dash `gap: true` rendering from C-07 and AC-05. The extension could not produce it: `coverage --json` emits no gap criterion ids, so the only caller passed an empty list and the builder branch never ran. Retracted rather than implemented, because making the promise true would render a mostly wrong signal: a constraint counts as covered only when an assertion's text contains its field name, so most `gap: true` values on a real repository are false (gap detection, deferred). The dead plumbing goes with the promise, so no unowned private feature is left behind. Major. `specter diff` reports patch, because it sees description text; `docs/SPEC_SCHEMA_REFERENCE.md` reserves PATCH for non-functional changes that do not alter meaning, and removing a normative promise alters meaning. The doc lists removing a constraint or criterion as MAJOR without an impact test, and this is the same act one level down. Recorded honestly: no implementation is invalidated, because none produced the decoration, so the conservative reading is chosen rather than an argued-down one."
     - version: "4.0.0"
       date: "2026-08-28"
       author: "specter-team"
@@ -1777,7 +1777,7 @@ spec:
       date: "2026-08-27"
       author: "specter-team"
       type: major
-      description: "Drop `change_type` from the check document contract. `spec-check` 2.0.0 retracted version-change classification (`bugs/SP-SP-018`), so no check diagnostic can carry the field and the extension must not declare it. Amend C-32 to remove `change_type` from both the carries list and the key-conversion list, and to say plainly that leaving `changeType` in `types.ts` would be the same false guarantee C-32 already forbids, pointed the other way: a declared member against a document that can never carry the field. Amend AC-77 from four converted keys to three, and replace its fixture, which used `kind: breaking_change`, a diagnostic kind that no longer exists. Raise the `spec-check` dependency floor to `^2.0.0`, because `^1.1.0` does not admit 2.0.0. Major because a documented field is removed from the contract."
+      description: "Drop `change_type` from the check document contract. `spec-check` 2.0.0 retracted version-change classification, so no check diagnostic can carry the field and the extension must not declare it. Amend C-32 to remove `change_type` from both the carries list and the key-conversion list, and to say plainly that leaving `changeType` in `types.ts` would be the same false guarantee C-32 already forbids, pointed the other way: a declared member against a document that can never carry the field. Amend AC-77 from four converted keys to three, and replace its fixture, which used `kind: breaking_change`, a diagnostic kind that no longer exists. Raise the `spec-check` dependency floor to `^2.0.0`, because `^1.1.0` does not admit 2.0.0. Major because a documented field is removed from the contract."
     - version: "2.0.0"
       date: "2026-08-26"
       author: "specter-team"
@@ -1789,8 +1789,8 @@ spec:
       author: "specter-team"
       type: minor
       description: >
-        SP-SP-033 and SP-SP-034, both from the phase 4 mutation review of
-        SP-SP-025. Amend C-31 to say where its guarantee is observable: the
+        client diagnostic handling and parse error ranges, both from the phase 4 mutation review of
+        null diagnostic lists. Amend C-31 to say where its guarantee is observable: the
         document each client method returns, under the name that document
         carries after key conversion. Two of the six fields it names,
         `diagnostic_hints` and `invalid_status_warnings`, have no consumer and
@@ -1813,7 +1813,7 @@ spec:
         boundary. Only `spec_id` was pinned, so deleting `constraint_id`,
         `constraint_type`, or `change_type` passed, as did converting the
         check document with the coverage map.
-        SP-SP-034 is a range end no criterion stated, so a test chose it and
+        parse error ranges is a range end no criterion stated, so a test chose it and
         an implementation was changed to match, which removed a highlight
         users had. Amend C-32 to decide it once: every range derived from a
         CLI diagnostic ends on the start line at `Number.MAX_SAFE_INTEGER`,
@@ -1840,7 +1840,7 @@ spec:
       author: "specter-team"
       type: minor
       description: >
-        SP-SP-025, P0. Add C-31: every array-valued field of a `--json`
+        null diagnostic lists, P0. Add C-31: every array-valued field of a `--json`
         document MUST be an array by the time any consumer sees it,
         normalized at the single point where stdout is parsed. Go marshals a
         nil slice as `null` and drops an `omitempty` field, so a clean
@@ -1889,14 +1889,14 @@ spec:
       author: "specter-team"
       type: minor
       description: >
-        SP-SP-023, release blocker. Add C-30: a non-zero CLI exit does not
+        extension diagnostics on failure, release blocker. Add C-30: a non-zero CLI exit does not
         discard a `--json` document. Every `--json` invocation the extension
         makes MUST route through an invocation path that resolves on a
         non-zero exit, and the document MUST be acted on exactly as it would
         be on a zero exit. Written as a general rule rather than a `check`
         fix, because the same correct fix was applied to `coverage` alone in
         v0.13 and is now the third instance of an unswept sweep. It therefore
-        pre-covers `parse --json` for when SP-SP-022 lands. C-30 also settles
+        pre-covers `parse --json` for when JSON parse exit status lands. C-30 also settles
         three things the old text left open. The failure predicate is the
         absence of a parseable document, not the exit code, so unparseable
         stdout on a zero exit fails the same way. A failed invocation MUST

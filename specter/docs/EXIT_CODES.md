@@ -10,8 +10,8 @@ reading `cmd/specter/main.go` or by running `bin/specter`, and
 [Appendix A](#appendix-a-how-each-claim-was-checked) says which.
 
 **Claims added after that sweep name their own verification, in the section that
-makes them.** Code 10's behavior was measured on 2026-08-24. The SP-069 and
-SP-070 enforcement claims were verified against `515e6df` on 2026-08-25. Code 20's
+makes them.** Code 10's behavior was measured on 2026-08-24. The constant exit code checks and
+exit code reachability enforcement claims were verified against `515e6df` on 2026-08-25. Code 20's
 row, its band entry, and the precedence claim about it were measured against
 `622a172` on 2026-08-26: a workspace carrying an inconsistent `streams` block and
 nothing else exits 20 on `coverage`, `sync` and `sync --json`, and the same
@@ -87,8 +87,7 @@ lists them. Do not read a 0 from this table as a contract that the work was done
 
 ### Code 1
 
-Code 1 is the unclassified failure. At least six unrelated conditions produce it,
-which is `bugs/SP-SP-020`.
+Code 1 is the unclassified failure. At least six unrelated conditions produce it.
 
 | Producer | Site | Example |
 |---|---|---|
@@ -104,8 +103,8 @@ never ran". Until code 1 is re-carved, a driver has to read stderr. Cobra usage
 errors are the one class that is easy to separate: they print `error: ` followed
 by a hint to run `specter --help`, and no gate does that.
 
-**Code 1 is frozen.** Do not add a new condition to it. `bugs/SP-SP-020` defers
-the re-carve to the v1.0 contract release, because moving conditions off 1 breaks
+**Code 1 is frozen.** Do not add a new condition to it. The release plan defers
+separating these cases to the v1.0 contract release, because moving conditions off 1 breaks
 callers that read it today.
 
 ### Code 2 has two triggers, and they do not overlap
@@ -173,7 +172,7 @@ status the runtime produces in that case is not verified here.
 Emitted by `coverage` from the same `coverageExitGates`, and by `sync`.
 
 The gate fires under both strictness models, which is what `spec-coverage`
-C-40 requires and what `bugs/done/SP-SP-071` was filed for: counting the
+C-40 requires. Counting the
 violations inside the zero-tolerance branch alone made the gate silent for a
 workspace that declared `settings.annotation`. So there are two sentences, one
 per model, and a run prints the one that matches how it was configured.
@@ -213,7 +212,7 @@ Without the flag, `diff` exits 0 on a breaking change, and that is deliberate.
 `spec-diff` C-10 calls the command a diagnostic surface rather than a gate, and
 changing a shipped exit code silently breaks every caller, so the failing exit
 arrived as an opt-in flag on git's own pattern. `spec-diff` C-14 states the rule
-and AC-19 asserts it. The history is `bugs/done/SP-SP-012`.
+and AC-19 asserts it.
 
 Measured on `release/v0.15.0`:
 
@@ -225,14 +224,14 @@ Measured on `release/v0.15.0`:
 
 **This document registered code 10 in one place and contradicted it in five.
 The five were repaired on 2026-08-24.** Section 3 named the allocation when
-SP-SP-012 closed. The count opening Section 1, the table in Section 1, the 0-or-1
+the breaking-change exit status was fixed. The count opening Section 1, the table in Section 1, the 0-or-1
 list below, the Section 2 row for `diff`, and the "nothing occupies 10 to 29"
 line in Section 3 all kept describing a binary that no longer existed. `spec-sync` C-12 is the rule
 this broke, and it was unenforced here. The parity test matched `os.Exit(`
 followed by literal digits, and this site returns a named constant, so the test
 stayed green over a registry contradicting the binary in five places.
 
-**Enforced 2026-08-25**, as `bugs/done/SP-SP-069`. The scan now reads the syntax
+**Enforced 2026-08-25**, by checking constant exit codes. The scan now reads the syntax
 tree, resolves a named constant through the `const` declarations in scope, and
 refuses an argument it cannot resolve instead of skipping it. `spec-sync` AC-17
 states the rule and pins the property that matters: the number of sites resolved
@@ -247,8 +246,7 @@ row for 1, 2, 3, or 10 now fails the test. Code 0 still survives a rename, corre
 It is registered and it is not an `os.Exit` call, so only AC-16's converse could
 reach it, and the converse exempts it for that reason.
 
-**Both directions are enforced as of 2026-08-25**, the converse as
-`bugs/done/SP-SP-070`. `spec-sync` AC-18 states the three rules it needs. Stable
+**Both directions are enforced as of 2026-08-25.** `spec-sync` AC-18 states the three rules it needs. Stable
 is an exact match on the Standing cell, because `Shipped, overloaded, frozen` and
 `Accidental collision` are the other values in use and neither is a weaker form
 of stable. A code is required to be reachable when any one of its rows is Stable,
@@ -284,19 +282,18 @@ another. They are recorded as current behavior, not as allocations.
 | Case | Behavior | Bug |
 |---|---|---|
 | `resolve --json` on a dependency error | The `dangling_reference` diagnostic appears in the document. Exit 0. Text mode exits 1. | Not filed as of 2026-08-17 |
-| `diff` on a change it labels `[breaking]`, without `--exit-code` | The classification is printed and correct. Exit 0. Intended, per `spec-diff` C-10. With `--exit-code` the same run exits 10. | `bugs/done/SP-SP-012`, resolved in v0.15.0 |
+| `diff` on a change it labels `[breaking]`, without `--exit-code` | The classification is printed and correct. Exit 0. Intended, per `spec-diff` C-10. With `--exit-code` the same run exits 10. | breaking-change exit status, resolved in v0.15.0 |
 | `diff coverage` on any delta | Exit 0 by design. Documented as a diagnostic surface, not a gate. | Intended |
-| `check` and `coverage` on an unreadable specs directory | Reported as a clean workspace with zero specs. Exit 0. `sync` exits 1, but names the wrong cause. | `bugs/SP-SP-026`, open |
-| `check --json` when a spec fails to parse, the resolver errors, or the manifest is rejected | Exit 1 with an empty stdout. No document at all. | `bugs/SP-SP-032`, open |
-| `coverage --json` when the manifest is rejected | Exit 1 with an empty stdout. | `bugs/SP-SP-032`, open |
-| A rejected `specter.yaml` | `check`, `coverage`, `sync`, `doctor`, and `watch` exit 1. `parse`, `resolve`, `resolve dependents`, and `explain` warn on stderr and exit 0, through the four `warnManifestRejected()` call sites. | `bugs/SP-SP-017`, open |
+| `check` and `coverage` on an unreadable specs directory | Reported as a clean workspace with zero specs. Exit 0. `sync` exits 1, but names the wrong cause. | unreadable spec directories, open |
+| `check --json` when a spec fails to parse, the resolver errors, or the manifest is rejected | Exit 1 with an empty stdout. No document at all. | missing JSON diagnostics, open |
+| `coverage --json` when the manifest is rejected | Exit 1 with an empty stdout. | missing JSON diagnostics, open |
+| A rejected `specter.yaml` | `check`, `coverage`, `sync`, `doctor`, and `watch` exit 1. `parse`, `resolve`, `resolve dependents`, and `explain` warn on stderr and exit 0, through the four `warnManifestRejected()` call sites. | manifest rejection, open |
 
 `check --json` was the same defect until this cycle. It was fixed by
 `checkExitVerdict`, which both the text branch and the JSON branch now end on,
 so the verdict cannot differ by rendering.
 
-**`parse --json` was the third and last of the group, fixed 2026-08-25 as
-`bugs/done/SP-SP-022`.** Its row is gone from the table above rather than marked
+**`parse --json` was the third and last of the group, fixed on 2026-08-25.** Its row is gone from the table above rather than marked
 resolved, because Section 2 lists cases where the code and the output disagree
 today. `hasErrors` was set inside the text branch and the JSON branch hit
 `continue` above it, so the verdict now comes off the parse result before the
@@ -310,7 +307,7 @@ mirrored the text checks. That was true when written. `settings.annotation`
 shipped later in the same cycle, went into the text path, and the comment
 stayed, so a workspace whose tier threshold was met exited 2 in text and **0**
 under `--json`. A CI job reading JSON got a green build on a workspace
-`coverage` fails (`bugs/done/SP-SP-066`).
+`coverage` fails.
 
 It was fixed by deleting the private copy rather than by adding the missing
 check, and by a table test asserting the two surfaces agree across every
@@ -363,8 +360,7 @@ streams-block refusal `spec-coverage` C-44 defines.
 **An exit status is eight bits.** POSIX truncates the value a process returns to
 its low byte. `os.Exit(256)` reports success. Never derive a code from a count.
 This is not hypothetical: a mutant that replaced the check verdict with
-`os.Exit(result.Summary.Errors)` survived the test suite, and is recorded in
-`bugs/SP-SP-021`.
+`os.Exit(result.Summary.Errors)` survived the test suite, before the JSON exit-status check was added.
 
 **Do not use 126 and above.** A shell reports 126 for a file that is not
 executable, 127 for a command not found, and 128 plus the signal number for a
@@ -399,8 +395,8 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
 | The panic path, once it moves off 2 | Not scheduled | `sysexits.h`, `70` |
-| Configuration errors, once they move off 1 | v1.0, per `bugs/SP-SP-020` | `sysexits.h`, `78` |
-| Usage errors, once they move off 1 | v1.0, per `bugs/SP-SP-020` | `sysexits.h`, `64` |
+| Configuration errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `78` |
+| Usage errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `64` |
 
 ## Section 4: precedence
 
@@ -433,7 +429,7 @@ Items 6 through 10 carry no line reference per output mode, because there is no
 longer one per mode. All five are decided by `coverage.GateVerdict`, which
 `coverageExitGates` calls once and which the text path and the `--json` branch
 both reach. The pairs this list used to name were the two copies that diverged
-in `bugs/done/SP-SP-066`.
+in annotation gate exit status.
 
 **The order of items 6 through 10 is the order `GateVerdict` appends them**, and
 that is the whole mechanism behind the rule above: the verdict returns the first
@@ -446,7 +442,7 @@ code 1, and all of them run before the five gates below, which `GateVerdict`
 decides. A gate added at the end of that list preempts nothing.
 
 `sync` reaches the same gates in the same relative order. It no longer carries
-its own copy of them: `bugs/done/SP-SP-071` deleted that copy and routed both
+its own copy of them: the parity fix deleted that copy and routed both
 commands through `coverage.GateVerdict`, so the order lives in one function and
 `sync` inherits it rather than restating it.
 
@@ -475,7 +471,7 @@ because the integers agreed.
 The zero-tolerance exit logic used to exist in three hand-maintained copies: the
 `coverage` JSON branch, the `coverage` text branch, and a `sync` closure. They
 agreed because someone kept them in step, which is not a mechanism, and twice
-they stopped agreeing: `bugs/done/SP-SP-066` and `bugs/done/SP-SP-071`.
+they stopped agreeing: annotation gate exit status and approval gate parity.
 
 **There is one copy now.** `coverage.GateVerdict` is a pure function taking
 counts and returning every violation in order plus the code, and both commands
@@ -560,7 +556,7 @@ the message, which 1A4 requires, fails here today. Whether the fix is to give
 `sync` the specific message or to accept a documented exception is not settled by
 this document.
 
-The same shape appears in `bugs/SP-SP-026`. An unreadable specs directory makes
+An unreadable specs directory makes
 `sync` exit 1 and report that no spec files were found, which is the message an
 empty workspace produces. The code is right and the diagnosis points away from
 the cause.
@@ -610,7 +606,7 @@ Follow this order.
 Every claim above is checkable. Build with `make build` from `specter/`, which
 writes `bin/specter`. Do not run `./specter` at the repository root. That binary
 is stale, and probing it has already produced one wrong bug severity and one
-false alarm, which `bugs/SP-SP-026` records.
+false alarm.
 
 **Read from source, by function name rather than by line.** Every reference
 above names a function or a greppable call site. An earlier revision carried 35
@@ -629,7 +625,7 @@ above.
 - The codes 0, 1, 2, and 3, on a fixture workspace with one valid spec and one
   annotated test.
 - `parse --json` returning 0 on a spec that fails to parse. **This result has
-  since reversed.** It was fixed on 2026-08-25 as `bugs/done/SP-SP-022`, and
+  since reversed.** It was fixed on 2026-08-25 for JSON parse failures, and
   `parse --json` now exits 1 and still writes its document. Recorded rather than
   deleted, because this appendix is a log of what was measured when, and a
   reader re-running it would otherwise get an answer it does not predict.

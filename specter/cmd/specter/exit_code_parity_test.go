@@ -100,7 +100,7 @@ func TestExitCodeParity_SyncMatchesCoverage(t *testing.T) {
 //
 // Both directions. Emitted codes must be registered, and every code the document
 // marks Stable must be reachable. The rules the second direction needs, including
-// why code 0 is exempt, are AC-18's. bugs/SP-SP-070 is where the converse was
+// why code 0 is exempt, are AC-18's. The report on exit code reachability is where the converse was
 // missing.
 func TestExitCodeParity_EveryEmittedCodeIsRegistered(t *testing.T) {
 	t.Run("spec-sync/AC-16 every emitted exit code is registered", func(t *testing.T) {
@@ -153,7 +153,7 @@ func TestExitCodeParity_EveryEmittedCodeIsRegistered(t *testing.T) {
 // C-12: the rules the converse needs, and the control case that proves it can
 // fail. The converse is green against a correct registry and this tree's
 // registry is correct, so without the control this assertion would be
-// indistinguishable from one that checks nothing. bugs/SP-SP-070.
+// indistinguishable from one that checks nothing.
 func TestExitScan_TheConverseCanFail(t *testing.T) {
 	t.Run("spec-sync/AC-18 the Stable-reachability rules and their control", func(t *testing.T) {
 		// Differential precondition. A registry holding a Stable row nothing
@@ -206,7 +206,7 @@ func TestExitScan_TheConverseCanFail(t *testing.T) {
 // C-12: the scan resolves a named-constant argument and refuses one it cannot
 // resolve. Skipping is the defect this criterion exists to prevent, because a
 // scan that drops what it cannot read reports the same result as a scan with
-// nothing to drop. bugs/SP-SP-069.
+// nothing to drop.
 func TestExitScan_ResolvesConstantsAndRefusesTheUnresolvable(t *testing.T) {
 	t.Run("spec-sync/AC-17 every exit site resolves or the scan refuses", func(t *testing.T) {
 		// Against the real binary sources. Every os.Exit call must resolve to a
