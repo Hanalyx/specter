@@ -1,0 +1,314 @@
+[
+  {
+    "ID": "slash",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "// @spec ma-spec\n// @ac AC-01",
+    "Name": "plain",
+    "Go": "t.Log(\"// @spec ma-spec\"); t.Log(\"// @ac AC-01\")",
+    "TS": "console.log(\"// @spec ma-spec\");\nconsole.log(\"// @ac AC-01\");",
+    "Py": "    print(\"// @spec ma-spec\")\n    print(\"// @ac AC-01\")",
+    "Classname": ""
+  },
+  {
+    "ID": "hash",
+    "Source": "# @spec ma-spec\n# @ac AC-01",
+    "Body": "# @spec ma-spec\n# @ac AC-01",
+    "Name": "plain",
+    "Go": "t.Log(\"# @spec ma-spec\"); t.Log(\"# @ac AC-01\")",
+    "TS": "console.log(\"# @spec ma-spec\");\nconsole.log(\"# @ac AC-01\");",
+    "Py": "    print(\"# @spec ma-spec\")\n    print(\"# @ac AC-01\")",
+    "Classname": ""
+  },
+  {
+    "ID": "star",
+    "Source": "* @spec ma-spec\n* @ac AC-01",
+    "Body": "* @spec ma-spec\n* @ac AC-01",
+    "Name": "plain",
+    "Go": "t.Log(\"* @spec ma-spec\"); t.Log(\"* @ac AC-01\")",
+    "TS": "console.log(\"* @spec ma-spec\");\nconsole.log(\"* @ac AC-01\");",
+    "Py": "    print(\"* @spec ma-spec\")\n    print(\"* @ac AC-01\")",
+    "Classname": ""
+  },
+  {
+    "ID": "upper",
+    "Source": "// @spec MA-SPEC\n// @ac AC-01",
+    "Body": "// @spec MA-SPEC\n// @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "underscore",
+    "Source": "// @spec ma_spec\n// @ac AC-01",
+    "Body": "// @spec ma_spec\n// @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "single-spec",
+    "Source": "// @spec x\n// @ac AC-01",
+    "Body": "// @spec x\n// @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "trailing-hyphen",
+    "Source": "// @spec ma-\n// @ac AC-01",
+    "Body": "// @spec ma-\n// @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "punctuation",
+    "Source": "// @spec ma.spec\n// @ac AC-01",
+    "Body": "// @spec ma.spec\n// @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "short-ac",
+    "Source": "// @spec ma-spec\n// @ac AC-1",
+    "Body": "// @spec ma-spec\n// @ac AC-1",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "ac-suffix",
+    "Source": "// @spec ma-spec\n// @ac AC-01x",
+    "Body": "// @spec ma-spec\n// @ac AC-01x",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "lower-ac",
+    "Source": "// @spec ma-spec\n// @ac ac-01",
+    "Body": "// @spec ma-spec\n// @ac ac-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "several-ac",
+    "Source": "// @spec ma-spec\n// @ac AC-01, AC-02; AC-003",
+    "Body": "// @spec ma-spec\n// @ac AC-01, AC-02; AC-003",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "empty-id",
+    "Source": "// @spec \n// @ac ",
+    "Body": "// @spec \n// @ac ",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "tab-separator",
+    "Source": "// @spec\tma-spec\n// @ac\tAC-01",
+    "Body": "// @spec\tma-spec\n// @ac\tAC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "inline",
+    "Source": "prefix // @spec ma-spec\nprefix // @ac AC-01",
+    "Body": "prefix // @spec ma-spec\nprefix // @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "prose",
+    "Source": "// mentions @spec ma-spec\n// mentions @ac AC-01",
+    "Body": "// mentions @spec ma-spec\n// mentions @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "no-space",
+    "Source": "//@spec ma-spec\n//@ac AC-01",
+    "Body": "//@spec ma-spec\n//@ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "raw-string",
+    "Source": "const x = `\n// @spec ma-spec\n// @ac AC-01\n`;",
+    "Body": "const x = `\n// @spec ma-spec\n// @ac AC-01\n`;",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "block",
+    "Source": "/*\n * @spec ma-spec\n * @ac AC-01\n */",
+    "Body": "/*\n * @spec ma-spec\n * @ac AC-01\n */",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "only-spec",
+    "Source": "// @spec ma-spec",
+    "Body": "// @spec ma-spec",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "only-ac",
+    "Source": "// @ac AC-01",
+    "Body": "// @ac AC-01",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "runtime-ac-only",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "// @ac AC-01",
+    "Name": "plain",
+    "Go": "t.Log(\"// @ac AC-01\")",
+    "TS": "console.log(\"// @ac AC-01\");",
+    "Py": "    print(\"# @ac AC-01\")",
+    "Classname": ""
+  },
+  {
+    "ID": "runtime-spec-only",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "// @spec ma-spec",
+    "Name": "plain",
+    "Go": "t.Log(\"// @spec ma-spec\")",
+    "TS": "console.log(\"// @spec ma-spec\");",
+    "Py": "    print(\"# @spec ma-spec\")",
+    "Classname": ""
+  },
+  {
+    "ID": "bare-log-pair",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "ma-spec/AC-01",
+    "Name": "plain",
+    "Go": "t.Log(\"ma-spec/AC-01\")",
+    "TS": "console.log(\"ma-spec/AC-01\");",
+    "Py": "    print(\"ma-spec/AC-01\")",
+    "Classname": ""
+  },
+  {
+    "ID": "name-slash",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "",
+    "Name": "ma-spec/AC-01",
+    "Go": "t.Run(\"ma-spec/AC-01\", func(t *testing.T){})",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": "",
+    "Title": "ma-spec/AC-01"
+  },
+  {
+    "ID": "name-colon",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "",
+    "Name": "ma-spec:AC-01",
+    "Go": "t.Run(\"ma-spec:AC-01\", func(t *testing.T){})",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": "",
+    "Title": "ma-spec:AC-01"
+  },
+  {
+    "ID": "classname-pair",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "",
+    "Name": "plain",
+    "Go": "",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": "ma-spec/AC-01"
+  },
+  {
+    "ID": "helper-pair",
+    "Source": "// @spec ma-spec\n// @ac AC-01",
+    "Body": "",
+    "Name": "plain",
+    "Go": "runSpec(t, \"ma-spec/AC-01\", func(t *testing.T){})",
+    "TS": "",
+    "Py": "    pass",
+    "Classname": ""
+  },
+  {
+    "ID": "python-runtime-ac-only",
+    "Source": "# @spec ma-spec\n# @ac AC-01",
+    "Body": "# @ac AC-01",
+    "Name": "plain",
+    "Classname": "",
+    "Go": "",
+    "TS": "",
+    "Py": "    print(\"# @ac AC-01\")"
+  },
+  {
+    "ID": "python-runtime-spec-only",
+    "Source": "# @spec ma-spec\n# @ac AC-01",
+    "Body": "# @spec ma-spec",
+    "Name": "plain",
+    "Classname": "",
+    "Go": "",
+    "TS": "",
+    "Py": "    print(\"# @spec ma-spec\")"
+  },
+  {
+    "ID": "python-runtime-both",
+    "Source": "# @spec ma-spec\n# @ac AC-01",
+    "Body": "# @spec ma-spec\n# @ac AC-01",
+    "Name": "plain",
+    "Classname": "",
+    "Go": "",
+    "TS": "",
+    "Py": "    print(\"# @spec ma-spec\")\n    print(\"# @ac AC-01\")"
+  }
+]
