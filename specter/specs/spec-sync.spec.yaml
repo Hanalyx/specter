@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "2.5.3"
+  version: "2.5.4"
   status: approved
   tier: 2
 
@@ -111,7 +111,7 @@ spec:
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-check
-      version_range: "^6.0.0"
+      version_range: "^7.0.0"
       relationship: requires
     - spec_id: spec-coverage
       version_range: "^1.23.0"
@@ -372,6 +372,14 @@ spec:
       references_constraints: ["C-13"]
       priority: high
   changelog:
+    - version: "2.5.4"
+      date: "2026-11-11"
+      author: specter-team
+      type: patch
+      description: >-
+        Require spec-check 7.0.0 after Go runner-name context adds a Go runner-name context
+        for duplicate subtest suffixes. This dependency update keeps spec
+        resolution compatible; no local constraint or criterion changes.
     - version: "2.5.3"
       date: "2026-11-11"
       author: "specter-team"

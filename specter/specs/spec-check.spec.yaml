@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "6.0.0"
+  version: "7.0.0"
   status: approved
   tier: 1
 
@@ -97,8 +97,8 @@ spec:
         Without a valid active spec or an attributable supported test, report
         unreachable_annotation_unknown. Invalid AC candidates are C-09's concern,
         not additional reachability diagnostics.
-        For supported static test records, MUST use spec-annotation Name and
-        Body with spec-ingest C-12 selection: the first valid name pair wins;
+        For supported static test records, MUST use spec-annotation go-name for
+        Go names, generic Name for other names, and Body with spec-ingest C-12 selection: the first valid name pair wins;
         otherwise the first valid classname pair wins if a classname is known;
         otherwise select the first valid body spec and every valid candidate,
         including duplicates, of the first AC record containing a valid candidate.
@@ -193,7 +193,15 @@ spec:
         in standard Test functions or their subtests. Go interpreted and raw
         string literals use Go decoding; subtest names use testing's whitespace
         and non-printable-character rewriting and parent/name joining before
-        Name selection. Print appends no newline; Log and Println append one.
+        go-name selection. Literal canonical suffix chains have the reserved
+        ownership of spec-annotation C-10, including on ancestor path segments.
+        Generated duplicate suffixes have the same pair selection as the
+        corresponding literal projections, so predicting the runner's uniqueness
+        counter is not required. Raw record boundaries and body bytes MUST NOT
+        merge because two names project to the same pair or text. Unsupported
+        dynamic names remain unknown under the existing rules; this amendment
+        does not execute registrations or broaden control-flow analysis.
+        Print appends no newline; Log and Println append one.
         Go body projection MUST preserve runner framing that changes annotation
         tokens: Log adds its source-location prefix and continuation indentation,
         and the runner's terminal status line follows the last emitted bytes
@@ -255,7 +263,7 @@ spec:
 
   depends_on:
     - spec_id: spec-annotation
-      version_range: "^1.0.0"
+      version_range: "^1.1.0"
       relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
@@ -1330,7 +1338,93 @@ spec:
       references_constraints: [C-10, C-23]
       priority: critical
 
+    - id: AC-59
+      description: Static Go names select the same reserved suffix ownership as Go ingest without accepting malformed bases.
+      inputs:
+        construction: >-
+          For each listed literal, independently construct a Go TestX importing
+          testing, with t.Run(literal, func(t *testing.T) { ... }). Inside that
+          callback put // @spec user-create then // @ac AC-03 on separate lines.
+          Emit no user output. Supply a workspace spec declaring user-create/AC-03
+          and run reachability at threshold. Compare with the exact selected
+          pair from ingest of a real go test -json -count=1 run of that fixture.
+        names: ["user-create/AC-03", "user-create/AC-03#01", "user-create#01/AC-03", "user-create/AC-03#01#01", "user-create/AC-03/row#01", "user-create/AC-03#100", "user-create/AC-03#001", "user-create/AC-03#00", "user-create/AC-03#1", "user-create/AC-3#01", "user-create/AC-03x#01", "User-create/AC-03#01", "user-create/AC-03#01x"]
+      expected_output:
+        reachable: [true, true, true, true, true, true, false, false, false, false, false, false, false]
+        unreachable_warning_counts: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1]
+        unknown_counts_each: 0
+        checker_ingest_pair_membership_mismatches: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-60
+      description: Go-name priority, record ownership and dynamic uncertainty remain consistent with ingest.
+      inputs:
+        fixture: >-
+          Construct independent Go Test functions with literal callbacks. In each
+          callback place source // @spec user-create and // @ac AC-03 comments.
+          The first case uses t.Run("user-create/AC-03#01", callback) whose body
+          logs "// @spec other\n// @ac AC-09" through one t.Log call. The second
+          uses t.Run("other/AC-09#01/user-create/AC-03#01", callback) and logs
+          "// @spec user-create\n// @ac AC-03". The third uses two sequential
+          t.Run("user-create", callbacks), each containing t.Run("AC-03", leaf)
+          with the source comments inside its leaf. The fourth uses two
+          t.Run("plain", callbacks): the first callback logs only "// @spec
+          user-create" and the second only "// @ac AC-03"; both callbacks carry
+          their own source comments. The fifth uses name := "user-create/AC-03#01"
+          then t.Run(name, callback) with no body emission. Use threshold
+          strictness and known specs declaring user-create/AC-03 and other/AC-09.
+      expected_output:
+        first_case_reachability_diagnostics: 0
+        second_case_unreachable_warnings: 1
+        third_case_reachability_diagnostics: 0
+        fourth_case_unreachable_warnings: 2
+        fifth_case_unknown_warnings: 1
+        fifth_case_unreachable_warnings: 0
+        first_four_cases_checker_ingest_pair_membership_mismatches: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-61
+      description: The Go-name corpus is exercised through static projection and real runner names with independently recorded ownership.
+      inputs:
+        corpus: The 31 go-name inputs listed in spec-annotation AC-13 and AC-14, recorded in testdata/annotation/contract.json.
+        construction: >-
+          For each input, create an independent Go TestX using that exact string
+          as a literal t.Run name with a literal callback and no user output.
+          For each target below, place source @spec and @ac comments inside the
+          callback in the existing // marker syntax. Run CheckUnreachableAnnotations
+          at threshold and real go test -json -count=1 followed by Go ingest.
+          Obtain the expected selected pair from the first recorded expected.pairs
+          entry, or none; never call the grammar to compute the expectation.
+          Check all targets independently, including pairs later in the name
+          which must lose first-pair selection. Check the decoded requested name
+          reaches the runner unchanged except the existing Go whitespace
+          rewriting of the one space-bearing negative case. Do not infer new
+          expected pairs from that rewriting or silently exclude a case.
+        targets: [[a, AC-01], [a, AC-03], [b, AC-02], [user-create, AC-03], [absent, AC-99]]
+      expected_output:
+        name_constructions: 31
+        target_checks: 155
+        unknown_diagnostics: 0
+        checker_reachable: Exactly when the target equals the first recorded pair.
+        ingest_selected_pair: The first recorded pair, or none.
+        checker_ingest_membership_mismatches: 0
+        input_exclusions: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
   changelog:
+    - version: "7.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Use the Go-name suffix context for supported static Go names, matching
+        ingest 7.0.0 priority and literal ownership. Major because a reserved
+        Go name may now displace body evidence and change the forecast. Preserve
+        raw record isolation and existing dynamic unknown policy.
+
     - version: "6.0.0"
       date: "2026-11-11"
       author: "specter-team"

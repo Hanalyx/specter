@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "6.0.0"
+  version: "7.0.0"
   status: approved
   tier: 1
 
@@ -57,7 +57,8 @@ spec:
     - id: C-03
       description: >-
         MUST use the runner-name and runner-body grammar of spec-annotation
-        1.0.0, including complete canonical ID validation; invalid tokens MUST NOT
+        1.1.0, using go-name for Go Test names and generic Name for JUnit
+        names and classnames, including complete canonical ID validation; invalid tokens MUST NOT
         be shortened to valid substrings. Selection is per test: the first valid
         pair in the test name wins; otherwise the first valid pair in the JUnit
         classname wins; otherwise select body evidence per C-12. A selected name
@@ -192,13 +193,29 @@ spec:
       type: technical
       enforcement: error
 
+    - id: C-20
+      description: >-
+        Go terminal records MUST select name evidence through spec-annotation
+        C-10 before body fallback. All duplicates remain independent parser
+        results with their raw Test names and original statuses; the writer
+        merges their selected pairs by C-08, never by projected name. Canonical
+        suffix-like literals have the same ownership as generated suffixes,
+        including collision chains and suffixed ancestors. This intentional
+        reservation can displace previously selected body evidence. Do not infer
+        suffix origin from preceding events. C-18 aggregation and clearing remain
+        keyed by raw (Package, Test); equal projected names MUST NOT combine
+        output, even when tests interleave. JUnit uses generic Name regardless
+        of a name's resemblance to Go output. Source and Body IDs remain strict.
+      type: technical
+      enforcement: error
+
   depends_on:
     - spec_id: spec-coverage
       version_range: "^1.24.0"
       relationship: requires
 
     - spec_id: spec-annotation
-      version_range: "^1.0.0"
+      version_range: "^1.1.0"
       relationship: requires
 
   acceptance_criteria:
@@ -695,7 +712,127 @@ spec:
       references_constraints: [C-03, C-12, C-18, C-19]
       priority: critical
 
+    - id: AC-26
+      description: Real duplicate Go subtests retain every status before worst-status merging and strict coverage.
+      inputs:
+        workspace: >-
+          A Go module with a Tier 1 user-create spec declaring only AC-03, default
+          threshold strictness, and duplicate_test.go importing testing. Put
+          // @spec user-create and // @ac AC-03 immediately before TestDuplicate.
+          Its body calls t.Run("user-create/AC-03", callback) once per listed
+          outcome in order; each callback calls t.Fail() only for fail outcomes.
+          Use a fresh workspace and results file for each sequence. Run
+          go test -json -count=1 ./... and save its unmodified stdout, then
+          specter ingest --go-test results.json and specter coverage --strict --json.
+        outcomes: [[pass, fail], [fail, pass], [pass, pass], [pass, pass, fail], [fail, pass, pass], [pass, pass, pass]]
+      expected_output:
+        suffixes_for_two_rows: ["", "#01"]
+        suffixes_for_three_rows: ["", "#01", "#02"]
+        go_exit_codes: [1, 1, 0, 1, 1, 0]
+        ingest_exit_codes: [0, 0, 0, 0, 0, 0]
+        parser_result_counts: [2, 2, 2, 3, 3, 3]
+        parser_statuses: [[passed, failed], [failed, passed], [passed, passed], [passed, passed, failed], [failed, passed, passed], [passed, passed, passed]]
+        scanned_counts: [3, 3, 3, 4, 4, 4]
+        dropped_counts: [1, 1, 1, 1, 1, 1]
+        extracted_distinct_counts: [1, 1, 1, 1, 1, 1]
+        merged_statuses: [failed, failed, passed, failed, failed, passed]
+        merged_passed: [false, false, true, false, false, true]
+        coverage_exit_codes: [1, 1, 0, 1, 1, 0]
+        coverage_percentages: [0, 0, 100, 0, 0, 100]
+        raw_terminal_events_and_go_exit_recorded: true
+      references_constraints: [C-02, C-03, C-08, C-09, C-19, C-20]
+      priority: critical
+
+    - id: AC-27
+      description: Real nested duplicates, descriptions, padding and literal collisions retain failed ownership.
+      inputs:
+        construction: >-
+          Each case is a separate TestX in a fresh Go module importing testing;
+          no body markers are emitted. Save go test -json -count=1 output and
+          exit code, ingest it and inspect parser results and merged AC-03.
+        cases:
+          - Two t.Run("user-create", callbacks), each calling t.Run("AC-03", leaf); first leaf passes and second calls t.Fail().
+          - Two t.Run("group", callbacks), each calling t.Run("user-create/AC-03", leaf); first leaf passes and second calls t.Fail().
+          - Two t.Run("user-create/AC-03/row", callbacks); first passes and second calls t.Fail().
+          - Three calls named user-create/AC-03#01, user-create/AC-03, user-create/AC-03 in order; only the third calls t.Fail().
+          - Three calls named user-create/AC-03, user-create/AC-03, user-create/AC-03#01 in order; only the third calls t.Fail().
+          - 102 calls named user-create/AC-03 in order; only the last calls t.Fail().
+      expected_output:
+        selected_raw_names_first_case: ["TestX/user-create/AC-03", "TestX/user-create#01/AC-03"]
+        selected_raw_names_second_case: ["TestX/group/user-create/AC-03", "TestX/group#01/user-create/AC-03"]
+        selected_raw_names_third_case: ["TestX/user-create/AC-03/row", "TestX/user-create/AC-03/row#01"]
+        collision_suffixes_fourth_case: ["#01", "", "#02"]
+        collision_suffixes_fifth_case: ["", "#01", "#01#01"]
+        last_three_suffixes_sixth_case: ["#99", "#100", "#101"]
+        parser_result_counts: [2, 2, 2, 3, 3, 102]
+        scanned_counts: [5, 5, 3, 4, 4, 103]
+        dropped_counts: [3, 3, 1, 1, 1, 1]
+        go_exit_code_each: 1
+        ingest_exit_code_each: 0
+        merged_result_each: {spec_id: user-create, ac_id: AC-03, status: failed, passed: false}
+      references_constraints: [C-02, C-03, C-08, C-19, C-20]
+      priority: critical
+
+    - id: AC-28
+      description: Go names retain first-pair priority while JUnit and body IDs retain their original context.
+      inputs:
+        construction: >-
+          Parse each case independently with status failed. Go receives output
+          then a fail event for Package p and the listed Test. JUnit receives
+          one testcase with failure child, the listed name or classname, and
+          the listed system-out. Empty fields contain no text.
+        body: "// @spec fallback\n// @ac AC-09"
+        cases:
+          - {runner: go, name: "a/AC-01#01/b/AC-02#02", body: valid fallback body}
+          - {runner: go, name: "a/AC-01#001/b/AC-02#02", body: valid fallback body}
+          - {runner: go, name: "a/AC-01#001", body: valid fallback body}
+          - {runner: junit, name: "a/AC-01#01", body: valid fallback body}
+          - {runner: junit, name: Plain, classname: "a/AC-01#01", body: valid fallback body}
+          - {runner: go, name: Plain, body: "// @spec a\n// @ac AC-01#01"}
+          - {runner: go, name: Plain, body: "// @spec a#01\n// @ac AC-01"}
+      expected_output:
+        selected_pairs: [[[a, AC-01]], [[b, AC-02]], [[fallback, AC-09]], [[fallback, AC-09]], [[fallback, AC-09]], [], []]
+        selected_status_each: failed
+        original_test_name_preserved: true
+        scanned_each: 1
+        dropped_counts: [0, 0, 0, 0, 0, 1, 1]
+        shared_go_name_corpus: Every new go-name case in contract.json selects its first expected pair or none through Go; no generic JUnit expectation is inferred from that context.
+      references_constraints: [C-03, C-04, C-12, C-19, C-20]
+      priority: critical
+
+    - id: AC-29
+      description: Suffix projection cannot mix bodies between distinct raw names or packages.
+      inputs:
+        events:
+          - {Action: output, Package: p, Test: "TestX/plain", Output: "// @spec a\n"}
+          - {Action: output, Package: p, Test: "TestX/plain#01", Output: "// @ac AC-01\n"}
+          - {Action: output, Package: q, Test: "TestX/plain", Output: "// @ac AC-01\n"}
+          - {Action: pass, Package: p, Test: "TestX/plain"}
+          - {Action: fail, Package: p, Test: "TestX/plain#01"}
+          - {Action: fail, Package: q, Test: "TestX/plain"}
+          - {Action: output, Package: p, Test: "TestX/plain", Output: "// @ac AC-01\n"}
+          - {Action: fail, Package: p, Test: "TestX/plain"}
+          - {Action: output, Package: p, Test: "TestX/control#01", Output: "// @spec a\n// @ac AC-01\n"}
+          - {Action: pass, Package: p, Test: "TestX/control#01"}
+      expected_output:
+        results: [{spec_id: a, ac_id: AC-01, status: passed, test_name: "TestX/control#01"}]
+        scanned: 5
+        dropped: ["TestX/plain", "TestX/plain#01", "TestX/plain", "TestX/plain"]
+      references_constraints: [C-12, C-18, C-19, C-20]
+      priority: critical
+
   changelog:
+    - version: "7.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Select Go names with spec-annotation 1.1.0's reserved suffix context,
+        preserving duplicate failures and raw event identity. JUnit and Body
+        keep their existing grammar. Major because previously unrecognized Go
+        names can now take priority over valid body evidence. Bind real runner
+        events, merged statuses and strict coverage as well as context isolation.
+
     - version: "6.0.0"
       date: "2026-11-11"
       author: specter-team
