@@ -261,6 +261,60 @@ func TestIngestGrammarCorpusProjection(t *testing.T) {
 	if err := json.Unmarshal(data, &corpus); err != nil {
 		t.Fatal(err)
 	}
+	xmlRepresentable := func(text string) bool {
+		for _, r := range text {
+			if !(r == '\t' || r == '\n' || r == '\r' || r >= 0x20 && r <= 0xD7FF || r >= 0xE000 && r <= 0xFFFD || r >= 0x10000 && r <= 0x10FFFF) {
+				return false
+			}
+		}
+		return true
+	}
+	// Bind the transport inventory before any supported construction runs.
+	if !t.Run("spec-ingest/AC-25/frozen transport inventory", func(t *testing.T) {
+		var excludedNames, excludedBodies []string
+		counts := map[string]int{}
+		controls := map[string]int{}
+		excludedConstructions := 0
+		for _, tc := range corpus.Cases {
+			if tc.Context != "name" && tc.Context != "body" {
+				continue
+			}
+			counts["go-"+tc.Context]++
+			if !xmlRepresentable(tc.Text) {
+				if tc.Context == "name" {
+					excludedNames = append(excludedNames, tc.ID)
+					excludedConstructions += 2
+				} else {
+					excludedBodies = append(excludedBodies, tc.ID)
+					excludedConstructions++
+				}
+				continue
+			}
+			counts["junit-"+tc.Context]++
+			if tc.Context == "name" {
+				counts["junit-classname"]++
+			}
+			switch tc.ID {
+			case "AC-12-081", "AC-12-082", "AC-12-083":
+				if tc.Context != "name" || !reflect.DeepEqual(tc.Expected.Pairs, [][2]string{{"a", "AC-01"}}) {
+					t.Errorf("whitespace control %s must remain a name with pair a/AC-01", tc.ID)
+				}
+				controls[tc.ID] += 2 // Both supported JUnit name surfaces below.
+			}
+		}
+		if !reflect.DeepEqual(excludedNames, []string{"AC-12-084", "AC-12-085"}) || !reflect.DeepEqual(excludedBodies, []string{"AC-11-146"}) || excludedConstructions != 5 {
+			t.Errorf("XML exclusions: names=%q bodies=%q constructions=%d; want [AC-12-084 AC-12-085], [AC-11-146], 5", excludedNames, excludedBodies, excludedConstructions)
+		}
+		wantCounts := map[string]int{"go-name": 39, "go-body": 26, "junit-name": 37, "junit-classname": 37, "junit-body": 25}
+		if !reflect.DeepEqual(counts, wantCounts) {
+			t.Errorf("transport constructions = %v; want %v (164 total)", counts, wantCounts)
+		}
+		if !reflect.DeepEqual(controls, map[string]int{"AC-12-081": 2, "AC-12-082": 2, "AC-12-083": 2}) {
+			t.Errorf("JUnit whitespace control constructions = %v; want two per frozen control", controls)
+		}
+	}) {
+		return
+	}
 	for _, tc := range corpus.Cases {
 		if tc.Context != "name" && tc.Context != "body" {
 			continue
@@ -301,6 +355,9 @@ func TestIngestGrammarCorpusProjection(t *testing.T) {
 			contexts = []string{"junit-body", "go-body"}
 		}
 		for _, context := range contexts {
+			if strings.HasPrefix(context, "junit-") && !xmlRepresentable(tc.Text) {
+				continue
+			}
 			t.Run("spec-ingest/AC-25/"+tc.ID+"/"+context, func(t *testing.T) {
 				name, class, body := "Plain", "", ""
 				switch context {
@@ -319,9 +376,35 @@ func TestIngestGrammarCorpusProjection(t *testing.T) {
 				if len(want) == 0 {
 					drops = []string{name}
 				}
-				format, input := "junit", grammarJUnit(name, class, body, "")
+				format := "junit"
+				var input []byte
 				if strings.HasPrefix(context, "go-") {
 					format, input = "go", grammarGo(name, body, "pass")
+					decoder := json.NewDecoder(bytes.NewReader(input))
+					for event := 0; event < 2; event++ {
+						var decoded map[string]string
+						if err := decoder.Decode(&decoded); err != nil {
+							t.Fatalf("JSON fixture decode: %v", err)
+						}
+						if decoded["Test"] != name || event == 0 && decoded["Output"] != body {
+							t.Fatalf("JSON fixture changed original corpus text: %#v", decoded)
+						}
+					}
+				} else {
+					input = grammarJUnit(name, class, body, "")
+					var decoded struct {
+						Case struct {
+							Name      string `xml:"name,attr"`
+							Classname string `xml:"classname,attr"`
+							Body      string `xml:"system-out"`
+						} `xml:"testcase"`
+					}
+					if err := xml.Unmarshal(input, &decoded); err != nil {
+						t.Fatalf("XML fixture decode: %v", err)
+					}
+					if decoded.Case.Name != name || decoded.Case.Classname != class || decoded.Case.Body != body {
+						t.Fatalf("XML fixture changed original corpus text: %#v", decoded.Case)
+					}
 				}
 				for repeat := 0; repeat < 2; repeat++ {
 					grammarCheck(t, format, input, want, 1, drops)
