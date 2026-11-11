@@ -286,7 +286,7 @@ func uncertainScriptHelper(line string, python bool) bool {
 }
 func helperLiteral(arg string, python bool) bool {
 	value, ok := decodeQuoted(strings.TrimSpace(arg), python)
-	return ok && materialLiteral(value)
+	return ok && materialLiteral(value, false)
 }
 
 // Indented test definitions under an active control suite are registrations whose

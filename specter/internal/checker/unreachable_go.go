@@ -441,7 +441,7 @@ func projectGo(decl *ast.FuncDecl, fs *token.FileSet) *runnerRecord {
 					return false
 				}
 				for i := range q.Args {
-					if text, ok := stringLiteralArg(q, i); ok && materialLiteral(text) {
+					if text, ok := stringLiteralArg(q, i); ok && materialLiteral(text, true) {
 						r.uncertain = true
 					}
 				}

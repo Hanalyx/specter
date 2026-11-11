@@ -84,6 +84,13 @@ is joined only for the same raw package and test name. A failed duplicate
 therefore contributes failed evidence for the selected pair. The checker uses
 the same suffix rule for supported static Go names.
 
+For ingest, the Go suffix rule applies only to `--go-test`. JUnit from Go
+tools such as `gotestsum` still uses generic name rules. A failed suffixed
+duplicate can be dropped while an earlier passing result remains. Ingest the
+original
+`go test -json` output, or the output saved by `gotestsum --jsonfile`, with
+`--go-test` to retain those failures.
+
 Body markers use the same prefixes and payload rules as source markers, but
 may occur anywhere in a line. A body line can contain multiple markers; each
 payload ends at the next recognized marker or the end of the line. Both a
@@ -198,6 +205,12 @@ while `registration_test.py` is. A clean checker result does not establish
 that the pytest file was scanned.
 
 ## Reachability diagnostics
+
+A Go literal passed to an unrecognized helper counts as possible evidence
+when it contains body markers or a valid Go name pair, including reserved
+suffixes such as `#01`. The checker reports unknown because it does not execute
+or expand the helper. In a supported Go test record, a selected name pair still
+wins when body output is uncertain. Script helpers keep generic name rules.
 
 `specter check --test` forecasts whether source annotations can reach runner
 evidence for supported test shapes. This is static analysis, not proof that a

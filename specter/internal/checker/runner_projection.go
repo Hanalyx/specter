@@ -40,8 +40,14 @@ func (r *runnerRecord) verdict(spec, ac string) reachVerdict {
 	}
 	return unreachable
 }
-func materialLiteral(s string) bool {
-	return len(annotation.Body(s).Records) > 0 || len(annotation.Name(s).Pairs) > 0
+func materialLiteral(s string, goName bool) bool {
+	if len(annotation.Body(s).Records) > 0 {
+		return true
+	}
+	if goName {
+		return len(annotation.GoName(s).Pairs) > 0
+	}
+	return len(annotation.Name(s).Pairs) > 0
 }
 func appendSource(outSpecs *[]specComment, outACs *[]acComment, line int, text string) {
 	for _, r := range annotation.Source(text).Records {
