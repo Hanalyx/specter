@@ -1,0 +1,3 @@
+Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.
+  dropped: TestDup/user-create/AC-03#01 — no (spec_id, ac_id) pair found in name, classname, or output
+  dropped: TestDup — no (spec_id, ac_id) pair found in name, classname, or output

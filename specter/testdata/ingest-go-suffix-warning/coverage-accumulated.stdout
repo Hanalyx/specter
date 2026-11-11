@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "spec_id": "user-create",
+      "tier": 1,
+      "total_acs": 1,
+      "covered_acs": [
+        "AC-03"
+      ],
+      "uncovered_acs": [],
+      "no_test_acs": [],
+      "coverage_pct": 100,
+      "threshold": 100,
+      "passes_threshold": true,
+      "test_files": [
+        "dup_test.go"
+      ],
+      "spec_file": "specs/user-create.spec.yaml"
+    }
+  ],
+  "summary": {
+    "total_specs": 1,
+    "fully_covered": 1,
+    "partially_covered": 0,
+    "uncovered": 0,
+    "passing": 1,
+    "failing": 0
+  },
+  "spec_candidates_count": 1
+}

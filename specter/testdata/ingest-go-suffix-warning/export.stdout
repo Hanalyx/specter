@@ -1,0 +1,8 @@
+✖  . (4ms)
+
+=== Failed
+=== FAIL: . TestDup/user-create/AC-03#01 (0.00s)
+
+=== FAIL: . TestDup (0.00s)
+
+DONE 3 tests, 2 failures in 0.004s

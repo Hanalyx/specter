@@ -1,0 +1,40 @@
+go version # exit 0
+gotestsum --version # exit 0
+gotestsum --junitfile junit.xml --jsonfile go.json -- -count=1 ./... # exit 1
+specter ingest --junit junit.xml --output junit.json # exit 0
+specter ingest --junit junit.xml --output junit-stream.json --stream unit # exit 0
+specter ingest --go-test go.json --output go-test.json # exit 0
+specter ingest --go-test go.json --output go-test-stream.json --stream unit # exit 0
+specter ingest --junit junit.xml --verbose --output verbose.json # exit 0
+specter ingest --junit junit.xml --go-test go.json --output combined-unlabeled.json # exit 0
+specter ingest --junit junit.xml --go-test go.json --stream unit --output combined.json # exit 0
+specter ingest --merge junit-stream.json --merge go-test-stream.json --output merge-junit.json # exit 0
+specter ingest --merge go-test-stream.json --merge junit-stream.json --output merge-go-test.json # exit 0
+printf '%s' '{"results":[{"spec_id":"other","ac_id":"AC-01","status":"passed","passed":true}]}' > merge-prefilled-junit.json
+specter ingest --merge junit-stream.json --merge go-test-stream.json --output merge-prefilled-junit.json # exit 0
+printf '%s' '{"results":[{"spec_id":"other","ac_id":"AC-01","status":"passed","passed":true}]}' > merge-prefilled-go-test.json
+specter ingest --merge go-test-stream.json --merge junit-stream.json --output merge-prefilled-go-test.json # exit 0
+printf '%s' '{"results":[{"spec_id":"user-create","ac_id":"AC-03","status":"failed","passed":false}]}' > accumulated.json
+specter ingest --junit junit.xml --output accumulated.json # exit 0
+cp junit.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 0
+cp go-test.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp junit-stream.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 0
+cp go-test-stream.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp combined.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp combined-unlabeled.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp merge-junit.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp merge-go-test.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp merge-prefilled-junit.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp merge-prefilled-go-test.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 1
+cp accumulated.json .specter-results.json
+specter coverage --strict --json --tests '*_test.go' # exit 0

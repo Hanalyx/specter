@@ -1,0 +1,16 @@
+spec:
+  id: user-create
+  version: "1.0.0"
+  status: approved
+  tier: 1
+  context: {system: fixture, feature: duplicate rows}
+  objective: {summary: Create a user}
+  constraints:
+    - {id: C-01, description: MUST create a user, type: technical, enforcement: error}
+  acceptance_criteria:
+    - id: AC-03
+      description: Creates a user
+      inputs: {action: create}
+      expected_output: {created: true}
+      references_constraints: [C-01]
+      priority: critical
