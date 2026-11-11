@@ -357,6 +357,14 @@ func s5ParityCompare(t *testing.T, r s5ParityRecord, selected []ingest.TestResul
 			source = strings.Replace(r.source, "func TestFixture", annotation+"func TestFixture", 1)
 		}
 		diags := checker.CheckUnreachableAnnotations(map[string]string{r.file: source}, "zero-tolerance")
+		// AC-54 retains every construction and its stored ingest check. Script
+		// literal output is not a verified reporter transport (AC-52).
+		if r.body != "" && (strings.HasSuffix(r.file, ".ts") || strings.HasSuffix(r.file, ".py")) {
+			if len(diags) != 1 || diags[0].Kind != "unreachable_annotation_unknown" || diags[0].Severity != "warning" {
+				t.Errorf("unverified script body for %s: want exactly one unknown warning, got %+v", pair, diags)
+			}
+			continue
+		}
 		reachable := true
 		for _, d := range diags {
 			if d.Kind == "unreachable_annotation_unknown" {

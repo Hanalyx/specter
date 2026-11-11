@@ -1,0 +1,6 @@
+Scanned 12 test cases; extracted 3 (spec_id, ac_id) pairs; dropped 5 with no runner-visible annotation.
+  dropped: neutral warn — no (spec_id, ac_id) pair found in name, classname, or output
+  dropped: neutral error — no (spec_id, ac_id) pair found in name, classname, or output
+  dropped: neutral parent > neutral child — no (spec_id, ac_id) pair found in name, classname, or output
+  dropped: neutral sibling spec — no (spec_id, ac_id) pair found in name, classname, or output
+  dropped: neutral sibling ac — no (spec_id, ac_id) pair found in name, classname, or output

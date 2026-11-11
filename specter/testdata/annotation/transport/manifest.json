@@ -1,0 +1,1253 @@
+{
+  "reports": [
+    {
+      "path": "js/jest-buffered.xml",
+      "suites": [
+        {
+          "name": "undefined",
+          "system_out": "[\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:54:11)\\n    at _dispatchDescribe (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/index.js:91:26)\\n    at describe (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/index.js:55:5)\\n    at Object.describe (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:53:1)\\n    at Runtime._execModule (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runtime/build/index.js:1439:24)\\n    at Runtime._loadModule (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runtime/build/index.js:1022:12)\\n    at Runtime.requireModule (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runtime/build/index.js:882:12)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:77:13)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:4:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:5:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.info (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:10:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"info\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.info (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:11:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"info\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.debug (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:16:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"debug\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.debug (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:17:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"debug\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.warn (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:22:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.warn (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:23:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.error (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:28:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.error (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:29:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @spec other-spec\",\n    \"origin\": \"    at Object.warn (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:34:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @ac AC-02\",\n    \"origin\": \"    at Object.error (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:35:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @spec other-spec\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:40:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:41:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-02,AC-01;AC-01\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:42:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:43:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:48:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec other-spec\",\n    \"origin\": \"    at Object.warn (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:49:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @ac AC-02,AC-01;AC-01\",\n    \"origin\": \"    at Object.error (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:50:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.info (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:51:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"info\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:58:13)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:121:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:64:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.log (/tmp/runner-transport-ts-measure-q856vdf7/fixture.test.js:69:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  }\n]",
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": " neutral log",
+          "classname": " neutral log",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral info",
+          "classname": " neutral info",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral debug",
+          "classname": " neutral debug",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral warn",
+          "classname": " neutral warn",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral error",
+          "classname": " neutral error",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " transport-spec/AC-01 name control",
+          "classname": " transport-spec/AC-01 name control",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": " neutral first record",
+          "classname": " neutral first record",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral mixed",
+          "classname": " neutral mixed",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral parent neutral child",
+          "classname": "neutral parent neutral child",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling spec",
+          "classname": " neutral sibling spec",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling ac",
+          "classname": " neutral sibling ac",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 inherited neutral leaf",
+          "classname": "transport-spec/AC-01 inherited neutral leaf",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "js/jest-capture-false.xml",
+      "suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": " neutral log",
+          "classname": " neutral log",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral info",
+          "classname": " neutral info",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral debug",
+          "classname": " neutral debug",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral warn",
+          "classname": " neutral warn",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral error",
+          "classname": " neutral error",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " transport-spec/AC-01 name control",
+          "classname": " transport-spec/AC-01 name control",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": " neutral first record",
+          "classname": " neutral first record",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral mixed",
+          "classname": " neutral mixed",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral parent neutral child",
+          "classname": "neutral parent neutral child",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling spec",
+          "classname": " neutral sibling spec",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling ac",
+          "classname": " neutral sibling ac",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 inherited neutral leaf",
+          "classname": "transport-spec/AC-01 inherited neutral leaf",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "js/jest-capture-true.xml",
+      "suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": " neutral log",
+          "classname": " neutral log",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral info",
+          "classname": " neutral info",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral debug",
+          "classname": " neutral debug",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral warn",
+          "classname": " neutral warn",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral error",
+          "classname": " neutral error",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " transport-spec/AC-01 name control",
+          "classname": " transport-spec/AC-01 name control",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": " neutral first record",
+          "classname": " neutral first record",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral mixed",
+          "classname": " neutral mixed",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral parent neutral child",
+          "classname": "neutral parent neutral child",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling spec",
+          "classname": " neutral sibling spec",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling ac",
+          "classname": " neutral sibling ac",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 inherited neutral leaf",
+          "classname": "transport-spec/AC-01 inherited neutral leaf",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "js/jest-ts.xml",
+      "suites": [
+        {
+          "name": "undefined",
+          "system_out": "[\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at /tmp/runner-transport-resumed-replay/fixture.test.ts:55:11\\n    at _dispatchDescribe (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/index.js:91:26)\\n    at describe (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/index.js:55:5)\\n    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:54:1)\\n    at Runtime._execModule (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runtime/build/index.js:1439:24)\\n    at Runtime._loadModule (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runtime/build/index.js:1022:12)\\n    at Runtime.requireModule (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runtime/build/index.js:882:12)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:77:13)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:5:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:6:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:11:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"info\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:12:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"info\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:17:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"debug\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:18:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"debug\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:23:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:24:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:29:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:30:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @spec other-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:35:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @ac AC-02\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:36:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @spec other-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:41:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:42:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-02,AC-01;AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:43:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:44:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:49:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec other-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:50:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"warn\"\n  },\n  {\n    \"message\": \"// @ac AC-02,AC-01;AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:51:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"error\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:52:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"info\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:59:13)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:121:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @spec transport-spec\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:65:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  },\n  {\n    \"message\": \"// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/runner-transport-resumed-replay/fixture.test.ts:70:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  }\n]",
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": " neutral log",
+          "classname": " neutral log",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral info",
+          "classname": " neutral info",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral debug",
+          "classname": " neutral debug",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral warn",
+          "classname": " neutral warn",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral error",
+          "classname": " neutral error",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " transport-spec/AC-01 name control",
+          "classname": " transport-spec/AC-01 name control",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": " neutral first record",
+          "classname": " neutral first record",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral mixed",
+          "classname": " neutral mixed",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral parent neutral child",
+          "classname": "neutral parent neutral child",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling spec",
+          "classname": " neutral sibling spec",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": " neutral sibling ac",
+          "classname": " neutral sibling ac",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 inherited neutral leaf",
+          "classname": "transport-spec/AC-01 inherited neutral leaf",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "js/vitest-ts.xml",
+      "suites": [
+        {
+          "name": "fixture.test.ts",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "neutral log",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral info",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral debug",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral warn",
+          "classname": "fixture.test.ts",
+          "system_out": null,
+          "system_err": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "pairs": []
+        },
+        {
+          "name": "neutral error",
+          "classname": "fixture.test.ts",
+          "system_out": null,
+          "system_err": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 name control",
+          "classname": "fixture.test.ts",
+          "system_out": null,
+          "system_err": "\n// @spec other-spec\n// @ac AC-02\n\n            ",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral first record",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @spec other-spec\n// @spec transport-spec\n// @ac AC-02,AC-01;AC-01\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "other-spec",
+              "AC-02"
+            ],
+            [
+              "other-spec",
+              "AC-01"
+            ],
+            [
+              "other-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral mixed",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": "\n// @spec other-spec\n// @ac AC-02,AC-01;AC-01\n\n            ",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral parent > neutral child",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral sibling spec",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @spec transport-spec\n\n            ",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral sibling ac",
+          "classname": "fixture.test.ts",
+          "system_out": "\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 inherited > neutral leaf",
+          "classname": "fixture.test.ts",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "js/vitest.xml",
+      "suites": [
+        {
+          "name": "fixture.test.js",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "neutral log",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral info",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral debug",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral warn",
+          "classname": "fixture.test.js",
+          "system_out": null,
+          "system_err": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "pairs": []
+        },
+        {
+          "name": "neutral error",
+          "classname": "fixture.test.js",
+          "system_out": null,
+          "system_err": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 name control",
+          "classname": "fixture.test.js",
+          "system_out": null,
+          "system_err": "\n// @spec other-spec\n// @ac AC-02\n\n            ",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral first record",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @spec other-spec\n// @spec transport-spec\n// @ac AC-02,AC-01;AC-01\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": [
+            [
+              "other-spec",
+              "AC-02"
+            ],
+            [
+              "other-spec",
+              "AC-01"
+            ],
+            [
+              "other-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral mixed",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @spec transport-spec\n// @ac AC-01\n\n            ",
+          "system_err": "\n// @spec other-spec\n// @ac AC-02,AC-01;AC-01\n\n            ",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "neutral parent > neutral child",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral sibling spec",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @spec transport-spec\n\n            ",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "neutral sibling ac",
+          "classname": "fixture.test.js",
+          "system_out": "\n// @ac AC-01\n\n            ",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "transport-spec/AC-01 inherited > neutral leaf",
+          "classname": "fixture.test.js",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "python/all-default-format.xml",
+      "suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "test_print",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "test_logging",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\nWARNING  root:test_transport.py:15 // @spec transport-spec\nWARNING  root:test_transport.py:16 // @ac AC-01\n--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "test_warning",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_mock",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_interleave",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\nWARNING  root:test_transport.py:35 // @spec other-spec\nWARNING  root:test_transport.py:36 // @ac AC-02\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "other-spec",
+              "AC-02"
+            ]
+          ]
+        },
+        {
+          "name": "test_duplicate",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\nWARNING  root:test_transport.py:43 // @spec other-spec\nWARNING  root:test_transport.py:45 // @ac AC-02 AC-02\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01 AC-01\n// @spec other-spec\n// @ac AC-02\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "other-spec",
+              "AC-02"
+            ],
+            [
+              "other-spec",
+              "AC-02"
+            ]
+          ]
+        },
+        {
+          "name": "test_split_spec",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_split_ac",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @ac AC-01\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_name[transport-spec/AC-01]",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec other-spec\n// @ac AC-02\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "python/all.xml",
+      "suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "test_print",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "test_logging",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "test_warning",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_mock",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_interleave",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n// @spec other-spec\n// @ac AC-02\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "other-spec",
+              "AC-02"
+            ]
+          ]
+        },
+        {
+          "name": "test_duplicate",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n// @spec other-spec\n// @ac AC-02 AC-02\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01 AC-01\n// @spec other-spec\n// @ac AC-02\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "other-spec",
+              "AC-02"
+            ],
+            [
+              "other-spec",
+              "AC-02"
+            ]
+          ]
+        },
+        {
+          "name": "test_split_spec",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_split_ac",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @ac AC-01\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_name[transport-spec/AC-01]",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec other-spec\n// @ac AC-02\n\n",
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "python/default.xml",
+      "suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "test_print",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_logging",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_warning",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_mock",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_interleave",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_duplicate",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_split_spec",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_split_ac",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_name[transport-spec/AC-01]",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "python/no.xml",
+      "suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "test_print",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_logging",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_warning",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_mock",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_interleave",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_duplicate",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_split_spec",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_split_ac",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_name[transport-spec/AC-01]",
+          "classname": "",
+          "system_out": null,
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "python/system-err.xml",
+      "suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "test_print",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_logging",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_warning",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_mock",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_interleave",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_duplicate",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_split_spec",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_split_ac",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": []
+        },
+        {
+          "name": "test_name[transport-spec/AC-01]",
+          "classname": "",
+          "system_out": null,
+          "system_err": "--------------------------------- Captured Err ---------------------------------\n\n",
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "path": "python/system-out.xml",
+      "suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "test_print",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "test_logging",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_warning",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_mock",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_interleave",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "test_duplicate",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01 AC-01\n// @spec other-spec\n// @ac AC-02\n\n",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ],
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        },
+        {
+          "name": "test_split_spec",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n\n",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_split_ac",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @ac AC-01\n\n",
+          "system_err": null,
+          "pairs": []
+        },
+        {
+          "name": "test_name[transport-spec/AC-01]",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec other-spec\n// @ac AC-02\n\n",
+          "system_err": null,
+          "pairs": [
+            [
+              "transport-spec",
+              "AC-01"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

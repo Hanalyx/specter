@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="9" time="22.044" timestamp="2026-11-11T17:49:28.757745-05:00" hostname="x2b2u1"><testcase classname="" name="test_print" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+// @ac AC-01
+
+</system-out></testcase><testcase classname="" name="test_logging" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+
+</system-out></testcase><testcase classname="" name="test_warning" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+
+</system-out></testcase><testcase classname="" name="test_mock" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+
+</system-out></testcase><testcase classname="" name="test_interleave" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+// @ac AC-01
+
+</system-out></testcase><testcase classname="" name="test_duplicate" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+// @ac AC-01 AC-01
+// @spec other-spec
+// @ac AC-02
+
+</system-out></testcase><testcase classname="" name="test_split_spec" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+
+</system-out></testcase><testcase classname="" name="test_split_ac" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+// @ac AC-01
+
+</system-out></testcase><testcase classname="" name="test_name[transport-spec/AC-01]" time="0.000"><system-out>--------------------------------- Captured Out ---------------------------------
+// @spec other-spec
+// @ac AC-02
+
+</system-out></testcase></testsuite></testsuites>

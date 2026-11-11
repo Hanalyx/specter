@@ -1,0 +1,12 @@
+.........                                                                [100%]
+=============================== warnings summary ===============================
+::test_warning
+  /tmp/runner-transport-python-go-measure/test_transport.py:21: UserWarning: // @spec transport-spec
+    warnings.warn('// @spec transport-spec')
+
+::test_warning
+  /tmp/runner-transport-python-go-measure/test_transport.py:22: UserWarning: // @ac AC-01
+    warnings.warn('// @ac AC-01')
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+9 passed, 2 warnings in 22.04s

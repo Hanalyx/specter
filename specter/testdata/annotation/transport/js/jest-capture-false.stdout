@@ -1,0 +1,184 @@
+  console.log
+    // @spec transport-spec
+
+      at log (fixture.test.js:54:11)
+
+  console.log
+    // @spec transport-spec
+
+      at Object.log (fixture.test.js:4:11)
+
+  console.log
+    // @ac AC-01
+
+      at Object.log (fixture.test.js:5:11)
+
+  console.info
+    // @spec transport-spec
+
+      at Object.info (fixture.test.js:10:11)
+
+  console.info
+    // @ac AC-01
+
+      at Object.info (fixture.test.js:11:11)
+
+  console.debug
+    // @spec transport-spec
+
+      at Object.debug (fixture.test.js:16:11)
+
+  console.debug
+    // @ac AC-01
+
+      at Object.debug (fixture.test.js:17:11)
+
+  console.warn
+    // @spec transport-spec
+
+      20 |   // @spec transport-spec
+      21 |   // @ac AC-01
+    > 22 |   console.warn("// @spec transport-spec");
+         |           ^
+      23 |   console.warn("// @ac AC-01");
+      24 | });
+      25 | test("neutral error", () => {
+
+      at Object.warn (fixture.test.js:22:11)
+
+  console.warn
+    // @ac AC-01
+
+      21 |   // @ac AC-01
+      22 |   console.warn("// @spec transport-spec");
+    > 23 |   console.warn("// @ac AC-01");
+         |           ^
+      24 | });
+      25 | test("neutral error", () => {
+      26 |   // @spec transport-spec
+
+      at Object.warn (fixture.test.js:23:11)
+
+  console.error
+    // @spec transport-spec
+
+      26 |   // @spec transport-spec
+      27 |   // @ac AC-01
+    > 28 |   console.error("// @spec transport-spec");
+         |           ^
+      29 |   console.error("// @ac AC-01");
+      30 | });
+      31 | test("transport-spec/AC-01 name control", () => {
+
+      at Object.error (fixture.test.js:28:11)
+
+  console.error
+    // @ac AC-01
+
+      27 |   // @ac AC-01
+      28 |   console.error("// @spec transport-spec");
+    > 29 |   console.error("// @ac AC-01");
+         |           ^
+      30 | });
+      31 | test("transport-spec/AC-01 name control", () => {
+      32 |   // @spec transport-spec
+
+      at Object.error (fixture.test.js:29:11)
+
+  console.warn
+    // @spec other-spec
+
+      32 |   // @spec transport-spec
+      33 |   // @ac AC-01
+    > 34 |   console.warn("// @spec other-spec");
+         |           ^
+      35 |   console.error("// @ac AC-02");
+      36 | });
+      37 | test("neutral first record", () => {
+
+      at Object.warn (fixture.test.js:34:11)
+
+  console.error
+    // @ac AC-02
+
+      33 |   // @ac AC-01
+      34 |   console.warn("// @spec other-spec");
+    > 35 |   console.error("// @ac AC-02");
+         |           ^
+      36 | });
+      37 | test("neutral first record", () => {
+      38 |   // @spec transport-spec
+
+      at Object.error (fixture.test.js:35:11)
+
+  console.log
+    // @spec other-spec
+
+      at Object.log (fixture.test.js:40:11)
+
+  console.log
+    // @spec transport-spec
+
+      at Object.log (fixture.test.js:41:11)
+
+  console.log
+    // @ac AC-02,AC-01;AC-01
+
+      at Object.log (fixture.test.js:42:11)
+
+  console.log
+    // @ac AC-01
+
+      at Object.log (fixture.test.js:43:11)
+
+  console.log
+    // @spec transport-spec
+
+      at Object.log (fixture.test.js:48:11)
+
+  console.warn
+    // @spec other-spec
+
+      47 |   // @ac AC-01
+      48 |   console.log("// @spec transport-spec");
+    > 49 |   console.warn("// @spec other-spec");
+         |           ^
+      50 |   console.error("// @ac AC-02,AC-01;AC-01");
+      51 |   console.info("// @ac AC-01");
+      52 | });
+
+      at Object.warn (fixture.test.js:49:11)
+
+  console.error
+    // @ac AC-02,AC-01;AC-01
+
+      48 |   console.log("// @spec transport-spec");
+      49 |   console.warn("// @spec other-spec");
+    > 50 |   console.error("// @ac AC-02,AC-01;AC-01");
+         |           ^
+      51 |   console.info("// @ac AC-01");
+      52 | });
+      53 | describe("neutral parent", () => {
+
+      at Object.error (fixture.test.js:50:11)
+
+  console.info
+    // @ac AC-01
+
+      at Object.info (fixture.test.js:51:11)
+
+  console.log
+    // @ac AC-01
+
+      at Object.log (fixture.test.js:58:13)
+
+  console.log
+    // @spec transport-spec
+
+      at Object.log (fixture.test.js:64:11)
+
+  console.log
+    // @ac AC-01
+
+      at Object.log (fixture.test.js:69:11)
+

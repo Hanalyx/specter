@@ -10,8 +10,8 @@ import (
 )
 
 type s5BoundaryCase struct {
-	name, file, source, kind string
-	line                     int
+	name, file, source, kind, target string
+	line                             int
 }
 
 // @ac AC-52
@@ -28,7 +28,7 @@ func TestAnnotationProjectionNonEmissionBoundaries(t *testing.T) {
 			{"marker-helper", `helper('// @spec ma-spec\n// @ac AC-01');`, `helper('// @spec ma-spec\n// @ac AC-01')`, "unreachable_annotation_unknown"},
 			{"plain-output-then-helper", `console.log('plain'); helper('ma-spec/AC-01');`, `print('plain'); helper('ma-spec/AC-01')`, "unreachable_annotation_unknown"},
 			{"complete-output-then-helper", `console.log('// @spec ma-spec\n// @ac AC-01'); helper('ma-spec/AC-01');`, `print('// @spec ma-spec\n// @ac AC-01'); helper('ma-spec/AC-01')`, "unreachable_annotation_unknown"},
-			{"complete-output-control", `console.log('// @spec ma-spec\n// @ac AC-01');`, `print('// @spec ma-spec\n// @ac AC-01')`, ""},
+			{"complete-output-control", `console.log('// @spec ma-spec\n// @ac AC-01');`, `print('// @spec ma-spec\n// @ac AC-01')`, "unreachable_annotation_unknown"},
 		}
 		for _, body := range bodies {
 			r := s5BoundaryCase{name: lang + "/" + body.name, file: "boundary.test.ts", source: "// @spec ma-spec\n// @ac AC-01\nit('neutral', () => {\n" + body.ts + "\n});\n", kind: body.kind, line: 2}
@@ -119,7 +119,7 @@ func TestAnnotationProjectionPythonEnclosingRegistration(t *testing.T) {
 		{name: "literal-if", source: "# @spec ma-spec\nif True:\n    # @ac AC-01\n    def test_boundary():\n        print('// @spec ma-spec\\n// @ac AC-01')\n", kind: "unreachable_annotation_unknown", line: 3},
 		{name: "dynamic-if", source: "# @spec ma-spec\nif enabled:\n    # @ac AC-01\n    def test_boundary():\n        print('// @spec ma-spec\\n// @ac AC-01')\n", kind: "unreachable_annotation_unknown", line: 3},
 		{name: "for-loop", source: "# @spec ma-spec\nfor value in values:\n    # @ac AC-01\n    def test_boundary():\n        print('// @spec ma-spec\\n// @ac AC-01')\n", kind: "unreachable_annotation_unknown", line: 3},
-		{name: "top-level-positive", source: "# @spec ma-spec\n# @ac AC-01\ndef test_boundary():\n    print('// @spec ma-spec\\n// @ac AC-01')\n", line: 2},
+		{name: "top-level-positive", kind: "unreachable_annotation_unknown", source: "# @spec ma-spec\n# @ac AC-01\ndef test_boundary():\n    print('// @spec ma-spec\\n// @ac AC-01')\n", line: 2},
 	}
 	for _, r := range rows {
 		r.file = "test_boundary.py"
@@ -174,7 +174,11 @@ func s5BoundaryAssert(t *testing.T, r s5BoundaryCase) {
 	if !strings.Contains(d.Message, coordinate) {
 		t.Errorf("missing original coordinate %s: %+v", coordinate, d)
 	}
-	if r.kind == "unreachable_annotation" && !strings.Contains(d.Message, "ma-spec/AC-01") {
+	target := r.target
+	if target == "" {
+		target = "ma-spec/AC-01"
+	}
+	if r.kind == "unreachable_annotation" && !strings.Contains(d.Message, target) {
 		t.Errorf("missing exact target pair: %+v", d)
 	}
 }

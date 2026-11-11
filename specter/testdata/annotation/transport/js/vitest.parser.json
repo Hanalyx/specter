@@ -1,0 +1,75 @@
+{
+  "dropped": [
+    "neutral warn",
+    "neutral error",
+    "neutral parent > neutral child",
+    "neutral sibling spec",
+    "neutral sibling ac"
+  ],
+  "results": [
+    {
+      "SpecID": "transport-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "neutral log",
+      "Stream": ""
+    },
+    {
+      "SpecID": "transport-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "neutral info",
+      "Stream": ""
+    },
+    {
+      "SpecID": "transport-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "neutral debug",
+      "Stream": ""
+    },
+    {
+      "SpecID": "transport-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "transport-spec/AC-01 name control",
+      "Stream": ""
+    },
+    {
+      "SpecID": "other-spec",
+      "ACID": "AC-02",
+      "Status": "passed",
+      "Name": "neutral first record",
+      "Stream": ""
+    },
+    {
+      "SpecID": "other-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "neutral first record",
+      "Stream": ""
+    },
+    {
+      "SpecID": "other-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "neutral first record",
+      "Stream": ""
+    },
+    {
+      "SpecID": "transport-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "neutral mixed",
+      "Stream": ""
+    },
+    {
+      "SpecID": "transport-spec",
+      "ACID": "AC-01",
+      "Status": "passed",
+      "Name": "transport-spec/AC-01 inherited > neutral leaf",
+      "Stream": ""
+    }
+  ],
+  "scanned": 12
+}

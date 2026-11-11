@@ -1,0 +1,42 @@
+[
+  {
+    "name": "TestComplete",
+    "body": "=== RUN   TestComplete\n    transport_test.go:8: // @spec transport-spec\n    transport_test.go:9: // @ac AC-01\n--- PASS: TestComplete (0.00s)\n",
+    "pairs": [
+      [
+        "transport-spec",
+        "AC-01"
+      ]
+    ],
+    "exit": 0
+  },
+  {
+    "name": "TestSplit",
+    "body": "=== RUN   TestSplit\n    transport_test.go:14: // @spec transport-spec\n--- PASS: TestSplit (0.00s)\n",
+    "pairs": [],
+    "exit": 0
+  },
+  {
+    "name": "TestSplit/child",
+    "body": "=== RUN   TestSplit/child\n    transport_test.go:18: // @ac AC-01\n--- PASS: TestSplit/child (0.00s)\n",
+    "pairs": [],
+    "exit": 0
+  },
+  {
+    "name": "TestName",
+    "body": "=== RUN   TestName\n--- PASS: TestName (0.00s)\n",
+    "pairs": [],
+    "exit": 0
+  },
+  {
+    "name": "TestName/transport-spec/AC-01",
+    "body": "=== RUN   TestName/transport-spec/AC-01\n    transport_test.go:25: // @spec other-spec\n    transport_test.go:26: // @ac AC-02\n--- PASS: TestName/transport-spec/AC-01 (0.00s)\n",
+    "pairs": [
+      [
+        "transport-spec",
+        "AC-01"
+      ]
+    ],
+    "exit": 0
+  }
+]

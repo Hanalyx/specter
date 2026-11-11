@@ -1,0 +1,98 @@
+[
+  {
+    "xml": "jest-buffered.xml",
+    "args": [
+      "go",
+      "run",
+      "-mod=mod",
+      ".",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-buffered.xml"
+    ],
+    "env": {
+      "GOCACHE": "/tmp/runner-transport-ts-measure-q856vdf7/go-cache",
+      "GOWORK": "off"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  {
+    "xml": "jest-capture-false.xml",
+    "args": [
+      "go",
+      "run",
+      "-mod=mod",
+      ".",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-false.xml"
+    ],
+    "env": {
+      "GOCACHE": "/tmp/runner-transport-ts-measure-q856vdf7/go-cache",
+      "GOWORK": "off"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  {
+    "xml": "jest-capture-true.xml",
+    "args": [
+      "go",
+      "run",
+      "-mod=mod",
+      ".",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-true.xml"
+    ],
+    "env": {
+      "GOCACHE": "/tmp/runner-transport-ts-measure-q856vdf7/go-cache",
+      "GOWORK": "off"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  {
+    "xml": "jest-ts.xml",
+    "args": [
+      "go",
+      "run",
+      "-mod=mod",
+      ".",
+      "/tmp/runner-transport-resumed-replay/jest-ts.xml"
+    ],
+    "env": {
+      "GOCACHE": "/tmp/runner-transport-test-gocache",
+      "GOWORK": "off"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  {
+    "xml": "vitest-ts.xml",
+    "args": [
+      "go",
+      "run",
+      "-mod=mod",
+      ".",
+      "/tmp/runner-transport-resumed-replay/vitest-ts.xml"
+    ],
+    "env": {
+      "GOCACHE": "/tmp/runner-transport-test-gocache",
+      "GOWORK": "off"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  {
+    "xml": "vitest.xml",
+    "args": [
+      "go",
+      "run",
+      "-mod=mod",
+      ".",
+      "/tmp/runner-transport-ts-measure-q856vdf7/vitest.xml"
+    ],
+    "env": {
+      "GOCACHE": "/tmp/runner-transport-ts-measure-q856vdf7/go-cache",
+      "GOWORK": "off"
+    },
+    "exit": 0,
+    "stderr": ""
+  }
+]

@@ -33,7 +33,7 @@ func TestAnnotationReachabilitySelectedRecords(t *testing.T) {
 		{"title-ma-spec/AC-01", "", "ma-spec/AC-01", "", "AC-01"},
 		{"title-ma-spec:AC-01", "", "ma-spec:AC-01", "", "AC-01"},
 		{"title-ma-spec/AC-010", "", "ma-spec/AC-010", "unreachable_annotation", "AC-01"},
-		{"title-ma-spec/AC-01x", "", "ma-spec/AC-01x", "unreachable_annotation", "AC-01"},
+		{"title-ma-spec/AC-01x", "", "ma-spec/AC-01x", "unreachable_annotation_unknown", "AC-01"},
 		{"title-ma-spec/AC-02/ma-spec/AC-01", "// @spec ma-spec\n// @ac AC-01", "ma-spec/AC-02/ma-spec/AC-01", "unreachable_annotation", "AC-01"},
 	}
 	groups := []struct {
@@ -51,7 +51,13 @@ func TestAnnotationReachabilitySelectedRecords(t *testing.T) {
 				case "only-ac", "only-spec", "bare", "both", "reverse", "invalid-spec", "invalid-ac":
 					ac = "AC-50"
 				}
-				t.Run("spec-check/"+ac+"/"+lang+"/"+r.name, func(t *testing.T) { s5ReachAssert(t, lang, r.title, fmt.Sprintf("%q", r.body), r.ac, r.want) })
+				t.Run("spec-check/"+ac+"/"+lang+"/"+r.name, func(t *testing.T) {
+					want := r.want
+					if lang != "go" && r.title == "" {
+						want = "unreachable_annotation_unknown"
+					}
+					s5ReachAssert(t, lang, r.title, fmt.Sprintf("%q", r.body), r.ac, want)
+				})
 			}
 		}
 	}
@@ -207,7 +213,7 @@ assert(true)
 		{"bare-block", "fixture_test.go", "package fixture\n/*\n@spec ma-spec\n@ac AC-01\n*/\nfunc TestFixture(t *testing.T){}\n", ""},
 		{"star-block", "fixture_test.go", "package fixture\n/*\n* @spec ma-spec\n* @ac AC-01\n*/\nfunc TestFixture(t *testing.T){}\n", "unreachable_annotation"},
 		{"filename-no-classname", "ma-spec/AC-01.test.ts", "// @spec ma-spec\n// @ac AC-01\nit('neutral', () => {});\n", "unreachable_annotation"},
-		{"filename-body-positive", "ma-spec/AC-01.test.ts", "// @spec ma-spec\n// @ac AC-01\nit('neutral', () => {\nconsole.log('// @spec ma-spec\\n// @ac AC-01');\n});\n", ""},
+		{"filename-body-positive", "ma-spec/AC-01.test.ts", "// @spec ma-spec\n// @ac AC-01\nit('neutral', () => {\nconsole.log('// @spec ma-spec\\n// @ac AC-01');\n});\n", "unreachable_annotation_unknown"},
 	}
 	for _, r := range rows {
 		t.Run("spec-check/AC-53/"+r.name, func(t *testing.T) { s5ReachSource(t, r.file, r.source, r.want) })
@@ -235,7 +241,7 @@ assert(true)
 func TestAnnotationReachabilityScriptDynamicRoutes(t *testing.T) {
 	for _, lang := range []string{"ts", "py"} {
 		rows := []struct{ name, body, want string }{
-			{"complete", "console.log('// @spec ma-spec\\n// @ac AC-01');", ""},
+			{"complete", "console.log('// @spec ma-spec\\n// @ac AC-01');", "unreachable_annotation_unknown"},
 			{"ordinary", "expect(true).toBe(true);", "unreachable_annotation"},
 			{"helper", "helper('ma-spec/AC-01');", "unreachable_annotation_unknown"},
 			{"computed", "console.log(value);", "unreachable_annotation_unknown"},
@@ -244,8 +250,8 @@ func TestAnnotationReachabilityScriptDynamicRoutes(t *testing.T) {
 		}
 		if lang == "py" {
 			rows = []struct{ name, body, want string }{
-				{"complete", "print('// @spec ma-spec\\n// @ac AC-01')", ""},
-				{"raw", "print(r'// @spec ma-spec\\n// @ac AC-01')", "unreachable_annotation"},
+				{"complete", "print('// @spec ma-spec\\n// @ac AC-01')", "unreachable_annotation_unknown"},
+				{"raw", "print(r'// @spec ma-spec\\n// @ac AC-01')", "unreachable_annotation_unknown"},
 				{"ordinary", "assert True", "unreachable_annotation"},
 				{"helper", "helper('ma-spec/AC-01')", "unreachable_annotation_unknown"},
 				{"computed", "print(value)", "unreachable_annotation_unknown"},
@@ -294,6 +300,17 @@ func TestAnnotationReachabilityMarkedSourceCoordinates(t *testing.T) {
 				if marker == "invalid-ac" {
 					if len(ds) != 0 {
 						t.Errorf("invalid source candidates must not add reachability: %+v", ds)
+					}
+					return
+				}
+				if lang != "go" {
+					if len(ds) != 4 {
+						t.Fatalf("four uncertain source occurrences: %+v", ds)
+					}
+					for _, d := range ds {
+						if d.Kind != "unreachable_annotation_unknown" || d.Severity != "warning" || !strings.Contains(d.Message, fmt.Sprintf("%s:%d", file, line)) {
+							t.Errorf("uncertain original source occurrence: %+v", d)
+						}
 					}
 					return
 				}

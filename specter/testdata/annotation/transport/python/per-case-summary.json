@@ -1,0 +1,387 @@
+[
+  {
+    "mode": "default",
+    "cases": [
+      {
+        "name": "test_print",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_logging",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_warning",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_mock",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_interleave",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_duplicate",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_spec",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_ac",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_name[transport-spec/AC-01]",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      }
+    ]
+  },
+  {
+    "mode": "no",
+    "cases": [
+      {
+        "name": "test_print",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_logging",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_warning",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_mock",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_interleave",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_duplicate",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_spec",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_ac",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_name[transport-spec/AC-01]",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      }
+    ]
+  },
+  {
+    "mode": "all",
+    "cases": [
+      {
+        "name": "test_print",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_logging",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_warning",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_mock",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_interleave",
+        "pairs": [
+          [
+            "other-spec",
+            "AC-02"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_duplicate",
+        "pairs": [
+          [
+            "other-spec",
+            "AC-02"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_split_spec",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_ac",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_name[transport-spec/AC-01]",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      }
+    ]
+  },
+  {
+    "mode": "system-out",
+    "cases": [
+      {
+        "name": "test_print",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_logging",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_warning",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_mock",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_interleave",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_duplicate",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_split_spec",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_ac",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_name[transport-spec/AC-01]",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      }
+    ]
+  },
+  {
+    "mode": "system-err",
+    "cases": [
+      {
+        "name": "test_print",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_logging",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_warning",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_mock",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_interleave",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_duplicate",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_spec",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_ac",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_name[transport-spec/AC-01]",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      }
+    ]
+  },
+  {
+    "mode": "all-default-format",
+    "cases": [
+      {
+        "name": "test_print",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_logging",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_warning",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_mock",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_interleave",
+        "pairs": [
+          [
+            "other-spec",
+            "AC-02"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_duplicate",
+        "pairs": [
+          [
+            "other-spec",
+            "AC-02"
+          ]
+        ],
+        "exit": 0
+      },
+      {
+        "name": "test_split_spec",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_split_ac",
+        "pairs": [],
+        "exit": 0
+      },
+      {
+        "name": "test_name[transport-spec/AC-01]",
+        "pairs": [
+          [
+            "transport-spec",
+            "AC-01"
+          ]
+        ],
+        "exit": 0
+      }
+    ]
+  }
+]

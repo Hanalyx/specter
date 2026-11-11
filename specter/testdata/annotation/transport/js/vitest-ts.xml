@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="12" failures="0" errors="0" time="0.006434738">
+    <testsuite name="fixture.test.ts" timestamp="2026-11-11T23:01:42.121Z" hostname="x2b2u1" tests="12" failures="0" errors="0" skipped="0" time="0.006434738">
+        <testcase classname="fixture.test.ts" name="neutral log" time="0.001434212">
+            <system-out>
+// @spec transport-spec
+// @ac AC-01
+
+            </system-out>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral info" time="0.000307105">
+            <system-out>
+// @spec transport-spec
+// @ac AC-01
+
+            </system-out>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral debug" time="0.000279071">
+            <system-out>
+// @spec transport-spec
+// @ac AC-01
+
+            </system-out>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral warn" time="0.000421853">
+            <system-err>
+// @spec transport-spec
+// @ac AC-01
+
+            </system-err>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral error" time="0.000308508">
+            <system-err>
+// @spec transport-spec
+// @ac AC-01
+
+            </system-err>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="transport-spec/AC-01 name control" time="0.000238575">
+            <system-err>
+// @spec other-spec
+// @ac AC-02
+
+            </system-err>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral first record" time="0.000317885">
+            <system-out>
+// @spec other-spec
+// @spec transport-spec
+// @ac AC-02,AC-01;AC-01
+// @ac AC-01
+
+            </system-out>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral mixed" time="0.000374093">
+            <system-out>
+// @spec transport-spec
+// @ac AC-01
+
+            </system-out>
+            <system-err>
+// @spec other-spec
+// @ac AC-02,AC-01;AC-01
+
+            </system-err>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral parent &gt; neutral child" time="0.000274553">
+            <system-out>
+// @ac AC-01
+
+            </system-out>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral sibling spec" time="0.000252822">
+            <system-out>
+// @spec transport-spec
+
+            </system-out>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="neutral sibling ac" time="0.000187738">
+            <system-out>
+// @ac AC-01
+
+            </system-out>
+        </testcase>
+        <testcase classname="fixture.test.ts" name="transport-spec/AC-01 inherited &gt; neutral leaf" time="0.000092466">
+        </testcase>
+    </testsuite>
+</testsuites>
