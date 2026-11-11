@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "3.4.0"
+  version: "3.5.0"
   status: draft
   tier: 2
 
@@ -150,7 +150,7 @@ spec:
       enforcement: error
 
     - id: C-22
-      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but adds or updates no `@spec` / `@ac` annotations. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone."
+      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone."
       type: technical
       enforcement: error
 
@@ -242,6 +242,32 @@ spec:
       enforcement: error
     - id: C-41
       description: "Every template `init --template` provides MUST pass both `specter check` and `specter check --concrete` on a fresh workspace: exit 0, with no `orphan_constraint` and no `vague_criterion` diagnostic. Each template constraint is referenced by at least one of its acceptance criteria. Each criterion carries `inputs` and `expected_output`, with placeholder values that show the shape, and a criterion about a failure also carries `error_cases`. After writing the file, `init --template` names `specter check --concrete` as the next command. Rationale: all four templates failed `check`, with 13 orphan-constraint errors between them, so the first spec a new adopter generated was one the tool rejected. The `init --ai` body sends an agent to `check --concrete` before coding (C-38). On the four templates, `check --concrete` from a binary built at commit 951759f exited 1 with 18 errors and 9 warnings: the 13 orphan-constraint errors, 5 `vague_criterion` errors from the Tier 1 `auth` template, and 9 `vague_criterion` warnings from the other three."
+      type: technical
+      enforcement: error
+
+    - id: C-42
+      description: >
+        Pre-push annotation-delta recognition MUST consume the shared Source
+        grammar defined by spec-annotation C-01, C-02 and C-05. For each unified
+        diff line, ignore file headers beginning +++ or --- and lines without
+        a leading + or -. Remove exactly that one diff prefix, preserving the
+        source indentation and spacing, and recognize the remaining source line.
+        LF and CRLF terminate lines; a CR belonging to CRLF cannot satisfy the
+        required space or tab after a tag. HasAnnotationDelta is true if and
+        only if at least one added or removed line has a recognized Source
+        record. Either tag alone suffices, including empty payloads and invalid
+        candidates; it does not require valid IDs, a spec/AC pair, known workspace
+        references or complete runner evidence. Recognition spans the supplied
+        diff without filtering by file category. This recognizes supplied text only;
+        it does not lex a language or establish that a marker is a comment rather
+        than string content. SummarizePushDiff MUST expose
+        that same result as AnnotationDelta. C-22's block policy and C-37's
+        implementation classification remain unchanged. The shared corpus in
+        spec-annotation C-09 governs this consumer's source-context projection;
+        runner-body, runner-name and ID-validation expectations are not delta
+        expectations. Rationale: the previous private regex recognized markers
+        after arbitrary prefixes and accepted non-horizontal whitespace. Sharing
+        recognition corrects that drift without turning the hook into a validator.
       type: technical
       enforcement: error
 
@@ -1148,7 +1174,83 @@ spec:
       references_constraints: ["C-16"]
       priority: high
 
+    - id: AC-78
+      description: >
+        HasAnnotationDelta and SummarizePushDiff agree with the recorded Source
+        expectations in testdata/annotation/contract.json. For every case whose
+        context is source, split its text into physical lines, treating LF and
+        CRLF as line breaks, and project each line independently as an addition
+        and as a removal. Expected delta is whether that physical line's 1-based
+        number occurs in the case's expected.records, regardless of raw tokens
+        or validity. Also project every line together, each with the same + or
+        - prefix; expected delta is whether expected.records is nonempty. Run
+        these projections with both LF and CRLF line endings, each with and without
+        a final diff line terminator, without trimming source spaces or tabs. Compare both public helpers to those recorded
+        expectations, never to a fresh call to the grammar as the oracle. The
+        1.0.0 corpus has 61 applicable Source cases out of 149 total; select by
+        context rather than freezing those counts. Independently assert false
+        for context-only and header-only diffs containing recognizable markers, and
+        for changed lines whose source text still begins with + or - after
+        removing exactly one diff prefix.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        context: source
+        prefixes: ["+", "-"]
+        line_endings: [LF, CRLF]
+        final_diff_line_terminator: [present, absent]
+        summary_changes: "one added implementation file impl.go (Status A), so its classification cannot erase the delta assertion"
+        context_only: " // @spec a\n // @ac AC-01\n"
+        headers_only: "+++ // @spec a\n--- # @ac AC-01\n"
+        extra_prefix_lines: ["++// @ac AC-01\n", "--// @ac AC-01\n"]
+      expected_output:
+        has_annotation_delta_mismatches: 0
+        summary_annotation_delta_mismatches: 0
+        context_only_delta: false
+        headers_only_delta: false
+        extra_prefix_line_deltas: [false, false]
+      references_constraints: [C-42]
+      priority: high
+
+    - id: AC-79
+      description: >
+        Real committed Git ranges preserve C-22's policy while applying Source
+        recognition. Each semantic range changes impl.go from returning 1 to
+        returning 2 and changes only the indicated annotation text in
+        evidence_test.go. Feed the actual base and head SHAs in Git's four-field
+        pre-push stdin format to both pre-push-check and the shell hook installed
+        by init --install-hook, with the tested binary on PATH. No git push is
+        needed. Every accepted addition and removal exits 0 on both surfaces;
+        every rejected addition and the no-annotation range exits 1 and names
+        impl.go in the blocked message. A recognized marker in docs/notes.md
+        instead of the test file also permits the semantic range. A range that
+        changes only ordinary test text, and a range that only reformats the Go
+        function plus ordinary test text, both exit 0 with no annotation delta.
+        These controls retain the existing policy rather than requiring valid
+        annotation evidence. Measured before migration: prefixed markers,
+        form-feed spacing and a tag immediately followed by CRLF incorrectly
+        permitted the semantic range on both surfaces; empty and invalid records
+        already permitted it, as required.
+      inputs:
+        base_impl: "package fixture\n\nfunc Value() int { return 1 }\n"
+        semantic_head_impl: "package fixture\n\nfunc Value() int { return 2 }\n"
+        formatting_head_impl: "package fixture\n\nfunc Value() int {return 1}\n"
+        accepted_added_or_removed_lines: ["// @ac AC-01\n", "// @ac \n", "// @ac AC-1\n", "// @spec a\n", "// @ac \r\n"]
+        rejected_added_lines: ["prefix // @ac AC-01\n", "//\f@ac AC-01\n", "// @ac\fAC-01\n", "// @ac\r\n", "a/AC-01\n"]
+        documentation_delta: "add // @ac AC-1 as its own line in docs/notes.md with the semantic impl change"
+        no_delta_controls: [semantic_impl_change, test_only_change, formatting_plus_test_change]
+      expected_output:
+        accepted_exit_codes_each_surface: [0, 0, 0, 0, 0]
+        rejected_exit_codes_each_surface: [1, 1, 1, 1, 1]
+        documentation_delta_exit_code_each_surface: 0
+        no_delta_control_exit_codes_each_surface: [1, 0, 0]
+        blocked_message_contains: ["push blocked", "impl.go"]
+      references_constraints: [C-22, C-37, C-42]
+      priority: high
+
   depends_on:
+    - spec_id: spec-annotation
+      version_range: "^1.0.0"
+      relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
@@ -1157,6 +1259,19 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "3.5.0"
+      date: "2026-11-11"
+      author: "specter-team"
+      type: minor
+      description: >
+        annotation grammar: C-42 binds pre-push annotation deltas to the shared Source
+        grammar, including invalid and empty recognized records and both added
+        and removed lines. C-22 delegates recognition to C-42 without changing
+        the block rule; C-37 remains unchanged. AC-78 projects the shared corpus
+        onto the public diff helpers, and AC-79 binds committed ranges through
+        the CLI and installed hook with policy and formatting controls. Adds
+        the spec-annotation dependency. Tests and implementation follow in
+        later phases; the new criteria initially have no coverage.
     - version: "3.4.0"
       date: "2026-10-26"
       author: "specter-team"
