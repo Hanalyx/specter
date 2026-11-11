@@ -10,7 +10,7 @@ var tsAdapter = &TypeScriptAdapter{}
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractConstraints_ZodSchema(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract constraints zod schema", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract constraints zod schema", func(t *testing.T) {
 		content := `import { z } from 'zod';
 
 const UserSchema = z.object({
@@ -60,7 +60,7 @@ const UserSchema = z.object({
 
 // @ac AC-04
 func TestTypeScriptAdapter_ExtractAssertions_JestDescribeIt(t *testing.T) {
-	t.Run("spec-reverse/AC-04 typescript adapter extract assertions jest describe it", func(t *testing.T) {
+	t.Run("spec-reverse/AC-04/typescript adapter extract assertions jest describe it", func(t *testing.T) {
 		content := `import { describe, it, expect } from 'vitest';
 
 describe('UserService', () => {
@@ -107,7 +107,7 @@ describe('UserService', () => {
 
 // @ac AC-15
 func TestTypeScriptAdapter_ExtractAssertions_EmbeddedQuotes(t *testing.T) {
-	t.Run("spec-reverse/AC-15 typescript adapter extract assertions embedded quotes", func(t *testing.T) {
+	t.Run("spec-reverse/AC-15/typescript adapter extract assertions embedded quotes", func(t *testing.T) {
 		content := `import { it, describe } from 'vitest';
 
 describe("user's profile", () => {
@@ -143,7 +143,7 @@ describe("user's profile", () => {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractRoutes_Express(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract routes express", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract routes express", func(t *testing.T) {
 		content := `import express from 'express';
 
 const app = express();
@@ -170,7 +170,7 @@ router.delete('/api/users/:id', deleteUser);
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractRoutes_NextJS(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract routes nextjs", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract routes nextjs", func(t *testing.T) {
 		content := `import { NextResponse } from 'next/server';
 
 export async function GET(request: Request) {
@@ -196,7 +196,7 @@ export async function POST(request: Request) {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractImports(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract imports", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract imports", func(t *testing.T) {
 		content := `import { z } from 'zod';
 import express from 'express';
 import { PrismaClient } from '@prisma/client';
@@ -227,7 +227,7 @@ import { authMiddleware } from '../middleware/auth';
 
 // @ac AC-03
 func TestTypeScriptAdapter_InferSystemName(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter infer system name", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter infer system name", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "package.json", Content: `{"name": "my-nextjs-app", "version": "1.0.0"}`},
 			{Path: "index.ts", Content: "import express from 'express'"},
@@ -241,7 +241,7 @@ func TestTypeScriptAdapter_InferSystemName(t *testing.T) {
 
 // @ac AC-12
 func TestTypeScriptAdapter_Detect(t *testing.T) {
-	t.Run("spec-reverse/AC-12 typescript adapter detect", func(t *testing.T) {
+	t.Run("spec-reverse/AC-12/typescript adapter detect", func(t *testing.T) {
 		for _, ext := range []string{".ts", ".tsx", ".js", ".jsx"} {
 			if !tsAdapter.Detect("file"+ext, "") {
 				t.Errorf("expected Detect to return true for %s file", ext)
@@ -258,7 +258,7 @@ func TestTypeScriptAdapter_Detect(t *testing.T) {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractConstraints_TypeScriptEnum(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract constraints typescript enum", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract constraints typescript enum", func(t *testing.T) {
 		content := `enum Role { ADMIN = "ADMIN", USER = "USER", MODERATOR = "MODERATOR" }
 `
 		constraints := tsAdapter.ExtractConstraints("types.ts", content)
@@ -276,7 +276,7 @@ func TestTypeScriptAdapter_ExtractConstraints_TypeScriptEnum(t *testing.T) {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractConstraints_UnionType(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract constraints union type", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract constraints union type", func(t *testing.T) {
 		content := `type Status = "active" | "inactive" | "pending"
 `
 		constraints := tsAdapter.ExtractConstraints("types.ts", content)
@@ -297,7 +297,7 @@ func TestTypeScriptAdapter_ExtractConstraints_UnionType(t *testing.T) {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractConstraints_Prisma(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract constraints prisma", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract constraints prisma", func(t *testing.T) {
 		content := `model User {
   id        String   @id @default(cuid())
   email     String   @unique @db.VarChar(255)
@@ -338,7 +338,7 @@ func TestTypeScriptAdapter_ExtractConstraints_Prisma(t *testing.T) {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractConstraints_RoleChecks(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract constraints role checks", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract constraints role checks", func(t *testing.T) {
 		content := `export function requireRole(session: Session) {
   if (session.user.role === "ADMIN") {
     return true;
@@ -370,7 +370,7 @@ func TestTypeScriptAdapter_ExtractConstraints_RoleChecks(t *testing.T) {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractConstraints_ZodUrl(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract constraints zod url", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract constraints zod url", func(t *testing.T) {
 		content := `const schema = z.object({
   website: z.string().url(),
 });
@@ -390,7 +390,7 @@ func TestTypeScriptAdapter_ExtractConstraints_ZodUrl(t *testing.T) {
 
 // @ac AC-03
 func TestTypeScriptAdapter_ExtractConstraints_ZodBooleanArray(t *testing.T) {
-	t.Run("spec-reverse/AC-03 typescript adapter extract constraints zod boolean array", func(t *testing.T) {
+	t.Run("spec-reverse/AC-03/typescript adapter extract constraints zod boolean array", func(t *testing.T) {
 		content := `const schema = z.object({
   active: z.boolean(),
   tags: z.array(z.string()),
@@ -416,7 +416,7 @@ func TestTypeScriptAdapter_ExtractConstraints_ZodBooleanArray(t *testing.T) {
 
 // @ac AC-12
 func TestTypeScriptAdapter_Detect_Prisma(t *testing.T) {
-	t.Run("spec-reverse/AC-12 typescript adapter detect prisma", func(t *testing.T) {
+	t.Run("spec-reverse/AC-12/typescript adapter detect prisma", func(t *testing.T) {
 		if !tsAdapter.Detect("schema.prisma", "") {
 			t.Error("expected Detect to return true for .prisma file")
 		}
@@ -425,7 +425,7 @@ func TestTypeScriptAdapter_Detect_Prisma(t *testing.T) {
 
 // @ac AC-12
 func TestTypeScriptAdapter_IsTestFile(t *testing.T) {
-	t.Run("spec-reverse/AC-12 typescript adapter is test file", func(t *testing.T) {
+	t.Run("spec-reverse/AC-12/typescript adapter is test file", func(t *testing.T) {
 		testFiles := []string{
 			"handler.test.ts",
 			"handler.test.tsx",

@@ -59,7 +59,7 @@ func loadAction(t *testing.T) *actionDoc {
 
 // @ac AC-01
 func TestAction_InputsVersionRequiredArgsDefaultsToSync(t *testing.T) {
-	t.Run("spec-ci-action/AC-01 inputs version required args defaults to sync", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-01/inputs version required args defaults to sync", func(t *testing.T) {
 		a := loadAction(t)
 		v, ok := a.Inputs["version"]
 		if !ok {
@@ -86,7 +86,7 @@ func TestAction_InputsVersionRequiredArgsDefaultsToSync(t *testing.T) {
 
 // @ac AC-02
 func TestAction_DownloadURLPattern(t *testing.T) {
-	t.Run("spec-ci-action/AC-02 download url pattern", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-02/download url pattern", func(t *testing.T) {
 		a := loadAction(t)
 		var joined string
 		for _, s := range a.Runs.Steps {
@@ -106,7 +106,7 @@ func TestAction_DownloadURLPattern(t *testing.T) {
 
 // @ac AC-03
 func TestAction_CacheStepKeyedOnOSAndVersion(t *testing.T) {
-	t.Run("spec-ci-action/AC-03 cache step keyed on os and version with the v2 suffix", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-03/cache step keyed on os and version with the v2 suffix", func(t *testing.T) {
 		a := loadAction(t)
 		var cacheStep *struct {
 			Uses string
@@ -139,7 +139,7 @@ func TestAction_CacheStepKeyedOnOSAndVersion(t *testing.T) {
 
 // @ac AC-04
 func TestAction_ArchitectureMapping(t *testing.T) {
-	t.Run("spec-ci-action/AC-04 architecture mapping", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-04/architecture mapping", func(t *testing.T) {
 		a := loadAction(t)
 		var detect string
 		for _, s := range a.Runs.Steps {
@@ -161,7 +161,7 @@ func TestAction_ArchitectureMapping(t *testing.T) {
 
 // @ac AC-05
 func TestAction_RunsSpecterWithInputsArgs(t *testing.T) {
-	t.Run("spec-ci-action/AC-05 runs specter with inputs args", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-05/runs specter with inputs args", func(t *testing.T) {
 		a := loadAction(t)
 		var found bool
 		for _, s := range a.Runs.Steps {
@@ -189,7 +189,7 @@ func downloadStep(t *testing.T, a *actionDoc) string {
 
 // @ac AC-06
 func TestAction_DownloadVerifiedBeforeExtract(t *testing.T) {
-	t.Run("spec-ci-action/AC-06 archive is verified against checksums.txt before tar runs", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-06/archive is verified against checksums.txt before tar runs", func(t *testing.T) {
 		// Join shell line continuations so a split command is read whole.
 		run := strings.ReplaceAll(downloadStep(t, loadAction(t)), "\\\n", " ")
 
@@ -242,7 +242,7 @@ func verifyScript(t *testing.T) string {
 
 // @ac AC-06
 func TestVerifyChecksum_FailsClosed(t *testing.T) {
-	t.Run("spec-ci-action/AC-06 verify-checksum.sh passes a match and fails every other case", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-06/verify-checksum.sh passes a match and fails every other case", func(t *testing.T) {
 		script := verifyScript(t)
 		dir := t.TempDir()
 		const name = "specter_9.9.9_linux_amd64.tar.gz"
@@ -331,7 +331,7 @@ func runPlatformStep(t *testing.T, script, runnerOS, runnerArch string) (int, st
 
 // @ac AC-07
 func TestAction_OSMappingMatchesReleaseNames(t *testing.T) {
-	t.Run("spec-ci-action/AC-07 macOS maps to darwin, Linux to linux, other OS refused", func(t *testing.T) {
+	t.Run("spec-ci-action/AC-07/macOS maps to darwin, Linux to linux, other OS refused", func(t *testing.T) {
 		var script string
 		for _, s := range loadAction(t).Runs.Steps {
 			if s.ID == "platform" {

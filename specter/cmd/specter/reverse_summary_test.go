@@ -19,7 +19,7 @@ import (
 //
 // @ac AC-17
 func TestReverseSummary_NonJsonEmitsSummaryAndHandoff(t *testing.T) {
-	t.Run("spec-reverse/AC-17 non-JSON reverse emits summary line + handoff", func(t *testing.T) {
+	t.Run("spec-reverse/AC-17/non-JSON reverse emits summary line + handoff", func(t *testing.T) {
 		dir := t.TempDir()
 
 		// A minimal TS source file with a zod-style schema. The TS
@@ -59,7 +59,7 @@ export const UserSchema = z.object({
 //
 // @ac AC-19
 func TestReverseSummary_JsonSuppressesSummaryAndHandoff(t *testing.T) {
-	t.Run("spec-reverse/AC-19 --json suppresses summary + handoff lines", func(t *testing.T) {
+	t.Run("spec-reverse/AC-19/--json suppresses summary + handoff lines", func(t *testing.T) {
 		dir := t.TempDir()
 
 		tsContent := `import { z } from 'zod';
@@ -101,7 +101,7 @@ export const PaymentSchema = z.object({
 // said "to triage gaps" for three releases while internal/explain had no gap
 // handling at all, so the mandated next step did not exist.
 func TestReverseSummary_HandoffNamesSomethingExplainDoes(t *testing.T) {
-	t.Run("spec-reverse/AC-30 handoff names something explain does", func(t *testing.T) {
+	t.Run("spec-reverse/AC-30/handoff names something explain does", func(t *testing.T) {
 		dir := t.TempDir()
 		tsContent := `import { z } from 'zod';
 export const OrderSchema = z.object({

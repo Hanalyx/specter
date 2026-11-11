@@ -13,7 +13,7 @@ import (
 
 // @ac AC-08
 func TestIngest_JUnit_WritesResultsFile(t *testing.T) {
-	t.Run("spec-ingest/AC-08 junit writes results file", func(t *testing.T) {
+	t.Run("spec-ingest/AC-08/junit writes results file", func(t *testing.T) {
 		dir := t.TempDir()
 		junitPath := filepath.Join(dir, "junit.xml")
 		junit := `<?xml version="1.0" encoding="UTF-8"?>
@@ -58,7 +58,7 @@ func TestIngest_JUnit_WritesResultsFile(t *testing.T) {
 
 // @ac AC-08
 func TestIngest_DefaultOutputPath(t *testing.T) {
-	t.Run("spec-ingest/AC-08 default output path", func(t *testing.T) {
+	t.Run("spec-ingest/AC-08/default output path", func(t *testing.T) {
 		dir := t.TempDir()
 		junitPath := filepath.Join(dir, "junit.xml")
 		junit := `<testsuites><testsuite><testcase name="s/AC-01"/></testsuite></testsuites>`
@@ -77,7 +77,7 @@ func TestIngest_DefaultOutputPath(t *testing.T) {
 
 // @ac AC-08
 func TestIngest_MissingInputFile_ExitsNonZero(t *testing.T) {
-	t.Run("spec-ingest/AC-08 missing input file exits non zero", func(t *testing.T) {
+	t.Run("spec-ingest/AC-08/missing input file exits non zero", func(t *testing.T) {
 		dir := t.TempDir()
 		_, code := runCLI(t, dir, "ingest", "--junit", filepath.Join(dir, "does-not-exist.xml"))
 		if code == 0 {
@@ -89,7 +89,7 @@ func TestIngest_MissingInputFile_ExitsNonZero(t *testing.T) {
 // @ac AC-03
 // go test -json flavor end-to-end.
 func TestIngest_GoTest_WritesResultsFile(t *testing.T) {
-	t.Run("spec-ingest/AC-03 go test writes results file", func(t *testing.T) {
+	t.Run("spec-ingest/AC-03/go test writes results file", func(t *testing.T) {
 		dir := t.TempDir()
 		goJSON := filepath.Join(dir, "go-test.json")
 		content := `{"Action":"pass","Package":"p","Test":"TestX/svc/AC-03"}` + "\n"
@@ -113,7 +113,7 @@ func TestIngest_GoTest_WritesResultsFile(t *testing.T) {
 // pairs; dropped K with no runner-visible annotation." Turns the ingest
 // black box into something the operator can act on immediately.
 func TestIngest_EmitsScanSummary(t *testing.T) {
-	t.Run("spec-ingest/AC-09 emits scan summary", func(t *testing.T) {
+	t.Run("spec-ingest/AC-09/emits scan summary", func(t *testing.T) {
 		dir := t.TempDir()
 		junitPath := filepath.Join(dir, "junit.xml")
 		// 5 testcases: 2 annotated (svc/AC-01, svc/AC-02), 3 bare titles.
@@ -143,7 +143,7 @@ func TestIngest_EmitsScanSummary(t *testing.T) {
 // Zero-testcase fixture still emits the summary line with zeros. Counts
 // must be independent of the fixture shape — empty is a valid result.
 func TestIngest_EmitsScanSummary_EmptyFixture(t *testing.T) {
-	t.Run("spec-ingest/AC-09 emits scan summary empty fixture", func(t *testing.T) {
+	t.Run("spec-ingest/AC-09/emits scan summary empty fixture", func(t *testing.T) {
 		dir := t.TempDir()
 		junitPath := filepath.Join(dir, "junit.xml")
 		junit := `<?xml version="1.0" encoding="UTF-8"?><testsuites><testsuite></testsuite></testsuites>`
@@ -161,7 +161,7 @@ func TestIngest_EmitsScanSummary_EmptyFixture(t *testing.T) {
 // --verbose adds one stderr line per dropped testcase. Without --verbose,
 // only the summary line is emitted; with it, per-case drop reasons follow.
 func TestIngest_Verbose_EmitsPerTestDropReasons(t *testing.T) {
-	t.Run("spec-ingest/AC-10 verbose emits per test drop reasons", func(t *testing.T) {
+	t.Run("spec-ingest/AC-10/verbose emits per test drop reasons", func(t *testing.T) {
 		dir := t.TempDir()
 		junitPath := filepath.Join(dir, "junit.xml")
 		junit := `<?xml version="1.0" encoding="UTF-8"?>
@@ -197,7 +197,7 @@ func TestIngest_Verbose_EmitsPerTestDropReasons(t *testing.T) {
 // @ac AC-11
 // Glob in --junit expands and all matched files merge into one results file.
 func TestIngest_JUnit_GlobExpandsAndMerges(t *testing.T) {
-	t.Run("spec-ingest/AC-11 junit glob expands and merges", func(t *testing.T) {
+	t.Run("spec-ingest/AC-11/junit glob expands and merges", func(t *testing.T) {
 		dir := t.TempDir()
 		a := `<testsuites><testsuite><testcase name="spec-foo/AC-01 pass a"/></testsuite></testsuites>`
 		b := `<testsuites><testsuite><testcase name="spec-bar/AC-02 pass b"/></testsuite></testsuites>`
@@ -237,7 +237,7 @@ func TestIngest_JUnit_GlobExpandsAndMerges(t *testing.T) {
 // @ac AC-11
 // Multiple --junit flags accumulate; StringArrayVar replaces StringVar.
 func TestIngest_JUnit_MultipleFlagsAccumulate(t *testing.T) {
-	t.Run("spec-ingest/AC-11 junit multiple flags accumulate", func(t *testing.T) {
+	t.Run("spec-ingest/AC-11/junit multiple flags accumulate", func(t *testing.T) {
 		dir := t.TempDir()
 		a := `<testsuites><testsuite><testcase name="spec-foo/AC-01 pass"/></testsuite></testsuites>`
 		b := `<testsuites><testsuite><testcase name="spec-bar/AC-02 pass"/></testsuite></testsuites>`
@@ -269,7 +269,7 @@ func TestIngest_JUnit_MultipleFlagsAccumulate(t *testing.T) {
 // @ac AC-11
 // Glob matching zero files is a non-zero exit with explanatory stderr.
 func TestIngest_JUnit_GlobNoMatch_ExitsNonZero(t *testing.T) {
-	t.Run("spec-ingest/AC-11 junit glob no match exits non zero", func(t *testing.T) {
+	t.Run("spec-ingest/AC-11/junit glob no match exits non zero", func(t *testing.T) {
 		dir := t.TempDir()
 		out, code := runCLI(t, dir, "ingest", "--junit", "no-such-*.xml")
 		if code == 0 {
@@ -284,7 +284,7 @@ func TestIngest_JUnit_GlobNoMatch_ExitsNonZero(t *testing.T) {
 // @ac AC-11
 // Same semantics for --go-test: glob + multiple flags.
 func TestIngest_GoTest_GlobAndMultipleFlags(t *testing.T) {
-	t.Run("spec-ingest/AC-11 go test glob and multiple flags", func(t *testing.T) {
+	t.Run("spec-ingest/AC-11/go test glob and multiple flags", func(t *testing.T) {
 		dir := t.TempDir()
 		a := `{"Action":"pass","Package":"p","Test":"TestX/spec-foo/AC-01"}` + "\n"
 		b := `{"Action":"pass","Package":"p","Test":"TestY/spec-bar/AC-02"}` + "\n"

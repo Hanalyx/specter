@@ -19,7 +19,7 @@ func readFixture(t *testing.T, relPath string) string {
 
 // @ac AC-01
 func TestParseValidSpec(t *testing.T) {
-	t.Run("spec-parse/AC-01 parse valid spec", func(t *testing.T) {
+	t.Run("spec-parse/AC-01/parse valid spec", func(t *testing.T) {
 		yaml := readFixture(t, "valid/simple.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -52,7 +52,7 @@ func TestParseValidSpec(t *testing.T) {
 
 // @ac AC-02
 func TestParseMissingID(t *testing.T) {
-	t.Run("spec-parse/AC-02 parse missing id", func(t *testing.T) {
+	t.Run("spec-parse/AC-02/parse missing id", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/missing-id.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -73,7 +73,7 @@ func TestParseMissingID(t *testing.T) {
 
 // @ac AC-03
 func TestParseExtraField(t *testing.T) {
-	t.Run("spec-parse/AC-03 parse extra field", func(t *testing.T) {
+	t.Run("spec-parse/AC-03/parse extra field", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/extra-field.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -94,7 +94,7 @@ func TestParseExtraField(t *testing.T) {
 
 // @ac AC-04
 func TestParseBadYAML(t *testing.T) {
-	t.Run("spec-parse/AC-04 parse bad yaml", func(t *testing.T) {
+	t.Run("spec-parse/AC-04/parse bad yaml", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/bad-yaml.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -109,7 +109,7 @@ func TestParseBadYAML(t *testing.T) {
 
 // @ac AC-05
 func TestParseBadVersion(t *testing.T) {
-	t.Run("spec-parse/AC-05 parse bad version", func(t *testing.T) {
+	t.Run("spec-parse/AC-05/parse bad version", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/bad-version.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -130,7 +130,7 @@ func TestParseBadVersion(t *testing.T) {
 
 // @ac AC-06
 func TestParseMinimalSpec(t *testing.T) {
-	t.Run("spec-parse/AC-06 parse minimal spec", func(t *testing.T) {
+	t.Run("spec-parse/AC-06/parse minimal spec", func(t *testing.T) {
 		yaml := readFixture(t, "valid/minimal.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -151,7 +151,7 @@ func TestParseMinimalSpec(t *testing.T) {
 
 // @ac AC-07
 func TestParseWithAnchors(t *testing.T) {
-	t.Run("spec-parse/AC-07 parse with anchors", func(t *testing.T) {
+	t.Run("spec-parse/AC-07/parse with anchors", func(t *testing.T) {
 		yaml := readFixture(t, "valid/with-anchors.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -172,7 +172,7 @@ func TestParseWithAnchors(t *testing.T) {
 
 // @ac AC-08
 func TestParseMultipleErrors(t *testing.T) {
-	t.Run("spec-parse/AC-08 parse multiple errors", func(t *testing.T) {
+	t.Run("spec-parse/AC-08/parse multiple errors", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/multiple-errors.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -187,7 +187,7 @@ func TestParseMultipleErrors(t *testing.T) {
 
 // @ac AC-09
 func TestParseBadConstraintID(t *testing.T) {
-	t.Run("spec-parse/AC-09 parse bad constraint id", func(t *testing.T) {
+	t.Run("spec-parse/AC-09/parse bad constraint id", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/bad-constraint-id.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -208,7 +208,7 @@ func TestParseBadConstraintID(t *testing.T) {
 
 // @ac AC-10
 func TestParseBadACID(t *testing.T) {
-	t.Run("spec-parse/AC-10 parse bad ac id", func(t *testing.T) {
+	t.Run("spec-parse/AC-10/parse bad ac id", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/bad-ac-id.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -229,7 +229,7 @@ func TestParseBadACID(t *testing.T) {
 
 // @ac AC-11
 func TestParseHumanReadable_ConstraintID(t *testing.T) {
-	t.Run("spec-parse/AC-11 parse human readable constraint id", func(t *testing.T) {
+	t.Run("spec-parse/AC-11/parse human readable constraint id", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/bad-constraint-id.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -250,7 +250,7 @@ func TestParseHumanReadable_ConstraintID(t *testing.T) {
 
 // @ac AC-12
 func TestParseHumanReadable_MissingID(t *testing.T) {
-	t.Run("spec-parse/AC-12 parse human readable missing id", func(t *testing.T) {
+	t.Run("spec-parse/AC-12/parse human readable missing id", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/missing-id.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -271,7 +271,7 @@ func TestParseHumanReadable_MissingID(t *testing.T) {
 
 // @ac AC-13
 func TestParseHumanReadable_ExtraField(t *testing.T) {
-	t.Run("spec-parse/AC-13 parse human readable extra field", func(t *testing.T) {
+	t.Run("spec-parse/AC-13/parse human readable extra field", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/extra-field.spec.yaml")
 		result := ParseSpec(yaml)
 
@@ -305,7 +305,7 @@ func TestParsePureFunction(t *testing.T) {
 
 // @ac AC-14 (v0.7.0 — context.additionalProperties tightened to false)
 func TestParse_UnknownContextField_Rejected(t *testing.T) {
-	t.Run("spec-parse/AC-14 parse unknown context field rejected", func(t *testing.T) {
+	t.Run("spec-parse/AC-14/parse unknown context field rejected", func(t *testing.T) {
 		yaml := `spec:
   id: test-unknown-context
   version: "1.0.0"
@@ -343,7 +343,7 @@ func TestParse_UnknownContextField_Rejected(t *testing.T) {
 
 // @ac AC-15 (v0.7.0 — AC metadata fields)
 func TestParse_ACNotesAndApprovalFields(t *testing.T) {
-	t.Run("spec-parse/AC-15 parse ac notes and approval fields", func(t *testing.T) {
+	t.Run("spec-parse/AC-15/parse ac notes and approval fields", func(t *testing.T) {
 		yaml := `spec:
   id: test-ac-metadata
   version: "1.0.0"
@@ -383,7 +383,7 @@ func TestParse_ACNotesAndApprovalFields(t *testing.T) {
 
 // @ac AC-15
 func TestParse_ACApprovalDateInvalidFormat_Rejected(t *testing.T) {
-	t.Run("spec-parse/AC-15 parse ac approval date invalid format rejected", func(t *testing.T) {
+	t.Run("spec-parse/AC-15/parse ac approval date invalid format rejected", func(t *testing.T) {
 		yaml := `spec:
   id: test-bad-date
   version: "1.0.0"
@@ -412,7 +412,7 @@ func TestParse_ACApprovalDateInvalidFormat_Rejected(t *testing.T) {
 
 // @ac AC-16 (v0.7.0 — parse-time cross-reference validation)
 func TestParse_DanglingConstraintReference_Rejected(t *testing.T) {
-	t.Run("spec-parse/AC-16 parse dangling constraint reference rejected", func(t *testing.T) {
+	t.Run("spec-parse/AC-16/parse dangling constraint reference rejected", func(t *testing.T) {
 		yaml := `spec:
   id: test-dangling
   version: "1.0.0"
@@ -452,7 +452,7 @@ func TestParse_DanglingConstraintReference_Rejected(t *testing.T) {
 
 // @ac AC-17 (v0.7.0 — optional title on spec)
 func TestParse_SpecTitleOptional(t *testing.T) {
-	t.Run("spec-parse/AC-17 parse spec title optional", func(t *testing.T) {
+	t.Run("spec-parse/AC-17/parse spec title optional", func(t *testing.T) {
 		yamlWith := `spec:
   id: test-title
   title: "My Custom Title"
@@ -507,7 +507,7 @@ func TestParse_SpecTitleOptional(t *testing.T) {
 
 // @ac AC-20
 func TestParseReportsEveryUnknownFieldSorted(t *testing.T) {
-	t.Run("spec-parse/AC-20 one error per unknown field, sorted and stable", func(t *testing.T) {
+	t.Run("spec-parse/AC-20/one error per unknown field, sorted and stable", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/multiple-unknown-fields.spec.yaml")
 		first := ParseSpec(yaml)
 		if first.OK {
@@ -555,7 +555,7 @@ func TestParseReportsEveryUnknownFieldSorted(t *testing.T) {
 
 // @ac AC-21
 func TestParseOrdersErrorsAcrossMappings(t *testing.T) {
-	t.Run("spec-parse/AC-21 errors from several mappings come out in one stable order", func(t *testing.T) {
+	t.Run("spec-parse/AC-21/errors from several mappings come out in one stable order", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/unknown-fields-several-mappings.spec.yaml")
 		first := ParseSpec(yaml)
 		if first.OK {
@@ -597,7 +597,7 @@ func TestParseOrdersErrorsAcrossMappings(t *testing.T) {
 
 // @ac AC-20
 func TestParseNamesAnUnknownFieldWithAQuoteInFull(t *testing.T) {
-	t.Run("spec-parse/AC-20 a field name with an apostrophe is printed as written", func(t *testing.T) {
+	t.Run("spec-parse/AC-20/a field name with an apostrophe is printed as written", func(t *testing.T) {
 		yaml := `spec:
   id: test-quote-field
   version: "1.0.0"
@@ -629,7 +629,7 @@ func TestParseNamesAnUnknownFieldWithAQuoteInFull(t *testing.T) {
 
 // @ac AC-22
 func TestParseReportsEveryMissingRequiredField(t *testing.T) {
-	t.Run("spec-parse/AC-22 one required error per missing field, each with its C-09 hint", func(t *testing.T) {
+	t.Run("spec-parse/AC-22/one required error per missing field, each with its C-09 hint", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/missing-three-required.spec.yaml")
 		first := ParseSpec(yaml)
 		if first.OK {
@@ -680,7 +680,7 @@ func TestParseReportsEveryMissingRequiredField(t *testing.T) {
 
 // @ac AC-22
 func TestParseReportsEveryMissingRequiredFieldInAConstraint(t *testing.T) {
-	t.Run("spec-parse/AC-22 a constraint missing id and description gives two required errors", func(t *testing.T) {
+	t.Run("spec-parse/AC-22/a constraint missing id and description gives two required errors", func(t *testing.T) {
 		yaml := readFixture(t, "invalid/constraint-missing-id-and-description.spec.yaml")
 		result := ParseSpec(yaml)
 		if result.OK {
@@ -738,7 +738,7 @@ func assertNoValidatorText(t *testing.T, errs []ParseError) {
 
 // @ac AC-23
 func TestParseMissingIDHintNamesTheFormForItsPath(t *testing.T) {
-	t.Run("spec-parse/AC-23 a missing id gets the hint for its own id form", func(t *testing.T) {
+	t.Run("spec-parse/AC-23/a missing id gets the hint for its own id form", func(t *testing.T) {
 		cases := []struct {
 			name, fixture, path, want string
 		}{

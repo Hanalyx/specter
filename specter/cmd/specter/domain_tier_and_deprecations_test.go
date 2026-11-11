@@ -35,7 +35,7 @@ const domainConflictManifest = "system:\n  name: dt\ndomains:\n  payments:\n    
 //
 // C-35: the domain tier is a checked assertion. It warns and changes nothing.
 func TestDomainTierConflict_WarnsAndChangesNothing(t *testing.T) {
-	t.Run("spec-manifest/AC-63 domain tier conflict warns and changes nothing", func(t *testing.T) {
+	t.Run("spec-manifest/AC-63/domain tier conflict warns and changes nothing", func(t *testing.T) {
 		dir := tierWorkspace(t, domainConflictManifest)
 
 		stdout, stderr, code := runCLISplit(t, dir, "check")
@@ -76,7 +76,7 @@ func TestDomainTierConflict_WarnsAndChangesNothing(t *testing.T) {
 // C-35 plus JSON tier-conflict diagnostics: the diagnostic reaches check --json and the two
 // modes agree on the count.
 func TestDomainTierConflict_ReachesJSONAndCountsAgree(t *testing.T) {
-	t.Run("spec-manifest/AC-64 domain tier conflict reaches json and counts agree", func(t *testing.T) {
+	t.Run("spec-manifest/AC-64/domain tier conflict reaches json and counts agree", func(t *testing.T) {
 		dir := tierWorkspace(t, domainConflictManifest)
 
 		jsonOut, _, _ := runCLISplit(t, dir, "check", "--json")
@@ -116,7 +116,7 @@ func TestDomainTierConflict_ReachesJSONAndCountsAgree(t *testing.T) {
 //
 // C-36: the deprecated tier keys warn and change no exit code.
 func TestDeprecatedTierKeys_WarnWithoutChangingExit(t *testing.T) {
-	t.Run("spec-manifest/AC-65 deprecated tier keys warn without changing exit", func(t *testing.T) {
+	t.Run("spec-manifest/AC-65/deprecated tier keys warn without changing exit", func(t *testing.T) {
 		base := "system:\n  name: dep\nsettings:\n  specs_dir: specs\n"
 		withSystemTier := "system:\n  name: dep\n  tier: 2\nsettings:\n  specs_dir: specs\n"
 		withOverrides := "system:\n  name: dep\nsettings:\n  specs_dir: specs\n  tier_overrides:\n    dt-spec: 1\n"
@@ -218,7 +218,7 @@ func TestDeprecatedTierKeys_WarnWithoutChangingExit(t *testing.T) {
 // accompanies is not. Declaring settings.tier_overrides does not fail a strict
 // run; disagreeing with the declared tier does.
 func TestDeprecatedOverrideStrictExit(t *testing.T) {
-	t.Run("spec-manifest/AC-65 a matching override warns and still exits 0 under --strict", func(t *testing.T) {
+	t.Run("spec-manifest/AC-65/a matching override warns and still exits 0 under --strict", func(t *testing.T) {
 		// dt-spec declares tier 3 in tierWorkspace, so 3 is the matching value.
 		matching := "system:\n  name: dep\nsettings:\n  specs_dir: specs\n  tier_overrides:\n    dt-spec: 3\n"
 		_, errOut, code := runCLISplit(t, tierWorkspace(t, matching), "check", "--strict")
@@ -236,7 +236,7 @@ func TestDeprecatedOverrideStrictExit(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-65 a mismatching override exits 1 under --strict", func(t *testing.T) {
+	t.Run("spec-manifest/AC-65/a mismatching override exits 1 under --strict", func(t *testing.T) {
 		mismatching := "system:\n  name: dep\nsettings:\n  specs_dir: specs\n  tier_overrides:\n    dt-spec: 1\n"
 		out, errOut, code := runCLISplit(t, tierWorkspace(t, mismatching), "check", "--strict")
 

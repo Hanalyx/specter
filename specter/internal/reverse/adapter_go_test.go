@@ -7,7 +7,7 @@ var goAdapter = &GoAdapter{}
 
 // @ac AC-01
 func TestGoAdapter_ExtractConstraints_StructTags(t *testing.T) {
-	t.Run("spec-reverse/AC-01 extract constraints from struct tags", func(t *testing.T) {
+	t.Run("spec-reverse/AC-01/extract constraints from struct tags", func(t *testing.T) {
 		content := `package main
 
 type CreateUserRequest struct {
@@ -37,7 +37,7 @@ type CreateUserRequest struct {
 
 // @ac AC-02
 func TestGoAdapter_ExtractAssertions_SubTests(t *testing.T) {
-	t.Run("spec-reverse/AC-02 extract assertions from subtests", func(t *testing.T) {
+	t.Run("spec-reverse/AC-02/extract assertions from subtests", func(t *testing.T) {
 		content := `package main
 
 import "testing"
@@ -69,7 +69,7 @@ func TestCreateUser(t *testing.T) {
 
 // @ac AC-02
 func TestGoAdapter_ExtractAssertions_TableDriven(t *testing.T) {
-	t.Run("spec-reverse/AC-02 extract assertions from table-driven", func(t *testing.T) {
+	t.Run("spec-reverse/AC-02/extract assertions from table-driven", func(t *testing.T) {
 		content := `package main
 
 import "testing"
@@ -103,7 +103,7 @@ func TestValidateAge(t *testing.T) {
 
 // @ac AC-01
 func TestGoAdapter_ExtractRoutes_HttpHandleFunc(t *testing.T) {
-	t.Run("spec-reverse/AC-01 extract routes from http.HandleFunc", func(t *testing.T) {
+	t.Run("spec-reverse/AC-01/extract routes from http.HandleFunc", func(t *testing.T) {
 		content := `package main
 
 import "net/http"
@@ -128,7 +128,7 @@ func main() {
 
 // @ac AC-01
 func TestGoAdapter_ExtractRoutes_Gin(t *testing.T) {
-	t.Run("spec-reverse/AC-01 extract routes from Gin", func(t *testing.T) {
+	t.Run("spec-reverse/AC-01/extract routes from Gin", func(t *testing.T) {
 		content := `package main
 
 func setupRoutes(r *gin.Engine) {
@@ -152,7 +152,7 @@ func setupRoutes(r *gin.Engine) {
 
 // @ac AC-01
 func TestGoAdapter_ExtractImports(t *testing.T) {
-	t.Run("spec-reverse/AC-01 extract imports", func(t *testing.T) {
+	t.Run("spec-reverse/AC-01/extract imports", func(t *testing.T) {
 		content := `package main
 
 import (
@@ -182,7 +182,7 @@ import (
 
 // @ac AC-01
 func TestGoAdapter_InferSystemName(t *testing.T) {
-	t.Run("spec-reverse/AC-01 infer system name from go.mod", func(t *testing.T) {
+	t.Run("spec-reverse/AC-01/infer system name from go.mod", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "go.mod", Content: "module github.com/hanalyx/specter\n\ngo 1.22\n"},
 			{Path: "main.go", Content: "package main"},
@@ -196,7 +196,7 @@ func TestGoAdapter_InferSystemName(t *testing.T) {
 
 // @ac AC-11
 func TestGoAdapter_Detect(t *testing.T) {
-	t.Run("spec-reverse/AC-11 detect go files", func(t *testing.T) {
+	t.Run("spec-reverse/AC-11/detect go files", func(t *testing.T) {
 		if !goAdapter.Detect("main.go", "") {
 			t.Error("expected Detect to return true for .go file")
 		}
@@ -208,7 +208,7 @@ func TestGoAdapter_Detect(t *testing.T) {
 
 // @ac AC-11
 func TestGoAdapter_IsTestFile(t *testing.T) {
-	t.Run("spec-reverse/AC-11 identify _test.go files", func(t *testing.T) {
+	t.Run("spec-reverse/AC-11/identify _test.go files", func(t *testing.T) {
 		if !goAdapter.IsTestFile("handler_test.go") {
 			t.Error("expected IsTestFile true for _test.go")
 		}

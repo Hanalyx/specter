@@ -114,7 +114,7 @@ func TestParseManifest_AnnotationBlock_DeclarednessSeparateFromValue(t *testing.
 	}
 
 	for _, tc := range cases {
-		t.Run("spec-manifest/AC-52 "+tc.name, func(t *testing.T) {
+		t.Run("spec-manifest/AC-52/"+tc.name, func(t *testing.T) {
 			m, err := ParseManifest(annotationManifest(tc.settings))
 			if err != nil {
 				t.Fatalf("expected a clean parse, got error: %v", err)
@@ -141,7 +141,7 @@ func TestParseManifest_AnnotationBlock_DeclarednessSeparateFromValue(t *testing.
 // `scope` NOT to receive, so the pair separates the special case from the
 // general one.
 func TestParseManifest_AnnotationUnknownSubKey_UsesGenericUnknownKeyShape(t *testing.T) {
-	t.Run("spec-manifest/AC-53 typo'd sub-key names the key and suggests permissive", func(t *testing.T) {
+	t.Run("spec-manifest/AC-53/typo'd sub-key names the key and suggests permissive", func(t *testing.T) {
 		m, err := ParseManifest(annotationManifest("settings:\n  annotation:\n    permisive: true\n"))
 		if err == nil {
 			t.Fatal("expected an error for unknown settings.annotation sub-key 'permisive', got nil")
@@ -159,7 +159,7 @@ func TestParseManifest_AnnotationUnknownSubKey_UsesGenericUnknownKeyShape(t *tes
 		}
 	})
 
-	t.Run("spec-manifest/AC-53 unrelated sub-key names the key and lists valid sub-keys", func(t *testing.T) {
+	t.Run("spec-manifest/AC-53/unrelated sub-key names the key and lists valid sub-keys", func(t *testing.T) {
 		m, err := ParseManifest(annotationManifest("settings:\n  annotation:\n    bogus: 1\n"))
 		if err == nil {
 			t.Fatal("expected an error for unknown settings.annotation sub-key 'bogus', got nil")
@@ -195,7 +195,7 @@ func TestParseManifest_AnnotationScope_RejectedWithStagingMessage(t *testing.T) 
 
 	messages := map[string]string{}
 	for _, value := range []string{"test", "all"} {
-		t.Run("spec-manifest/AC-55 scope "+value+" is rejected with the staging message", func(t *testing.T) {
+		t.Run("spec-manifest/AC-55/scope "+value+" is rejected with the staging message", func(t *testing.T) {
 			m, err := ParseManifest(annotationManifest("settings:\n  annotation:\n    scope: " + value + "\n"))
 			if err == nil {
 				t.Fatalf("expected an error for settings.annotation.scope: %s, got nil", value)
@@ -213,7 +213,7 @@ func TestParseManifest_AnnotationScope_RejectedWithStagingMessage(t *testing.T) 
 		})
 	}
 
-	t.Run("spec-manifest/AC-55 both values produce the same message", func(t *testing.T) {
+	t.Run("spec-manifest/AC-55/both values produce the same message", func(t *testing.T) {
 		if messages["test"] == "" || messages["all"] == "" {
 			t.Skip("both scope cases must produce a message before they can be compared")
 		}

@@ -67,7 +67,7 @@ func sub(t *testing.T, src, old, new string) string {
 
 // @ac AC-68
 func TestCanonicalGo_ErasesImportGrouping(t *testing.T) {
-	t.Run("spec-manifest/AC-68 goimports grouping has one canonical form", func(t *testing.T) {
+	t.Run("spec-manifest/AC-68/goimports grouping has one canonical form", func(t *testing.T) {
 		a, err := CanonicalGo([]byte(canonBase))
 		if err != nil {
 			t.Fatal(err)
@@ -97,7 +97,7 @@ func TestCanonicalGo_ErasesImportGrouping(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-68 a format-only file leaves the summary, beside a test edit", func(t *testing.T) {
+	t.Run("spec-manifest/AC-68/a format-only file leaves the summary, beside a test edit", func(t *testing.T) {
 		changes := []FileChange{
 			{Path: "internal/scheduler/persist.go", Status: 'M', Base: []byte(canonBase), Head: []byte(canonGrouped)},
 			{Path: "internal/worker/x_test.go", Status: 'M'},
@@ -135,7 +135,7 @@ func TestFormatOnly_SemanticChangesAreNotFormatting(t *testing.T) {
 		{"blank line inserted", sub(t, canonBase, "\t\treturn err\n\t}\n", "\t\treturn err\n\t}\n\n")},
 	}
 	for _, tc := range cases {
-		t.Run("spec-manifest/AC-69 "+tc.name+" still counts", func(t *testing.T) {
+		t.Run("spec-manifest/AC-69/"+tc.name+" still counts", func(t *testing.T) {
 			same, err := formatOnly("impl.go", []byte(canonBase), []byte(tc.head))
 			if err != nil {
 				t.Fatalf("AC-69: %s did not parse: %v", tc.name, err)
@@ -153,7 +153,7 @@ func TestFormatOnly_SemanticChangesAreNotFormatting(t *testing.T) {
 
 // @ac AC-71
 func TestSummarizePushDiff_FailsClosed(t *testing.T) {
-	t.Run("spec-manifest/AC-71 a language with no canonical form counts without a failure", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/a language with no canonical form counts without a failure", func(t *testing.T) {
 		s := SummarizePushDiff([]FileChange{{Path: "impl.py", Status: 'M', Base: []byte("x = 1\n"), Head: []byte("x = 1 \n")}}, "")
 		if len(s.ImplFilesChanged) != 1 {
 			t.Errorf("AC-71: .py file left the summary")
@@ -163,7 +163,7 @@ func TestSummarizePushDiff_FailsClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-71 an unparseable side counts and names the file", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/an unparseable side counts and names the file", func(t *testing.T) {
 		for _, tc := range []struct{ name, base, head string }{
 			{"base", "package p\n\nfunc (\n", canonBase},
 			{"head", canonBase, "package p\n\nfunc (\n"},
@@ -178,7 +178,7 @@ func TestSummarizePushDiff_FailsClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-71 an unreadable blob counts and carries its reason", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/an unreadable blob counts and carries its reason", func(t *testing.T) {
 		s := SummarizePushDiff([]FileChange{{Path: "impl.go", Status: 'M', ReadError: "base blob unreadable: fatal: unable to read 1234"}}, "")
 		if len(s.ImplFilesChanged) != 1 {
 			t.Errorf("AC-71: unreadable file left the summary")
@@ -192,7 +192,7 @@ func TestSummarizePushDiff_FailsClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-71 added and deleted files count even with equal blobs", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/added and deleted files count even with equal blobs", func(t *testing.T) {
 		// Equal blobs on an A or D would only arise from a caller bug, but
 		// if one ever did, the status must win: there is no base to
 		// compare against on an add, and no head on a delete.

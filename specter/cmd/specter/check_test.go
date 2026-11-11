@@ -26,7 +26,7 @@ func setupCheckTestDir(t *testing.T, specID string, acIDs []string, testFileCont
 
 // @ac AC-09
 func TestCheckTest_UnknownSpecRef(t *testing.T) {
-	t.Run("spec-check/AC-09 check --test flags unknown spec id", func(t *testing.T) {
+	t.Run("spec-check/AC-09/check --test flags unknown spec id", func(t *testing.T) {
 		dir := setupCheckTestDir(t, "real-spec", []string{"AC-01"},
 			"// @spec bogus-spec\n// @ac AC-01\nfunc TestFoo(t *testing.T) {}\n")
 
@@ -46,7 +46,7 @@ func TestCheckTest_UnknownSpecRef(t *testing.T) {
 
 // @ac AC-10
 func TestCheckTest_UnknownAcRef(t *testing.T) {
-	t.Run("spec-check/AC-10 check --test flags unknown AC id within real spec", func(t *testing.T) {
+	t.Run("spec-check/AC-10/check --test flags unknown AC id within real spec", func(t *testing.T) {
 		dir := setupCheckTestDir(t, "real-spec", []string{"AC-01"},
 			"// @spec real-spec\n// @ac AC-99\nfunc TestFoo(t *testing.T) {}\n")
 
@@ -66,7 +66,7 @@ func TestCheckTest_UnknownAcRef(t *testing.T) {
 
 // @ac AC-11
 func TestCheckTest_MalformedAcId(t *testing.T) {
-	t.Run("spec-check/AC-11 check --test flags malformed AC id per occurrence", func(t *testing.T) {
+	t.Run("spec-check/AC-11/check --test flags malformed AC id per occurrence", func(t *testing.T) {
 		dir := setupCheckTestDir(t, "real-spec", []string{"AC-01"},
 			"// @spec real-spec\n// @ac AC-1\n// @ac ac-01\nfunc TestFoo(t *testing.T) {}\n")
 
@@ -84,7 +84,7 @@ func TestCheckTest_MalformedAcId(t *testing.T) {
 
 // @ac AC-12
 func TestCheckTest_SyncStrictRoutesThroughCheck(t *testing.T) {
-	t.Run("spec-check/AC-12 sync --strict halts at check phase when test annotations are broken", func(t *testing.T) {
+	t.Run("spec-check/AC-12/sync --strict halts at check phase when test annotations are broken", func(t *testing.T) {
 		dir := setupCheckTestDir(t, "real-spec", []string{"AC-01"},
 			"// @spec bogus-spec\n// @ac AC-01\nfunc TestFoo(t *testing.T) {}\n")
 
@@ -126,7 +126,7 @@ func TestCheckTest_SyncStrictRoutesThroughCheck(t *testing.T) {
 //
 // @ac AC-13
 func TestCheckTest_UnreachableAnnotationFiresFromCLI(t *testing.T) {
-	t.Run("spec-check/AC-13 check --test surfaces unreachable_annotation diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-13/check --test surfaces unreachable_annotation diagnostic", func(t *testing.T) {
 		// Test function with @ac AC-01 but no runner-visible
 		// spec-id/AC-01 token in the subtest name AND no runtime print
 		// of the annotation. Unreachable per C-10.
@@ -153,7 +153,7 @@ func TestCheckTest_UnreachableAnnotationFiresFromCLI(t *testing.T) {
 //
 // @ac AC-15
 func TestCheckTest_ReachableManualSuppressesFromCLI(t *testing.T) {
-	t.Run("spec-check/AC-15 // @reachable manual suppresses CLI unreachable_annotation diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-15/// @reachable manual suppresses CLI unreachable_annotation diagnostic", func(t *testing.T) {
 		// Same scenario as the C-10 test, but with the file-level
 		// // @reachable manual marker prepended.
 		dir := setupCheckTestDir(t, "real-spec", []string{"AC-01"},
@@ -184,7 +184,7 @@ func TestCheckTest_ReachableManualSuppressesFromCLI(t *testing.T) {
 //
 // @ac AC-20
 func TestCheckTest_OversizedTestFileSkipped(t *testing.T) {
-	t.Run("spec-check/AC-20 check --test skips test file larger than MaxTestFileBytes", func(t *testing.T) {
+	t.Run("spec-check/AC-20/check --test skips test file larger than MaxTestFileBytes", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "x.spec.yaml", minimalValidSpec("x-spec", 3, "AC-01"))
 
@@ -234,7 +234,7 @@ func TestCheckTest_OversizedTestFileSkipped(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-20 file at exactly the cap is scanned", func(t *testing.T) {
+	t.Run("spec-check/AC-20/file at exactly the cap is scanned", func(t *testing.T) {
 		// Boundary condition: len == cap (4 MiB) must scan
 		// successfully. Use a valid Go test file padded with comments
 		// up to (but not over) the cap.

@@ -13,7 +13,7 @@ import (
 // fixtures do not produce: rule 1 warning beside a real gate, and a threshold
 // failure behind a gate that already decided the code.
 func TestGateVerdict(t *testing.T) {
-	t.Run("spec-coverage/AC-67 the gate decision, ordered", func(t *testing.T) {
+	t.Run("spec-coverage/AC-67/the gate decision, ordered", func(t *testing.T) {
 		cases := []struct {
 			name       string
 			in         GateInputs
@@ -149,7 +149,7 @@ func TestGateVerdict(t *testing.T) {
 // that is not on the ladder must not name zero-tolerance, or the operator is
 // sent to a setting they did not choose.
 func TestGateVerdict_ApprovalGateWordingPerModel(t *testing.T) {
-	t.Run("spec-coverage/AC-67 the approval gate names the model it fired under", func(t *testing.T) {
+	t.Run("spec-coverage/AC-67/the approval gate names the model it fired under", func(t *testing.T) {
 		ladder, _ := GateVerdict(GateInputs{ZeroTolerance: true, ApprovalGateViolations: 1})
 		model, _ := GateVerdict(GateInputs{AnnotationDeclared: true, ApprovalGateViolations: 1})
 		if len(ladder) != 1 || len(model) != 1 {

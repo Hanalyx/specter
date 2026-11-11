@@ -16,7 +16,7 @@ import (
 
 // @ac AC-13
 func TestCheckUnreachableAnnotations_BasicDetection(t *testing.T) {
-	t.Run("spec-check/AC-13 source-only @ac without runner-visible token emits unreachable_annotation", func(t *testing.T) {
+	t.Run("spec-check/AC-13/source-only @ac without runner-visible token emits unreachable_annotation", func(t *testing.T) {
 		// Go test file: declares @spec and @ac in source comments,
 		// but the subtest name does NOT carry foo-spec/AC-01 AND the
 		// body has no fmt.Println / t.Log emitting the pair.
@@ -82,7 +82,7 @@ func TestBaz(t *testing.T) {
 `,
 	}
 
-	t.Run("spec-check/AC-14 Go reachable cases produce no diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-14/Go reachable cases produce no diagnostic", func(t *testing.T) {
 		reachable := map[string]string{
 			"reachable_via_subtest_test.go": specs["reachable_via_subtest_test.go"],
 			"reachable_via_print_test.go":   specs["reachable_via_print_test.go"],
@@ -95,7 +95,7 @@ func TestBaz(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-14 Go unreachable case emits unreachable_annotation", func(t *testing.T) {
+	t.Run("spec-check/AC-14/Go unreachable case emits unreachable_annotation", func(t *testing.T) {
 		unreachable := map[string]string{
 			"unreachable_test.go": specs["unreachable_test.go"],
 		}
@@ -120,7 +120,7 @@ func TestBaz(t *testing.T) {
 //
 // @ac AC-14
 func TestCheckUnreachableAnnotations_FreeFloatingAcAboveNonTest(t *testing.T) {
-	t.Run("spec-check/AC-14 @ac above helper() routes to _unknown, not false-positive unreachable", func(t *testing.T) {
+	t.Run("spec-check/AC-14/@ac above helper() routes to _unknown, not false-positive unreachable", func(t *testing.T) {
 		testFiles := map[string]string{
 			"mixed_test.go": `package foo
 // @spec foo-spec
@@ -168,7 +168,7 @@ func TestFoo(t *testing.T) {
 //
 // @ac AC-16
 func TestCheckUnreachableAnnotations_TS_BlockCommentItIsIgnored(t *testing.T) {
-	t.Run("spec-check/AC-16 it() inside /* */ block does not register as a real test entry", func(t *testing.T) {
+	t.Run("spec-check/AC-16/it() inside /* */ block does not register as a real test entry", func(t *testing.T) {
 		testFiles := map[string]string{
 			"docblocked.test.ts": "/*\n * Example usage:\n *   it(\"old example\", () => {});\n */\n// @spec foo-spec\n// @ac AC-01\nit('[foo-spec/AC-01] real test', () => {});\n",
 		}
@@ -188,7 +188,7 @@ func TestCheckUnreachableAnnotations_TS_BlockCommentItIsIgnored(t *testing.T) {
 //
 // @ac AC-16
 func TestCheckUnreachableAnnotations_TS_NestedAttribution(t *testing.T) {
-	t.Run("spec-check/AC-16 nested it() inside describe(): @ac attributes to innermost", func(t *testing.T) {
+	t.Run("spec-check/AC-16/nested it() inside describe(): @ac attributes to innermost", func(t *testing.T) {
 		testFiles := map[string]string{
 			"nested.test.ts": "// @spec foo-spec\ndescribe('payment suite', () => {\n  // @ac AC-01\n  it('[foo-spec/AC-01] valid amount', () => {});\n});\n",
 		}
@@ -209,7 +209,7 @@ func TestCheckUnreachableAnnotations_TS_NestedAttribution(t *testing.T) {
 //
 // @ac AC-15
 func TestCheckUnreachableAnnotations_PythonLoggerPatterns(t *testing.T) {
-	t.Run("spec-check/AC-15 Python common logger patterns are recognized as reachable", func(t *testing.T) {
+	t.Run("spec-check/AC-15/Python common logger patterns are recognized as reachable", func(t *testing.T) {
 		// One test function per common logger idiom. Each emits @spec
 		// and @ac as the logger's string-literal arg.
 		testFiles := map[string]string{
@@ -250,7 +250,7 @@ def test_inline_getlogger(client):
 //
 // @ac AC-19
 func TestCheckUnreachableAnnotations_ReachableManualMarker(t *testing.T) {
-	t.Run("spec-check/AC-19 Go file with // @reachable manual suppresses all diagnostics", func(t *testing.T) {
+	t.Run("spec-check/AC-19/Go file with // @reachable manual suppresses all diagnostics", func(t *testing.T) {
 		// The body has @ac but no Convention A subtest name and no
 		// Convention B emit. Without the marker, this would emit
 		// unreachable_annotation. With the marker, it's suppressed.
@@ -275,7 +275,7 @@ func TestFoo(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-19 Python file with # @reachable manual suppresses all diagnostics", func(t *testing.T) {
+	t.Run("spec-check/AC-19/Python file with # @reachable manual suppresses all diagnostics", func(t *testing.T) {
 		testFiles := map[string]string{
 			"test_manual.py": `# @reachable manual
 # @spec foo-spec
@@ -292,7 +292,7 @@ def test_something(client):
 		}
 	})
 
-	t.Run("spec-check/AC-19 file WITHOUT marker still emits diagnostics (baseline preserved)", func(t *testing.T) {
+	t.Run("spec-check/AC-19/file WITHOUT marker still emits diagnostics (baseline preserved)", func(t *testing.T) {
 		// Same content as the first sub-test but without the marker.
 		// Confirms the suppression is marker-gated, not a regression.
 		testFiles := map[string]string{
@@ -319,7 +319,7 @@ func TestFoo(t *testing.T) {
 
 // @ac AC-15
 func TestCheckUnreachableAnnotations_PythonReachability(t *testing.T) {
-	t.Run("spec-check/AC-15 Python Convention B (runtime print) is reachable", func(t *testing.T) {
+	t.Run("spec-check/AC-15/Python Convention B (runtime print) is reachable", func(t *testing.T) {
 		testFiles := map[string]string{
 			"test_foo.py": `# @spec foo-spec
 # @ac AC-01
@@ -337,7 +337,7 @@ def test_valid_input(client):
 		}
 	})
 
-	t.Run("spec-check/AC-15 Python source-only @ac (no runtime print) is unreachable", func(t *testing.T) {
+	t.Run("spec-check/AC-15/Python source-only @ac (no runtime print) is unreachable", func(t *testing.T) {
 		testFiles := map[string]string{
 			"test_bar.py": `# @spec foo-spec
 # @ac AC-02
@@ -360,7 +360,7 @@ def test_other_input(client):
 
 // @ac AC-16
 func TestCheckUnreachableAnnotations_TSJestReachability(t *testing.T) {
-	t.Run("spec-check/AC-16 TS reachable via it title (Convention A)", func(t *testing.T) {
+	t.Run("spec-check/AC-16/TS reachable via it title (Convention A)", func(t *testing.T) {
 		testFiles := map[string]string{
 			"foo.test.ts": `// @spec foo-spec
 // @ac AC-01
@@ -377,7 +377,7 @@ it('[foo-spec/AC-01] valid input returns 200', () => {
 		}
 	})
 
-	t.Run("spec-check/AC-16 TS reachable via console.log (Convention B)", func(t *testing.T) {
+	t.Run("spec-check/AC-16/TS reachable via console.log (Convention B)", func(t *testing.T) {
 		testFiles := map[string]string{
 			"bar.test.ts": `// @spec foo-spec
 // @ac AC-02
@@ -396,7 +396,7 @@ it('valid input returns 200', () => {
 		}
 	})
 
-	t.Run("spec-check/AC-16 TS unreachable (no title pair, no console.log)", func(t *testing.T) {
+	t.Run("spec-check/AC-16/TS unreachable (no title pair, no console.log)", func(t *testing.T) {
 		testFiles := map[string]string{
 			"baz.test.ts": `// @spec foo-spec
 // @ac AC-03
@@ -420,7 +420,7 @@ it('does the thing', () => {
 
 // @ac AC-17
 func TestCheckUnreachableAnnotations_UnknownReachability(t *testing.T) {
-	t.Run("spec-check/AC-17 unsupported test shape emits unreachable_annotation_unknown (warning, not error)", func(t *testing.T) {
+	t.Run("spec-check/AC-17/unsupported test shape emits unreachable_annotation_unknown (warning, not error)", func(t *testing.T) {
 		// A test shape the language-aware parser does not recognize:
 		// dynamically-registered tests via a custom runner (no
 		// recognizable testing.T.Run / fmt.Println / it() / etc.)
@@ -474,7 +474,7 @@ func TestFoo(t *testing.T) {
 `,
 	}
 
-	t.Run("spec-check/AC-18 zero-tolerance routes unreachable_annotation as error", func(t *testing.T) {
+	t.Run("spec-check/AC-18/zero-tolerance routes unreachable_annotation as error", func(t *testing.T) {
 		diags := CheckUnreachableAnnotations(testFiles, "zero-tolerance")
 		var found bool
 		for _, d := range diags {
@@ -490,7 +490,7 @@ func TestFoo(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-18 threshold routes unreachable_annotation as warning", func(t *testing.T) {
+	t.Run("spec-check/AC-18/threshold routes unreachable_annotation as warning", func(t *testing.T) {
 		diags := CheckUnreachableAnnotations(testFiles, "threshold")
 		var found bool
 		for _, d := range diags {
@@ -506,7 +506,7 @@ func TestFoo(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-18 annotation mode suppresses unreachable_annotation entirely", func(t *testing.T) {
+	t.Run("spec-check/AC-18/annotation mode suppresses unreachable_annotation entirely", func(t *testing.T) {
 		diags := CheckUnreachableAnnotations(testFiles, "annotation")
 		for _, d := range diags {
 			if d.Kind == "unreachable_annotation" {

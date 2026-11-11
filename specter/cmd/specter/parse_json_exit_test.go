@@ -73,7 +73,7 @@ func parseProbeWorkspace(t *testing.T, body string) string {
 // C-11: `parse --json` exits with the code `parse` exits with, and still writes
 // its document.
 func TestParseJSONExitParity(t *testing.T) {
-	t.Run("spec-parse/AC-19 parse and parse --json agree on the exit code", func(t *testing.T) {
+	t.Run("spec-parse/AC-19/parse and parse --json agree on the exit code", func(t *testing.T) {
 		// The failing workspace. Both modes must exit 1.
 		bad := parseProbeWorkspace(t, parseProbeInvalid)
 		_, textErr, textCode := runCLISplit(t, bad, "parse")

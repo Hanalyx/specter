@@ -10,7 +10,7 @@ import (
 
 // @ac AC-06
 func TestWriteResultsFile_EmitsStatusAndBackCompatPassed(t *testing.T) {
-	t.Run("spec-ingest/AC-06 write emits status and back-compat passed", func(t *testing.T) {
+	t.Run("spec-ingest/AC-06/write emits status and back-compat passed", func(t *testing.T) {
 		dir := t.TempDir()
 		out := filepath.Join(dir, ".specter-results.json")
 		results := []TestResult{
@@ -62,7 +62,7 @@ func TestWriteResultsFile_EmitsStatusAndBackCompatPassed(t *testing.T) {
 
 // @ac AC-07
 func TestMergeResults_WorstStatusWins(t *testing.T) {
-	t.Run("spec-ingest/AC-07 merge worst status wins", func(t *testing.T) {
+	t.Run("spec-ingest/AC-07/merge worst status wins", func(t *testing.T) {
 		in := []TestResult{
 			{SpecID: "spec-a", ACID: "AC-07", Status: StatusPassed},
 			{SpecID: "spec-a", ACID: "AC-07", Status: StatusFailed},
@@ -79,7 +79,7 @@ func TestMergeResults_WorstStatusWins(t *testing.T) {
 
 // @ac AC-07
 func TestMergeResults_ErroredBeatsFailed(t *testing.T) {
-	t.Run("spec-ingest/AC-07 merge errored beats failed", func(t *testing.T) {
+	t.Run("spec-ingest/AC-07/merge errored beats failed", func(t *testing.T) {
 		in := []TestResult{
 			{SpecID: "s", ACID: "AC-01", Status: StatusFailed},
 			{SpecID: "s", ACID: "AC-01", Status: StatusErrored},

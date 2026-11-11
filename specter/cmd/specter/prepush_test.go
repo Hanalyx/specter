@@ -73,7 +73,7 @@ func runCLIWithStdin(t *testing.T, dir, stdin string, args ...string) (string, i
 
 // @ac AC-28
 func TestPrePushCheck_ImplOnlyDiff_Blocks(t *testing.T) {
-	t.Run("spec-manifest/AC-28 pre-push-check blocks push with impl-only diff", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/pre-push-check blocks push with impl-only diff", func(t *testing.T) {
 		dir := setupBareGitRepo(t)
 		baseSha := runGitInDir(t, dir, "rev-parse", "HEAD")
 
@@ -99,7 +99,7 @@ func TestPrePushCheck_ImplOnlyDiff_Blocks(t *testing.T) {
 
 // @ac AC-28
 func TestPrePushCheck_AnnotationDelta_Allows(t *testing.T) {
-	t.Run("spec-manifest/AC-28 pre-push-check allows push when annotation delta present", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/pre-push-check allows push when annotation delta present", func(t *testing.T) {
 		dir := setupBareGitRepo(t)
 		baseSha := runGitInDir(t, dir, "rev-parse", "HEAD")
 
@@ -124,7 +124,7 @@ func TestPrePushCheck_AnnotationDelta_Allows(t *testing.T) {
 
 // @ac AC-28
 func TestPrePushCheck_DocsOnly_Allows(t *testing.T) {
-	t.Run("spec-manifest/AC-28 pre-push-check allows docs-only diff", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/pre-push-check allows docs-only diff", func(t *testing.T) {
 		dir := setupBareGitRepo(t)
 		baseSha := runGitInDir(t, dir, "rev-parse", "HEAD")
 
@@ -146,7 +146,7 @@ func TestPrePushCheck_DocsOnly_Allows(t *testing.T) {
 
 // @ac AC-28
 func TestPrePushCheck_DeletedBranch_Allows(t *testing.T) {
-	t.Run("spec-manifest/AC-28 pre-push-check skips deleted-branch refs", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/pre-push-check skips deleted-branch refs", func(t *testing.T) {
 		dir := setupBareGitRepo(t)
 		// Deleted branch: local sha = ZeroSha. Nothing to inspect.
 		stdin := "refs/heads/gone 0000000000000000000000000000000000000000 refs/heads/gone aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"

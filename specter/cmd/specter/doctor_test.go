@@ -12,7 +12,7 @@ import (
 
 // @ac AC-01
 func TestDoctor_ManifestPresent_ReportsPass(t *testing.T) {
-	t.Run("spec-doctor/AC-01 manifest present reports pass", func(t *testing.T) {
+	t.Run("spec-doctor/AC-01/manifest present reports pass", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 		writeManifest(t, dir, "system:\n  name: test-system\n")
@@ -29,7 +29,7 @@ func TestDoctor_ManifestPresent_ReportsPass(t *testing.T) {
 
 // @ac AC-02
 func TestDoctor_NoManifest_ReportsWarnNotFail(t *testing.T) {
-	t.Run("spec-doctor/AC-02 no manifest reports warn not fail", func(t *testing.T) {
+	t.Run("spec-doctor/AC-02/no manifest reports warn not fail", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 
@@ -51,7 +51,7 @@ func TestDoctor_NoManifest_ReportsWarnNotFail(t *testing.T) {
 
 // @ac AC-03
 func TestDoctor_NoSpecFiles_ReportsFail(t *testing.T) {
-	t.Run("spec-doctor/AC-03 no spec files reports fail", func(t *testing.T) {
+	t.Run("spec-doctor/AC-03/no spec files reports fail", func(t *testing.T) {
 		dir := t.TempDir()
 		out, code := runCLI(t, dir, "doctor")
 		if !strings.Contains(out, "spec-files") {
@@ -68,7 +68,7 @@ func TestDoctor_NoSpecFiles_ReportsFail(t *testing.T) {
 
 // @ac AC-04
 func TestDoctor_ParseErrors_ReportsFail(t *testing.T) {
-	t.Run("spec-doctor/AC-04 parse errors reports fail", func(t *testing.T) {
+	t.Run("spec-doctor/AC-04/parse errors reports fail", func(t *testing.T) {
 		dir := t.TempDir()
 		specsDir := filepath.Join(dir, "specs")
 		if err := os.MkdirAll(specsDir, 0755); err != nil {
@@ -97,7 +97,7 @@ func TestDoctor_ParseErrors_ReportsFail(t *testing.T) {
 // When every discovered spec hits the same parse-error shape, doctor names
 // it as schema version drift instead of printing N identical errors.
 func TestDoctor_ParsePatternAnalysis_NamesDrift(t *testing.T) {
-	t.Run("spec-doctor/AC-09 parse pattern analysis names drift", func(t *testing.T) {
+	t.Run("spec-doctor/AC-09/parse pattern analysis names drift", func(t *testing.T) {
 		dir := t.TempDir()
 		specsDir := filepath.Join(dir, "specs")
 		if err := os.MkdirAll(specsDir, 0755); err != nil {
@@ -128,7 +128,7 @@ func TestDoctor_ParsePatternAnalysis_NamesDrift(t *testing.T) {
 // not just look in ./specs/. Two scenarios — spec at cwd root, and spec
 // in a non-default subdirectory — both must be discovered.
 func TestDoctor_NoManifest_RecursiveDiscovery_FromCwdRoot(t *testing.T) {
-	t.Run("spec-doctor/AC-10 no manifest spec at cwd root is discovered", func(t *testing.T) {
+	t.Run("spec-doctor/AC-10/no manifest spec at cwd root is discovered", func(t *testing.T) {
 		dir := t.TempDir()
 		// Write spec directly at cwd root, NOT under specs/. No manifest.
 		if err := os.WriteFile(filepath.Join(dir, "bar.spec.yaml"), []byte(minimalValidSpec("bar", 3, "AC-01")), 0644); err != nil {
@@ -155,7 +155,7 @@ func TestDoctor_NoManifest_RecursiveDiscovery_FromCwdRoot(t *testing.T) {
 
 // @ac AC-10
 func TestDoctor_NoManifest_RecursiveDiscovery_NonDefaultSubdir(t *testing.T) {
-	t.Run("spec-doctor/AC-10 no manifest spec in non-default subdir is discovered", func(t *testing.T) {
+	t.Run("spec-doctor/AC-10/no manifest spec in non-default subdir is discovered", func(t *testing.T) {
 		dir := t.TempDir()
 		// Write spec under mySpecs/ (NOT specs/). No manifest.
 		mySpecsDir := filepath.Join(dir, "mySpecs")
@@ -185,7 +185,7 @@ func TestDoctor_NoManifest_RecursiveDiscovery_NonDefaultSubdir(t *testing.T) {
 // fallback must NOT override it. Specs outside specs_dir must be invisible
 // to discovery so explicit configurations stay authoritative.
 func TestDoctor_ManifestPresent_HonorsSpecsDir_NoRecursiveFallback(t *testing.T) {
-	t.Run("spec-doctor/AC-11 manifest specs_dir is authoritative not overridden by recursive fallback", func(t *testing.T) {
+	t.Run("spec-doctor/AC-11/manifest specs_dir is authoritative not overridden by recursive fallback", func(t *testing.T) {
 		dir := t.TempDir()
 		// Write spec in customSpecs/ (the configured dir).
 		customSpecsDir := filepath.Join(dir, "customSpecs")
@@ -225,7 +225,7 @@ func TestDoctor_ManifestPresent_HonorsSpecsDir_NoRecursiveFallback(t *testing.T)
 
 // @ac AC-05
 func TestDoctor_NoAnnotations_ReportsWarnNotFail(t *testing.T) {
-	t.Run("spec-doctor/AC-05 no annotations reports warn not fail", func(t *testing.T) {
+	t.Run("spec-doctor/AC-05/no annotations reports warn not fail", func(t *testing.T) {
 		dir := t.TempDir()
 		// Write a tier 3 spec (50% threshold) with only AC-01 — 0% coverage but tier 3
 		// Using tier 3 means coverage threshold is 50%, and 0/1 = 0% < 50% → FAIL.
@@ -253,7 +253,7 @@ func TestDoctor_NoAnnotations_ReportsWarnNotFail(t *testing.T) {
 
 // @ac AC-06
 func TestDoctor_BelowCoverageThreshold_ReportsFail(t *testing.T) {
-	t.Run("spec-doctor/AC-06 below coverage threshold reports fail", func(t *testing.T) {
+	t.Run("spec-doctor/AC-06/below coverage threshold reports fail", func(t *testing.T) {
 		dir := t.TempDir()
 		// Tier 1 spec (100% threshold), 0% coverage → FAIL
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 1, "AC-01", "AC-02"))
@@ -279,7 +279,7 @@ func TestDoctor_BelowCoverageThreshold_ReportsFail(t *testing.T) {
 
 // @ac AC-07
 func TestDoctor_AllChecksAlwaysReported(t *testing.T) {
-	t.Run("spec-doctor/AC-07 all checks always reported", func(t *testing.T) {
+	t.Run("spec-doctor/AC-07/all checks always reported", func(t *testing.T) {
 		dir := t.TempDir()
 		// Invalid spec causes parse FAIL — all other checks must still appear
 		specsDir := filepath.Join(dir, "specs")
@@ -301,7 +301,7 @@ func TestDoctor_AllChecksAlwaysReported(t *testing.T) {
 
 // @ac AC-08
 func TestDoctor_NoFileWrites(t *testing.T) {
-	t.Run("spec-doctor/AC-08 no file writes", func(t *testing.T) {
+	t.Run("spec-doctor/AC-08/no file writes", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 

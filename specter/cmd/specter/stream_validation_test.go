@@ -103,7 +103,7 @@ func runCoverageJSON(t *testing.T, dir string) (validationDoc, string, int) {
 // C-44: the five consistency rules, what each refusal carries, and what a
 // legal artifact is spared.
 func TestStreamValidationRules(t *testing.T) {
-	t.Run("spec-coverage/AC-72 an inconsistent streams block is refused", func(t *testing.T) {
+	t.Run("spec-coverage/AC-72/an inconsistent streams block is refused", func(t *testing.T) {
 		twoPassed := `{"spec_id":"s","ac_id":"AC-01","status":"passed"},{"spec_id":"s","ac_id":"AC-02","status":"passed"}`
 
 		// stream is the stream each refusal must name. Without it a validator
@@ -225,7 +225,7 @@ func TestStreamValidationRules(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-72 several negative fields give one violation naming each", func(t *testing.T) {
+	t.Run("spec-coverage/AC-72/several negative fields give one violation naming each", func(t *testing.T) {
 		dir := streamWorkspace(t, `{"streams":[{"name":"go","scanned":-1,"extracted":-2,"zero_test_event_packages":-3}],
 			"results":[{"spec_id":"s","ac_id":"AC-01","status":"passed","stream":"go"}]}`, permissiveSettings)
 		doc, _, _ := runCoverageJSON(t, dir)
@@ -270,7 +270,7 @@ func TestStreamValidationRules(t *testing.T) {
 // and an index points into the file as written rather than into the array
 // after C-42's ascending-by-name sort.
 func TestStreamValidationOrderAndIndexes(t *testing.T) {
-	t.Run("spec-coverage/AC-72 violations are ordered and indexed against the file", func(t *testing.T) {
+	t.Run("spec-coverage/AC-72/violations are ordered and indexed against the file", func(t *testing.T) {
 		// streams is declared descending, so the sort moves every row. The
 		// empty-name rows sit at file positions 1 and 2. Entries name alpha at
 		// result positions 0 and 3 and zeta at 1, all undeclared.
@@ -364,7 +364,7 @@ func TestStreamValidationOrderAndIndexes(t *testing.T) {
 // case carries the weight: it is the last shipped gate, so a code inserted
 // anywhere before it passes every other case here.
 func TestStreamValidationPrecedence(t *testing.T) {
-	t.Run("spec-coverage/AC-72 an earlier gate keeps its code", func(t *testing.T) {
+	t.Run("spec-coverage/AC-72/an earlier gate keeps its code", func(t *testing.T) {
 		// Every fixture declares an empty block beside a labeled entry, which
 		// C-44 refuses. What changes across cases is which gate is failing
 		// beside it. The threshold case carries the weight: the threshold is
@@ -418,7 +418,7 @@ func TestStreamValidationPrecedence(t *testing.T) {
 // under annotation, so a rule added to the builder can reach two modes of three
 // while a surface count still reads four.
 func TestStreamValidationPropagatesToSync(t *testing.T) {
-	t.Run("spec-sync/AC-20 sync returns what coverage returns", func(t *testing.T) {
+	t.Run("spec-sync/AC-20/sync returns what coverage returns", func(t *testing.T) {
 		// The stream name is deliberately unusual. Asserting on "go" would
 		// pass on any stderr containing "going" or "algorithm", so the
 		// assertion would hold while the refusal named nothing.

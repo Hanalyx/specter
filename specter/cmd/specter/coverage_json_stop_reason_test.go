@@ -181,7 +181,7 @@ func TestCoverageJSONEmitsADocumentOnEveryReturn(t *testing.T) {
 	}
 
 	for _, sc := range scenarios {
-		t.Run("spec-coverage/AC-74 "+sc.name, func(t *testing.T) {
+		t.Run("spec-coverage/AC-74/"+sc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			sc.build(func(rel, body string) {
 				full := filepath.Join(dir, rel)
@@ -357,7 +357,7 @@ func exitFromGolden(t *testing.T, name string) int {
 // requiring a particular function name would fail a rename that preserved the
 // property, which is private policy rather than the rule.
 func TestCoverageRendersThroughOneDiscoveredOwner(t *testing.T) {
-	t.Run("spec-coverage/AC-74 one discovered function owns encoding, and coverageCmd routes to it", func(t *testing.T) {
+	t.Run("spec-coverage/AC-74/one discovered function owns encoding, and coverageCmd routes to it", func(t *testing.T) {
 		fset := token.NewFileSet()
 		files := parseProductionFiles(t, fset, ".")
 
@@ -601,7 +601,7 @@ func (f failingWriter) Write([]byte) (int, error) { return 0, f.err }
 // That is also why it went unguarded: a mutation discarding the error survived
 // the entire suite until the writer became a parameter.
 func TestCoverageRenderReportsAnEncoderFailure(t *testing.T) {
-	t.Run("spec-coverage/AC-74 a failed write is reported, and no verdict is computed", func(t *testing.T) {
+	t.Run("spec-coverage/AC-74/a failed write is reported, and no verdict is computed", func(t *testing.T) {
 		report := &coverage.CoverageReport{Entries: []coverage.SpecCoverageEntry{}}
 
 		// Gates that would otherwise return nil, so a run that ignored the

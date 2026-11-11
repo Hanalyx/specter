@@ -117,7 +117,7 @@ func requireManifestAccepted(t *testing.T, label, stderr string) {
 func TestAnnotationFlag_NotRegisteredOnAnyCommand(t *testing.T) {
 	for _, command := range []string{"check", "coverage", "sync"} {
 		for _, flag := range []string{"--annotation", "--annotation=true"} {
-			t.Run("spec-manifest/AC-54 "+command+" rejects "+flag, func(t *testing.T) {
+			t.Run("spec-manifest/AC-54/"+command+" rejects "+flag, func(t *testing.T) {
 				dir := annotationWorkspace(t)
 				putManifest(t, dir, annotationManifestBody("", ""))
 				_, stderr, code := runCLISplit(t, dir, command, flag)
@@ -136,7 +136,7 @@ func TestAnnotationFlag_NotRegisteredOnAnyCommand(t *testing.T) {
 	// --annotation" from "rejects every flag". `--strictness annotation` is
 	// the nearest accepted case: same command, a real registered flag, and
 	// the same word as a value.
-	t.Run("spec-manifest/AC-54 positive control, coverage accepts --strictness annotation", func(t *testing.T) {
+	t.Run("spec-manifest/AC-54/positive control, coverage accepts --strictness annotation", func(t *testing.T) {
 		dir := annotationWorkspace(t)
 		putManifest(t, dir, annotationManifestBody("", ""))
 		_, stderr, code := runCLISplit(t, dir, "coverage", "--strictness", "annotation")
@@ -159,7 +159,7 @@ func TestAnnotationFlag_NotRegisteredOnAnyCommand(t *testing.T) {
 // parse time, so an implementation reading the parsed string rather than the
 // raw key set warns on the block-only manifest and fails the second case.
 func TestAnnotationStrictnessConflict_KeysOnDeclarednessNotValue(t *testing.T) {
-	t.Run("spec-manifest/AC-56 both keys declared produces the conflict warning", func(t *testing.T) {
+	t.Run("spec-manifest/AC-56/both keys declared produces the conflict warning", func(t *testing.T) {
 		dir := annotationWorkspace(t)
 		putManifest(t, dir, annotationManifestBody("threshold", "false"))
 		_, stderr, _ := runCLISplit(t, dir, "check")
@@ -174,7 +174,7 @@ func TestAnnotationStrictnessConflict_KeysOnDeclarednessNotValue(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-56 annotation block alone produces no warning", func(t *testing.T) {
+	t.Run("spec-manifest/AC-56/annotation block alone produces no warning", func(t *testing.T) {
 		dir := annotationWorkspace(t)
 		putManifest(t, dir, annotationManifestBody("", "false"))
 		_, stderr, _ := runCLISplit(t, dir, "check")
@@ -185,7 +185,7 @@ func TestAnnotationStrictnessConflict_KeysOnDeclarednessNotValue(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-56 strictness alone produces no warning", func(t *testing.T) {
+	t.Run("spec-manifest/AC-56/strictness alone produces no warning", func(t *testing.T) {
 		dir := annotationWorkspace(t)
 		putManifest(t, dir, annotationManifestBody("threshold", ""))
 		_, stderr, _ := runCLISplit(t, dir, "check")
@@ -209,7 +209,7 @@ func TestAnnotationStrictnessConflict_KeysOnDeclarednessNotValue(t *testing.T) {
 // longer the input this criterion names.
 func TestAnnotationStrictnessConflict_WarningOnStderrAndExitCodeUnchanged(t *testing.T) {
 	for _, command := range []string{"check", "coverage", "sync"} {
-		t.Run("spec-manifest/AC-57 "+command+" warns on the conflict without changing its exit code", func(t *testing.T) {
+		t.Run("spec-manifest/AC-57/"+command+" warns on the conflict without changing its exit code", func(t *testing.T) {
 			conflictDir := annotationWorkspace(t)
 			putManifest(t, conflictDir, annotationManifestBody("annotation", "true"))
 			_, conflictErr, conflictCode := runCLISplit(t, conflictDir, command)
@@ -251,7 +251,7 @@ func TestAnnotationStrictnessConflict_WarningOnStderrAndExitCodeUnchanged(t *tes
 // and not about the workspace. The criterion says nothing about what the
 // common result is, and neither does this test.
 func TestAnnotationBlock_RunDoesNotVaryWithStrictnessValue(t *testing.T) {
-	t.Run("spec-manifest/AC-58 precondition, strictness values diverge with no annotation block", func(t *testing.T) {
+	t.Run("spec-manifest/AC-58/precondition, strictness values diverge with no annotation block", func(t *testing.T) {
 		annotationDir := annotationWorkspace(t)
 		putManifest(t, annotationDir, annotationManifestBody("annotation", ""))
 		_, annotationErr, annotationCode := runCLISplit(t, annotationDir, "coverage")
@@ -271,7 +271,7 @@ func TestAnnotationBlock_RunDoesNotVaryWithStrictnessValue(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-58 with the block declared, exit code and stdout are invariant", func(t *testing.T) {
+	t.Run("spec-manifest/AC-58/with the block declared, exit code and stdout are invariant", func(t *testing.T) {
 		levels := []string{"annotation", "threshold", "zero-tolerance"}
 		codes := make([]int, len(levels))
 		stdouts := make([]string, len(levels))
@@ -315,7 +315,7 @@ func TestAnnotationBlock_RunDoesNotVaryWithStrictnessValue(t *testing.T) {
 // does this test: it asserts the absence of the warning and the exit code is
 // left alone. The positive control is the warning-present run in AC-57.
 func TestAnnotationStrictnessConflict_FlagCannotTriggerTheWarning(t *testing.T) {
-	t.Run("spec-manifest/AC-59 --strictness threshold does not trigger the conflict warning", func(t *testing.T) {
+	t.Run("spec-manifest/AC-59/--strictness threshold does not trigger the conflict warning", func(t *testing.T) {
 		dir := annotationWorkspace(t)
 		putManifest(t, dir, annotationManifestBody("", "true"))
 		_, stderr, _ := runCLISplit(t, dir, "coverage", "--strictness", "threshold")

@@ -45,7 +45,7 @@ func runHook(t *testing.T, msg string) (int, string) {
 
 // @ac AC-01
 func TestCommitMsg_RejectsPlainMessage(t *testing.T) {
-	t.Run("spec-commits/AC-01 rejects plain message", func(t *testing.T) {
+	t.Run("spec-commits/AC-01/rejects plain message", func(t *testing.T) {
 		code, out := runHook(t, "update readme")
 		if code == 0 {
 			t.Errorf("expected rejection of plain message, got exit 0\noutput: %s", out)
@@ -58,7 +58,7 @@ func TestCommitMsg_RejectsPlainMessage(t *testing.T) {
 
 // @ac AC-02
 func TestCommitMsg_AcceptsMinimalFeat(t *testing.T) {
-	t.Run("spec-commits/AC-02 accepts minimal feat", func(t *testing.T) {
+	t.Run("spec-commits/AC-02/accepts minimal feat", func(t *testing.T) {
 		code, out := runHook(t, "feat: add thing")
 		if code != 0 {
 			t.Errorf("expected acceptance of 'feat: add thing', got exit %d\noutput: %s", code, out)
@@ -68,7 +68,7 @@ func TestCommitMsg_AcceptsMinimalFeat(t *testing.T) {
 
 // @ac AC-03
 func TestCommitMsg_AcceptsScopedCommit(t *testing.T) {
-	t.Run("spec-commits/AC-03 accepts scoped commit", func(t *testing.T) {
+	t.Run("spec-commits/AC-03/accepts scoped commit", func(t *testing.T) {
 		code, out := runHook(t, "fix(coverage): resolve off-by-one in traceability")
 		if code != 0 {
 			t.Errorf("expected acceptance of scoped commit, got exit %d\noutput: %s", code, out)
@@ -78,7 +78,7 @@ func TestCommitMsg_AcceptsScopedCommit(t *testing.T) {
 
 // @ac AC-04
 func TestCommitMsg_AcceptsBreakingChange(t *testing.T) {
-	t.Run("spec-commits/AC-04 accepts breaking change", func(t *testing.T) {
+	t.Run("spec-commits/AC-04/accepts breaking change", func(t *testing.T) {
 		code, out := runHook(t, "feat!: rename @ac annotation to @criteria")
 		if code != 0 {
 			t.Errorf("expected acceptance of breaking change commit, got exit %d\noutput: %s", code, out)
@@ -88,7 +88,7 @@ func TestCommitMsg_AcceptsBreakingChange(t *testing.T) {
 
 // @ac AC-05
 func TestCommitMsg_AllowsMergeCommit(t *testing.T) {
-	t.Run("spec-commits/AC-05 allows merge commit", func(t *testing.T) {
+	t.Run("spec-commits/AC-05/allows merge commit", func(t *testing.T) {
 		code, out := runHook(t, "Merge pull request #16 from feat/v0.5.0-roadmap")
 		if code != 0 {
 			t.Errorf("expected merge commit to be exempt, got exit %d\noutput: %s", code, out)
@@ -98,7 +98,7 @@ func TestCommitMsg_AllowsMergeCommit(t *testing.T) {
 
 // @ac AC-06
 func TestCommitMsg_RejectsInvalidType(t *testing.T) {
-	t.Run("spec-commits/AC-06 rejects invalid type", func(t *testing.T) {
+	t.Run("spec-commits/AC-06/rejects invalid type", func(t *testing.T) {
 		code, out := runHook(t, "update: change some stuff")
 		if code == 0 {
 			t.Errorf("expected rejection of invalid type 'update', got exit 0\noutput: %s", out)
@@ -108,7 +108,7 @@ func TestCommitMsg_RejectsInvalidType(t *testing.T) {
 
 // @ac AC-07
 func TestCommitMsg_RejectsLongSubject(t *testing.T) {
-	t.Run("spec-commits/AC-07 rejects long subject", func(t *testing.T) {
+	t.Run("spec-commits/AC-07/rejects long subject", func(t *testing.T) {
 		long := "feat: " + string(make([]byte, 96)) // 6 + 96 = 102 chars
 		for i := range long[6:] {
 			long = long[:6+i] + "a" + long[6+i+1:]

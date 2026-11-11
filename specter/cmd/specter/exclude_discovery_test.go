@@ -153,7 +153,7 @@ func contains(paths []string, want string) bool {
 // C-29: every default discovery walk applies settings.exclude, through one
 // shared predicate.
 func TestSettingsExcludeReachesTestDiscovery(t *testing.T) {
-	t.Run("spec-manifest/AC-66 a bare-name exclude removes the test file from discovery", func(t *testing.T) {
+	t.Run("spec-manifest/AC-66/a bare-name exclude removes the test file from discovery", func(t *testing.T) {
 		dir := excludeWorkspace(t, "  exclude:\n    - vendored\n")
 		found := discoveredTestFilesIn(t, dir, "")
 
@@ -171,7 +171,7 @@ func TestSettingsExcludeReachesTestDiscovery(t *testing.T) {
 		assertSpecWalk(t, dir, "bare name")
 	})
 
-	t.Run("spec-manifest/AC-66 a glob exclude removes the same file", func(t *testing.T) {
+	t.Run("spec-manifest/AC-66/a glob exclude removes the same file", func(t *testing.T) {
 		dir := excludeWorkspace(t, "  exclude:\n    - \"**/vendored\"\n")
 		found := discoveredTestFilesIn(t, dir, "")
 
@@ -193,7 +193,7 @@ func TestSettingsExcludeReachesTestDiscovery(t *testing.T) {
 		assertSpecWalk(t, dir, "glob")
 	})
 
-	t.Run("spec-manifest/AC-66 settings.tests_glob still overrides discovery", func(t *testing.T) {
+	t.Run("spec-manifest/AC-66/settings.tests_glob still overrides discovery", func(t *testing.T) {
 		// The boundary control. C-29 governs the default walk only, so a
 		// tests_glob run must return exactly what it returned before, exclude
 		// patterns notwithstanding. Without this, a fix that applied the
@@ -222,7 +222,7 @@ func TestSettingsExcludeReachesTestDiscovery(t *testing.T) {
 // C-29 exists to prevent, and the report on test discovery exclusions is what it looks like once the two
 // copies drift.
 func TestExclusionPolicyHasOneOwner(t *testing.T) {
-	t.Run("spec-manifest/AC-66 both default walks call the shared predicate and only it loops over patterns", func(t *testing.T) {
+	t.Run("spec-manifest/AC-66/both default walks call the shared predicate and only it loops over patterns", func(t *testing.T) {
 		// Production sources only. The rule is about the implementation: the
 		// helper's own unit tests call matchExcludePattern directly and are
 		// supposed to, and this file reads the identifier too.

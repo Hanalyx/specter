@@ -58,7 +58,7 @@ func structuralConflicts(result *CheckResult) []CheckDiagnostic {
 // default severity, which C-07 promotes straight back. That is the refuted
 // remedy for false structural conflict warnings.
 func TestStructuralConflictIsAdvisory(t *testing.T) {
-	t.Run("spec-check/AC-34 structural conflict is advisory", func(t *testing.T) {
+	t.Run("spec-check/AC-34/structural conflict is advisory", func(t *testing.T) {
 		for _, strict := range []bool{false, true} {
 			label := "check"
 			if strict {
@@ -87,7 +87,7 @@ func TestStructuralConflictIsAdvisory(t *testing.T) {
 // lexical match, and reading it here let a Tier 1 constraint make a heuristic
 // fail a build.
 func TestStructuralConflictIgnoresUpstreamEnforcement(t *testing.T) {
-	t.Run("spec-check/AC-35 structural conflict ignores upstream enforcement", func(t *testing.T) {
+	t.Run("spec-check/AC-35/structural conflict ignores upstream enforcement", func(t *testing.T) {
 		for _, enforcement := range []string{"error", "warning", "info", ""} {
 			result := CheckSpecs(conflictGraph(enforcement), nil)
 			found := structuralConflicts(result)
@@ -109,7 +109,7 @@ func TestStructuralConflictIgnoresUpstreamEnforcement(t *testing.T) {
 // The advisory posture is scoped to this one diagnostic. A Tier 1 orphan in the
 // same run still fails, so the change cannot be read as weakening `check`.
 func TestAdvisoryDoesNotWeakenOtherChecks(t *testing.T) {
-	t.Run("spec-check/AC-36 advisory does not weaken other checks", func(t *testing.T) {
+	t.Run("spec-check/AC-36/advisory does not weaken other checks", func(t *testing.T) {
 		g := conflictGraph("")
 		// A Tier 1 orphan: a constraint no criterion references.
 		up := g.Nodes["user-reg"].Spec
@@ -142,7 +142,7 @@ func TestAdvisoryDoesNotWeakenOtherChecks(t *testing.T) {
 // The header must not pair the downstream spec with the upstream spec's
 // constraint id. A reader looking that id up in the named spec finds nothing.
 func TestStructuralConflictHeaderAttributesTheConstraint(t *testing.T) {
-	t.Run("spec-check/AC-39 header attributes the constraint to its owner", func(t *testing.T) {
+	t.Run("spec-check/AC-39/header attributes the constraint to its owner", func(t *testing.T) {
 		result := CheckSpecs(conflictGraph(""), nil)
 		found := structuralConflicts(result)
 		if len(found) != 1 {
@@ -173,7 +173,7 @@ func TestStructuralConflictDeadKeywordsProduceNothing(t *testing.T) {
 		"Logging by the system is mandatory",
 		"The system is required",
 	} {
-		t.Run("spec-check/AC-40 dead keyword produces nothing", func(t *testing.T) {
+		t.Run("spec-check/AC-40/dead keyword produces nothing", func(t *testing.T) {
 			g := conflictGraph("")
 			up := g.Nodes["user-reg"].Spec
 			up.Constraints = []schema.Constraint{{ID: "C-01", Description: text}}
@@ -191,7 +191,7 @@ func TestStructuralConflictDeadKeywordsProduceNothing(t *testing.T) {
 // is where a contradiction check has the strongest reason to look.
 func TestStructuralConflictScansEveryEdgeRelationship(t *testing.T) {
 	for _, rel := range []string{"requires", "extends", "conflicts_with"} {
-		t.Run("spec-check/AC-41 scans "+rel, func(t *testing.T) {
+		t.Run("spec-check/AC-41/scans "+rel, func(t *testing.T) {
 			g := conflictGraph("")
 			g.Edges = []resolver.SpecEdge{{From: "guest", To: "user-reg", Relationship: rel}}
 

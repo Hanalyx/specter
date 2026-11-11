@@ -25,7 +25,7 @@ func specWithFileName(specs []GeneratedSpec, name string) *GeneratedSpec {
 // string and an absent key are different documents: only the absent key takes
 // the tier default that spec-check applies to an orphan constraint.
 func TestReverse_ExtractedConstraintsOmitEnforcement(t *testing.T) {
-	t.Run("spec-reverse/AC-20 extracted constraints omit enforcement", func(t *testing.T) {
+	t.Run("spec-reverse/AC-20/extracted constraints omit enforcement", func(t *testing.T) {
 		files := makeGoFiles(
 			`package main
 type User struct {
@@ -64,7 +64,7 @@ func TestUser(t *testing.T) {
 // only because the schema requires minItems 1, no acceptance criterion
 // references it, so it is an orphan the moment it is written.
 func TestReverse_PlaceholderConstraintOmitsEnforcement(t *testing.T) {
-	t.Run("spec-reverse/AC-20 placeholder constraint omits enforcement", func(t *testing.T) {
+	t.Run("spec-reverse/AC-20/placeholder constraint omits enforcement", func(t *testing.T) {
 		// A source file with no validation rules and a test file with one case,
 		// so a spec is generated but nothing is extracted to constrain it.
 		files := []SourceFile{

@@ -10,7 +10,7 @@ import (
 
 // @ac AC-07
 func TestExplainAnnotation_PrintsReference(t *testing.T) {
-	t.Run("spec-explain/AC-07 annotation reference covers Convention A and B", func(t *testing.T) {
+	t.Run("spec-explain/AC-07/annotation reference covers Convention A and B", func(t *testing.T) {
 		dir := t.TempDir()
 		out, code := runCLI(t, dir, "explain", "annotation")
 
@@ -36,7 +36,7 @@ func TestExplainAnnotation_PrintsReference(t *testing.T) {
 
 // @ac AC-08
 func TestExplainSchema_FullReference(t *testing.T) {
-	t.Run("spec-explain/AC-08 schema reference enumerates top-level and $ref-resolved fields", func(t *testing.T) {
+	t.Run("spec-explain/AC-08/schema reference enumerates top-level and $ref-resolved fields", func(t *testing.T) {
 		dir := t.TempDir()
 		out, code := runCLI(t, dir, "explain", "schema")
 
@@ -77,7 +77,7 @@ func TestExplainSchema_FullReference(t *testing.T) {
 
 // @ac AC-08
 func TestExplainSchema_FieldPath_RefResolved(t *testing.T) {
-	t.Run("spec-explain/AC-08 schema field lookup resolves through $ref into $defs", func(t *testing.T) {
+	t.Run("spec-explain/AC-08/schema field lookup resolves through $ref into $defs", func(t *testing.T) {
 		dir := t.TempDir()
 		out, code := runCLI(t, dir, "explain", "schema", "spec.acceptance_criteria.items.approval_gate")
 
@@ -95,7 +95,7 @@ func TestExplainSchema_FieldPath_RefResolved(t *testing.T) {
 
 // @ac AC-09
 func TestExplainSchema_FieldPath_Unknown(t *testing.T) {
-	t.Run("spec-explain/AC-09 unknown schema field path exits nonzero with did-you-mean", func(t *testing.T) {
+	t.Run("spec-explain/AC-09/unknown schema field path exits nonzero with did-you-mean", func(t *testing.T) {
 		dir := t.TempDir()
 		// Deliberate typo: accptance_criteria → acceptance_criteria (Levenshtein 1).
 		out, code := runCLI(t, dir, "explain", "schema", "spec.accptance_criteria")
@@ -115,7 +115,7 @@ func TestExplainSchema_FieldPath_Unknown(t *testing.T) {
 
 // @ac AC-10
 func TestExplainSpecCard_RendersTierAndCoverage(t *testing.T) {
-	t.Run("spec-explain/AC-10 spec card renders tier coverage and test files", func(t *testing.T) {
+	t.Run("spec-explain/AC-10/spec card renders tier coverage and test files", func(t *testing.T) {
 		dir := setupExplainDir(t, []string{"AC-01"}, "_test.go")
 		out, code := runCLI(t, dir, "explain", "my-spec")
 

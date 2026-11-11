@@ -17,7 +17,7 @@ import (
 //
 // @ac AC-13
 func TestResolveBareCommand_PreservesV1Behavior(t *testing.T) {
-	t.Run("spec-resolve/AC-13 bare specter resolve runs v1.x build-and-validate", func(t *testing.T) {
+	t.Run("spec-resolve/AC-13/bare specter resolve runs v1.x build-and-validate", func(t *testing.T) {
 		dir := t.TempDir()
 
 		// Two specs: spec-base (no deps), spec-leaf (depends on spec-base)
@@ -83,7 +83,7 @@ func TestResolveBareCommand_PreservesV1Behavior(t *testing.T) {
 //
 // @ac AC-10
 func TestResolveDependentsCmd_DirectDependents(t *testing.T) {
-	t.Run("spec-resolve/AC-10 dependents subcommand returns direct dependents (CLI level)", func(t *testing.T) {
+	t.Run("spec-resolve/AC-10/dependents subcommand returns direct dependents (CLI level)", func(t *testing.T) {
 		dir := t.TempDir()
 
 		specBase := `spec:

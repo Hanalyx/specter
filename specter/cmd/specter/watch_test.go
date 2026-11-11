@@ -25,7 +25,7 @@ import (
 
 // @ac AC-01
 func TestWatch_StartupMessageAndInitialRun(t *testing.T) {
-	t.Run("spec-watch/AC-01 startup message and initial run", func(t *testing.T) {
+	t.Run("spec-watch/AC-01/startup message and initial run", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 
@@ -44,7 +44,7 @@ func TestWatch_StartupMessageAndInitialRun(t *testing.T) {
 
 // @ac AC-04
 func TestWatch_RunCycle_OutputFormat(t *testing.T) {
-	t.Run("spec-watch/AC-04 run cycle output format", func(t *testing.T) {
+	t.Run("spec-watch/AC-04/run cycle output format", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 
@@ -86,7 +86,7 @@ func TestWatch_RunCycle_OutputFormat(t *testing.T) {
 
 // @ac AC-06
 func TestWatch_Debounce_RapidWritesProduceOneRun(t *testing.T) {
-	t.Run("spec-watch/AC-06 debounce rapid writes produce one run", func(t *testing.T) {
+	t.Run("spec-watch/AC-06/debounce rapid writes produce one run", func(t *testing.T) {
 		// AC-06: rapid successive writes within 150ms must produce exactly one run.
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
@@ -132,7 +132,7 @@ func TestWatch_Debounce_RapidWritesProduceOneRun(t *testing.T) {
 
 // @ac AC-07
 func TestWatch_FailRunContinuesLoop(t *testing.T) {
-	t.Run("spec-watch/AC-07 fail run continues loop", func(t *testing.T) {
+	t.Run("spec-watch/AC-07/fail run continues loop", func(t *testing.T) {
 		// Test that runWatchCycle prints output even on failure (no panic/halt).
 		// A directory with no spec files causes WARN (not panic).
 		dir := t.TempDir()
@@ -226,7 +226,7 @@ func waitForLine(lines <-chan string, substr string, timeout time.Duration) bool
 
 // @ac AC-02
 func TestWatch_SpecFileChange_TriggersRerun(t *testing.T) {
-	t.Run("spec-watch/AC-02 spec file change triggers rerun", func(t *testing.T) {
+	t.Run("spec-watch/AC-02/spec file change triggers rerun", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 
@@ -255,7 +255,7 @@ func TestWatch_SpecFileChange_TriggersRerun(t *testing.T) {
 
 // @ac AC-03
 func TestWatch_TestFileChange_TriggersRerun(t *testing.T) {
-	t.Run("spec-watch/AC-03 test file change triggers rerun", func(t *testing.T) {
+	t.Run("spec-watch/AC-03/test file change triggers rerun", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 
@@ -283,7 +283,7 @@ func TestWatch_TestFileChange_TriggersRerun(t *testing.T) {
 
 // @ac AC-05
 func TestWatch_CtrlC_ExitsZero(t *testing.T) {
-	t.Run("spec-watch/AC-05 ctrl c exits zero", func(t *testing.T) {
+	t.Run("spec-watch/AC-05/ctrl c exits zero", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 3, "AC-01"))
 
@@ -399,7 +399,7 @@ func TestDetectAnnotationLanguages_NoFiles_DefaultsToGo(t *testing.T) {
 // @spec spec-resolve
 // @ac AC-08
 func TestResolve_MermaidOutput(t *testing.T) {
-	t.Run("spec-resolve/AC-08 mermaid output", func(t *testing.T) {
+	t.Run("spec-resolve/AC-08/mermaid output", func(t *testing.T) {
 		dir := t.TempDir()
 		// Write two specs with a dependency
 		writeSpec(t, dir, "dep.spec.yaml", minimalValidSpec("dep", 2, "AC-01"))
@@ -452,7 +452,7 @@ func TestSanitizeID(t *testing.T) {
 // @spec spec-resolve
 // @ac AC-08
 func TestResolve_DotOutput_NoPlainEnglishFooter(t *testing.T) {
-	t.Run("spec-resolve/AC-08 dot output no plain english footer", func(t *testing.T) {
+	t.Run("spec-resolve/AC-08/dot output no plain english footer", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "a.spec.yaml", minimalValidSpec("a", 3, "AC-01"))
 
@@ -472,7 +472,7 @@ func TestResolve_DotOutput_NoPlainEnglishFooter(t *testing.T) {
 // @spec spec-resolve
 // @ac AC-08
 func TestResolve_MermaidOutput_NoPlainEnglishFooter(t *testing.T) {
-	t.Run("spec-resolve/AC-08 mermaid output no plain english footer", func(t *testing.T) {
+	t.Run("spec-resolve/AC-08/mermaid output no plain english footer", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "a.spec.yaml", minimalValidSpec("a", 3, "AC-01"))
 

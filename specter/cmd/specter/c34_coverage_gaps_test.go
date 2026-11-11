@@ -56,7 +56,7 @@ func severityOf(out string) string {
 // criterion existed, reverting the GoverningStrictness routing survived the
 // whole suite while changing a user's severity and exit code.
 func TestC34d_HoldsOnCheckTest(t *testing.T) {
-	t.Run("spec-manifest/AC-61 c34d holds on check --test", func(t *testing.T) {
+	t.Run("spec-manifest/AC-61/c34d holds on check --test", func(t *testing.T) {
 		levels := []string{"annotation", "threshold", "zero-tolerance"}
 
 		// Precondition. Without the block the three values must diverge, or
@@ -109,7 +109,7 @@ func TestC34d_HoldsOnCheckTest(t *testing.T) {
 // section 7.8. Before this criterion, rewriting both call sites so the block
 // outranks the flag also passed the whole suite.
 func TestFlagOutranksAnnotationBlock(t *testing.T) {
-	t.Run("spec-manifest/AC-62 flag outranks a declared annotation block", func(t *testing.T) {
+	t.Run("spec-manifest/AC-62/flag outranks a declared annotation block", func(t *testing.T) {
 		// Manifest declares the block and NO strictness key, so the block is
 		// the only manifest-side input. No results file exists.
 		body := "system:\n  name: prec\nsettings:\n  specs_dir: specs\n  annotation:\n    permissive: false\n"

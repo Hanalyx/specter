@@ -19,7 +19,7 @@ import (
 //
 // @ac AC-35
 func TestCoverageInvalidStatus_DefaultEmitsWarningAboveTable(t *testing.T) {
-	t.Run("spec-coverage/AC-35 unrecognized status emits stderr warning naming the value and the documented enum", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/unrecognized status emits stderr warning naming the value and the documented enum", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 2, "AC-01"))
@@ -69,7 +69,7 @@ func TestCoverageInvalidStatus_DefaultEmitsWarningAboveTable(t *testing.T) {
 //
 // @ac AC-35
 func TestCoverageInvalidStatus_QuietSuppressesStderrWarning(t *testing.T) {
-	t.Run("spec-coverage/AC-35 --quiet suppresses the stderr warning", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/--quiet suppresses the stderr warning", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 2, "AC-01"))
@@ -101,7 +101,7 @@ func TestCoverageInvalidStatus_QuietSuppressesStderrWarning(t *testing.T) {
 //
 // @ac AC-35
 func TestCoverageInvalidStatus_JsonSurfacesInvalidStatusWarnings(t *testing.T) {
-	t.Run("spec-coverage/AC-35 --json emits invalid_status_warnings array entry per unique value", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/--json emits invalid_status_warnings array entry per unique value", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 2, "AC-01", "AC-02"))
@@ -149,7 +149,7 @@ func TestCoverageInvalidStatus_JsonSurfacesInvalidStatusWarnings(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-35 --json emits invalid_status_warnings even under --quiet", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/--json emits invalid_status_warnings even under --quiet", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 2, "AC-01"))

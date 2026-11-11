@@ -55,7 +55,7 @@ func writeTwo(t *testing.T, before, after string) (string, string, string) {
 // The rendered line names the field that changed instead of printing the
 // identical description on both sides of an arrow.
 func TestDiffExitCode_ContractOnlyChangeNamesTheField(t *testing.T) {
-	t.Run("spec-diff/AC-20 contract-only change names the field", func(t *testing.T) {
+	t.Run("spec-diff/AC-20/contract-only change names the field", func(t *testing.T) {
 		dir, a, b := writeTwo(t,
 			contractSpec("[1, 2, 3]", "true", "high"),
 			contractSpec("[3, 2, 1]", "true", "high"))
@@ -82,7 +82,7 @@ func TestDiffExitCode_ContractOnlyChangeNamesTheField(t *testing.T) {
 // `diff` is a documented diagnostic surface and changing that silently breaks
 // every caller.
 func TestDiffExitCode_DefaultStaysZeroOnBreaking(t *testing.T) {
-	t.Run("spec-diff/AC-19 default stays zero on breaking", func(t *testing.T) {
+	t.Run("spec-diff/AC-19/default stays zero on breaking", func(t *testing.T) {
 		dir, a, b := writeTwo(t,
 			contractSpec("[1, 2, 3]", "true", "high"),
 			contractSpec("[3, 2, 1]", "true", "high"))
@@ -120,7 +120,7 @@ func TestDiffExitCode_FlagFailsOnlyOnBreaking(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		t.Run("spec-diff/AC-19 "+c.name, func(t *testing.T) {
+		t.Run("spec-diff/AC-19/"+c.name, func(t *testing.T) {
 			dir, a, b := writeTwo(t, c.before, c.after)
 			out, code := runCLI(t, dir, "diff", a, b, "--exit-code")
 

@@ -127,7 +127,7 @@ func fastestBuild(t *testing.T, body string) (time.Duration, string) {
 // C-44: validation runs in O(streams + results + violations log violations)
 // with no scan of results per stream.
 func TestStreamValidationIsLinearInTheArtifact(t *testing.T) {
-	t.Run("spec-coverage/AC-72 results are counted once, not once per stream", func(t *testing.T) {
+	t.Run("spec-coverage/AC-72/results are counted once, not once per stream", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("builds two multi-megabyte artifacts")
 		}

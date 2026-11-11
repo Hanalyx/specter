@@ -46,7 +46,7 @@ func TestOrphan(t *testing.T) {
 // gets its own. Today all three files are separate groups and the run produces
 // three specs.
 func TestReverse_TestFileJoinsItsSource(t *testing.T) {
-	t.Run("spec-reverse/AC-24 test file joins its source", func(t *testing.T) {
+	t.Run("spec-reverse/AC-24/test file joins its source", func(t *testing.T) {
 		result := Reverse(
 			ReverseInput{Files: pairedGoFiles(), Date: "2026-08-23"},
 			[]Adapter{&GoAdapter{}},
@@ -96,7 +96,7 @@ func TestReverse_TestFileJoinsItsSource(t *testing.T) {
 // constraint comes back UNTESTED, so this is a false gap rather than a
 // missing one.
 func TestReverse_TestedConstraintIsNotAGap(t *testing.T) {
-	t.Run("spec-reverse/AC-25 tested constraint is not a gap", func(t *testing.T) {
+	t.Run("spec-reverse/AC-25/tested constraint is not a gap", func(t *testing.T) {
 		result := Reverse(
 			ReverseInput{Files: pairedGoFiles(), Date: "2026-08-23"},
 			[]Adapter{&GoAdapter{}},
@@ -136,7 +136,7 @@ func TestReverse_TestedConstraintIsNotAGap(t *testing.T) {
 // functions that must agree get a test that fails when they disagree, not a
 // reviewer who is expected to notice.
 func TestAdapters_SourceKeyForTestNeverNamesAnotherTest(t *testing.T) {
-	t.Run("spec-reverse/AC-24 source key never names another test", func(t *testing.T) {
+	t.Run("spec-reverse/AC-24/source key never names another test", func(t *testing.T) {
 		paths := []string{
 			"user_test.go", "internal/pkg/user_test.go", "user.go",
 			"login.test.ts", "login.spec.tsx", "src/__tests__/login.test.ts",
@@ -173,7 +173,7 @@ func TestAdapters_SourceKeyForTestNeverNamesAnotherTest(t *testing.T) {
 // empty. An unmappable test is not a failure: it keeps its own group, which is
 // the behavior it had before C-17.
 func TestAdapters_SourceKeyForTestMappings(t *testing.T) {
-	t.Run("spec-reverse/AC-24 source key mappings", func(t *testing.T) {
+	t.Run("spec-reverse/AC-24/source key mappings", func(t *testing.T) {
 		cases := []struct {
 			adapter Adapter
 			path    string
@@ -210,7 +210,7 @@ func TestAdapters_SourceKeyForTestMappings(t *testing.T) {
 // its own group rather than creating a phantom group named after a file
 // nobody supplied.
 func TestReverse_UnmatchedTestDoesNotCreateAPhantomGroup(t *testing.T) {
-	t.Run("spec-reverse/AC-24 unmatched test does not create a phantom group", func(t *testing.T) {
+	t.Run("spec-reverse/AC-24/unmatched test does not create a phantom group", func(t *testing.T) {
 		// An unrelated source file, so the run proceeds: Reverse returns early
 		// with a no_source_files warning when nothing but tests is supplied.
 		files := []SourceFile{
@@ -264,7 +264,7 @@ func TestAlone(t *testing.T) {
 // criteria. All 15 gap criteria in the go-chi/chi corpus run are this exact
 // placeholder, which is why the repo reported "0 constraints, 21 gaps".
 func TestReverse_PlaceholderCriterionIsNotAGap(t *testing.T) {
-	t.Run("spec-reverse/AC-29 placeholder criterion is not a gap", func(t *testing.T) {
+	t.Run("spec-reverse/AC-29/placeholder criterion is not a gap", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "routes.go", Content: `package main
 
@@ -306,7 +306,7 @@ func register() {
 // The count follows from C-19. A run that extracted no constraints has no
 // constraint that could be uncovered, so it must report no gaps.
 func TestReverse_NoConstraintsMeansNoGaps(t *testing.T) {
-	t.Run("spec-reverse/AC-29 no constraints means no gaps", func(t *testing.T) {
+	t.Run("spec-reverse/AC-29/no constraints means no gaps", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "a.go", Content: "package main\n\nfunc A() int { return 1 }\n"},
 			{Path: "a_test.go", Content: `package main

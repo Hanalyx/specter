@@ -19,7 +19,7 @@ import (
 // changing the unmatched-case return from an error to nil left every other
 // test in the repository green.
 func TestUnroutedGateCodeReportsFailure(t *testing.T) {
-	t.Run("spec-sync/AC-21 the gate router refuses to report success it cannot justify", func(t *testing.T) {
+	t.Run("spec-sync/AC-21/the gate router refuses to report success it cannot justify", func(t *testing.T) {
 		// A code no case names. The routed non-zero codes call os.Exit and
 		// cannot be exercised in-process, which is what leaves this the only
 		// branch of the router a test can reach.
@@ -135,7 +135,7 @@ func gateRoutingScan(t *testing.T) (exits map[string][]string, callers map[strin
 // state C-11 forbids and the one that existed before the consolidation. Only a
 // read of the source distinguishes them.
 func TestGateRoutingHasOneOwner(t *testing.T) {
-	t.Run("spec-sync/AC-21 both commands route through one owner", func(t *testing.T) {
+	t.Run("spec-sync/AC-21/both commands route through one owner", func(t *testing.T) {
 		exits, callers := gateRoutingScan(t)
 
 		// The gate codes are whatever the router raises, read from the router

@@ -78,7 +78,7 @@ const (
 // soften it, and a run holding both violations exits 2 while naming both.
 // approval gate parity.
 func TestApprovalGateUnderAnnotation(t *testing.T) {
-	t.Run("spec-coverage/AC-67 the approval gate fires under settings.annotation", func(t *testing.T) {
+	t.Run("spec-coverage/AC-67/the approval gate fires under settings.annotation", func(t *testing.T) {
 		// C-40(a): permissive governs rule 1 and nothing else, so both values
 		// produce the same code here.
 		for _, c := range []struct {
@@ -142,7 +142,7 @@ func TestApprovalGateUnderAnnotation(t *testing.T) {
 // Asserted rather than inherited, because sync carries its own gate sequence.
 // approval gate parity.
 func TestApprovalGateUnderAnnotation_SyncParity(t *testing.T) {
-	t.Run("spec-sync/AC-19 sync matches coverage on the annotation-model approval gate", func(t *testing.T) {
+	t.Run("spec-sync/AC-19/sync matches coverage on the annotation-model approval gate", func(t *testing.T) {
 		for _, c := range []struct {
 			name     string
 			settings string

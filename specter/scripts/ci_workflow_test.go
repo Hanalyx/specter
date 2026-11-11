@@ -67,7 +67,7 @@ func findValidatePRTitleStep(w *ciWorkflow) *struct {
 
 // @ac AC-08
 func TestCIWorkflow_RejectsInvalidPRTitle(t *testing.T) {
-	t.Run("spec-commits/AC-08 rejects invalid pr title", func(t *testing.T) {
+	t.Run("spec-commits/AC-08/rejects invalid pr title", func(t *testing.T) {
 		w := loadCIWorkflow(t)
 		step := findValidatePRTitleStep(w)
 		if step == nil {
@@ -94,7 +94,7 @@ func TestCIWorkflow_RejectsInvalidPRTitle(t *testing.T) {
 
 // @ac AC-09
 func TestCIWorkflow_AcceptsValidPRTitle(t *testing.T) {
-	t.Run("spec-commits/AC-09 accepts valid pr title", func(t *testing.T) {
+	t.Run("spec-commits/AC-09/accepts valid pr title", func(t *testing.T) {
 		w := loadCIWorkflow(t)
 		step := findValidatePRTitleStep(w)
 		if step == nil {

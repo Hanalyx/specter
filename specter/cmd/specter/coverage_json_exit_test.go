@@ -20,7 +20,7 @@ import (
 //
 // @ac AC-34
 func TestCoverageJsonExit_ZeroToleranceFailed_MatchesTextExitCode(t *testing.T) {
-	t.Run("spec-coverage/AC-34 --json exits with same code 2 as text mode for zero-tolerance non-passed AC", func(t *testing.T) {
+	t.Run("spec-coverage/AC-34/--json exits with same code 2 as text mode for zero-tolerance non-passed AC", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "zero-tolerance")
 
@@ -62,7 +62,7 @@ func TestCoverageJsonExit_ZeroToleranceFailed_MatchesTextExitCode(t *testing.T) 
 //
 // @ac AC-34
 func TestCoverageJsonExit_ZeroToleranceApprovalGate_MatchesTextExitCode(t *testing.T) {
-	t.Run("spec-coverage/AC-34 --json exits with same code 3 as text mode for approval_gate violation", func(t *testing.T) {
+	t.Run("spec-coverage/AC-34/--json exits with same code 3 as text mode for approval_gate violation", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "zero-tolerance")
 
@@ -123,7 +123,7 @@ func TestCoverageJsonExit_ZeroToleranceApprovalGate_MatchesTextExitCode(t *testi
 //
 // @ac AC-34
 func TestCoverageJsonExit_ThresholdFailure_MatchesTextExitNonzero(t *testing.T) {
-	t.Run("spec-coverage/AC-34 --json exits non-zero on threshold failure like text mode", func(t *testing.T) {
+	t.Run("spec-coverage/AC-34/--json exits non-zero on threshold failure like text mode", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 
@@ -203,7 +203,7 @@ func annotationRuleWorkspace(t *testing.T, dir string) {
 // threshold is met, so the annotation rule is the only thing that fails, and
 // under --json nothing fails at all.
 func TestCoverageJsonExit_AnnotationRule_MatchesTextExitCode(t *testing.T) {
-	t.Run("spec-coverage/AC-34 --json exits with the same code as text for an annotation-rule violation", func(t *testing.T) {
+	t.Run("spec-coverage/AC-34/--json exits with the same code as text for an annotation-rule violation", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithAnnotation(t, dir, false)
 		annotationRuleWorkspace(t, dir)
@@ -297,7 +297,7 @@ func TestCoverageJsonExit_TextAndJSONAgreeOnEveryGate(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		t.Run("spec-coverage/AC-34 exit parity: "+c.name, func(t *testing.T) {
+		t.Run("spec-coverage/AC-34/exit parity: "+c.name, func(t *testing.T) {
 			textDir := t.TempDir()
 			c.setup(t, textDir)
 			_, _, textCode := runCLISplit(t, textDir, c.args...)

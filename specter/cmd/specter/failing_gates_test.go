@@ -27,7 +27,7 @@ func bothPassedOn(stream string) string {
 // other gate leaves a row for the filter to keep and so never reaches the
 // empty-table path.
 func TestFailingFlagDoesNotChangeTheVerdict(t *testing.T) {
-	t.Run("spec-coverage/AC-73 --failing returns what the plain run returns", func(t *testing.T) {
+	t.Run("spec-coverage/AC-73/--failing returns what the plain run returns", func(t *testing.T) {
 		cases := []struct {
 			name     string
 			settings string

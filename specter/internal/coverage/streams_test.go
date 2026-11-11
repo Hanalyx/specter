@@ -124,7 +124,7 @@ func streamNamesOf(t *testing.T, artifact string) []string {
 // file naming `default` explicitly, and a file split across two streams over
 // the same facts must produce the same covered answer for every criterion.
 func TestStreamLabelIsCarried(t *testing.T) {
-	t.Run("spec-coverage/AC-68 the label is carried and no verdict moves", func(t *testing.T) {
+	t.Run("spec-coverage/AC-68/the label is carried and no verdict moves", func(t *testing.T) {
 		const legacy = `{"results":[
 			{"spec_id":"s","ac_id":"AC-01","status":"passed"},
 			{"spec_id":"s","ac_id":"AC-02","status":"failed"}]}`
@@ -197,7 +197,7 @@ func TestStreamLabelIsCarried(t *testing.T) {
 // that never ran. Both leave zero entries, so only the top-level block tells
 // them apart. Two fixtures, because one file cannot be in both states.
 func TestStreamMetadataDistinguishesRanFromNeverRan(t *testing.T) {
-	t.Run("spec-coverage/AC-69 a stream that ran and found nothing is visible", func(t *testing.T) {
+	t.Run("spec-coverage/AC-69/a stream that ran and found nothing is visible", func(t *testing.T) {
 		// js ran, scanned 12 inputs, extracted none. It has no entries, which
 		// is precisely what makes the metadata its only witness.
 		const ranAndEmpty = `{
@@ -267,7 +267,7 @@ func TestStreamMetadataDistinguishesRanFromNeverRan(t *testing.T) {
 // holding one reports passed. Asserted through Covered, because C-43 is a
 // covered-rule contract rather than a lookup contract.
 func TestCoveredRuleAcrossStreams(t *testing.T) {
-	t.Run("spec-coverage/AC-70 the covered rule, in three cases", func(t *testing.T) {
+	t.Run("spec-coverage/AC-70/the covered rule, in three cases", func(t *testing.T) {
 		// AC-01 passed in two streams. AC-02 passed in one, failed in the other.
 		const twoStreams = `{"results":[
 			{"spec_id":"s","ac_id":"AC-01","status":"passed","stream":"go"},
@@ -308,7 +308,7 @@ func TestCoveredRuleAcrossStreams(t *testing.T) {
 // events. Asserted on the round trip, because StreamInfo has no such field yet
 // and naming it would report a build failure rather than a behavioral one.
 func TestStreamZeroTestEventCount(t *testing.T) {
-	t.Run("spec-coverage/AC-71 the streams object records silent packages", func(t *testing.T) {
+	t.Run("spec-coverage/AC-71/the streams object records silent packages", func(t *testing.T) {
 		// The count is independent of extracted: this stream extracted three
 		// results and still holds two packages that emitted nothing.
 		const withCount = `{

@@ -23,7 +23,7 @@ func makeSpec(id, version string) schema.SpecAST {
 
 // @ac AC-10
 func TestDiffSpecs_Identical_ReturnsUnchanged(t *testing.T) {
-	t.Run("spec-diff/AC-10 diff specs identical returns unchanged", func(t *testing.T) {
+	t.Run("spec-diff/AC-10/diff specs identical returns unchanged", func(t *testing.T) {
 		s := makeSpec("my-spec", "1.0.0")
 		s.AcceptanceCriteria = []schema.AcceptanceCriterion{makeAC("AC-01", "foo")}
 		d := DiffSpecs(s, s)
@@ -38,7 +38,7 @@ func TestDiffSpecs_Identical_ReturnsUnchanged(t *testing.T) {
 
 // @ac AC-02
 func TestDiffSpecs_AddedAC(t *testing.T) {
-	t.Run("spec-diff/AC-02 diff specs added ac", func(t *testing.T) {
+	t.Run("spec-diff/AC-02/diff specs added ac", func(t *testing.T) {
 		v1 := makeSpec("my-spec", "1.0.0")
 		v1.AcceptanceCriteria = []schema.AcceptanceCriterion{makeAC("AC-01", "foo")}
 		v2 := makeSpec("my-spec", "1.1.0")
@@ -64,7 +64,7 @@ func TestDiffSpecs_AddedAC(t *testing.T) {
 
 // @ac AC-03
 func TestDiffSpecs_RemovedAC_IsBreaking(t *testing.T) {
-	t.Run("spec-diff/AC-03 diff specs removed ac is breaking", func(t *testing.T) {
+	t.Run("spec-diff/AC-03/diff specs removed ac is breaking", func(t *testing.T) {
 		v1 := makeSpec("my-spec", "1.0.0")
 		v1.AcceptanceCriteria = []schema.AcceptanceCriterion{
 			makeAC("AC-01", "foo"),
@@ -81,7 +81,7 @@ func TestDiffSpecs_RemovedAC_IsBreaking(t *testing.T) {
 
 // @ac AC-04
 func TestDiffSpecs_AddedConstraint(t *testing.T) {
-	t.Run("spec-diff/AC-04 diff specs added constraint", func(t *testing.T) {
+	t.Run("spec-diff/AC-04/diff specs added constraint", func(t *testing.T) {
 		v1 := makeSpec("my-spec", "1.0.0")
 		v1.Constraints = []schema.Constraint{makeConstraint("C-01", "must work")}
 		v2 := makeSpec("my-spec", "1.1.0")
@@ -104,7 +104,7 @@ func TestDiffSpecs_AddedConstraint(t *testing.T) {
 
 // @ac AC-05
 func TestDiffSpecs_DepVersionChange(t *testing.T) {
-	t.Run("spec-diff/AC-05 diff specs dep version change", func(t *testing.T) {
+	t.Run("spec-diff/AC-05/diff specs dep version change", func(t *testing.T) {
 		v1 := makeSpec("my-spec", "1.0.0")
 		v1.DependsOn = []schema.DependencyRef{{SpecID: "auth", VersionRange: "any"}}
 		v2 := makeSpec("my-spec", "1.1.0")
@@ -121,7 +121,7 @@ func TestDiffSpecs_DepVersionChange(t *testing.T) {
 
 // @ac AC-08
 func TestDiffSpecs_DescriptionOnly_IsPatch(t *testing.T) {
-	t.Run("spec-diff/AC-08 diff specs description only is patch", func(t *testing.T) {
+	t.Run("spec-diff/AC-08/diff specs description only is patch", func(t *testing.T) {
 		v1 := makeSpec("my-spec", "1.0.0")
 		v1.AcceptanceCriteria = []schema.AcceptanceCriterion{makeAC("AC-01", "old desc")}
 		v2 := makeSpec("my-spec", "1.0.1")

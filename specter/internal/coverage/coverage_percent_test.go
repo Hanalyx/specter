@@ -31,7 +31,7 @@ func closeEnough(got, want float64) bool {
 //
 // @ac AC-47
 func TestCoveragePercent_NeverReports100ForAnIncompleteSpec(t *testing.T) {
-	t.Run("spec-coverage/AC-47 2999 of 3000 reports 99.9 and formats as 99%", func(t *testing.T) {
+	t.Run("spec-coverage/AC-47/2999 of 3000 reports 99.9 and formats as 99%", func(t *testing.T) {
 		pct := CoveragePercent(2999, 3000)
 		if !closeEnough(pct, 99.9) {
 			t.Errorf("CoveragePercent(2999, 3000) = %v, want 99.9", pct)
@@ -41,7 +41,7 @@ func TestCoveragePercent_NeverReports100ForAnIncompleteSpec(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-47 3000 of 3000 reports 100.0 and formats as 100%", func(t *testing.T) {
+	t.Run("spec-coverage/AC-47/3000 of 3000 reports 100.0 and formats as 100%", func(t *testing.T) {
 		pct := CoveragePercent(3000, 3000)
 		if !closeEnough(pct, 100.0) {
 			t.Errorf("CoveragePercent(3000, 3000) = %v, want 100.0", pct)
@@ -51,7 +51,7 @@ func TestCoveragePercent_NeverReports100ForAnIncompleteSpec(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-47 0 of 0 reports 0 rather than NaN", func(t *testing.T) {
+	t.Run("spec-coverage/AC-47/0 of 0 reports 0 rather than NaN", func(t *testing.T) {
 		pct := CoveragePercent(0, 0)
 		if !closeEnough(pct, 0) {
 			t.Errorf("CoveragePercent(0, 0) = %v, want 0", pct)

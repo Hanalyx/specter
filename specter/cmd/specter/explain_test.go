@@ -46,7 +46,7 @@ func setupExplainDir(t *testing.T, coveredACs []string, testFileExt string) stri
 
 // @ac AC-01
 func TestExplain_ListMode_ShowsCoveredAndUncovered(t *testing.T) {
-	t.Run("spec-explain/AC-01 list mode shows covered and uncovered", func(t *testing.T) {
+	t.Run("spec-explain/AC-01/list mode shows covered and uncovered", func(t *testing.T) {
 		dir := setupExplainDir(t, []string{"AC-01"}, "_test.go")
 		out, _ := runCLI(t, dir, "explain", "my-spec")
 
@@ -67,7 +67,7 @@ func TestExplain_ListMode_ShowsCoveredAndUncovered(t *testing.T) {
 
 // @ac AC-02
 func TestExplain_DetailMode_UncoveredAC_ShowsAnnotationExample(t *testing.T) {
-	t.Run("spec-explain/AC-02 detail mode uncovered ac shows annotation example", func(t *testing.T) {
+	t.Run("spec-explain/AC-02/detail mode uncovered ac shows annotation example", func(t *testing.T) {
 		dir := setupExplainDir(t, nil, "")
 		out, _ := runCLI(t, dir, "explain", "my-spec:AC-01")
 
@@ -82,7 +82,7 @@ func TestExplain_DetailMode_UncoveredAC_ShowsAnnotationExample(t *testing.T) {
 
 // @ac AC-03
 func TestExplain_PythonTestFiles_ShowsPythonSyntax(t *testing.T) {
-	t.Run("spec-explain/AC-03 python test files shows python syntax", func(t *testing.T) {
+	t.Run("spec-explain/AC-03/python test files shows python syntax", func(t *testing.T) {
 		dir := setupExplainDir(t, nil, "")
 		// Write a Python test file with the naming pattern that discoverTestFiles finds (_test.py)
 		if err := os.WriteFile(filepath.Join(dir, "user_test.py"), []byte("# empty\n"), 0644); err != nil {
@@ -98,7 +98,7 @@ func TestExplain_PythonTestFiles_ShowsPythonSyntax(t *testing.T) {
 
 // @ac AC-04
 func TestExplain_CoveredAC_ShowsFile_NotAnnotationExample(t *testing.T) {
-	t.Run("spec-explain/AC-04 covered ac shows file not annotation example", func(t *testing.T) {
+	t.Run("spec-explain/AC-04/covered ac shows file not annotation example", func(t *testing.T) {
 		dir := setupExplainDir(t, []string{"AC-01"}, "_test.go")
 		out, _ := runCLI(t, dir, "explain", "my-spec:AC-01")
 
@@ -117,7 +117,7 @@ func TestExplain_CoveredAC_ShowsFile_NotAnnotationExample(t *testing.T) {
 
 // @ac AC-05
 func TestExplain_UnknownSpec_ExitsOneWithNotFound(t *testing.T) {
-	t.Run("spec-explain/AC-05 unknown spec exits one with not found", func(t *testing.T) {
+	t.Run("spec-explain/AC-05/unknown spec exits one with not found", func(t *testing.T) {
 		dir := setupExplainDir(t, nil, "")
 		out, code := runCLI(t, dir, "explain", "does-not-exist")
 
@@ -132,7 +132,7 @@ func TestExplain_UnknownSpec_ExitsOneWithNotFound(t *testing.T) {
 
 // @ac AC-06
 func TestExplain_OutputIncludesTestFileCount(t *testing.T) {
-	t.Run("spec-explain/AC-06 output includes test file count", func(t *testing.T) {
+	t.Run("spec-explain/AC-06/output includes test file count", func(t *testing.T) {
 		dir := setupExplainDir(t, []string{"AC-01"}, "_test.go")
 		out, _ := runCLI(t, dir, "explain", "my-spec")
 
@@ -149,7 +149,7 @@ func TestExplain_OutputIncludesTestFileCount(t *testing.T) {
 // not just the source-comment-only pattern. Source comments alone don't
 // satisfy coverage --strict because pytest's JUnit doesn't include them.
 func TestExplain_DetailMode_PythonProject_ShowsDualChannelPattern(t *testing.T) {
-	t.Run("spec-explain/AC-11 python project uncovered ac shows dual-channel pattern", func(t *testing.T) {
+	t.Run("spec-explain/AC-11/python project uncovered ac shows dual-channel pattern", func(t *testing.T) {
 		dir := setupExplainDir(t, nil, "")
 		// Python test file present → triggers Python-language detection.
 		if err := os.WriteFile(filepath.Join(dir, "tests_user_test.py"), []byte("# empty\n"), 0644); err != nil {
@@ -185,7 +185,7 @@ func TestExplain_DetailMode_PythonProject_ShowsDualChannelPattern(t *testing.T) 
 // Regression guard: Go-only test files must continue to show the t.Run
 // example without any Python pytest-mark / conftest boilerplate.
 func TestExplain_DetailMode_GoOnlyProject_DoesNotShowPythonPattern(t *testing.T) {
-	t.Run("spec-explain/AC-12 go only project does not show python pattern", func(t *testing.T) {
+	t.Run("spec-explain/AC-12/go only project does not show python pattern", func(t *testing.T) {
 		dir := setupExplainDir(t, nil, "")
 		// Go test file present → triggers Go-language detection only.
 		if err := os.WriteFile(filepath.Join(dir, "user_test.go"), []byte("package x\n"), 0644); err != nil {
@@ -216,7 +216,7 @@ func TestExplain_DetailMode_GoOnlyProject_DoesNotShowPythonPattern(t *testing.T)
 // channel requirement must be noted explicitly so a developer doesn't
 // adopt source-only annotations and silently fail coverage --strict.
 func TestExplain_DetailMode_NoTestFiles_NotesDualChannelRequirement(t *testing.T) {
-	t.Run("spec-explain/AC-13 empty test discovery notes dual-channel requirement", func(t *testing.T) {
+	t.Run("spec-explain/AC-13/empty test discovery notes dual-channel requirement", func(t *testing.T) {
 		dir := setupExplainDir(t, nil, "")
 
 		out, _ := runCLI(t, dir, "explain", "my-spec:AC-02")

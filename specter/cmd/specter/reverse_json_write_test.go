@@ -50,7 +50,7 @@ func countSpecFiles(t *testing.T, dir string) int {
 // loop without routing the per-spec lines to stderr would satisfy the first
 // assertion and break every JSON consumer.
 func TestReverseJSON_WritesFilesAndKeepsStdoutPureJSON(t *testing.T) {
-	t.Run("spec-reverse/AC-26 json writes files and stdout is pure json", func(t *testing.T) {
+	t.Run("spec-reverse/AC-26/json writes files and stdout is pure json", func(t *testing.T) {
 		dir := t.TempDir()
 		writeZodSource(t, dir)
 		outDir := filepath.Join(dir, "generated")
@@ -90,7 +90,7 @@ func TestReverseJSON_WritesFilesAndKeepsStdoutPureJSON(t *testing.T) {
 // @ac AC-27
 // --dry-run is the only flag that suppresses writing, and it still reports.
 func TestReverseJSON_DryRunWritesNothingAndStillReports(t *testing.T) {
-	t.Run("spec-reverse/AC-27 json dry run writes nothing and still reports", func(t *testing.T) {
+	t.Run("spec-reverse/AC-27/json dry run writes nothing and still reports", func(t *testing.T) {
 		dir := t.TempDir()
 		writeZodSource(t, dir)
 		outDir := filepath.Join(dir, "generated")
@@ -126,7 +126,7 @@ func TestReverseJSON_DryRunWritesNothingAndStillReports(t *testing.T) {
 // A write that cannot happen is an error, not a silent success. The output
 // path is occupied by a plain file, so the directory cannot be created.
 func TestReverseJSON_WriteFailureEmitsNoJSON(t *testing.T) {
-	t.Run("spec-reverse/AC-28 json write failure emits no json", func(t *testing.T) {
+	t.Run("spec-reverse/AC-28/json write failure emits no json", func(t *testing.T) {
 		dir := t.TempDir()
 		writeZodSource(t, dir)
 		// A file, not a directory, at the output path.

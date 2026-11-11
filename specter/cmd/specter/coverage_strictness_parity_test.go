@@ -38,7 +38,7 @@ func TestCoverageStrictnessParity_ThresholdRoutesStrictPath(t *testing.T) {
 		return dir
 	}
 
-	t.Run("spec-coverage/AC-36 --strictness threshold, manifest threshold, and --strict produce identical reports", func(t *testing.T) {
+	t.Run("spec-coverage/AC-36/--strictness threshold, manifest threshold, and --strict produce identical reports", func(t *testing.T) {
 		dir := setup(t)
 		outStrict, codeStrict := runCLI(t, dir, "coverage", "--strict")
 		outLevel, codeLevel := runCLI(t, dir, "coverage", "--strictness", "threshold")
@@ -64,7 +64,7 @@ func TestCoverageStrictnessParity_ThresholdRoutesStrictPath(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-36 --strictness zero-tolerance demotes in the report AND exits 2", func(t *testing.T) {
+	t.Run("spec-coverage/AC-36/--strictness zero-tolerance demotes in the report AND exits 2", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "coverage", "--strictness", "zero-tolerance")
 		if code != 2 {
@@ -112,19 +112,19 @@ func TestCoverageStrictnessParity_MissingResultsModeAwareMessage(t *testing.T) {
 		}
 	}
 
-	t.Run("spec-coverage/AC-37 --strictness threshold without results fails with mode-aware message", func(t *testing.T) {
+	t.Run("spec-coverage/AC-37/--strictness threshold without results fails with mode-aware message", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "coverage", "--strictness", "threshold")
 		assertModeAware(t, out, code, "coverage --strictness threshold")
 	})
 
-	t.Run("spec-coverage/AC-37 plain coverage under manifest-default threshold fails with mode-aware message", func(t *testing.T) {
+	t.Run("spec-coverage/AC-37/plain coverage under manifest-default threshold fails with mode-aware message", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "coverage")
 		assertModeAware(t, out, code, "coverage (manifest threshold)")
 	})
 
-	t.Run("spec-coverage/AC-37 explicit --strict keeps the C-20 wording", func(t *testing.T) {
+	t.Run("spec-coverage/AC-37/explicit --strict keeps the C-20 wording", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "coverage", "--strict")
 		if code == 0 {
@@ -135,7 +135,7 @@ func TestCoverageStrictnessParity_MissingResultsModeAwareMessage(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-37 --strictness annotation succeeds without results file", func(t *testing.T) {
+	t.Run("spec-coverage/AC-37/--strictness annotation succeeds without results file", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "coverage", "--strictness", "annotation")
 		if code != 0 {

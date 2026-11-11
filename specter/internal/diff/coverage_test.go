@@ -31,7 +31,7 @@ func specEntry(id string, covered, uncovered []string, pct float64, passes bool)
 //
 // @ac AC-14
 func TestDiffCoverageReports_Identical_EmptyDiff(t *testing.T) {
-	t.Run("spec-diff/AC-14 identical CoverageReports return empty diff", func(t *testing.T) {
+	t.Run("spec-diff/AC-14/identical CoverageReports return empty diff", func(t *testing.T) {
 		baseline := makeCoverageReport(
 			specEntry("spec-foo", []string{"AC-01", "AC-02"}, nil, 100.0, true),
 			specEntry("spec-bar", []string{"AC-01"}, []string{"AC-02"}, 50.0, false),
@@ -51,7 +51,7 @@ func TestDiffCoverageReports_Identical_EmptyDiff(t *testing.T) {
 //
 // @ac AC-13
 func TestDiffCoverageReports_PerSpecDelta(t *testing.T) {
-	t.Run("spec-diff/AC-13 GAINED AC surfaces in per-spec change", func(t *testing.T) {
+	t.Run("spec-diff/AC-13/GAINED AC surfaces in per-spec change", func(t *testing.T) {
 		baseline := makeCoverageReport(
 			specEntry("spec-foo", []string{"AC-01"}, []string{"AC-02"}, 50.0, false),
 		)
@@ -82,7 +82,7 @@ func TestDiffCoverageReports_PerSpecDelta(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-diff/AC-13 LOST AC surfaces in per-spec change", func(t *testing.T) {
+	t.Run("spec-diff/AC-13/LOST AC surfaces in per-spec change", func(t *testing.T) {
 		baseline := makeCoverageReport(
 			specEntry("spec-foo", []string{"AC-01", "AC-02"}, nil, 100.0, true),
 		)
@@ -98,7 +98,7 @@ func TestDiffCoverageReports_PerSpecDelta(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-diff/AC-13 spec added in current surfaces in SpecsAdded", func(t *testing.T) {
+	t.Run("spec-diff/AC-13/spec added in current surfaces in SpecsAdded", func(t *testing.T) {
 		baseline := makeCoverageReport(
 			specEntry("spec-foo", []string{"AC-01"}, nil, 100.0, true),
 		)
@@ -115,7 +115,7 @@ func TestDiffCoverageReports_PerSpecDelta(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-diff/AC-13 spec removed from current surfaces in SpecsRemoved", func(t *testing.T) {
+	t.Run("spec-diff/AC-13/spec removed from current surfaces in SpecsRemoved", func(t *testing.T) {
 		baseline := makeCoverageReport(
 			specEntry("spec-foo", []string{"AC-01"}, nil, 100.0, true),
 			specEntry("spec-stale", []string{"AC-01"}, nil, 100.0, true),
@@ -129,7 +129,7 @@ func TestDiffCoverageReports_PerSpecDelta(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-diff/AC-13 coverage_pct change alone surfaces (no AC delta)", func(t *testing.T) {
+	t.Run("spec-diff/AC-13/coverage_pct change alone surfaces (no AC delta)", func(t *testing.T) {
 		// Same ACs covered in both reports, but coverage_pct changed
 		// (could happen if total_acs changed, e.g., spec added new ACs
 		// that are uncovered).

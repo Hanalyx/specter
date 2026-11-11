@@ -12,7 +12,7 @@ import (
 
 // @ac AC-30
 func TestInitAIClaude_NoAgentsMd_WritesCLAUDEMd(t *testing.T) {
-	t.Run("spec-manifest/AC-30 --ai claude with no AGENTS.md writes CLAUDE.md inline body", func(t *testing.T) {
+	t.Run("spec-manifest/AC-30/--ai claude with no AGENTS.md writes CLAUDE.md inline body", func(t *testing.T) {
 		dir := t.TempDir()
 		_, code := runCLI(t, dir, "init", "--ai", "claude")
 		if code != 0 {
@@ -38,7 +38,7 @@ func TestInitAIClaude_NoAgentsMd_WritesCLAUDEMd(t *testing.T) {
 
 // @ac AC-31
 func TestInitAICodex_WritesAGENTSMd(t *testing.T) {
-	t.Run("spec-manifest/AC-31 --ai codex writes AGENTS.md", func(t *testing.T) {
+	t.Run("spec-manifest/AC-31/--ai codex writes AGENTS.md", func(t *testing.T) {
 		dir := t.TempDir()
 		_, code := runCLI(t, dir, "init", "--ai", "codex")
 		if code != 0 {
@@ -57,7 +57,7 @@ func TestInitAICodex_WritesAGENTSMd(t *testing.T) {
 
 // @ac AC-32
 func TestInitAICursor_CreatesNestedDir(t *testing.T) {
-	t.Run("spec-manifest/AC-32 --ai cursor creates .cursor/rules and writes specter.md", func(t *testing.T) {
+	t.Run("spec-manifest/AC-32/--ai cursor creates .cursor/rules and writes specter.md", func(t *testing.T) {
 		dir := t.TempDir()
 		_, code := runCLI(t, dir, "init", "--ai", "cursor")
 		if code != 0 {
@@ -77,7 +77,7 @@ func TestInitAICursor_CreatesNestedDir(t *testing.T) {
 
 // @ac AC-33
 func TestInitAICopilot_CapsAt4KB(t *testing.T) {
-	t.Run("spec-manifest/AC-33 --ai copilot writes ≤4KB body to .github/copilot-instructions.md", func(t *testing.T) {
+	t.Run("spec-manifest/AC-33/--ai copilot writes ≤4KB body to .github/copilot-instructions.md", func(t *testing.T) {
 		dir := t.TempDir()
 		_, code := runCLI(t, dir, "init", "--ai", "copilot")
 		if code != 0 {
@@ -97,7 +97,7 @@ func TestInitAICopilot_CapsAt4KB(t *testing.T) {
 
 // @ac AC-34
 func TestInitAIGemini_WritesGEMINIMd(t *testing.T) {
-	t.Run("spec-manifest/AC-34 --ai gemini writes GEMINI.md", func(t *testing.T) {
+	t.Run("spec-manifest/AC-34/--ai gemini writes GEMINI.md", func(t *testing.T) {
 		dir := t.TempDir()
 		_, code := runCLI(t, dir, "init", "--ai", "gemini")
 		if code != 0 {
@@ -116,7 +116,7 @@ func TestInitAIGemini_WritesGEMINIMd(t *testing.T) {
 
 // @ac AC-35
 func TestInitAI_IdempotentReRun_PreservesOutOfFence(t *testing.T) {
-	t.Run("spec-manifest/AC-35 re-running --ai preserves user content outside fence", func(t *testing.T) {
+	t.Run("spec-manifest/AC-35/re-running --ai preserves user content outside fence", func(t *testing.T) {
 		dir := t.TempDir()
 
 		_, code := runCLI(t, dir, "init", "--ai", "codex")
@@ -156,7 +156,7 @@ func TestInitAI_IdempotentReRun_PreservesOutOfFence(t *testing.T) {
 
 // @ac AC-36
 func TestInitAIClaude_WithAgentsMd_UsesImport(t *testing.T) {
-	t.Run("spec-manifest/AC-36 --ai claude with existing AGENTS.md uses @AGENTS.md import", func(t *testing.T) {
+	t.Run("spec-manifest/AC-36/--ai claude with existing AGENTS.md uses @AGENTS.md import", func(t *testing.T) {
 		dir := t.TempDir()
 		// Pre-create AGENTS.md.
 		if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# pre-existing agents file\n"), 0644); err != nil {

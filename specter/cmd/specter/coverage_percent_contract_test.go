@@ -45,7 +45,7 @@ func twoOfThreeWorkspace(t *testing.T, threshold string) string {
 //
 // @ac AC-44
 func TestCoveragePercent_ThreeSurfacesAgree(t *testing.T) {
-	t.Run("spec-coverage/AC-44 coverage --json reports 66.7 for two of three criteria", func(t *testing.T) {
+	t.Run("spec-coverage/AC-44/coverage --json reports 66.7 for two of three criteria", func(t *testing.T) {
 		dir := twoOfThreeWorkspace(t, "")
 		stdout, stderr, _ := runCLISplit(t, dir, "coverage", "--json", "--strictness", "annotation")
 		entry := coverageEntry(t, decodeCoverageJSON(t, stdout), "demo-spec")
@@ -54,7 +54,7 @@ func TestCoveragePercent_ThreeSurfacesAgree(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-44 the coverage table prints 66% for two of three criteria", func(t *testing.T) {
+	t.Run("spec-coverage/AC-44/the coverage table prints 66% for two of three criteria", func(t *testing.T) {
 		dir := twoOfThreeWorkspace(t, "")
 		stdout, stderr, _ := runCLISplit(t, dir, "coverage", "--strictness", "annotation")
 		fields := coverageTableRowFields(t, stdout, "demo-spec")
@@ -63,7 +63,7 @@ func TestCoveragePercent_ThreeSurfacesAgree(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-44 explain prints the same integer as the table", func(t *testing.T) {
+	t.Run("spec-coverage/AC-44/explain prints the same integer as the table", func(t *testing.T) {
 		dir := twoOfThreeWorkspace(t, "")
 		stdout, stderr, _ := runCLISplit(t, dir, "explain", "demo-spec")
 		if !strings.Contains(stdout, "Coverage: 66% (2/3 ACs)") {
@@ -90,8 +90,8 @@ func TestCoveragePercent_PrintedIntegerPassesAsThreshold(t *testing.T) {
 		wantPass  bool
 		wantCode  int
 	}{
-		{"spec-coverage/AC-45 a declared threshold of 66 passes on a two-of-three spec", "66", true, 0},
-		{"spec-coverage/AC-45 a declared threshold of 67 fails on a two-of-three spec", "67", false, 1},
+		{"spec-coverage/AC-45/a declared threshold of 66 passes on a two-of-three spec", "66", true, 0},
+		{"spec-coverage/AC-45/a declared threshold of 67 fails on a two-of-three spec", "67", false, 1},
 	}
 
 	for _, c := range cases {
@@ -131,14 +131,14 @@ func TestCoveragePercent_DisplayFloors(t *testing.T) {
 		wantTableCell string
 	}{
 		{
-			name:          "spec-coverage/AC-46 seven of nine criteria report 77.8 and print 77%",
+			name:          "spec-coverage/AC-46/seven of nine criteria report 77.8 and print 77%",
 			acIDs:         []string{"AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09"},
 			annotated:     []string{"AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07"},
 			wantPct:       77.8,
 			wantTableCell: "77%",
 		},
 		{
-			name:          "spec-coverage/AC-46 five of eight criteria report 62.5 and print 62%",
+			name:          "spec-coverage/AC-46/five of eight criteria report 62.5 and print 62%",
 			acIDs:         []string{"AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08"},
 			annotated:     []string{"AC-01", "AC-02", "AC-03", "AC-04", "AC-05"},
 			wantPct:       62.5,
@@ -180,7 +180,7 @@ func TestCoveragePercent_DisplayFloors(t *testing.T) {
 //
 // @ac AC-48
 func TestCoverageSummaryHeader_AgreesWithTheColumnBelow(t *testing.T) {
-	t.Run("spec-coverage/AC-48 the header of a one-spec report reads the cell below it", func(t *testing.T) {
+	t.Run("spec-coverage/AC-48/the header of a one-spec report reads the cell below it", func(t *testing.T) {
 		dir := twoOfThreeWorkspace(t, "")
 		stdout, stderr, _ := runCLISplit(t, dir, "coverage", "--strictness", "annotation")
 		const want = "Spec Coverage Report — 1 specs · 66% avg coverage"
@@ -193,7 +193,7 @@ func TestCoverageSummaryHeader_AgreesWithTheColumnBelow(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-48 the header of a two-spec report averages the entries", func(t *testing.T) {
+	t.Run("spec-coverage/AC-48/the header of a two-spec report averages the entries", func(t *testing.T) {
 		dir := t.TempDir()
 		// alpha-spec is the 66.7 entry, beta-spec the 100 entry. They differ
 		// in criterion count as well as in how many are annotated, so the

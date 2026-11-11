@@ -82,7 +82,7 @@ func acRange(first, last int) []string {
 //
 // @ac AC-56
 func TestCoveragePercent_ExplainUsesTheSharedFormatter(t *testing.T) {
-	t.Run("spec-coverage/AC-56 explain prints 81% for seventeen of twenty-one criteria", func(t *testing.T) {
+	t.Run("spec-coverage/AC-56/explain prints 81% for seventeen of twenty-one criteria", func(t *testing.T) {
 		dir := wideAndNineWorkspace(t)
 		stdout, stderr, code := runCLISplit(t, dir, "explain", "wide-spec")
 		if !strings.Contains(stdout, "Coverage: 81% (17/21 ACs)") {
@@ -93,7 +93,7 @@ func TestCoveragePercent_ExplainUsesTheSharedFormatter(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-56 explain prints 77% for seven of nine criteria", func(t *testing.T) {
+	t.Run("spec-coverage/AC-56/explain prints 77% for seven of nine criteria", func(t *testing.T) {
 		dir := wideAndNineWorkspace(t)
 		stdout, stderr, code := runCLISplit(t, dir, "explain", "nine-spec")
 		if !strings.Contains(stdout, "Coverage: 77% (7/9 ACs)") {
@@ -104,7 +104,7 @@ func TestCoveragePercent_ExplainUsesTheSharedFormatter(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-56 the coverage table prints the same two integers", func(t *testing.T) {
+	t.Run("spec-coverage/AC-56/the coverage table prints the same two integers", func(t *testing.T) {
 		dir := wideAndNineWorkspace(t)
 		stdout, stderr, code := runCLISplit(t, dir, "coverage", "--strictness", "annotation")
 
@@ -142,7 +142,7 @@ func TestCoveragePercent_ExplainUsesTheSharedFormatter(t *testing.T) {
 //
 // @ac AC-57
 func TestCoveragePercent_DoctorPerSpecLineUsesTheSharedFormatter(t *testing.T) {
-	t.Run("spec-coverage/AC-57 doctor prints the shared formatter's integer beneath a failing coverage check", func(t *testing.T) {
+	t.Run("spec-coverage/AC-57/doctor prints the shared formatter's integer beneath a failing coverage check", func(t *testing.T) {
 		dir := wideAndNineWorkspace(t)
 		stdout, stderr, code := runCLISplit(t, dir, "doctor")
 
@@ -224,7 +224,7 @@ const gateSpecYAML = `spec:
 //
 // @ac AC-58
 func TestCoveragePercent_ApprovalGateDemotionEmitsAStoredValue(t *testing.T) {
-	t.Run("spec-coverage/AC-58 the demoted entry reports 33.3 for one of three criteria", func(t *testing.T) {
+	t.Run("spec-coverage/AC-58/the demoted entry reports 33.3 for one of three criteria", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "gate.spec.yaml", gateSpecYAML)
 		writeAnnotatedTestFile(t, dir, "tests/gate_test.go", "gate-spec", []string{"AC-01", "AC-02", "AC-03"})
@@ -277,7 +277,7 @@ func TestCoveragePercent_ApprovalGateDemotionEmitsAStoredValue(t *testing.T) {
 //
 // @ac AC-59
 func TestCoverageSummaryHeader_FloorsTheExactMean(t *testing.T) {
-	t.Run("spec-coverage/AC-59 the header of a three-spec report floors the exact mean", func(t *testing.T) {
+	t.Run("spec-coverage/AC-59/the header of a three-spec report floors the exact mean", func(t *testing.T) {
 		dir := t.TempDir()
 		writeDefectSpec(t, dir, defectSpec{id: "alpha-spec", tier: 3, acIDs: acRange(1, 3), threshold: "30"})
 		writeAnnotatedTestFile(t, dir, "tests/alpha_test.go", "alpha-spec", acRange(1, 1))

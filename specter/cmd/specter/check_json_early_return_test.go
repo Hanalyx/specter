@@ -116,7 +116,7 @@ func TestCheckJSONWritesADocumentOnEveryEarlyReturn(t *testing.T) {
 	// The control runs first. Every assertion below is about a document being
 	// present, and a command that always emitted one while checking nothing
 	// would satisfy all of them.
-	t.Run("spec-check/AC-46 control: a run that reaches the checker reports its diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-46/control: a run that reaches the checker reports its diagnostic", func(t *testing.T) {
 		dir := earlyReturnWorkspace(t, "control")
 		stdout, _, code := runCLISplit(t, dir, "check", "--json")
 		if code != 0 {
@@ -164,7 +164,7 @@ func TestCheckJSONWritesADocumentOnEveryEarlyReturn(t *testing.T) {
 		{"resolver", "the resolver reports a dangling reference", "dangling_reference", "dangling_reference"},
 		{"manifest", "the manifest fails to load", "unknown settings key", "manifest_error"},
 	} {
-		t.Run("spec-check/AC-46 "+tc.state+" failure still writes a document", func(t *testing.T) {
+		t.Run("spec-check/AC-46/"+tc.state+" failure still writes a document", func(t *testing.T) {
 			// Three subtests rather than one loop assertion, because these are
 			// three separate early returns in the command and a fix applied to
 			// one of them is exactly the defect this criterion exists to catch.
@@ -256,7 +256,7 @@ func TestCheckJSONWritesADocumentOnEveryEarlyReturn(t *testing.T) {
 // cares about was preserved. Private policy about where code sits is not the
 // rule; one owner that every exit routes through is.
 func TestCheckRendersThroughOneNamedOwner(t *testing.T) {
-	t.Run("spec-check/AC-46 one discovered function owns encoding, and the command routes to it", func(t *testing.T) {
+	t.Run("spec-check/AC-46/one discovered function owns encoding, and the command routes to it", func(t *testing.T) {
 		fset := token.NewFileSet()
 		files := parseProductionFiles(t, fset, ".")
 

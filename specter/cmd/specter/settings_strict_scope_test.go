@@ -170,7 +170,7 @@ func TestSettingsStrictDoesNotEnableTheAnnotationScan(t *testing.T) {
 	// Attribution first. The sync assertions below read an error COUNT,
 	// because sync names no kind, and a count only means what this criterion
 	// says it means if the scan is the workspace's only error source.
-	t.Run("spec-check/AC-47 attribution: the scan is the only defect in this workspace", func(t *testing.T) {
+	t.Run("spec-check/AC-47/attribution: the scan is the only defect in this workspace", func(t *testing.T) {
 		dir := scopeWorkspace(t, false)
 
 		withTest, _, code := runCLISplit(t, dir, "check", "--test", "--json")
@@ -190,7 +190,7 @@ func TestSettingsStrictDoesNotEnableTheAnnotationScan(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-47 sync does not run the scan, with or without the key", func(t *testing.T) {
+	t.Run("spec-check/AC-47/sync does not run the scan, with or without the key", func(t *testing.T) {
 		for _, withKey := range []bool{true, false} {
 			label := "settings.strict absent"
 			if withKey {
@@ -209,7 +209,7 @@ func TestSettingsStrictDoesNotEnableTheAnnotationScan(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-47 the two supported entries work under both manifests", func(t *testing.T) {
+	t.Run("spec-check/AC-47/the two supported entries work under both manifests", func(t *testing.T) {
 		// The control. Without it a build that deleted the scan entirely would
 		// satisfy every assertion above.
 		for _, withKey := range []bool{true, false} {
@@ -274,7 +274,7 @@ func TestSettingsStrictDoesNotEnableTheAnnotationScan(t *testing.T) {
 const maxFlowDepth = 8
 
 func TestNoSiteFeedsSettingsStrictIntoTheScan(t *testing.T) {
-	t.Run("spec-check/AC-47 nothing assigns settings.strict to the scan enable input", func(t *testing.T) {
+	t.Run("spec-check/AC-47/nothing assigns settings.strict to the scan enable input", func(t *testing.T) {
 		fset := token.NewFileSet()
 		files := parseProductionFiles(t, fset, ".")
 
@@ -625,7 +625,7 @@ func rawDiagnostics(t *testing.T, stdout string) []map[string]any {
 // must fail this criterion, and runWatchCycle's is the one an earlier draft
 // would have missed.
 func TestSettingsStrictPromotesAndOnlyPromotes(t *testing.T) {
-	t.Run("spec-check/AC-48 check promotes the same diagnostics, severity aside", func(t *testing.T) {
+	t.Run("spec-check/AC-48/check promotes the same diagnostics, severity aside", func(t *testing.T) {
 		without, _, codeWithout := runCLISplit(t, promoWorkspace(t, false), "check", "--json")
 		with, _, codeWith := runCLISplit(t, promoWorkspace(t, true), "check", "--json")
 
@@ -673,7 +673,7 @@ func TestSettingsStrictPromotesAndOnlyPromotes(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-48 sync's check phase promotes the same way", func(t *testing.T) {
+	t.Run("spec-check/AC-48/sync's check phase promotes the same way", func(t *testing.T) {
 		without, _, codeWithout := runCLISplit(t, promoWorkspace(t, false), "sync", "--json")
 		with, _, codeWith := runCLISplit(t, promoWorkspace(t, true), "sync", "--json")
 
@@ -689,7 +689,7 @@ func TestSettingsStrictPromotesAndOnlyPromotes(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-48 watch's check phase promotes the same way", func(t *testing.T) {
+	t.Run("spec-check/AC-48/watch's check phase promotes the same way", func(t *testing.T) {
 		// The surface an earlier draft of C-07 missed. It already routed the
 		// key, so a criterion naming only check and sync would have stayed
 		// green if this routing were deleted.

@@ -260,7 +260,7 @@ func assertDupNamesSpecID(t *testing.T, d CheckDiagnostic, specID string) {
 // @spec spec-check
 // @ac AC-21
 func TestDuplicateACIDEmitsOneErrorDiagnostic(t *testing.T) {
-	t.Run("spec-check/AC-21 duplicate ac id emits one error diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-21/duplicate ac id emits one error diagnostic", func(t *testing.T) {
 		// Positions 1 and 3 share the id and share nothing else. Position 3
 		// shares its references with position 2 instead, so a check keyed on
 		// the references reports the pair (2, 3) and a check keyed on the
@@ -296,7 +296,7 @@ func TestDuplicateACIDEmitsOneErrorDiagnostic(t *testing.T) {
 // @spec spec-check
 // @ac AC-22
 func TestDuplicateACIDSeverityIgnoresTier(t *testing.T) {
-	t.Run("spec-check/AC-22 duplicate ac id severity ignores tier", func(t *testing.T) {
+	t.Run("spec-check/AC-22/duplicate ac id severity ignores tier", func(t *testing.T) {
 		// A second spec id, so a message that hardcodes payment-charge fails
 		// here even though it satisfies AC-21.
 		spec := dupSpec("ledger-export", 3,
@@ -329,7 +329,7 @@ func TestDuplicateACIDSeverityIgnoresTier(t *testing.T) {
 // @spec spec-check
 // @ac AC-23
 func TestDuplicateACIDThreeOccurrencesOneDiagnostic(t *testing.T) {
-	t.Run("spec-check/AC-23 duplicate ac id three occurrences one diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-23/duplicate ac id three occurrences one diagnostic", func(t *testing.T) {
 		// The three AC-01 criteria differ in description and in references.
 		// C-01 alone is referenced at positions 1 and 2, so a check keyed on
 		// the references reports the count 2 at positions 1 and 2, which the
@@ -368,7 +368,7 @@ func TestDuplicateACIDThreeOccurrencesOneDiagnostic(t *testing.T) {
 // @spec spec-check
 // @ac AC-24
 func TestDuplicateACIDTwoDuplicatedIDsTwoDiagnostics(t *testing.T) {
-	t.Run("spec-check/AC-24 duplicate ac id two duplicated ids two diagnostics", func(t *testing.T) {
+	t.Run("spec-check/AC-24/duplicate ac id two duplicated ids two diagnostics", func(t *testing.T) {
 		// AC-03 is declared once, and it carries the description and the
 		// references of the criterion at position 1. So a check keyed on
 		// either of those reports a pair that C-13 says is not a duplicate,
@@ -423,7 +423,7 @@ func TestDuplicateACIDTwoDuplicatedIDsTwoDiagnostics(t *testing.T) {
 // @spec spec-check
 // @ac AC-25
 func TestDuplicateACIDScopedToOneSpec(t *testing.T) {
-	t.Run("spec-check/AC-25 duplicate ac id scoped to one spec", func(t *testing.T) {
+	t.Run("spec-check/AC-25/duplicate ac id scoped to one spec", func(t *testing.T) {
 		// Within each spec the two ids are distinct but the description and
 		// the references are identical, so a check keyed on either of those
 		// fires inside a single spec and fails the assertion below.
@@ -484,7 +484,7 @@ func TestDuplicateACIDScopedToOneSpec(t *testing.T) {
 // @spec spec-check
 // @ac AC-26
 func TestDuplicateACIDComparesExactStrings(t *testing.T) {
-	t.Run("spec-check/AC-26 duplicate ac id compares exact strings", func(t *testing.T) {
+	t.Run("spec-check/AC-26/duplicate ac id compares exact strings", func(t *testing.T) {
 		// AC-26 names one pair, AC-01 and AC-001. A comparison rule that
 		// separates only that pair still collides on others, so the pairs
 		// below cover the ways a rule can be inexact: zero padding, letter
@@ -547,7 +547,7 @@ func TestDuplicateACIDComparesExactStrings(t *testing.T) {
 // @spec spec-check
 // @ac AC-27
 func TestDuplicateACIDRunsInDefaultCheckPass(t *testing.T) {
-	t.Run("spec-check/AC-27 duplicate ac id runs in default check pass", func(t *testing.T) {
+	t.Run("spec-check/AC-27/duplicate ac id runs in default check pass", func(t *testing.T) {
 		spec := dupSpec("payment-charge", 1,
 			dupAC("AC-01", "a valid card is charged and the intent is captured", "C-01"),
 			dupAC("AC-02", "an expired card is rejected before capture", "C-02"),

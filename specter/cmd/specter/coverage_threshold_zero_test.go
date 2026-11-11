@@ -32,7 +32,7 @@ func thresholdZeroManifest(t *testing.T, dir, tier2 string) {
 //
 // @ac AC-49
 func TestCoverageThresholdZero_SpecLevelDeclaredZero(t *testing.T) {
-	t.Run("spec-coverage/AC-49 a tier 1 spec declaring coverage_threshold 0 passes with nothing covered", func(t *testing.T) {
+	t.Run("spec-coverage/AC-49/a tier 1 spec declaring coverage_threshold 0 passes with nothing covered", func(t *testing.T) {
 		dir := t.TempDir()
 		writeDefectSpec(t, dir, defectSpec{
 			id:        "demo-spec",
@@ -71,7 +71,7 @@ func TestCoverageThresholdZero_SpecLevelDeclaredZero(t *testing.T) {
 //
 // @ac AC-50
 func TestCoverageThresholdZero_OmittedFieldInheritsTheTierDefault(t *testing.T) {
-	t.Run("spec-coverage/AC-50 a tier 1 spec omitting coverage_threshold keeps the tier default of 100", func(t *testing.T) {
+	t.Run("spec-coverage/AC-50/a tier 1 spec omitting coverage_threshold keeps the tier default of 100", func(t *testing.T) {
 		dir := t.TempDir()
 		writeDefectSpec(t, dir, defectSpec{
 			id:    "demo-spec",
@@ -105,7 +105,7 @@ func TestCoverageThresholdZero_OmittedFieldInheritsTheTierDefault(t *testing.T) 
 //
 // @ac AC-51
 func TestCoverageThresholdZero_ManifestTierDeclaredZero(t *testing.T) {
-	t.Run("spec-coverage/AC-51 settings.coverage.tier2 of 0 gives a tier 2 spec a threshold of 0", func(t *testing.T) {
+	t.Run("spec-coverage/AC-51/settings.coverage.tier2 of 0 gives a tier 2 spec a threshold of 0", func(t *testing.T) {
 		dir := t.TempDir()
 		thresholdZeroManifest(t, dir, "0")
 		writeDefectSpec(t, dir, defectSpec{
@@ -143,7 +143,7 @@ func TestCoverageThresholdZero_ManifestTierDeclaredZero(t *testing.T) {
 //
 // @ac AC-52
 func TestCoverageThresholdZero_PrecedenceWithBothLayers(t *testing.T) {
-	t.Run("spec-coverage/AC-52 a declared 0 wins over a manifest tier value of 40 in the same report", func(t *testing.T) {
+	t.Run("spec-coverage/AC-52/a declared 0 wins over a manifest tier value of 40 in the same report", func(t *testing.T) {
 		dir := t.TempDir()
 		thresholdZeroManifest(t, dir, "40")
 		writeDefectSpec(t, dir, defectSpec{

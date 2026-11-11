@@ -25,7 +25,7 @@ func setupHookDir(t *testing.T) string {
 
 // @ac AC-27
 func TestInitInstallHook_WritesExecutableFile(t *testing.T) {
-	t.Run("spec-manifest/AC-27 init --install-hook writes executable .git/hooks/pre-push", func(t *testing.T) {
+	t.Run("spec-manifest/AC-27/init --install-hook writes executable .git/hooks/pre-push", func(t *testing.T) {
 		dir := setupHookDir(t)
 
 		_, code := runCLI(t, dir, "init", "--install-hook")
@@ -46,7 +46,7 @@ func TestInitInstallHook_WritesExecutableFile(t *testing.T) {
 
 // @ac AC-27
 func TestInitInstallHook_HookParsesAsValidShell(t *testing.T) {
-	t.Run("spec-manifest/AC-27 installed hook parses cleanly under sh -n", func(t *testing.T) {
+	t.Run("spec-manifest/AC-27/installed hook parses cleanly under sh -n", func(t *testing.T) {
 		dir := setupHookDir(t)
 
 		_, code := runCLI(t, dir, "init", "--install-hook")
@@ -69,7 +69,7 @@ func TestInitInstallHook_HookParsesAsValidShell(t *testing.T) {
 
 // @ac AC-27
 func TestInitInstallHook_FencedMarkersPresent(t *testing.T) {
-	t.Run("spec-manifest/AC-27 hook content wrapped in shell-comment markers", func(t *testing.T) {
+	t.Run("spec-manifest/AC-27/hook content wrapped in shell-comment markers", func(t *testing.T) {
 		dir := setupHookDir(t)
 
 		_, code := runCLI(t, dir, "init", "--install-hook")
@@ -98,7 +98,7 @@ func TestInitInstallHook_FencedMarkersPresent(t *testing.T) {
 
 // @ac AC-27
 func TestInitInstallHook_IdempotentReRun_PreservesOutOfFence(t *testing.T) {
-	t.Run("spec-manifest/AC-27 re-running --install-hook preserves user content outside fence", func(t *testing.T) {
+	t.Run("spec-manifest/AC-27/re-running --install-hook preserves user content outside fence", func(t *testing.T) {
 		dir := setupHookDir(t)
 
 		_, code := runCLI(t, dir, "init", "--install-hook")
