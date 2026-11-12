@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "7.4.2"
+  version: "7.5.0"
   status: draft
   tier: 2
 
@@ -547,6 +547,42 @@ spec:
         records without requiring a general-purpose TypeScript grammar API.
         Rationale: the slash-only unanchored lookup misses # and * while accepting
         inline prose, invalid IDs and stale scope after an empty @spec record.
+      type: technical
+      enforcement: error
+
+    - id: C-36
+      description: >-
+        Annotation hover construction MUST treat a spec as indexed only when
+        index.specs has its own entry for that ID. With no own entry, return
+        exactly {contents: ''} without throwing. Inherited properties, including
+        inherited values shaped like spec entries, MUST NOT supply hover data.
+        This also applies to direct calls with constructor, toString or __proto__.
+        A valid own entry named constructor MUST behave like any other indexed
+        spec: show the requested AC's full description and the same coverage and
+        file information. If that entry lacks the requested AC, return exactly
+        {contents: ''}. This refines AC-09's annotation hover behavior; it does
+        not forbid constructor as a spec ID or change AC-87's completion policy.
+
+        The document path MUST use the nearest-spec lookup from C-35 at the
+        hovered line. An absent own entry for the selected ID MUST yield empty
+        hover contents, even if an older annotation names an indexed spec or
+        coverage data names the selected spec. An own entry MUST preserve the
+        covering-file data supplied by resolveCoveringFiles. Verify this path
+        by composing the real nearest-spec, covering-files and hover helpers.
+
+        Rationale: truthy inherited keys can throw at the AC lookup or display
+        data that the index does not own. Hover and completion need the
+        same own-entry policy; a small shared lookup may help avoid drift, but
+        this contract does not require a helper or a specific implementation.
+        The absence assertions must fail at runtime when the membership
+        protection is removed. The own constructor control rules out a fix
+        that simply rejects this valid ID. Existing hover assertions stay intact.
+        The schema and nearest-spec grammar accept constructor and reject
+        toString and __proto__. The latter two are direct-helper absence probes,
+        not valid document IDs. Synthetic own entries for invalid IDs are outside
+        this contract. Index construction, other index consumers and provider
+        trigger syntax are unchanged. The helper composition can run in Jest
+        without a VS Code host or network. It does not verify a live host.
       type: technical
       enforcement: error
 
@@ -1828,6 +1864,93 @@ spec:
       references_constraints: [C-08, C-35]
       priority: high
 
+    - id: AC-88
+      description: >-
+        Annotation hover returns the exact empty result for absent own entries,
+        without throwing or accepting inherited spec data.
+      inputs:
+        empty_index: >-
+          Call buildAnnotationHover on {specs: {}} with each spec ID below,
+          AC-01 and {coveredByFiles: []}. Use an ordinary object with the default
+          Object prototype, not a null-prototype dictionary.
+        spec_ids: [constructor, toString, __proto__, missing]
+        inherited_entry: >-
+          Repeat for constructor with index.specs made by Object.create on an
+          object whose own constructor value is a complete spec entry containing
+          AC-01 with description inherited criterion. Assert that index.specs
+          has no own constructor entry. Repeat with the valid ID missing and
+          an inherited entry of the same shape.
+        completion_control: >-
+          On the empty and inherited-constructor indexes, call buildACCompletions
+          with "// @spec constructor", LF, "// @ac " at cursor line 1.
+      expected_output:
+        each_hover: {contents: ''}
+        each_completion: []
+        exceptions: none
+      references_constraints: [C-08, C-35, C-36]
+      priority: high
+
+    - id: AC-89
+      description: >-
+        A real own constructor entry retains the full annotation hover and
+        completion output, while an absent AC retains the exact empty hover.
+      inputs:
+        entries: >-
+          Supply complete own entries named constructor and alpha. Both contain
+          AC-01 with description The full description stays intact. and no other
+          ACs. Neither AC declares approval metadata or notes.
+        hover_calls: >-
+          For each entry call buildAnnotationHover for AC-01, once with
+          coveredByFiles [] and once with the two paths below in order. Also
+          request absent AC-02 on each entry with both file lists.
+        covered_by_files: [/tests/one.test.ts, /tests/two.test.ts]
+        completion_control: >-
+          For each ID call buildACCompletions with its // @spec line followed
+          by LF and "// @ac " at cursor line 1.
+      expected_output:
+        uncovered_contents: "**AC-01** \u2014 The full description stays intact.\n\nStatus: **uncovered**"
+        covered_contents: "**AC-01** \u2014 The full description stays intact.\n\nStatus: **covered**\n\nAlso covered by:\n  - /tests/one.test.ts\n  - /tests/two.test.ts"
+        comparison: >-
+          Each hover result is exactly {contents: the matching string above}.
+          Constructor and alpha give identical results for each file list.
+        each_missing_ac: {contents: ''}
+        each_completion:
+          - {label: AC-01, insertText: AC-01, detail: AC-01, documentation: "The full description stays intact."}
+        exceptions: none
+      references_constraints: [C-08, C-35, C-36]
+      priority: high
+
+    - id: AC-90
+      description: >-
+        The real document lookup, covering-files and hover helpers preserve
+        own-entry behavior without falling back to an older spec annotation.
+      inputs:
+        document: "// @spec alpha\n// @spec constructor\n// @ac AC-01"
+        lookup: findNearestSpecAnnotation(document, 2).
+        coverage: >-
+          Supply a report entry for constructor with coveredACs [AC-01] and
+          testFiles [/tests/current.test.ts, /tests/other.test.ts]. Call
+          resolveCoveringFiles with that report, the selected spec ID, AC-01,
+          currentFile /tests/current.test.ts and path.resolve as normalize.
+        hover: >-
+          Pass the selected ID and resolved files into buildAnnotationHover
+          for AC-01. First use an index with only an own alpha entry. Then add
+          an own constructor entry. Both entries contain AC-01 with description
+          The full description stays intact. and no approval metadata or notes.
+        grammar_controls: >-
+          Repeat nearest-spec lookup after replacing constructor in the document
+          with toString or __proto__. No hover call is made for a null result.
+      expected_output:
+        selected_spec: constructor
+        covering_files: [/tests/other.test.ts]
+        absent_constructor_hover: {contents: ''}
+        own_constructor_hover:
+          contents: "**AC-01** \u2014 The full description stays intact.\n\nStatus: **covered**\n\nAlso covered by:\n  - /tests/other.test.ts"
+        each_invalid_id_lookup: null
+        exceptions: none
+      references_constraints: [C-08, C-35, C-36]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1849,6 +1972,17 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "7.5.0"
+      date: "2026-11-12"
+      author: specter-team
+      type: minor
+      description: >-
+        add C-36 and AC-88 through AC-90 for annotation hover's own-entry
+        boundary. Bind exact empty results for absent or inherited entries,
+        preserve valid constructor entries and missing-AC behavior, and exercise
+        the real document and covering-files helper composition. Keep completion
+        controls. Index construction, invalid-ID own entries, other consumers,
+        provider trigger syntax and live-host verification remain outside scope.
     - version: "7.4.2"
       date: "2026-11-11"
       author: specter-team
