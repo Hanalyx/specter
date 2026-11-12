@@ -353,10 +353,14 @@ Rules:
    TypeScript:  it('[spec-id/AC-NN] brief description', () => { ... })
    Python:      emit body markers into captured JUnit testcase <system-out>
                 for ingest; pytest function names cannot carry the pair.
-                The checker still reports unknown for this output route.
+                When scanned (for example registration_test.py), the checker
+                reports unknown; test_registration.py is not scanned.
                 Verify the actual report and ingested pairs before using
                 # @reachable manual, which suppresses both reachability
                 diagnostics for every source AC in the file.
+                It also hides definite errors in other or later tests.
+                With zero-tolerance and --strict, exit 1 can become 0.
+                Prefer a small file checked against its actual report.
    Go:          t.Run("spec-id/AC-NN brief description", ...)
    AC-NN is zero-padded: AC-01, not AC-1.
 3. Above each test, add:
@@ -432,7 +436,15 @@ cannot infer reporter transport from source. Names, output routes or test
 registration may exceed its static limits; adding a print does not resolve that
 warning. After checking the actual report and selected pairs, you can use
 `# @reachable manual` to suppress both reachability diagnostics for every source
-AC in the file. See [the annotation reference](TEST_ANNOTATION_REFERENCE.md#reachability-diagnostics).
+AC in the file. This also hides definite errors in other tests in the file,
+including tests added later. With `zero-tolerance` and `--strict`, a file with
+one definite error and one unknown warning changes from exit 1 to exit 0 after
+adding the marker. Prefer a small file whose actual report and ingested pairs
+you have checked.
+
+A clean `check --test` result does not mean a Python file was scanned. See
+[test discovery](TEST_ANNOTATION_REFERENCE.md#test-discovery) and
+[reachability diagnostics](TEST_ANNOTATION_REFERENCE.md#reachability-diagnostics).
 
 **Go**: use `t.Run` so each AC has its own runner-visible subtest title. `specter ingest` reads subtest names from `go test -json` output.
 ```go

@@ -179,10 +179,12 @@ not use `<system-err>` or suite output for body evidence. Check the actual
 report: a console or logging call alone does not establish where its bytes go.
 Capture settings can also change the order of stdout and log records.
 
-When the checker scans this pytest example, it reports
+When saved as `registration_test.py`, this pytest example is scanned and reports
 `unreachable_annotation_unknown` even after you verify that ingest selects the
-pair from the actual report. The static checker does not read that report or
-its capture settings. A runtime print alone cannot establish script reachability.
+pair from the actual report. The checker skips `test_registration.py`; a clean
+`check --test` result for that filename does not mean it was checked. See
+[test discovery](#test-discovery). The static checker does not read that report
+or its capture settings. A runtime print alone cannot establish script reachability.
 
 ## Migrating to v0.16
 
@@ -204,6 +206,8 @@ its capture settings. A runtime print alone cannot establish script reachability
 An unmatched input glob or missing input file is an error. Check the reporter
 path before running ingest. See `CLI_REFERENCE.md` for ingest, coverage,
 `--scope`, and test discovery options.
+
+### Test discovery
 
 The coverage `--tests` option does not change `check --test` discovery.
 The checker currently uses built-in filename suffixes and ignores
@@ -245,6 +249,10 @@ Adding script output does not resolve a static unknown warning. After that
 verification, you can suppress both diagnostics for a whole file with
 `// @reachable manual` or `# @reachable manual` on its own line. This marker
 suppresses both kinds for every source AC in that file.
+This also hides definite errors in other tests in the file, including tests
+added later. With `zero-tolerance` and `--strict`, a file with one definite
+error and one unknown warning changes from exit 1 to exit 0 after adding the
+marker. Prefer a small file whose actual report and ingested pairs you have checked.
 
 **Severity** (when the marker is absent):
 
