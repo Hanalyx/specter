@@ -24,7 +24,7 @@ func TestIngestSuffixWarningGoIsolation(t *testing.T) { suffixArtifactChecks(t, 
 // @ac AC-35
 func TestIngestSuffixWarningPreservedOutputs(t *testing.T) { suffixArtifactChecks(t, "AC-35") }
 func suffixArtifactChecks(t *testing.T, ac string) {
-	t.Run("spec-ingest/"+ac+" frozen exports and coverage", func(t *testing.T) {
+	t.Run("spec-ingest/"+ac+"/frozen exports and coverage", func(t *testing.T) {
 		fixture, err := filepath.Abs("../../testdata/ingest-go-suffix-warning")
 		if err != nil {
 			t.Fatal(err)
