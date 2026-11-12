@@ -17,12 +17,14 @@ Tests extract real testcase subtrees to check each record on its own.
 The runs used Node 24.14.1, Jest 29.7.0, jest-junit 17.0.0, ts-jest 29.4.9,
 TypeScript 5.9.3, Vitest 4.1.12, Python 3.12.3, pytest 9.0.2 and Go 1.27.3.
 `python/requirements.txt` pins the Python packages. Each
-`js/*-measured-lock-inventory.json` keeps the public dependency tree from its
-npm lock, with versions, hashes and links. Private root fields and unrelated
-packages were removed. These files record the runs; they are not npm locks
-that can be used to install. The two small install manifests pin direct
-versions. A fresh install may choose new versions of indirect packages.
-Use the saved inventory to check such changes.
+`js/*-measured-lock-inventory.json` keeps the public dependency tree from its npm lock,
+with versions, hashes and links. Private root fields and unrelated packages
+were removed. These files record the runs; they are not npm locks that can
+be used to install. The measurements used existing Node package installs, as
+recorded in the saved commands. The filtered inventories describe those
+installs. The two small install manifests are replay recipes; they pin
+direct versions. A fresh install may choose new versions of indirect
+packages. Use the saved inventory to check such changes.
 
 To replay, install the Python requirements with Python 3.12.3. Use Go 1.27.3
 and Node 24.14.1. Build Specter with `make build`. In two empty install dirs,
@@ -37,12 +39,16 @@ GOCACHE=/path/to/writable-go-cache \
 python3 testdata/annotation/transport/replay.py --output /new/output/directory
 ```
 
-`SPECTER` may set the binary path. Every command must exit zero. Every report
-and parser result must exist and parse. The script checks each direct package
-version. It has no skip paths. It checks testcase fields and ordered parser
-pairs against the saved manifest. It then checks CLI deduplication for each
-real testcase alone and for whole reports. A Go probe is made and removed
-inside the chosen checkout, which must be writable. The output dir must be new.
+`SPECTER` may set the binary path. Every command must exit zero. Every
+report and parser result must exist and parse. The script checks each direct
+package version. It has no skip paths. Checks also run when Python uses
+`-O`. It checks testcase fields and ordered parser pairs against the saved
+manifest. It then checks CLI deduplication for each real testcase alone and
+for whole reports. The fresh Go stream must select exactly the complete body
+control and the named child control, in order. Each Go record is also
+ingested alone, including the split and parent negatives. A Go probe is made
+and removed inside the chosen checkout, which must be writable. The output
+dir must be new.
 
 Paths and times change between runs. Raw files stay intact. Testcase names,
 classnames and output fields must match exactly. Only the pytest source dir in
