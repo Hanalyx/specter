@@ -8,8 +8,10 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,58 +37,161 @@ func instructionNames(body string) ([]string, error) {
 	return names, nil
 }
 
-func discoverInstructions(root string) ([]discoveredInstruction, error) {
-	var found []discoveredInstruction
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
+// instructionExcluded applies identically to Git inventories and archive walks.
+func instructionExcluded(rel string) bool {
+	parts := strings.Split(rel, "/")
+	for _, part := range parts[:len(parts)-1] {
+		switch part {
+		case ".git", ".workflow", ".claude", ".codex", ".agents", ".aws", ".idea", ".vscode",
+			"node_modules", "vendor", "bin", "dist", "out", "research", "testdata", "fixtures":
+			return true
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
+	}
+	for _, dir := range []string{"specs", "docs/archive", "docs/context", "docs/design", "docs/reviewer", "docs/roadmap"} {
+		if strings.HasPrefix(rel, dir+"/") {
+			return true
 		}
-		rel = filepath.ToSlash(rel)
-		if entry.IsDir() {
-			selected := rel == "."
-			for _, surface := range []string{"docs", "vscode-extension/walkthrough", "internal/explain", "internal/manifest"} {
-				if rel == surface || strings.HasPrefix(rel, surface+"/") || strings.HasPrefix(surface, rel+"/") {
-					selected = true
-				}
+	}
+	switch rel {
+	case "AGENTS.md", "CLAUDE.md", "BACKLOG.md", "docs/DOC_STYLE_GUIDE.md":
+		return true
+	}
+	return parts[len(parts)-1] == "CHANGELOG.md"
+}
+
+func instructionFiles(root string) ([]string, error) {
+	inCheckout := false
+	for dir := root; ; dir = filepath.Dir(dir) {
+		marker := filepath.Join(dir, ".git")
+		if info, err := os.Stat(marker); err == nil {
+			// A directory named .git alone need not be checkout metadata.
+			// Worktree gitfiles are resolved by Git during inventory.
+			if !info.IsDir() {
+				inCheckout = true
+				break
 			}
-			if !selected || entry.Name() == "testdata" || entry.Name() == "fixtures" || rel == "docs/archive" || rel == "docs/context" {
-				return filepath.SkipDir
+			if _, err := os.Stat(filepath.Join(marker, "HEAD")); err == nil {
+				inCheckout = true
+				break
+			} else if !os.IsNotExist(err) {
+				return nil, err
+			}
+		} else if !os.IsNotExist(err) {
+			return nil, err
+		}
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
+	var paths []string
+	if inCheckout {
+		cmd := exec.Command("git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", ".")
+		output, err := cmd.Output()
+		if err != nil {
+			return nil, fmt.Errorf("instruction Git inventory: %w", err)
+		}
+		if len(output) > 0 && output[len(output)-1] != 0 {
+			return nil, fmt.Errorf("instruction Git inventory is not NUL terminated")
+		}
+		for _, rel := range strings.Split(string(output), "\x00") {
+			if rel == "" {
+				continue
+			}
+			if filepath.IsAbs(rel) || filepath.ToSlash(filepath.Clean(rel)) != rel || rel == ".." || strings.HasPrefix(rel, "../") {
+				return nil, fmt.Errorf("instruction Git inventory path outside root: %q", rel)
+			}
+			if !instructionExcluded(rel) {
+				paths = append(paths, rel)
+			}
+		}
+	} else {
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if entry.IsDir() {
+				if instructionExcluded(rel + "/") {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !instructionExcluded(rel) {
+				paths = append(paths, rel)
 			}
 			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
+	}
+	sort.Strings(paths)
+	return paths, nil
+}
+
+func discoverInstructions(root string) ([]discoveredInstruction, error) {
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := instructionFiles(root)
+	if err != nil {
+		return nil, err
+	}
+	var found []discoveredInstruction
+	previous := ""
+	for _, rel := range paths {
+		if rel == previous {
+			continue
+		}
+		previous = rel
 		category := ""
-		if strings.HasSuffix(rel, ".md") && entry.Name() != "CHANGELOG.md" {
+		if strings.HasSuffix(rel, ".md") {
+			category = "documentation"
 			switch {
-			case !strings.Contains(rel, "/") && rel != "AGENTS.md" && rel != "CLAUDE.md":
-				category = "documentation"
-			case strings.HasPrefix(rel, "docs/"):
-				category = "documentation"
 			case strings.HasPrefix(rel, "vscode-extension/walkthrough/"):
 				category = "walkthrough"
 			case strings.HasPrefix(rel, "internal/explain/"):
 				category = "embedded_reference"
 			}
 		}
-		template := strings.HasPrefix(rel, "internal/manifest/") && strings.HasSuffix(rel, ".go") && strings.Contains(entry.Name(), "templates") && !strings.HasSuffix(rel, "_test.go")
+		template := strings.HasPrefix(rel, "internal/manifest/") && strings.HasSuffix(rel, ".go") && strings.Contains(filepath.Base(rel), "templates") && !strings.HasSuffix(rel, "_test.go")
 		if template {
 			category = "templates"
 		}
 		if category == "" {
-			return nil
+			continue
 		}
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return nil, err
+		}
+		within, err := filepath.Rel(root, resolved)
+		if err != nil {
+			return nil, err
+		}
+		if within == ".." || strings.HasPrefix(within, ".."+string(filepath.Separator)) {
+			return nil, fmt.Errorf("instruction candidate outside root: %q", rel)
+		}
+
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		bodies := []string{string(data)}
 		if template {
 			file, err := parser.ParseFile(token.NewFileSet(), path, data, 0)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			bodies = nil
 			var decodeErr error
@@ -102,21 +207,20 @@ func discoverInstructions(root string) ([]discoveredInstruction, error) {
 				return true
 			})
 			if decodeErr != nil {
-				return decodeErr
+				return nil, decodeErr
 			}
 		}
 		for _, body := range bodies {
 			names, err := instructionNames(body)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			for _, name := range names {
 				found = append(found, discoveredInstruction{rel, category, name})
 			}
 		}
-		return nil
-	})
-	return found, err
+	}
+	return found, nil
 }
 
 func instructionViolations(names []discoveredInstruction) []string {
