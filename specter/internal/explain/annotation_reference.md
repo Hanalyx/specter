@@ -190,6 +190,13 @@ not use `<system-err>` or suite output for body evidence. Check the actual
 report: a console or logging call alone does not establish where its bytes go.
 Capture settings can also change the order of stdout and log records.
 
+When saved as `registration_test.py`, this pytest example is scanned and reports
+`unreachable_annotation_unknown` even after you verify that ingest selects the
+pair from the actual report. The checker skips `test_registration.py`; a clean
+`check --test` result for that filename does not mean it was checked. See
+[test discovery](#test-discovery). The static checker does not read that report
+or its capture settings. A runtime print alone cannot establish script reachability.
+
 ## Migrating to v0.16
 
 1. Replace `AC-1` and other malformed AC tokens with the exact declared ID,
@@ -210,6 +217,8 @@ Capture settings can also change the order of stdout and log records.
 An unmatched input glob or missing input file is an error. Check the reporter
 path before running ingest. See `CLI_REFERENCE.md` for ingest, coverage,
 `--scope`, and test discovery options.
+
+### Test discovery
 
 The coverage `--tests` option does not change `check --test` discovery.
 The checker currently uses built-in filename suffixes and ignores
@@ -238,15 +247,23 @@ a different selected pair makes the source target unreachable. Go's supported
 name and body routes retain their existing rules. Script tests with no possible
 output or material helper route remain definite negatives.
 
-The checker forecasts supported routes; it does not prove that a test ran or
-passed. A missing recognizable route can produce
-`unreachable_annotation`; an unsupported or uncertain shape can produce
-`unreachable_annotation_unknown`. Fix missing runner evidence, or inspect the
-runner output when the shape is uncertain.
+The checker forecasts supported static routes; it does not prove that a test
+ran or passed. `unreachable_annotation` means no supported static route selects
+the exact source spec/AC pair for the enclosing test. Its message names that
+pair and the source AC at file:line. `unreachable_annotation_unknown` means
+static reachability cannot be determined. Names, output routes or test
+registration may exceed the supported forecast; the message does not identify
+an exact cause. Both messages retain the source AC and file:line.
 
-To suppress both diagnostics for a whole file after manual verification, put
-`// @reachable manual` or `# @reachable manual` on its own line in the file.
-This suppresses all such diagnostics in that file.
+Inspect the actual runner report and verify the pairs that ingest selects.
+Adding script output does not resolve a static unknown warning. After that
+verification, you can suppress both diagnostics for a whole file with
+`// @reachable manual` or `# @reachable manual` on its own line. This marker
+suppresses both kinds for every source AC in that file.
+This also hides definite errors in other tests in the file, including tests
+added later. With `zero-tolerance` and `--strict`, a file with one definite
+error and one unknown warning changes from exit 1 to exit 0 after adding the
+marker. Prefer a small file whose actual report and ingested pairs you have checked.
 
 **Severity** (when the marker is absent):
 
@@ -265,7 +282,7 @@ This suppresses all such diagnostics in that file.
 
 `unreachable_annotation_unknown` is always a `warning`, and `--strict` does
 not promote it. The scanner cannot determine the selected runner evidence
-for the test shape or output.
+because names, output routes or test registration may exceed its limits.
 
 ## See also
 

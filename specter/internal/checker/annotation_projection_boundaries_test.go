@@ -116,6 +116,11 @@ func TestBoundary(t *testing.T) {
 // @ac AC-52
 func TestAnnotationProjectionPythonEnclosingRegistration(t *testing.T) {
 	rows := []s5BoundaryCase{
+		// No-output bodies isolate registration uncertainty from script transport.
+		{name: "literal-if-no-output", source: "# @spec ma-spec\nif True:\n    # @ac AC-01\n    def test_boundary():\n        pass\n", kind: "unreachable_annotation_unknown", line: 3},
+		{name: "dynamic-if-no-output", source: "# @spec ma-spec\nif enabled:\n    # @ac AC-01\n    def test_boundary():\n        pass\n", kind: "unreachable_annotation_unknown", line: 3},
+		{name: "for-loop-no-output", source: "# @spec ma-spec\nfor value in values:\n    # @ac AC-01\n    def test_boundary():\n        pass\n", kind: "unreachable_annotation_unknown", line: 3},
+		{name: "top-level-no-output-control", source: "# @spec ma-spec\n# @ac AC-01\ndef test_boundary():\n    pass\n", kind: "unreachable_annotation", line: 2},
 		{name: "literal-if", source: "# @spec ma-spec\nif True:\n    # @ac AC-01\n    def test_boundary():\n        print('// @spec ma-spec\\n// @ac AC-01')\n", kind: "unreachable_annotation_unknown", line: 3},
 		{name: "dynamic-if", source: "# @spec ma-spec\nif enabled:\n    # @ac AC-01\n    def test_boundary():\n        print('// @spec ma-spec\\n// @ac AC-01')\n", kind: "unreachable_annotation_unknown", line: 3},
 		{name: "for-loop", source: "# @spec ma-spec\nfor value in values:\n    # @ac AC-01\n    def test_boundary():\n        print('// @spec ma-spec\\n// @ac AC-01')\n", kind: "unreachable_annotation_unknown", line: 3},

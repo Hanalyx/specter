@@ -22,6 +22,10 @@ jest = Path(os.environ.get('JEST_NODE_MODULES', HERE / 'js/jest-install/node_mod
 vitest = Path(os.environ.get('VITEST_NODE_MODULES', HERE / 'js/vitest-install/node_modules')).resolve()
 commands = []
 
+def require(condition, context):
+    if not condition:
+        raise RuntimeError(f'replay check failed: {context}')
+
 def run(label, command, cwd=out, env=None):
     process = subprocess.run([str(v) for v in command], cwd=cwd, env=env, capture_output=True, text=True)
     (out / (label + '.stdout')).write_text(process.stdout)
@@ -32,13 +36,13 @@ def run(label, command, cwd=out, env=None):
         raise RuntimeError(f'{label} exited {process.returncode}; see {out}')
     return process.stdout
 
-assert run('node-version', ['node', '--version']).strip() == 'v24.14.1'
-assert run('python-version', [sys.executable, '--version']).strip() == 'Python 3.12.3'
-assert run('pytest-version', [sys.executable, '-m', 'pytest', '--version']).strip() == 'pytest 9.0.2'
-assert 'go1.27.3' in run('go-version', ['go', 'version'], cwd=repo)
+require(run('node-version', ['node', '--version']).strip() == 'v24.14.1', 'Node version')
+require(run('python-version', [sys.executable, '--version']).strip() == 'Python 3.12.3', 'Python version')
+require(run('pytest-version', [sys.executable, '-m', 'pytest', '--version']).strip() == 'pytest 9.0.2', 'pytest version')
+require('go1.27.3' in run('go-version', ['go', 'version'], cwd=repo), 'Go version')
 for location, packages in [(jest, {'jest': '29.7.0', 'jest-junit': '17.0.0', 'ts-jest': '29.4.9', 'typescript': '5.9.3'}), (vitest, {'vitest': '4.1.12'})]:
     for name, version in packages.items():
-        assert json.loads((location / name / 'package.json').read_text())['version'] == version, name
+        require(json.loads((location / name / 'package.json').read_text())['version'] == version, name)
 
 for filename in ['fixture.test.js', 'fixture.test.ts']:
     shutil.copyfile(HERE / 'js' / filename, out / filename)
@@ -69,11 +73,11 @@ for mode in ['default', 'no', 'all', 'system-out', 'system-err', 'all-default-fo
 import tempfile
 with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_dir:
     probe = Path(probe_dir) / 'main.go'
-    probe.write_text('package main\nimport("encoding/json";"os";"github.com/Hanalyx/specter/internal/ingest")\nfunc main(){b,e:=os.ReadFile(os.Args[1]);if e!=nil{panic(e)};r,e:=ingest.ParseJUnit(b);if e!=nil{panic(e)};json.NewEncoder(os.Stdout).Encode(r)}\n')
+    probe.write_text('package main\nimport("encoding/json";"os";"github.com/Hanalyx/specter/internal/ingest")\nfunc main(){b,e:=os.ReadFile(os.Args[1]);if e!=nil{panic(e)};var r []ingest.TestResult;if len(os.Args)>2{r,e=ingest.ParseGoTest(b)}else{r,e=ingest.ParseJUnit(b)};if e!=nil{panic(e)};json.NewEncoder(os.Stdout).Encode(r)}\n')
     manifest = json.loads((HERE / 'manifest.json').read_text())
     for report in manifest['reports']:
         xmlpath = out / Path(report['path']).name
-        assert xmlpath.stat().st_size > 0
+        require(xmlpath.stat().st_size > 0, 'nonempty report')
         tree = ET.parse(xmlpath)
         def portable(value):
             if value is None:
@@ -85,17 +89,17 @@ with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_d
             return value
 
         suites = list(tree.iter('testsuite'))
-        assert len(suites) == len(report['suites']), xmlpath
+        require(len(suites) == len(report['suites']), xmlpath)
         for suite, want in zip(suites, report['suites']):
-            assert suite.get('name', '') == want['name'], (xmlpath, suite.attrib)
+            require(suite.get('name', '') == want['name'], (xmlpath, suite.attrib))
             for tag, key in [('system-out', 'system_out'), ('system-err', 'system_err')]:
-                assert portable(suite.findtext(tag)) == portable(want[key]), (xmlpath, 'suite', tag)
+                require(portable(suite.findtext(tag)) == portable(want[key]), (xmlpath, 'suite', tag))
         actual = list(tree.iter('testcase'))
         expected = report['cases']
-        assert len(actual) == len(expected), xmlpath
+        require(len(actual) == len(expected), xmlpath)
         for index, (case, want) in enumerate(zip(actual, expected)):
-            assert case.get('name', '') == want['name'], (xmlpath, case.attrib)
-            assert case.get('classname', '') == want['classname'], (xmlpath, case.attrib)
+            require(case.get('name', '') == want['name'], (xmlpath, case.attrib))
+            require(case.get('classname', '') == want['classname'], (xmlpath, case.attrib))
             for tag, key in [('system-out', 'system_out'), ('system-err', 'system_err')]:
                 value = case.findtext(tag)
                 target = want[key]
@@ -104,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_d
                     value = value.replace(str(out), '/REPLAY')
                 if target is not None:
                     target = target.replace('/tmp/runner-transport-python-go-measure', '/REPLAY')
-                assert value == target, (xmlpath, want['name'], tag, value, target)
+                require(value == target, (xmlpath, want['name'], tag, value, target))
             # Isolate each emitted record, so a different record cannot mask a
             # dropped selection or an uncollapsed duplicate in normalized output.
             isolated = ET.Element('testsuite')
@@ -115,25 +119,40 @@ with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_d
             run(casepath.stem + '-ingest', [cli, 'ingest', '--junit', casepath, '--output', case_result])
             normalized_case = json.loads(case_result.read_text())
             actual_case_pairs = [(r['spec_id'], r['ac_id']) for r in normalized_case.get('results', [])]
-            assert sorted(actual_case_pairs) == sorted(set(map(tuple, want['pairs']))), (casepath, actual_case_pairs, want['pairs'])
+            require(sorted(actual_case_pairs) == sorted(set(map(tuple, want['pairs']))), (casepath, actual_case_pairs, want['pairs']))
         observed = json.loads(run(xmlpath.stem + '-parser', ['go', 'run', probe, xmlpath], cwd=repo))
-        assert isinstance(observed, (list, type(None)))
+        require(isinstance(observed, (list, type(None))), 'parser result type')
         pairs = [[r['SpecID'], r['ACID']] for r in observed or []]
         expected_pairs = [pair for case in expected for pair in case['pairs']]
-        assert pairs == expected_pairs, (xmlpath, pairs, expected_pairs)
+        require(pairs == expected_pairs, (xmlpath, pairs, expected_pairs))
         result = out / (xmlpath.stem + '.results.json')
         run(xmlpath.stem + '-ingest', [cli, 'ingest', '--junit', xmlpath, '--output', result])
         normalized = json.loads(result.read_text())
         got_pairs = sorted(set((r['spec_id'], r['ac_id']) for r in normalized.get('results', [])))
-        assert got_pairs == sorted(set(map(tuple, expected_pairs))), (xmlpath, got_pairs)
+        require(got_pairs == sorted(set(map(tuple, expected_pairs))), (xmlpath, got_pairs))
 
-workspace = out / 'go'
-workspace.mkdir()
-for filename in ['go.mod', 'transport_test.go']:
-    shutil.copyfile(HERE / 'go' / filename, workspace / filename)
-stream = run('go-runner', ['go', 'test', '-json', '-count=1', '.'], cwd=workspace)
-(workspace / 'go.jsonl').write_text(stream)
-run('go-ingest', [cli, 'ingest', '--go-test', workspace / 'go.jsonl', '--output', workspace / 'results.json'])
-results = json.loads((workspace / 'results.json').read_text())
-assert sorted(set((r['spec_id'], r['ac_id']) for r in results['results'])) == [('transport-spec', 'AC-01')]
+    workspace = out / 'go'
+    workspace.mkdir()
+    for filename in ['go.mod', 'transport_test.go']:
+        shutil.copyfile(HERE / 'go' / filename, workspace / filename)
+    stream = run('go-runner', ['go', 'test', '-json', '-count=1', '.'], cwd=workspace)
+    (workspace / 'go.jsonl').write_text(stream)
+    run('go-ingest', [cli, 'ingest', '--go-test', workspace / 'go.jsonl', '--output', workspace / 'results.json'])
+    results = json.loads((workspace / 'results.json').read_text())
+    require(sorted(set((r['spec_id'], r['ac_id']) for r in results['results'])) == [('transport-spec', 'AC-01')], 'Go aggregate pairs')
+    observed = json.loads(run('go-parser', ['go', 'run', probe, workspace / 'go.jsonl', 'go'], cwd=repo))
+    expected_records = [('TestComplete', 'transport-spec', 'AC-01'), ('TestName/transport-spec/AC-01', 'transport-spec', 'AC-01')]
+    require([(r['Name'], r['SpecID'], r['ACID']) for r in observed or []] == expected_records, ('go-parser', observed, expected_records))
+    events = [json.loads(line) for line in stream.splitlines()]
+    controls = {'TestComplete': [('transport-spec', 'AC-01')], 'TestName/transport-spec/AC-01': [('transport-spec', 'AC-01')], 'TestSplit': [], 'TestSplit/child': [], 'TestName': []}
+    terminals = [event['Test'] for event in events if event.get('Test') and event['Action'] in ('pass', 'fail', 'skip')]
+    require(sorted(terminals) == sorted(controls), ('go terminal records', terminals))
+    for index, (name, expected_pairs) in enumerate(controls.items()):
+        casepath = workspace / f'case-{index}.jsonl'
+        casepath.write_text(''.join(json.dumps(event) + '\n' for event in events if event.get('Test') == name))
+        resultpath = workspace / f'case-{index}.results.json'
+        run(f'go-case-{index}-ingest', [cli, 'ingest', '--go-test', casepath, '--output', resultpath])
+        selected = json.loads(resultpath.read_text())
+        pairs = [(r['spec_id'], r['ac_id']) for r in selected.get('results', [])]
+        require(pairs == expected_pairs, (name, pairs, expected_pairs))
 print(f'All runner/parser/ingest checks passed; artifacts: {out}')
