@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "8.1.0"
+  version: "8.2.0"
   status: approved
   tier: 1
 
@@ -210,8 +210,26 @@ spec:
         corresponding literal projections, so predicting the runner's uniqueness
         counter is not required. Raw record boundaries and body bytes MUST NOT
         merge because two names project to the same pair or text. Unsupported
-        dynamic names remain unknown under the existing rules; this amendment
-        does not execute registrations or broaden control-flow analysis.
+        dynamic names remain unknown. Registration eligibility and body
+        selection are separate decisions. An unsupported registration MUST
+        remain unknown even when its literal title contains a complete pair.
+        A supported registration's complete name selection remains authoritative
+        despite unknown body output, including when it selects a different pair.
+        Supported Go roots are receiver-free, nongeneric top-level functions
+        with no results and exactly one nonvariadic *testing.T parameter,
+        using the concrete unaliased testing.T form. The name is Test alone
+        or Test followed by a Unicode rune that is not lowercase. This includes
+        TestMain with *testing.T; TestMain with *testing.M is a harness entrypoint,
+        not a test record. Import aliases and general type resolution are not
+        added to the supported syntax. Wrong signatures, generic functions,
+        lowercase-name functions and receiver methods MUST NOT supply a
+        projected standard go test record, even if their bodies contain markers.
+        Source annotations on or inside those declarations remain attached to
+        their own declaration and yield unknown at their original line. They
+        MUST NOT be transferred to a nearby eligible test. Runner rejection of
+        an invalid declaration is distinct from successful non-registration;
+        neither is a supported runner record. Third-party suite registration
+        remains unsupported.
         Print appends no newline; Log and Println append one.
         Go body projection MUST preserve runner framing that changes annotation
         tokens: Log adds its source-location prefix and continuation indentation,
@@ -254,12 +272,27 @@ spec:
         still selects from testcase name, classname and testcase system-out;
         suite output and system-err do not become testcase body evidence.
         A no-output test, inert assignment or ordinary assertion with no
-        material helper argument remains a definite negative. No reporter API,
-        Python name support or additional registration analysis is introduced.
+        material helper argument remains a definite negative. No reporter API
+        or Python name support is introduced.
         Go body streams remain supported for straight-line literal emission
         calls in lexical order. A conditional
         or loop containing an emission or candidate test registration is unknown;
         conditions are not evaluated, even when written as literal booleans.
+        This includes braceless and same-line conditions and short-circuit
+        expressions. Callback-dependent calls and calls inside ordinary nested
+        functions, arrows or lambdas MUST NOT be flattened into their enclosing
+        record. Candidate output in these bodies makes body selection unknown,
+        even when the closure is uncalled. Go defer and go statements containing
+        output are also unknown; lexical order does not establish execution order.
+        These limits apply to registration as well as output. A test registered
+        through a conditional, short-circuit, ordinary callback/closure, defer
+        or go statement has unsupported registration, even with a complete name.
+        A Python test function nested inside an ordinary function is likewise
+        not a supported registration. Supported literal test/subtest callbacks
+        and literal describe callbacks retain their record and title rules;
+        they are not ordinary helper callbacks. Do not execute or expand helpers
+        or infer that a literal true/false, a synchronous forEach, a deferred
+        call or a channel wait makes these routes statically supported.
         Other escape forms, template interpolation, concatenation, formatting or
         nonliteral arguments in a recognized output or test-registration call
         are unknown. An otherwise unrecognized call is an uncertain helper only
@@ -1808,7 +1841,331 @@ spec:
       references_constraints: [C-10, C-23, C-07, C-14]
       priority: critical
 
+    - id: AC-69
+      description: TS body wrappers remain unknown while supported names keep their selection.
+      inputs:
+        workspace: >-
+          Use isolated valid workspaces declaring flow-spec/AC-01. Save each
+          source as fixture.test.ts. Put // @spec flow-spec and // @ac AC-01
+          on lines 1 and 2, then test("neutral", () => { BODY }); across lines.
+          BODY emits console.log("// @spec flow-spec\n// @ac AC-01").
+        body_variants: >-
+          Run the emission alone; after if (false) on the next line; after
+          if (false) on the same line; after false &&; inside
+          [1].forEach(() => { EMIT }); inside an uncalled function unused();
+          inside an uncalled const unused = () => { EMIT }; and after
+          if (true) on the same line. Keep each function or arrow body in braces.
+          Also run an empty body. Repeat the false braceless if, short-circuit,
+          forEach and both closure cases with title flow-spec/AC-01.
+        runner: >-
+          Run Node, Jest, jest-junit, ts-jest and TypeScript with versions
+          pinned in the fixture evidence, node environment, runInBand, no cache,
+          includeConsoleOutput true and verbose false. Transform .ts files
+          with ts-jest and append const compilerControl: number = 1 to prove
+          transformation runs. Feed the complete JUnit report to public ingest.
+          Run check --test in text and JSON. Preserve portable source, versions,
+          configs, dependency lock information, commands, raw streams, exits,
+          normalized pairs and diagnostic coordinates for this and AC-70..75.
+          No test may depend on a reviewer's temporary directory.
+      expected_output:
+        neutral_body_variants: One unknown warning at fixture.test.ts:2 each; no definite negative.
+        neutral_jest_ingest: No selected pairs for all variants, including straight-line and executing callbacks.
+        neutral_jest_channels: Both testcase output fields absent; executing console calls occur only in suite output.
+        dead_bodies: False conditions and uncalled closures emit no marker bytes in suite or testcase output.
+        executing_bodies: Straight-line, forEach and true-if cases emit both markers into suite output.
+        named_controls: Each selects exactly flow-spec/AC-01 in ingest and has zero reachability diagnostics.
+        empty_body: One unreachable_annotation at line 2; no ingest pair.
+        runner_and_ingest_exits: 0 for every case.
+        threshold_check_exits: 0 in text and JSON without --strict.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-70
+      description: Conditional and callback TS registrations cannot use a complete title to bypass unknown.
+      inputs:
+        template: |
+          // @spec flow-spec
+          // @ac AC-01
+          test("flow-spec/AC-01", () => {});
+          test("sentinel", () => {});
+        wrappers: >-
+          In independent fixture.test.ts files leave the first test unconditional;
+          guard it with if (false) on the preceding line; with if (false) on
+          the same line; with if (true); with false &&; with true &&; put it
+          inside [1].forEach(() => { ... }); inside an uncalled function
+          unused() { ... }; or inside an uncalled const unused = () => { ... }.
+          Leave the two source comments at lines 1 and 2 and the sentinel
+          unconditional. Use the Jest/ts-jest runner and evidence recipe in
+          AC-69, with a valid flow-spec/AC-01 in each workspace.
+        inherited_control: >-
+          Separately wrap test("other-spec/AC-02", () => {}) in a literal
+          describe("flow-spec/AC-01", () => { ... }). Place source flow-spec/AC-01
+          comments immediately above the child test inside describe, and provide
+          both workspace specs. The inherited first name pair remains authoritative.
+      expected_output:
+        wrapped_diagnostics: Exactly one unreachable_annotation_unknown warning at fixture.test.ts:2 for every wrapper.
+        unconditional_diagnostics: 0
+        wrapped_definite_negatives: 0
+        no_registration_pairs: False-if, false-short-circuit and both uncalled closure cases select no pair.
+        executed_registration_pairs: True-if, true-short-circuit and forEach cases select exactly flow-spec/AC-01.
+        controls_pairs: Unconditional and inherited controls each select exactly flow-spec/AC-01.
+        inherited_control_diagnostics: 0
+        sentinel_pairs: None; no target may be borrowed from the sentinel.
+        runner_ingest_and_threshold_check_exits: 0 in each case, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-71
+      description: Python nested bodies and registration guards remain unknown without changing discovery or transport.
+      inputs:
+        body_template: |
+          # @spec flow-spec
+          # @ac AC-01
+          def test_neutral():
+              print('// @spec flow-spec\n// @ac AC-01')
+        body_variants: >-
+          Save separate fixture_test.py files. Keep the print alone; guard it
+          with if False; guard it with if True; use False and print(...);
+          put it inside an uncalled nested def unused(); use
+          unused = lambda: print(...); or execute
+          list(map(lambda _: print(...), [1])). Also replace the print with pass.
+        registration_variants: >-
+          In separate files put the same source comments at lines 1 and 2,
+          followed by if False: with def test_candidate(): pass inside it;
+          repeat with if True:. Also nest def test_candidate(): pass inside
+          an uncalled def unused(). Append an unannotated top-level
+          def test_sentinel(): pass in each file. Do not add parameterization,
+          conftest hooks, new discovery patterns or match/while/try/with cases.
+        runner: >-
+          Use Python and pytest with versions pinned in the fixture evidence,
+          explicit fixture_test.py,
+          -c /dev/null -q --junitxml=runner.xml, default fd capture,
+          junit_family=xunit2, junit_logging=system-out and
+          junit_log_passing_tests=true. Ingest the complete report. Check
+          each workspace declaring flow-spec/AC-01 in text and JSON.
+        supported_control: >-
+          In a separate fixture.test.ts use // @spec flow-spec and // @ac AC-01
+          before unconditional test("flow-spec/AC-01", () => {}). Run the
+          Jest configuration from AC-69 and public ingest and check.
+      expected_output:
+        body_diagnostics: One unknown warning at fixture_test.py:2 for every print variant; no definite negative.
+        print_ingest_pairs: Straight-line, true-if and executing map each select exactly flow-spec/AC-01; other variants select none.
+        pass_control: One unreachable_annotation at line 2; ingest selects no pair.
+        registration_diagnostics: One unknown warning at fixture_test.py:2 for each registration variant, with no definite negative.
+        registration_records: Only test_sentinel for false-if and uncalled nested def; test_candidate and test_sentinel for true-if.
+        registration_ingest_pairs: None in all three variants.
+        supported_control: Exactly flow-spec/AC-01 in ingest; zero reachability diagnostics.
+        runner_ingest_and_threshold_check_exits: 0 for all cases, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-72
+      description: Go callback, deferred and concurrent body output requires unknown despite measured execution.
+      inputs:
+        workspace: >-
+          Supply ma-spec declaring AC-01 and AC-02. Use Go and a go.mod that selects the toolchain pinned in the fixture
+          evidence, package fixture and import "testing" in each fixture_test.go.
+          Place // @spec ma-spec and // @ac AC-01 on lines 3 and 4 above
+          func TestExample(t *testing.T). Run go test -json -count=1, ingest
+          the full stream, and check --test in text and JSON.
+        straight_control: >-
+          Emit t.Log("// @spec ma-spec"), t.Log("// @ac AC-01") and
+          t.Log("// @ac AC-02") in that source order.
+        deferred_variants: >-
+          First defer each of the three control calls in the same source order.
+          Separately defer only the spec and AC-01 calls. Do not reorder the
+          source to match execution. Neither deferred route is statically supported.
+        concurrent_variant: |
+          first := make(chan bool)
+          second := make(chan bool)
+          go func() {
+              <-first
+              t.Log("// @spec ma-spec")
+              t.Log("// @ac AC-01")
+              close(second)
+          }()
+          go func() {
+              t.Log("// @ac AC-02")
+              close(first)
+          }()
+          <-second
+        ordinary_closure_variants: >-
+          In separate neutral TestExample bodies replace the straight control
+          with unused := func() { t.Log("// @spec ma-spec");
+          t.Log("// @ac AC-01") }; _ = unused. Do not call unused.
+          Separately use run := func(f func()) { f() }; then
+          run(func() { t.Log("// @spec ma-spec"); t.Log("// @ac AC-01") }).
+          Keep the outer source annotation on line 4. These ordinary function
+          bodies are not test/subtest callbacks.
+        name_controls: >-
+          Put a source annotation inside an unconditional literal
+          t.Run("ma-spec/AC-01", func(t *testing.T) { ... }) callback.
+          Its body separately defers t.Log("// @ac AC-02") and runs
+          done := make(chan bool); go func() { t.Log("// @ac AC-02");
+          close(done) }(); <-done. Repeat with subtest title ma-spec/AC-02,
+          retaining source target AC-01. Keep the source line for each query.
+      expected_output:
+        body_unknowns: Exactly one unknown warning at fixture_test.go:4 for each deferred, concurrent or ordinary closure variant; no definite negative.
+        straight_control: Selects exactly ma-spec/AC-01; zero reachability diagnostics.
+        deferred_three_calls: Selects exactly ma-spec/AC-02 in actual ingest.
+        deferred_two_calls: Selects exactly ma-spec/AC-01 in actual ingest.
+        concurrent_variant: Selects exactly ma-spec/AC-02 in actual ingest; channels force AC-02 before spec and AC-01.
+        matching_name_controls: Select exactly ma-spec/AC-01 and have zero reachability diagnostics.
+        other_name_controls: Select exactly ma-spec/AC-02 and have one unreachable_annotation for the source AC-01 at its original line.
+        uncalled_closure: One runner test, zero selected pairs, one dropped testcase.
+        executing_helper: One runner test selecting exactly ma-spec/AC-01, zero dropped testcases.
+        ordered_body_testcase_counts: One runner test and one selected pair per straight, deferred or concurrent fixture.
+        name_testcase_counts: Two runner tests, one selected pair and one dropped parent per fixture.
+        runner_ingest_and_threshold_check_exits: 0 for all cases, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-73
+      description: Deferred or concurrent Go registration stays unknown before name selection.
+      inputs:
+        workspace: >-
+          Supply ma-spec/AC-01 and independent fixture_test.go files
+          with package fixture and import "testing". In TestExample put
+          // @spec ma-spec and // @ac AC-01 inside the literal callback of
+          t.Run("ma-spec/AC-01", func(t *testing.T) { ... }). Keep their
+          original lines in each source. Execute go test -json -count=1,
+          public ingest and check --test in text and JSON.
+        registration_variants: >-
+          Use the t.Run as a plain statement; under if false; under if true;
+          as defer t.Run(...); and as go t.Run(...). In the direct go case
+          create done := make(chan bool) before registration, defer close(done)
+          in the callback and wait on <-done in the parent. Separately put
+          t.Run inside go func() { t.Run(...); close(done) }() and wait on done.
+          Also invoke a local helper run := func(f func()) { f() } with
+          run(func() { t.Run(...) }). Retain the full literal name in each case.
+      expected_output:
+        plain_control: Exactly ma-spec/AC-01 in ingest and zero reachability diagnostics.
+        unsupported_registrations: One unknown warning per source occurrence at its original callback line, including true-if and executing helpers.
+        unsupported_definite_negatives: 0
+        false_if_records: One parent test; zero selected pairs; one dropped testcase.
+        other_records: Two tests; exactly ma-spec/AC-01; one dropped parent.
+        runner_ingest_and_threshold_check_exits: 0 for every case, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-74
+      description: Standard Go registration eligibility cannot transfer annotations to a nearby real test.
+      inputs:
+        workspace: >-
+          Use independent fixture_test.go files with package fixture,
+          import "testing", and a valid ma-spec/AC-01 workspace. An annotated
+          declaration has // @spec ma-spec then // @ac AC-01 directly above it.
+          Its body calls t.Log("// @spec ma-spec") and t.Log("// @ac AC-01").
+          Execute go test -json -count=1 and public ingest, then check --test
+          in text and JSON independently of whether the runner accepted the file.
+        valid_controls: >-
+          Use receiver-free func NAME(t *testing.T) with no results or type
+          parameters. NAME is separately Test, TestUpper, Test_underscore,
+          TestÉ and TestMain. These use the concrete unaliased testing.T form.
+        nonregistered_declarations: >-
+          Use Testlower and Testé with the same signature; also use a receiver
+          method func (s *Suite) TestExample(t *testing.T), with type Suite struct{}.
+          Append an unannotated genuine func TestExample(t *testing.T) that emits
+          both markers. Repeat Testlower and the receiver method with empty
+          annotated bodies while keeping that neighbor. Repeat Testé alone.
+          Keep the source comment attached to its own declaration. For lowercase
+          names also run -vet=off: default vet rejects them before registration.
+        inside_annotation_controls: >-
+          In the empty-body Testlower neighbor case put package fixture on
+          line 1, import "testing" on line 2, the source spec on line 3,
+          the source AC on line 4, func Testlower(t *testing.T) { on line 5,
+          another // @ac AC-01 on line 6, } on line 7, then the genuine
+          emitting TestExample on line 8. For the empty receiver method insert
+          type Suite struct{} on line 3 and use func (s *Suite) TestExample
+          with the same parameter on line 6. Its source ACs are then on
+          lines 5 and 7; the genuine emitting top-level TestExample is line 9.
+          Preserve both source occurrences rather than dropping either one.
+        invalid_declarations: >-
+          Separately use func TestExample(t *testing.T, n int),
+          func TestExample(t, u *testing.T), func TestExample(t *testing.T) int
+          with return 0, and func TestExample[P any](t *testing.T).
+          Also use func TestExample(t *testing.B) and func TestExample(t ...*testing.T)
+          with empty bodies. Keep annotations on each original declaration.
+        unsupported_controls: >-
+          An annotated func TestMain(m *testing.M) {} is a harness entrypoint,
+          not a test record. Separately import tt "testing" and use
+          func TestExample(t *tt.T) with both emissions. The alias runs as a
+          real test but remains outside this amendment's supported syntax.
+      expected_output:
+        valid_controls: One runner test selecting exactly ma-spec/AC-01; zero reachability diagnostics.
+        nonregistered_annotations: Exactly one unknown warning at each original AC line, with either body; no borrowed neighbor result or definite negative.
+        neighbor_records: Only the genuine top-level TestExample appears, selecting exactly ma-spec/AC-01.
+        inside_annotation_controls: Exactly two unknown warnings, at lines 4 and 6 for Testlower and lines 5 and 7 for the receiver method; no definite negative or lost occurrence.
+        lone_lowercase: With -vet=off, exit 0 and no runner test or ingest pair; default vet exits 1.
+        lowercase_with_neighbor: With -vet=off, exit 0 and only the neighbor record; default vet exits 1.
+        receiver_runner_exit: 0
+        invalid_declarations: Runner exits 1 with setup failure and no test records; checker emits one unknown warning at the original AC line.
+        harness_control: Runner exits 0 with no test records or pairs; checker emits one unknown warning.
+        alias_control: Runner exits 0 with one test selecting ma-spec/AC-01; checker emits one unknown warning.
+        ingest_exits: 0, including empty failed-runner streams.
+        checker_exits: 0 at threshold in text and JSON; reference diagnostics are absent.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-75
+      description: New flow and registration unknowns preserve occurrence counts, manual suppression and public gates.
+      inputs:
+        unknown_fixtures: >-
+          Use the TS false && registration from AC-70, Python uncalled nested
+          registration from AC-71, and deferred Go body from AC-72 in separate
+          otherwise valid workspaces. Duplicate the source AC on its original
+          line, as @ac AC-01 AC-01. Run check --test in text and JSON under
+          threshold, zero-tolerance and annotation strictness, each with and
+          without --strict. Repeat with the language's @reachable manual
+          marker appended at end of file, preserving the AC line.
+        definite_controls: >-
+          In separate TS and Python files use the empty-body/pass controls from
+          AC-69 and AC-71 with duplicate source ACs. Keep reference IDs valid.
+          Repeat the same strictness, strict flag, format and manual matrix.
+        reference_control: >-
+          In a separate manual-marked file declare @spec absent, where absent
+          is not a workspace spec, and @ac AC-01. Run the same CLI matrix.
+      expected_output:
+        unknown_diagnostics: Exactly two unreachable_annotation_unknown warnings at the original AC line, zero errors and zero definite negatives.
+        unknown_exits: 0 in all modes and both formats, including --strict.
+        definite_threshold: Two warnings and exit 0 without --strict; two errors and exit 1 with --strict.
+        definite_zero_tolerance: Two errors and exit 1 with or without --strict.
+        definite_annotation: No reachability diagnostics and exit 0 with or without --strict.
+        manual: No reachability diagnostics and exit 0 in every listed mode and format.
+        reference_control: Exactly one unknown_spec_ref error and exit 1, despite the manual marker.
+        json: Existing kind, severity, spec_id and nonempty message fields remain; summary counts equal final diagnostics.
+        coordinates_and_messages: Both formats preserve the source file, original line and AC; unknown messages say static reachability cannot be determined.
+        text_json_verdict_parity: true
+      references_constraints: [C-07, C-09, C-10, C-11, C-14, C-23]
+      priority: critical
+
   changelog:
+    - version: "8.2.0"
+      date: "2026-11-12"
+      author: "specter-team"
+      type: minor
+      description: >-
+        Clarify C-23 registration eligibility and unmodeled control flow; add
+        AC-69 through AC-75. Registration support is checked before name
+        selection. Supported names still win over uncertain body output.
+        Deferred, concurrent, short-circuit and ordinary callback routes stay
+        unknown, with original source attribution and existing gates. Standard
+        Go roots exclude receivers, lowercase name boundaries and invalid
+        signatures; TestMain with *testing.T remains a real test. Aliased
+        testing imports remain outside the supported syntax. At 36df545,
+        real Go runs selected AC-02 from conflicting deferred markers
+        while the checker accepted AC-01. Jest registrations behind
+        false && or uncalled closures produced no target record while the
+        checker accepted their titles. Python with pytest exposed
+        a definite negative for an uncalled nested test declaration. Reported
+        TS/Python body false reachability did not reproduce after the transport
+        change: those cases already warned unknown and remain guard cases.
+        Actual Jest output stayed suite-only; pytest system-out capture selected
+        markers only from executing bodies. This amendment adds bounded clauses
+        and criteria without removing existing obligations. Pair selection,
+        transport policy, record isolation and assertion-success scope do not
+        change. Test coverage is expected to drop until the separate test phase.
+
     - version: "8.1.0"
       date: "2026-11-11"
       author: specter-team
