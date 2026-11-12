@@ -188,7 +188,7 @@ func maskScriptData(line string, python bool) string {
 }
 
 // uncertainScriptHelper inspects literal arguments of actual calls, independent
-// of supported output calls elsewhere on the same line. Assignment values and
+// of recognized output calls elsewhere on the same line. Assignment values and
 // comment text do not describe a possible output route.
 func uncertainScriptHelper(line string, python bool) bool {
 	code := maskScriptData(line, python)

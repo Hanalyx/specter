@@ -180,15 +180,14 @@ func formatUnreachableMessage(path string, line int, acID, specID string) string
 		pair = specID + "/" + acID
 	}
 	return path + ":" + itoa(line) + " declares @ac " + acID +
-		" but the enclosing test produces no runner-visible " + pair +
-		" token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")"
+		" but no supported static route selects " + pair + " for the enclosing test"
 }
 
 // formatUnknownMessage builds the user-visible message for an
 // unreachable_annotation_unknown diagnostic.
 func formatUnknownMessage(path string, line int, acID string) string {
 	return path + ":" + itoa(line) + " declares @ac " + acID +
-		" but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined"
+		" but static reachability cannot be determined; names, output routes or test registration may exceed the supported forecast"
 }
 
 // itoa is a small allocation-free Itoa for line numbers.
