@@ -120,6 +120,8 @@ export function buildAnnotationHover(
   acID: string,
   ctx: AnnotationHoverContext,
 ): HoverResult {
+  if (!Object.prototype.hasOwnProperty.call(index.specs, specID)) return { contents: '' };
+
   const spec = index.specs[specID];
   if (!spec) return { contents: '' };
 

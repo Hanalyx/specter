@@ -10,6 +10,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- Annotation hover now returns empty contents when the supplied spec index has no own entry for the selected ID. Inherited entries cannot supply hover data or cause a crash. An own `constructor` entry keeps normal hover output. This fixes lookup for supplied index entries. A separate index-builder defect still prevents a real `constructor` spec from being indexed live. Tests compose the real helpers; the provider and live VS Code host remain unverified. spec-vscode C-36 and AC-88 through AC-90.
+
 - `check --test` now reports unknown for test registration through conditions, short-circuit expressions, ordinary callbacks or closures, and Go `defer` or `go` statements. Go output in deferred, concurrent or ordinary closure bodies is also unknown. Supported complete names still take priority over uncertain body output. Go roots now follow standard test name and signature rules; annotations in ineligible declarations keep their original lines. Unknown warnings and exit rules are unchanged. spec-check C-23 and AC-69 through AC-75.
 
 - Go `t.Run` examples in the CLI reference, acceptance-criteria guide, VS Code walkthrough and AI prompts now use `/` before descriptions. This extends the earlier instruction fix across public guides. spec-manifest C-38 and AC-81.
