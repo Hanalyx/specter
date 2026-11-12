@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "3.5.0"
+  version: "3.6.0"
   status: draft
   tier: 2
 
@@ -229,7 +229,7 @@ spec:
       type: technical
       enforcement: error
     - id: C-38
-      description: "Every inline instruction body that `init --ai <tool>` writes MUST give the agent a gate it can run in any project. This covers the claude body written when no `AGENTS.md` exists, and the codex, cursor, copilot and gemini bodies. The body MUST name these steps in working order. Before coding, the agent runs `specter check --concrete`. It reads each criterion's `inputs`, `expected_output` and `error_cases` in the spec file. It reads `specter explain annotation`, and it writes both parts on every test: the `// @spec` and `// @ac` source comments, and the pair in the runner output by Convention A or Convention B. `coverage --strict` reports an AC uncovered when either part is missing. To validate, it runs the project's own test command so that the command writes JUnit XML or `go test -json` output. It then runs `specter ingest --junit <file>` or `specter ingest --go-test <file>`, and then `specter coverage --strict`, whose exit 0 is the gate. Before declaring done, it runs `specter diff` against the spec as it stood before the work, with `--exit-code`. The body MUST NOT name a build target that exists only in Specter's own repository, such as `make dogfood-strict`. It MUST say that `specter.yaml` governs the gate and that, under a `settings.annotation` block, an AC with no test fails unless `permissive` is true. It MUST NOT name `settings.strictness`, which SSRB-104 deprecates. The `@AGENTS.md` import body of C-23 carries no steps of its own and is exempt. Rationale: an adopter's agent reads this file as its only instruction. The earlier body told it to run `make dogfood-strict`, which exists only in Specter's Makefile. It never said how test results reach `coverage --strict`, so an agent that followed it could not run the gate."
+      description: "Every inline instruction body that `init --ai <tool>` writes MUST give the agent a gate it can run in any project. This covers the claude body written when no `AGENTS.md` exists, and the codex, cursor, copilot and gemini bodies. The body MUST name these steps in working order. Before coding, the agent runs `specter check --concrete`. It reads each criterion's `inputs`, `expected_output` and `error_cases` in the spec file. It reads `specter explain annotation`, and it writes both parts on every test: the `// @spec` and `// @ac` source comments, and the pair in the runner output by Convention A or Convention B. `coverage --strict` reports an AC uncovered when either part is missing. To validate, it runs the project's own test command so that the command writes JUnit XML or `go test -json` output. It then runs `specter ingest --junit <file>` or `specter ingest --go-test <file>`, and then `specter coverage --strict`, whose exit 0 is the gate. Before declaring done, it runs `specter diff` against the spec as it stood before the work, with `--exit-code`. The body MUST NOT name a build target that exists only in Specter's own repository, such as `make dogfood-strict`. It MUST say that `specter.yaml` governs the gate and that, under a `settings.annotation` block, an AC with no test fails unless `permissive` is true. It MUST NOT name `settings.strictness`, which SSRB-104 deprecates. Each inline body MUST include a Go `t.Run` example. Every Go `t.Run` example in these bodies and in the companion `docs/GETTING_STARTED.md` instructions MUST separate the AC ID from a descriptive suffix with `/`, so real `go test -json` output retains the exact spec/AC pair and its passing or failing status through ingest. This includes the schematic Go prompt after replacing its ID placeholders with valid IDs. The examples follow the existing annotation grammar; this clause does not change that grammar or ingest behavior. Go rewrites spaces in test names as underscores, so a space immediately after the AC ID loses the pair. The `@AGENTS.md` import body of C-23 carries no steps of its own and is exempt. Rationale: an adopter's agent reads this file as its only instruction. The earlier body told it to run `make dogfood-strict`, which exists only in Specter's Makefile. It never said how test results reach `coverage --strict`, so an agent that followed it could not run the gate."
       type: technical
       enforcement: error
     - id: C-39
@@ -1247,6 +1247,59 @@ spec:
       references_constraints: [C-22, C-37, C-42]
       priority: high
 
+    - id: AC-80
+      description: >
+        Each inline AI instruction body has at least one Go t.Run example.
+        Obtain the body through RenderAIInstructions(tool, false) or init --ai,
+        and extract every Go t.Run name string literal from that body. Do not
+        substitute a name written in the test. Also extract every Go t.Run name
+        from docs/GETTING_STARTED.md, including its schematic prompt and both
+        user-create examples. Materialize only the prompt's spec-id and AC-NN
+        placeholders as example-spec and AC-01; preserve its separator and
+        suffix. Keep both concrete user-create names unchanged. Assert that all
+        three documentation cases are present. Each name places a slash between
+        its AC ID and its descriptive suffix. Run each extracted name unchanged
+        in its own Go fixture under TestExample, first with an empty subtest body
+        and then with t.Fatal("control"). Run go test -count=1 -json and ingest
+        each complete stream into a separate results file. The sole result must
+        contain the example's exact spec ID and AC ID, with passed/true for the
+        first run and failed/false for the second. Source comments may remain;
+        the fixture must print no runtime annotation markers. Also run the two
+        space-form controls below through the same path for both outcomes. They
+        yield no result entries. Their failing runs still exit 1, proving that
+        test failure alone does not preserve a pair. For claude with AGENTS.md
+        present, assert the import body contains @AGENTS.md and no Go t.Run
+        example; it is exempt from the inline example requirement.
+      inputs:
+        inline_tools: [claude, codex, cursor, copilot, gemini]
+        documentation: docs/GETTING_STARTED.md
+        documentation_pairs: ["example-spec/AC-01", "user-create/AC-01", "user-create/AC-02"]
+        full_body_pair: "spec-coverage/AC-19"
+        copilot_pair: "spec-x/AC-01"
+        has_agents_md_for_inline: false
+        runtime_fixture: "valid standalone Go module; package fixture; import testing; TestExample calls t.Run with the extracted name"
+        subtest_bodies: ["", 't.Fatal("control")']
+        runner_command: "go test -count=1 -json ./..."
+        ingest_command: "specter ingest --go-test <stream> --output <separate-results-file>"
+        space_controls: ["spec-coverage/AC-19 failed result demotes all tiers", "spec-x/AC-01 ..."]
+        claude_import: "RenderAIInstructions(claude, true), or init --ai claude with AGENTS.md present"
+      expected_output:
+        go_examples_per_inline_body: "at least one; every extracted name tested"
+        slash_between_ac_and_suffix: true
+        go_exit_codes_per_name: [0, 1]
+        ingest_exit_codes_per_name: [0, 0]
+        result_entries_per_inline_or_documentation_name: [1, 1]
+        documentation_cases_present: [schematic_prompt, valid_credentials, invalid_email]
+        result_pair: "exact spec_id and ac_id from the rendered example"
+        result_statuses: [passed, failed]
+        result_passed_flags: [true, false]
+        space_control_runtime_names: ["TestExample/spec-coverage/AC-19_failed_result_demotes_all_tiers", "TestExample/spec-x/AC-01_..."]
+        space_control_result_entries_per_control: [0, 0]
+        claude_import_contains: "@AGENTS.md"
+        claude_import_go_examples: 0
+      references_constraints: [C-38]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1259,6 +1312,19 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "3.6.0"
+      date: "2026-11-12"
+      author: "specter-team"
+      type: minor
+      description: >
+        C-38 requires a slash after the AC ID in Go examples with a
+        descriptive suffix, in every inline AI body and the companion getting
+        started instructions. AC-80 binds names extracted from those surfaces
+        to real Go JSON and ingest results for passing and failing tests. It
+        includes the schematic prompt, the compact Copilot body, space-form
+        controls and the Claude import exemption. The grammar and ingest rules
+        stay unchanged. Tests and implementation follow in later phases; the
+        new criterion initially has no coverage.
     - version: "3.5.0"
       date: "2026-11-11"
       author: "specter-team"
