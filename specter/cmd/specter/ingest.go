@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/Hanalyx/specter/internal/ingest"
@@ -103,6 +104,7 @@ Diagnostics:
 			var results []ingest.TestResult
 			var totalScanned int
 			var totalDropped []string
+			var junitSuffixDrops []string
 			// C-16: named for what was observed. Not "failed to build", which
 			// ingest cannot tell from a filtered-out package or one with none.
 			var silentPackages int
@@ -121,6 +123,7 @@ Diagnostics:
 				results = append(results, jResults...)
 				totalScanned += jScanned
 				totalDropped = append(totalDropped, jDropped...)
+				junitSuffixDrops = append(junitSuffixDrops, ingest.JUnitDuplicateSuffixDrops(jDropped)...)
 			}
 
 			for _, p := range goTestFiles {
@@ -170,6 +173,20 @@ Diagnostics:
 			extracted := len(ingest.MergeResults(results))
 			fmt.Fprintf(os.Stderr, "Scanned %d test cases; extracted %d (spec_id, ac_id) pairs; dropped %d with no runner-visible annotation.\n",
 				totalScanned, extracted, len(totalDropped))
+
+			// C-21: warnings describe only actual JUnit drops and keep one
+			// invocation-wide cap, independent of verbose drop reporting.
+			const warningLimit = 5
+			for _, name := range junitSuffixDrops[:min(len(junitSuffixDrops), warningLimit)] {
+				fmt.Fprintf(os.Stderr, "Warning: dropped JUnit testcase %s has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).\n", strconv.Quote(name))
+			}
+			if omitted := len(junitSuffixDrops) - warningLimit; omitted > 0 {
+				if omitted == 1 {
+					fmt.Fprintln(os.Stderr, "Warning: 1 additional JUnit duplicate-suffix warning omitted.")
+				} else {
+					fmt.Fprintf(os.Stderr, "Warning: %d additional JUnit duplicate-suffix warnings omitted.\n", omitted)
+				}
+			}
 
 			if verbose {
 				for _, name := range totalDropped {

@@ -86,10 +86,21 @@ the same suffix rule for supported static Go names.
 
 For ingest, the Go suffix rule applies only to `--go-test`. JUnit from Go
 tools such as `gotestsum` still uses generic name rules. A failed suffixed
-duplicate can be dropped while an earlier passing result remains. Ingest the
-original
-`go test -json` output, or the output saved by `gotestsum --jsonfile`, with
-`--go-test` to retain those failures.
+duplicate can be dropped while an earlier passing result remains.
+
+Ingest warns on stderr when a dropped JUnit name has a pair under Go name
+rules but none under generic name rules. A classname or body that retains
+the case prevents the warning. The name pattern does not prove which runner
+produced the case. Warnings appear without `--verbose`, after the summary
+and before any verbose drop lines. Names use Go double-quoted string literals
+so control characters cannot add warning lines. Ingest shows the first five
+eligible occurrences per invocation, including repeated names and files,
+then reports how many warnings it omitted. Go input drops do not qualify.
+
+The warning exposes the risk; it does not recover a dropped failed JUnit
+duplicate. Results, counts, coverage and exit codes keep their existing
+behavior. Ingest the original `go test -json` output, or the output saved by
+`gotestsum --jsonfile`, with `--go-test` to retain those failures.
 
 Body markers use the same prefixes and payload rules as source markers, but
 may occur anywhere in a line. A body line can contain multiple markers; each
