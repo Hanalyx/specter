@@ -1,6 +1,6 @@
 # AI Prompts for Specter
 
-Specter's schema is detailed by design — but you are not meant to write specs by hand. The intended workflow is a collaboration: **you provide intent, your AI coding assistant translates it into a full spec and tests, you review and approve.**
+Specter's schema is detailed by design, but you are not meant to write specs by hand. The intended workflow is a collaboration: **you provide intent, your AI coding assistant translates it into a full spec and tests, you review and approve.**
 
 These prompts are ready to paste into Claude, Cursor, Copilot, or any AI coding assistant. Use them in order for a new feature, or individually when you need a specific step.
 
@@ -35,7 +35,7 @@ Generate a complete `.spec.yaml` for this using Specter's schema.
 
 ## 2. Review a Generated Spec
 
-Run this before approving any spec. The spec is the approval gate — problems caught here cost nothing. Problems caught after implementation are expensive.
+Run this before approving any spec. The spec is the approval gate. Problems caught here cost nothing. Problems caught after implementation are expensive.
 
 ```
 Review this Specter spec before I approve it.
@@ -78,7 +78,7 @@ Rules:
 - The test title carries [spec-id/AC-NN]:
     TypeScript:  it('[spec-id/AC-NN] brief description', () => { ... })
     Python:      def test_spec_id_AC_NN_brief_description(...): ...
-    Go:          t.Run("spec-id/AC-NN brief description", func(t *testing.T) { ... })
+    Go:          t.Run("spec-id/AC-NN/brief description", func(t *testing.T) { ... })
   AC-NN is zero-padded: AC-01, not AC-1. Spec-id and AC-NN match the spec.
 - Add source comments above the test function:
     // @spec [spec-id]
@@ -90,7 +90,7 @@ Rules:
 [paste spec]
 ```
 
-**Alternate form — runtime log.** When you can't rename titles (shared naming, snapshot tests, external contracts), emit the pair at runtime from inside the test body:
+**Alternate form: runtime log.** When you can't rename titles (shared naming, snapshot tests, external contracts), emit the pair at runtime from inside the test body:
 
 ```typescript
 test('rejects zero amount', () => {
@@ -151,7 +151,7 @@ existing code. Improve them:
 
 ## 6. Full Loop (new feature end-to-end)
 
-For when you want to run the complete workflow in a single session. The pause after step 1 is non-negotiable — never let the AI write tests or code against an unreviewed spec.
+For when you want to run the complete workflow in a single session. The pause after step 1 is non-negotiable. Never let the AI write tests or code against an unreviewed spec.
 
 ```
 I want to build [feature]. My intent:
@@ -181,6 +181,6 @@ These prompts follow the SDD loop in sequence:
 Intent → Spec → [Review] → Tests → Implementation → specter sync
 ```
 
-Skipping the review step defeats the purpose. The spec is where your intent is captured — if the AI misunderstood something, that is the cheapest place to catch it.
+Skipping the review step defeats the purpose. The spec is where your intent is captured. If the AI misunderstood something, that is the cheapest place to catch it.
 
 Run `specter sync` after the implementation step. If it passes, the feature is done. If it fails, the spec tells you exactly what is missing.

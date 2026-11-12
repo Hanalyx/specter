@@ -10,6 +10,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- Go `t.Run` examples in the CLI reference, acceptance-criteria guide, VS Code walkthrough and AI prompts now use `/` before descriptions. This extends the earlier instruction fix across public guides. spec-manifest C-38 and AC-81.
+
 - Go examples in `init --ai` instructions and `docs/GETTING_STARTED.md` now put `/` between each AC ID and its description. Go rewrites spaces in test names as underscores; the slash keeps the exact spec/AC pair and test status through ingest. Re-run `specter init --ai <tool>` to update generated instructions. spec-manifest C-38 and AC-80.
 
 - `specter ingest` now warns for dropped JUnit names with Go-only duplicate-suffix evidence. It shows at most five named warnings per invocation, then an omitted count, with or without `--verbose`. The warning exposes lost evidence without recovering it or changing results, counts, coverage or exits. **Action:** Ingest original Go JSON with `--go-test` to retain failed duplicates. spec-ingest C-21 and AC-30 through AC-35.

@@ -273,7 +273,7 @@ def test_user_registration_AC_01_valid_returns_201():
 // @spec user-registration
 // @ac AC-01
 func TestUserRegistration(t *testing.T) {
-    t.Run("user-registration/AC-01 valid returns 201", func(t *testing.T) {
+    t.Run("user-registration/AC-01/valid returns 201", func(t *testing.T) {
         // ...
     })
 }

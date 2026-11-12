@@ -28,7 +28,7 @@ def test_user_create_AC_01_valid_registration_returns_201(client):
 // @spec user-create
 // @ac AC-01
 func TestCreateUser(t *testing.T) {
-    t.Run("user-create/AC-01 valid credentials returns 201", func(t *testing.T) {
+    t.Run("user-create/AC-01/valid credentials returns 201", func(t *testing.T) {
         // ...
     })
 }
@@ -36,7 +36,7 @@ func TestCreateUser(t *testing.T) {
 
 AC numbers are zero-padded: `AC-01`, not `AC-1`. One test per AC. Full rules are in `docs/TEST_ANNOTATION_REFERENCE.md`.
 
-**Completions are automatic** — type `// @spec ` and Specter suggests IDs; type `// @ac ` and completions are scoped to the spec above.
+**Completions are automatic**: type `// @spec ` and Specter suggests IDs; type `// @ac ` and completions are scoped to the spec above.
 
 ## Check your coverage
 
@@ -65,7 +65,7 @@ PASS coverage: thresholds met
 All checks passed.
 ```
 
-**Add this to CI** — it exits non-zero if any Tier 1 or Tier 2 spec falls below its coverage threshold.
+**Add this to CI**: it exits non-zero if any Tier 1 or Tier 2 spec falls below its coverage threshold.
 
 ```yaml
 # GitHub Actions
