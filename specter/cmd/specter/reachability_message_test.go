@@ -54,11 +54,26 @@ func TestCheckReachabilityMessages(t *testing.T) {
 					// final severity, exit codes and text/JSON message parity.
 					ds := referenceGrammarCLI(t, dir, strict, want, exit)
 					assertReachabilityJSONFields(t, dir, strict)
+					args := []string{"check", "--test"}
+					if strict {
+						args = append(args, "--strict")
+					}
+					text, _, _ := runCLISplit(t, dir, args...)
 					for _, d := range ds {
 						if !strings.Contains(d.Message, tc.file+":2") || !strings.Contains(d.Message, "AC-01") {
 							t.Errorf("message lost original file:line or source AC: %q", d.Message)
 						}
 						assertStaticReachabilityMessage(t, d.Kind, d.Message)
+						textMessages := 0
+						for _, line := range strings.Split(text, "\n") {
+							if _, message, ok := strings.Cut(line, "["+d.Kind+"]"); ok {
+								textMessages++
+								assertStaticReachabilityMessage(t, d.Kind, strings.TrimSpace(message))
+							}
+						}
+						if textMessages != 1 {
+							t.Errorf("want one text message for %s, got %d: %s", d.Kind, textMessages, text)
+						}
 					}
 				})
 			}
@@ -66,6 +81,8 @@ func TestCheckReachabilityMessages(t *testing.T) {
 	}
 }
 
+// @spec spec-check
+// @ac AC-68
 func assertStaticReachabilityMessage(t *testing.T, kind, message string) {
 	t.Helper()
 	lower := strings.ToLower(message)
@@ -76,6 +93,14 @@ func assertStaticReachabilityMessage(t *testing.T, kind, message string) {
 			t.Errorf("message claims runtime behavior or a print remedy (%q): %q", stale, message)
 		}
 	}
+	for _, claim := range []string{
+		`\b(add|emit|print|log)\b.*\b(print|log|marker|output)`,
+		`\b(test|tests)\b.*\b(run|runs|ran|execute|executes|executed|emit|emits|emitted|print|prints|printed|log|logs|logged)\b`,
+	} {
+		if regexp.MustCompile(claim).MatchString(lower) {
+			t.Errorf("message must not offer runtime output as a remedy or claim runtime execution (%q): %q", claim, message)
+		}
+	}
 	if kind == "unreachable_annotation_unknown" {
 		for _, concept := range []string{"static", "reachability", "cannot", "determin", "name", "output", "registration"} {
 			if !strings.Contains(lower, concept) {
@@ -84,6 +109,16 @@ func assertStaticReachabilityMessage(t *testing.T, kind, message string) {
 		}
 		if !regexp.MustCompile(`\b(or|may|might|could)\b`).MatchString(lower) {
 			t.Errorf("unknown message must allow alternative limits rather than assign an exact cause: %q", message)
+		}
+		for _, cause := range []string{
+			`\bbecause\s+(the|this|that|it|names?|output|test|registration)\b`,
+			`\bso\s+(the|this|that|it|names?|output|test|registration)\b`,
+			`\b(test )?shape\s+is\s+(unrecognized|unsupported|not recognized)\b`,
+			`\bonly\b[^.;]*\b(unrecognized|unsupported)\s+(test )?shape\b`,
+		} {
+			if regexp.MustCompile(cause).MatchString(lower) {
+				t.Errorf("unknown message must not assign a cause or blame only an unrecognized test shape (%q): %q", cause, message)
+			}
 		}
 		return
 	}
