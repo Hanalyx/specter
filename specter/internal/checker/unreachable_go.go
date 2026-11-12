@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // scanGoFile implements the C-10 contract for Go test files using
@@ -82,17 +83,29 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 		specID := comments.activeSpecAt(ac.line)
 
 		// Resolve which test function the @ac belongs to.
-		// Priority:
-		//   1. CommentMap attributes the @ac to a test FuncDecl → use it.
-		//   2. CommentMap attributes the @ac to a non-test decl
-		//      (helper, etc.) → _unknown (avoid the false-positive
-		//      "attached to next test" trap).
-		//   3. The @ac line is INSIDE a test function's body (a comment
-		//      inside the body isn't owned by the FuncDecl's CommentGroup;
-		//      check line containment).
-		//   4. Otherwise → _unknown.
+		// Interior comments belong to their enclosing declaration first.
+		// Otherwise use CommentMap ownership, then test-body containment.
+		// Ineligible declarations always yield unknown.
 		var fn *astGoTestFunc
-		if owner, mapped := commentOwner[ac.line]; mapped {
+		// Containment owns interior comments even when CommentMap attaches a
+		// comment in an empty body to the following declaration.
+		var enclosing *ast.FuncDecl
+		for _, decl := range file.Decls {
+			candidate, ok := decl.(*ast.FuncDecl)
+			if ok && candidate.Body != nil && ac.line >= fset.Position(candidate.Body.Pos()).Line && ac.line <= fset.Position(candidate.Body.End()).Line {
+				enclosing = candidate
+				break
+			}
+		}
+		if enclosing != nil {
+			for i := range funcs {
+				if funcs[i].decl == enclosing {
+					fn = &funcs[i]
+					break
+				}
+			}
+		}
+		if owner, mapped := commentOwner[ac.line]; enclosing == nil && mapped {
 			if owner == nil {
 				// Owned by a non-test decl — route to _unknown.
 				diags = append(diags, CheckDiagnostic{
@@ -103,8 +116,8 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 				continue
 			}
 			fn = owner
-		} else {
-			// Not in CommentMap — check inside-body containment.
+		} else if enclosing == nil {
+			// Not in CommentMap: check inside-body containment.
 			fn = funcs.containing(ac.line)
 		}
 		if fn == nil || specID == "" {
@@ -242,50 +255,47 @@ type astGoTestFunc struct {
 // @ac comment to a test function by line position.
 type astGoTestFuncs []astGoTestFunc
 
-// collectAstGoTestFuncs returns every Go test function in the file.
-// Accepts both regular tests (func TestXxx(t *testing.T)) and
-// pointer-receiver method tests (e.g., testify suites: func (s *Suite)
-// TestXxx(t *testing.T)). Generic test functions (Go 1.18+) work
-// natively because go/ast handles type-parameter lists.
-//
-// TestMain(*testing.M) is excluded — it's the package test entrypoint,
-// not a runtime-visible test function from a coverage perspective.
+// collectAstGoTestFuncs returns supported standard go test roots. Declaration
+// eligibility is checked before projecting either names or body output.
 func collectAstGoTestFuncs(fset *token.FileSet, file *ast.File) astGoTestFuncs {
 	var out astGoTestFuncs
+	// Aliased testing imports are outside the supported syntax. Keep parsing
+	// standalone source snippets without requiring import resolution.
+	for _, imp := range file.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		if imp.Name != nil && err == nil && path == "testing" {
+			return out
+		}
+	}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok {
+		if !ok || fn.Recv != nil || fn.Type == nil {
 			continue
 		}
 		name := fn.Name.Name
-
-		// Test functions start with "Test" followed by a non-lowercase
-		// (uppercase letter or digit per Go convention) OR end-of-name.
 		if !strings.HasPrefix(name, "Test") {
 			continue
 		}
-		// Exclude TestMain explicitly — its first parameter is *testing.M.
-		if name == "TestMain" {
+		if len(name) > len("Test") {
+			next, _ := utf8.DecodeRuneInString(name[len("Test"):])
+			if unicode.IsLower(next) {
+				continue
+			}
+		}
+		typ := fn.Type
+		if typ.TypeParams != nil && len(typ.TypeParams.List) > 0 ||
+			typ.Results != nil && len(typ.Results.List) > 0 ||
+			typ.Params == nil || len(typ.Params.List) != 1 {
 			continue
 		}
-
-		// The first parameter must be *testing.T for Go's `go test`
-		// to consider this a test function.
-		if fn.Type == nil || fn.Type.Params == nil || len(fn.Type.Params.List) == 0 {
+		param := typ.Params.List[0]
+		if len(param.Names) > 1 || !isTestingTParam(param) {
 			continue
 		}
-		firstParam := fn.Type.Params.List[0]
-		if !isTestingTParam(firstParam) {
-			continue
-		}
-
-		startLine := fset.Position(fn.Pos()).Line
-		endLine := fset.Position(fn.End()).Line
 		out = append(out, astGoTestFunc{
-			name:      name,
-			decl:      fn,
-			startLine: startLine,
-			endLine:   endLine,
+			name: name, decl: fn,
+			startLine: fset.Position(fn.Pos()).Line,
+			endLine:   fset.Position(fn.End()).Line,
 		})
 	}
 	return out
@@ -362,7 +372,22 @@ func projectGo(decl *ast.FuncDecl, fs *token.FileSet) *runnerRecord {
 					walk(r, node, recv, true)
 					return false
 				}
+			case *ast.DeferStmt:
+				walk(r, q.Call, recv, true)
+				return false
+			case *ast.GoStmt:
+				walk(r, q.Call, recv, true)
+				return false
+			case *ast.BinaryExpr:
+				if q.Op == token.LAND || q.Op == token.LOR {
+					walk(r, q.X, recv, true)
+					walk(r, q.Y, recv, true)
+					return false
+				}
 			case *ast.FuncLit:
+				// Ordinary closures can contain candidate output or registration,
+				// but their bodies never supply straight-line record bytes.
+				walk(r, q.Body, recv, true)
 				return false
 			case *ast.CallExpr:
 				sel, ok := q.Fun.(*ast.SelectorExpr)

@@ -244,8 +244,28 @@ these calls into a presumed output stream.
 A selected pair in a supported TS/JS test title still takes priority over
 uncertain body output. Matching that pair gives no reachability diagnostic;
 a different selected pair makes the source target unreachable. Go's supported
-name and body routes retain their existing rules. Script tests with no possible
+names also take priority over uncertain body output. Script tests with no possible
 output or material helper route remain definite negatives.
+
+Registration support is checked before name selection. A complete literal title
+cannot make registration through a condition, short-circuit expression, ordinary
+callback or closure supported. These routes remain unknown, as do Go registrations
+through `defer` or `go`. Python test functions nested in ordinary functions also
+remain unknown. Literal test, subtest and describe callbacks retain their existing
+name rules. Conditions are not evaluated, even when they are literal booleans.
+
+Go body output is supported only in the existing straight-line subset. Output
+inside an ordinary closure, `defer` or `go` statement makes body selection unknown.
+A complete name from supported registration still selects its pair despite that
+body uncertainty, including when it selects a different source pair.
+
+Supported Go roots have no receiver, type parameters or results, and exactly one
+nonvariadic parameter of the concrete unaliased type `*testing.T`. Their name is
+`Test` alone or `Test` followed by a Unicode rune that is not lowercase.
+`TestMain(*testing.T)` is a test; `TestMain(*testing.M)` is a harness entrypoint.
+Aliased testing imports remain unsupported. Annotations on or inside ineligible
+declarations yield unknown at their own source lines; a nearby real test cannot
+satisfy them.
 
 The checker forecasts supported static routes; it does not prove that a test
 ran or passed. `unreachable_annotation` means no supported static route selects

@@ -10,6 +10,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `check --test` now reports unknown for test registration through conditions, short-circuit expressions, ordinary callbacks or closures, and Go `defer` or `go` statements. Go output in deferred, concurrent or ordinary closure bodies is also unknown. Supported complete names still take priority over uncertain body output. Go roots now follow standard test name and signature rules; annotations in ineligible declarations keep their original lines. Unknown warnings and exit rules are unchanged. spec-check C-23 and AC-69 through AC-75.
+
 - Go `t.Run` examples in the CLI reference, acceptance-criteria guide, VS Code walkthrough and AI prompts now use `/` before descriptions. This extends the earlier instruction fix across public guides. spec-manifest C-38 and AC-81.
 
 - Go examples in `init --ai` instructions and `docs/GETTING_STARTED.md` now put `/` between each AC ID and its description. Go rewrites spaces in test names as underscores; the slash keeps the exact spec/AC pair and test status through ingest. Re-run `specter init --ai <tool>` to update generated instructions. spec-manifest C-38 and AC-80.

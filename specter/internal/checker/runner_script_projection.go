@@ -7,17 +7,18 @@ import (
 
 var tsOutputStart = regexp.MustCompile(`\bconsole\.(?:log|info|debug|warn|error)\s*\(`)
 var pyOutputStart = regexp.MustCompile(`(?:\bprint|[\w.()]+\.(?:debug|info|warning|warn|error|critical|log|exception))\s*\(`)
+var tsFunction = regexp.MustCompile(`\bfunction\b`)
 var tsControl = regexp.MustCompile(`\b(?:if|for|while|switch)\s*\(`)
 var pyControl = regexp.MustCompile(`^(?:if|elif|else|for|while|try|except|with)\b`)
 
 func projectTsEntry(entries tsTestEntries, e *tsTestEntry, lines []string) *runnerRecord {
-	r := &runnerRecord{uncertain: e.ambiguous, unsupported: e.ambiguous || tsRegistrationConditional(e, lines)}
+	r := &runnerRecord{uncertain: e.ambiguous, unsupported: e.ambiguous || tsRegistrationConditional(e, lines) || tsRegistrationNested(e, entries, lines)}
 	var names []string
 	for i := range entries {
 		p := &entries[i]
 		if p.kind == "describe" && p.headerLine < e.headerLine && p.endLine >= e.endLine {
 			names = append(names, p.title)
-			if p.ambiguous {
+			if p.ambiguous || tsRegistrationConditional(p, lines) || tsRegistrationNested(p, entries, lines) {
 				r.uncertain = true
 				r.unsupported = true
 			}
@@ -133,6 +134,96 @@ func tsRegistrationConditional(e *tsTestEntry, lines []string) bool {
 				continue
 			}
 			break
+		}
+	}
+	return false
+}
+
+// tsRegistrationNested tracks brace scopes before a candidate registration.
+// Only the literal callbacks of recognized test/describe entries are supported
+// scopes. Ordinary functions and callbacks cannot register a known record.
+func tsRegistrationNested(e *tsTestEntry, entries tsTestEntries, lines []string) bool {
+	var scopes []bool
+	var expressions []bool
+	shortCircuit := false
+	var block bool
+	var inBacktick, inDouble, inSingle bool
+	previous := ""
+	pendingCallback := false
+	for i := 0; i < e.headerLine && i < len(lines); i++ {
+		line := lines[i]
+		pre := inBacktick || inDouble || inSingle
+		inBacktick, inDouble, inSingle = updateMultilineStringState(line, inBacktick, inDouble, inSingle)
+		if pre {
+			continue
+		}
+		clean, next := stripBlockCommentAndReturnState(line, block)
+		block = next
+		code := maskScriptData(clean, false)
+		header := reTsTestCallHeader.FindStringIndex(code)
+		callback := -1
+		if pendingCallback {
+			callback = strings.Index(code, "{")
+		}
+		if header != nil && (strings.Contains(code[header[1]:], "=>") || tsFunction.MatchString(code[header[1]:])) {
+			for j := range entries {
+				if entries[j].headerLine == i+1 {
+					if off := strings.Index(code[header[1]:], "{"); off >= 0 {
+						callback = header[1] + off
+					} else {
+						pendingCallback = true
+					}
+					break
+				}
+			}
+		}
+		for pos, c := range code {
+			if i == e.headerLine-1 && header != nil && pos == header[0] {
+				for _, unsupported := range scopes {
+					if unsupported {
+						return true
+					}
+				}
+				prefix := code[:pos]
+				return shortCircuit || strings.Contains(prefix[strings.LastIndex(prefix, ";")+1:], "=>") || strings.HasSuffix(previous, "=>") || tsControl.MatchString(prefix)
+			}
+			switch c {
+			case '&', '|':
+				if pos+1 < len(code) && code[pos+1] == byte(c) {
+					shortCircuit = true
+				}
+			case '(':
+				expressions = append(expressions, shortCircuit)
+			case ')':
+				if len(expressions) > 0 {
+					expressions = expressions[:len(expressions)-1]
+				}
+				shortCircuit = false
+				for _, conditional := range expressions {
+					shortCircuit = shortCircuit || conditional
+				}
+			case ';':
+				shortCircuit = false
+				pendingCallback = false
+			case '{':
+				scopes = append(scopes, pos != callback)
+				if pos == callback {
+					pendingCallback = false
+				}
+			case '}':
+				if len(scopes) > 0 {
+					scopes = scopes[:len(scopes)-1]
+				}
+			}
+		}
+		if trimmed := strings.TrimSpace(code); trimmed != "" {
+			previous = trimmed
+			if len(expressions) == 0 {
+				pendingCallback = false
+			}
+			if len(expressions) == 0 && !strings.HasSuffix(trimmed, "&&") && !strings.HasSuffix(trimmed, "||") {
+				shortCircuit = false
+			}
 		}
 	}
 	return false
@@ -262,8 +353,10 @@ func helperLiteral(arg string, python bool) bool {
 	return ok && materialLiteral(value, false)
 }
 
-// Indented test definitions under an active control suite are registrations whose
-// existence is outside the straight-line forecast. Class suites remain supported.
+var rePyOrdinaryDef = regexp.MustCompile(`^(?:async\s+)?def\s+`)
+
+// Test definitions inside control or function suites have unsupported registration.
+// Class suites retain their existing treatment.
 func pyRegistrationConditional(d *pyTestDef, lines []string) bool {
 	var controls []int
 	var inBacktick, inDouble, inSingle bool
@@ -285,7 +378,7 @@ func pyRegistrationConditional(d *pyTestDef, lines []string) bool {
 		if i == d.headerLine-1 {
 			return len(controls) > 0
 		}
-		if pyControl.MatchString(code) {
+		if pyControl.MatchString(code) || rePyOrdinaryDef.MatchString(code) {
 			controls = append(controls, indent)
 		}
 	}
