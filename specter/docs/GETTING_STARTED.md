@@ -361,7 +361,7 @@ Rules:
                 It also hides definite errors in other or later tests.
                 With zero-tolerance and --strict, exit 1 can become 0.
                 Prefer a small file checked against its actual report.
-   Go:          t.Run("spec-id/AC-NN brief description", ...)
+   Go:          t.Run("spec-id/AC-NN/brief description", ...)
    AC-NN is zero-padded: AC-01, not AC-1.
 3. Above each test, add:
    // @spec [spec-id]
@@ -452,7 +452,7 @@ A clean `check --test` result does not mean a Python file was scanned. See
 // @ac AC-01
 // @ac AC-02
 func TestCreateUser(t *testing.T) {
-    t.Run("user-create/AC-01 valid credentials returns 201 with JWT", func(t *testing.T) {
+    t.Run("user-create/AC-01/valid credentials returns 201 with JWT", func(t *testing.T) {
         body := `{"email":"alice@example.com","password":"correct-horse-battery"}`
         rec := httptest.NewRecorder()
         req := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(body))
@@ -461,7 +461,7 @@ func TestCreateUser(t *testing.T) {
         assert.Contains(t, rec.Body.String(), "token")
     })
 
-    t.Run("user-create/AC-02 invalid email returns 400", func(t *testing.T) {
+    t.Run("user-create/AC-02/invalid email returns 400", func(t *testing.T) {
         body := `{"email":"not-an-email","password":"correct-horse-battery"}`
         rec := httptest.NewRecorder()
         req := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(body))

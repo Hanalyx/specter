@@ -80,7 +80,7 @@ Good (Go):
 // @spec spec-coverage
 // @ac AC-19
 func TestFailedResult(t *testing.T) {
-    t.Run("spec-coverage/AC-19 failed result demotes all tiers", func(t *testing.T) {
+    t.Run("spec-coverage/AC-19/failed result demotes all tiers", func(t *testing.T) {
         ...
     })
 }
@@ -174,7 +174,7 @@ See ` + "`specter explain annotation`" + `. Write both parts on every test:
 2. The pair in runner output. Convention A puts ` + "`<id>/AC-NN`" + ` in the test name.
    Convention B prints ` + "`// @spec <id>`" + ` and ` + "`// @ac AC-NN`" + ` at runtime.
 
-Good: the comments, then ` + "`t.Run(\"spec-x/AC-01 ...\", func(t *testing.T) { ... })`" + `
+Good: the comments, then ` + "`t.Run(\"spec-x/AC-01/...\", func(t *testing.T) { ... })`" + `
 Good: the comments, then ` + "`describe(\"[spec-x/AC-01] ...\", () => { ... })`" + `
 Bad:  ` + "`func TestFoo(t *testing.T) { ... }`" + `, invisible to ` + "`coverage --strict`" + `.
 
