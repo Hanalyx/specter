@@ -1,0 +1,3 @@
+{"Time":"2026-11-12T12:57:20.208018269-05:00","Action":"start","Package":"example.test/flow"}
+{"Time":"2026-11-12T12:57:20.210229532-05:00","Action":"output","Package":"example.test/flow","Output":"ok  \texample.test/flow\t0.002s\n"}
+{"Time":"2026-11-12T12:57:20.210252516-05:00","Action":"pass","Package":"example.test/flow","Elapsed":0.002}

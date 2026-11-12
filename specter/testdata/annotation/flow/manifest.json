@@ -1,0 +1,2621 @@
+{
+  "schema_version": 1,
+  "spec": "spec-check",
+  "spec_version": "8.2.0",
+  "cases": [
+    {
+      "name": "py_body_callback",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_callback/fixture_test.py",
+      "report": "reports/py_body_callback.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec flow-spec\n// @ac AC-01\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_body_empty",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_empty/fixture_test.py",
+      "report": "reports/py_body_empty.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_body_if_false",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_if_false/fixture_test.py",
+      "report": "reports/py_body_if_false.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_body_if_true",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_if_true/fixture_test.py",
+      "report": "reports/py_body_if_true.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec flow-spec\n// @ac AC-01\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_body_lambda",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_lambda/fixture_test.py",
+      "report": "reports/py_body_lambda.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_body_nested",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_nested/fixture_test.py",
+      "report": "reports/py_body_nested.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_body_shortcircuit",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_shortcircuit/fixture_test.py",
+      "report": "reports/py_body_shortcircuit.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_body_straight",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_body_straight/fixture_test.py",
+      "report": "reports/py_body_straight.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_xml_cases": [
+        {
+          "name": "test_neutral",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n// @spec flow-spec\n// @ac AC-01\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_registration_False",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_registration_False/fixture_test.py",
+      "report": "reports/py_registration_False.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "test_sentinel",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_registration_True",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_registration_True/fixture_test.py",
+      "report": "reports/py_registration_True.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 2,
+      "expected_xml_cases": [
+        {
+          "name": "test_candidate",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        },
+        {
+          "name": "test_sentinel",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "py_registration_nested",
+      "ac": 71,
+      "file": "fixture_test.py",
+      "source": "sources/py_registration_nested/fixture_test.py",
+      "report": "reports/py_registration_nested.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "test_sentinel",
+          "classname": "",
+          "system_out": "--------------------------------- Captured Out ---------------------------------\n\n",
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "pytest",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_callback",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_callback/fixture.test.ts",
+      "report": "reports/ts_body_callback.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": true,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": "[\n  {\n    \"message\": \"// @spec flow-spec\\n// @ac AC-01\",\n    \"origin\": \"    at /tmp/registration-flow-script-measure-cngwbi36/ts_body_callback/fixture.test.ts:4:31\\n    at Array.forEach (<anonymous>)\\n    at Object.<anonymous> (/tmp/registration-flow-script-measure-cngwbi36/ts_body_callback/fixture.test.ts:4:7)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  }\n]",
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_closure_arrow",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_closure_arrow/fixture.test.ts",
+      "report": "reports/ts_body_closure_arrow.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_closure_function",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_closure_function/fixture.test.ts",
+      "report": "reports/ts_body_closure_function.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_empty",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_empty/fixture.test.ts",
+      "report": "reports/ts_body_empty.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_if_multiline",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_if_multiline/fixture.test.ts",
+      "report": "reports/ts_body_if_multiline.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_if_sameline",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_if_sameline/fixture.test.ts",
+      "report": "reports/ts_body_if_sameline.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_if_true",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_if_true/fixture.test.ts",
+      "report": "reports/ts_body_if_true.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": true,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": "[\n  {\n    \"message\": \"// @spec flow-spec\\n// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/registration-flow-script-measure-cngwbi36/ts_body_if_true/fixture.test.ts:4:21)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  }\n]",
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_shortcircuit",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_shortcircuit/fixture.test.ts",
+      "report": "reports/ts_body_shortcircuit.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_body_straight",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_body_straight/fixture.test.ts",
+      "report": "reports/ts_body_straight.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "testcase_output_absent": true,
+      "suite_markers": true,
+      "expected_xml_cases": [
+        {
+          "name": " neutral",
+          "classname": " neutral",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": "[\n  {\n    \"message\": \"// @spec flow-spec\\n// @ac AC-01\",\n    \"origin\": \"    at Object.<anonymous> (/tmp/registration-flow-script-measure-cngwbi36/ts_body_straight/fixture.test.ts:4:11)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  }\n]",
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_named_callback",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_named_callback/fixture.test.ts",
+      "report": "reports/ts_named_callback.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "testcase_output_absent": true,
+      "suite_markers": true,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": "[\n  {\n    \"message\": \"// @spec flow-spec\\n// @ac AC-01\",\n    \"origin\": \"    at /tmp/registration-flow-script-measure-cngwbi36/ts_named_callback/fixture.test.ts:4:31\\n    at Array.forEach (<anonymous>)\\n    at Object.<anonymous> (/tmp/registration-flow-script-measure-cngwbi36/ts_named_callback/fixture.test.ts:4:7)\\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\\n    at new Promise (<anonymous>)\\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)\",\n    \"type\": \"log\"\n  }\n]",
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_named_closure_arrow",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_named_closure_arrow/fixture.test.ts",
+      "report": "reports/ts_named_closure_arrow.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_named_closure_function",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_named_closure_function/fixture.test.ts",
+      "report": "reports/ts_named_closure_function.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_named_if_multiline",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_named_if_multiline/fixture.test.ts",
+      "report": "reports/ts_named_if_multiline.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_named_shortcircuit",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_named_shortcircuit/fixture.test.ts",
+      "report": "reports/ts_named_shortcircuit.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_callback",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_callback/fixture.test.ts",
+      "report": "reports/ts_registration_callback.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        },
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_closure_arrow",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_closure_arrow/fixture.test.ts",
+      "report": "reports/ts_registration_closure_arrow.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_closure_function",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_closure_function/fixture.test.ts",
+      "report": "reports/ts_registration_closure_function.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_describe",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_describe/fixture.test.ts",
+      "report": "reports/ts_registration_describe.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": "flow-spec/AC-01 other-spec/AC-02",
+          "classname": "flow-spec/AC-01 other-spec/AC-02",
+          "system_out": null,
+          "system_err": null
+        },
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_if_multiline",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_if_multiline/fixture.test.ts",
+      "report": "reports/ts_registration_if_multiline.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_if_sameline",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_if_sameline/fixture.test.ts",
+      "report": "reports/ts_registration_if_sameline.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_if_true",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_if_true/fixture.test.ts",
+      "report": "reports/ts_registration_if_true.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        },
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_plain",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_plain/fixture.test.ts",
+      "report": "reports/ts_registration_plain.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        },
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_shortcircuit_false",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_shortcircuit_false/fixture.test.ts",
+      "report": "reports/ts_registration_shortcircuit_false.xml",
+      "format": "junit",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_registration_shortcircuit_true",
+      "ac": 70,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_registration_shortcircuit_true/fixture.test.ts",
+      "report": "reports/ts_registration_shortcircuit_true.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 2
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        },
+        {
+          "name": " sentinel",
+          "classname": " sentinel",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_body_straight",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_body_straight/fixture_test.go.txt",
+      "report": "reports/go_body_straight.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_body_defer-three",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_body_defer-three/fixture_test.go.txt",
+      "report": "reports/go_body_defer-three.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-02"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_body_defer-two",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_body_defer-two/fixture_test.go.txt",
+      "report": "reports/go_body_defer-two.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_body_concurrent",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_body_concurrent/fixture_test.go.txt",
+      "report": "reports/go_body_concurrent.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-02"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_body_uncalled",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_body_uncalled/fixture_test.go.txt",
+      "report": "reports/go_body_uncalled.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_body_helper",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_body_helper/fixture_test.go.txt",
+      "report": "reports/go_body_helper.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_name_AC-01_defer",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_name_AC-01_defer/fixture_test.go.txt",
+      "report": "reports/go_name_AC-01_defer.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_name_AC-01_go",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_name_AC-01_go/fixture_test.go.txt",
+      "report": "reports/go_name_AC-01_go.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_name_AC-02_defer",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_name_AC-02_defer/fixture_test.go.txt",
+      "report": "reports/go_name_AC-02_defer.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-02"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-02"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_name_AC-02_go",
+      "ac": 72,
+      "file": "fixture_test.go",
+      "source": "sources/go_name_AC-02_go/fixture_test.go.txt",
+      "report": "reports/go_name_AC-02_go.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-02"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-02"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_registration_plain",
+      "ac": 73,
+      "file": "fixture_test.go",
+      "source": "sources/go_registration_plain/fixture_test.go.txt",
+      "report": "reports/go_registration_plain.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_registration_if-false",
+      "ac": 73,
+      "file": "fixture_test.go",
+      "source": "sources/go_registration_if-false/fixture_test.go.txt",
+      "report": "reports/go_registration_if-false.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_registration_if-true",
+      "ac": 73,
+      "file": "fixture_test.go",
+      "source": "sources/go_registration_if-true/fixture_test.go.txt",
+      "report": "reports/go_registration_if-true.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_registration_defer",
+      "ac": 73,
+      "file": "fixture_test.go",
+      "source": "sources/go_registration_defer/fixture_test.go.txt",
+      "report": "reports/go_registration_defer.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_registration_go-direct",
+      "ac": 73,
+      "file": "fixture_test.go",
+      "source": "sources/go_registration_go-direct/fixture_test.go.txt",
+      "report": "reports/go_registration_go-direct.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_registration_go-closure",
+      "ac": 73,
+      "file": "fixture_test.go",
+      "source": "sources/go_registration_go-closure/fixture_test.go.txt",
+      "report": "reports/go_registration_go-closure.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_registration_helper",
+      "ac": 73,
+      "file": "fixture_test.go",
+      "source": "sources/go_registration_helper/fixture_test.go.txt",
+      "report": "reports/go_registration_helper.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 5
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 2,
+      "dropped": 1,
+      "expected_names": [
+        "TestExample",
+        "TestExample/ma-spec/AC-01"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_valid_Test",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_valid_Test/fixture_test.go.txt",
+      "report": "reports/go_valid_Test.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "Test"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_valid_TestUpper",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_valid_TestUpper/fixture_test.go.txt",
+      "report": "reports/go_valid_TestUpper.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestUpper"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_valid_Test_underscore",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_valid_Test_underscore/fixture_test.go.txt",
+      "report": "reports/go_valid_Test_underscore.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "Test_underscore"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_valid_TestÉ",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_valid_TestÉ/fixture_test.go.txt",
+      "report": "reports/go_valid_TestÉ.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestÉ"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_valid_TestMain",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_valid_TestMain/fixture_test.go.txt",
+      "report": "reports/go_valid_TestMain.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestMain"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_nonregistered_Testlower",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_nonregistered_Testlower/fixture_test.go.txt",
+      "report": "reports/go_nonregistered_Testlower.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": true,
+      "default_vet_exit": 1,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_nonregistered_Testlower_empty",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_nonregistered_Testlower_empty/fixture_test.go.txt",
+      "report": "reports/go_nonregistered_Testlower_empty.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": true,
+      "default_vet_exit": 1,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_nonregistered_Testé",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_nonregistered_Testé/fixture_test.go.txt",
+      "report": "reports/go_nonregistered_Testé.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": true,
+      "default_vet_exit": 1,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_nonregistered_receiver",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_nonregistered_receiver/fixture_test.go.txt",
+      "report": "reports/go_nonregistered_receiver.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_nonregistered_receiver_empty",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_nonregistered_receiver_empty/fixture_test.go.txt",
+      "report": "reports/go_nonregistered_receiver_empty.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_lowercase_lone",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_lowercase_lone/fixture_test.go.txt",
+      "report": "reports/go_lowercase_lone.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": true,
+      "default_vet_exit": 1,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_inside_lower",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_inside_lower/fixture_test.go.txt",
+      "report": "reports/go_inside_lower.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        },
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 6
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": true,
+      "default_vet_exit": 1,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_inside_receiver",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_inside_receiver/fixture_test.go.txt",
+      "report": "reports/go_inside_receiver.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 5
+        },
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 7
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_invalid_extra",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_invalid_extra/fixture_test.go.txt",
+      "report": "reports/go_invalid_extra.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 1,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_invalid_grouped",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_invalid_grouped/fixture_test.go.txt",
+      "report": "reports/go_invalid_grouped.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 1,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_invalid_result",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_invalid_result/fixture_test.go.txt",
+      "report": "reports/go_invalid_result.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 1,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_invalid_generic",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_invalid_generic/fixture_test.go.txt",
+      "report": "reports/go_invalid_generic.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 1,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_invalid_benchmark",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_invalid_benchmark/fixture_test.go.txt",
+      "report": "reports/go_invalid_benchmark.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 1,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_invalid_variadic",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_invalid_variadic/fixture_test.go.txt",
+      "report": "reports/go_invalid_variadic.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 1,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_harness",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_harness/fixture_test.go.txt",
+      "report": "reports/go_harness.jsonl",
+      "format": "go",
+      "pairs": [],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 0,
+      "dropped": 0,
+      "expected_names": [],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "go_alias",
+      "ac": 74,
+      "file": "fixture_test.go",
+      "source": "sources/go_alias/fixture_test.go.txt",
+      "report": "reports/go_alias.jsonl",
+      "format": "go",
+      "pairs": [
+        [
+          "ma-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [
+        {
+          "kind": "unreachable_annotation_unknown",
+          "severity": "warning",
+          "line": 4
+        }
+      ],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_names": [
+        "TestExample"
+      ],
+      "vet_off": false,
+      "target_pair": [
+        "ma-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_named_if_sameline",
+      "ac": 69,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_named_if_sameline/fixture.test.ts",
+      "report": "reports/ts_named_if_sameline.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "testcase_output_absent": true,
+      "suite_markers": false,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    },
+    {
+      "name": "ts_supported_standalone",
+      "ac": 71,
+      "file": "fixture.test.ts",
+      "source": "sources/ts_supported_standalone/fixture.test.ts",
+      "report": "reports/ts_supported_standalone.xml",
+      "format": "junit",
+      "pairs": [
+        [
+          "flow-spec",
+          "AC-01"
+        ]
+      ],
+      "diagnostics": [],
+      "runner_exit": 0,
+      "scanned": 1,
+      "dropped": 0,
+      "expected_xml_cases": [
+        {
+          "name": " flow-spec/AC-01",
+          "classname": " flow-spec/AC-01",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "expected_xml_suites": [
+        {
+          "name": "undefined",
+          "system_out": null,
+          "system_err": null
+        }
+      ],
+      "target_pair": [
+        "flow-spec",
+        "AC-01"
+      ]
+    }
+  ]
+}

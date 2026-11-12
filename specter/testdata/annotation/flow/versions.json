@@ -1,0 +1,11 @@
+{
+  "node": "v24.14.1",
+  "python": "Python 3.12.3",
+  "pytest": "pytest 9.0.2",
+  "go": "go version go1.27.3 linux/amd64",
+  "jest": "29.7.0",
+  "jest-junit": "17.0.0",
+  "ts-jest": "29.4.9",
+  "typescript": "5.9.3",
+  "bootstrap_go_not_used_for_flow": "go version go1.22.2 linux/amd64"
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="1" failures="0" errors="0" time="0.789">
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-11-12T17:22:36" time="0.539" tests="1">
+    <testcase classname=" neutral" name=" neutral" time="0.004">
+    </testcase>
+    <system-out><![CDATA[[
+  {
+    "message": "// @spec flow-spec\n// @ac AC-01",
+    "origin": "    at Object.<anonymous> (/tmp/registration-flow-script-measure-cngwbi36/ts_body_if_true/fixture.test.ts:4:21)\n    at Promise.then.completed (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:298:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/utils.js:231:10)\n    at _callCircusTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:316:40)\n    at _runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:252:3)\n    at _runTestsForDescribeBlock (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:126:9)\n    at run (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/run.js:71:3)\n    at runAndTransformResultsToJestFormat (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\n    at jestAdapter (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\n    at runTestInternal (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:367:16)\n    at runTest (/workspace/spec-dd/specter/vscode-extension/node_modules/jest-runner/build/runTest.js:444:34)",
+    "type": "log"
+  }
+]]]></system-out>
+  </testsuite>
+</testsuites>

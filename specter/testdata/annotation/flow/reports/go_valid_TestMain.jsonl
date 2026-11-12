@@ -1,0 +1,10 @@
+{"Time":"2026-11-12T12:57:16.403460423-05:00","Action":"start","Package":"example.test/flow"}
+{"Time":"2026-11-12T12:57:16.406164725-05:00","Action":"run","Package":"example.test/flow","Test":"TestMain"}
+{"Time":"2026-11-12T12:57:16.406237423-05:00","Action":"output","Package":"example.test/flow","Test":"TestMain","Output":"=== RUN   TestMain\n","OutputType":"frame"}
+{"Time":"2026-11-12T12:57:16.406261379-05:00","Action":"output","Package":"example.test/flow","Test":"TestMain","Output":"    fixture_test.go:5: // @spec ma-spec\n"}
+{"Time":"2026-11-12T12:57:16.406265597-05:00","Action":"output","Package":"example.test/flow","Test":"TestMain","Output":"    fixture_test.go:5: // @ac AC-01\n"}
+{"Time":"2026-11-12T12:57:16.406271869-05:00","Action":"output","Package":"example.test/flow","Test":"TestMain","Output":"--- PASS: TestMain (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-12T12:57:16.406275035-05:00","Action":"pass","Package":"example.test/flow","Test":"TestMain","Elapsed":0}
+{"Time":"2026-11-12T12:57:16.406282199-05:00","Action":"output","Package":"example.test/flow","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-11-12T12:57:16.406647615-05:00","Action":"output","Package":"example.test/flow","Output":"ok  \texample.test/flow\t0.003s\n"}
+{"Time":"2026-11-12T12:57:16.406679075-05:00","Action":"pass","Package":"example.test/flow","Elapsed":0.003}

@@ -1,0 +1,10 @@
+{"Time":"2026-11-12T12:57:15.913945493-05:00","Action":"start","Package":"example.test/flow"}
+{"Time":"2026-11-12T12:57:15.915975971-05:00","Action":"run","Package":"example.test/flow","Test":"Test_underscore"}
+{"Time":"2026-11-12T12:57:15.916001991-05:00","Action":"output","Package":"example.test/flow","Test":"Test_underscore","Output":"=== RUN   Test_underscore\n","OutputType":"frame"}
+{"Time":"2026-11-12T12:57:15.916015988-05:00","Action":"output","Package":"example.test/flow","Test":"Test_underscore","Output":"    fixture_test.go:5: // @spec ma-spec\n"}
+{"Time":"2026-11-12T12:57:15.91602226-05:00","Action":"output","Package":"example.test/flow","Test":"Test_underscore","Output":"    fixture_test.go:5: // @ac AC-01\n"}
+{"Time":"2026-11-12T12:57:15.916028572-05:00","Action":"output","Package":"example.test/flow","Test":"Test_underscore","Output":"--- PASS: Test_underscore (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-12T12:57:15.91603313-05:00","Action":"pass","Package":"example.test/flow","Test":"Test_underscore","Elapsed":0}
+{"Time":"2026-11-12T12:57:15.91603838-05:00","Action":"output","Package":"example.test/flow","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-11-12T12:57:15.916260213-05:00","Action":"output","Package":"example.test/flow","Output":"ok  \texample.test/flow\t0.002s\n"}
+{"Time":"2026-11-12T12:57:15.916275612-05:00","Action":"pass","Package":"example.test/flow","Elapsed":0.002}
