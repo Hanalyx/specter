@@ -1,0 +1,339 @@
+spec:
+  id: spec-release-gate
+  version: "1.0.0"
+  status: draft
+  tier: 1
+  context:
+    system: Specter toolchain
+    feature: Project release gate
+    description: >
+      Specter's own release must prove two things about this repository before it ships: every
+      acceptance criterion in its project specs states what a test asserts, in both `inputs`
+      and `expected_output`, and the coverage verdict comes from test evidence produced by this
+      run. A gate that passes on an empty spec list, an old report, a cached test result, a
+      masked runner exit, or a disabled CI step would let a release claim evidence it does not
+      have. This spec governs the repository's own gate. It does not change the public
+      `check --concrete` contract in spec-check C-16 and C-17, which stays opt-in for adopters.
+    assumptions:
+      - "The candidate binary is built from the same checkout as the project under test."
+      - "Go and Node are installed by the caller at the versions the workflows pin."
+      - "The release workflows live at the repository root, one directory above the Specter project root."
+  objective:
+    summary: >
+      One entry point, `make release-gate`, that fails unless every project AC has both concrete
+      fields, the product concrete check passes, both test runners pass with reports this run
+      wrote, ingest and strict coverage succeed on those reports, and the result is reported
+      without overstating coverage. CI, the pre-release workflow and `make prerelease` call it
+      in an accepted form that cannot silently skip it or ignore its failure.
+    scope:
+      includes:
+        - "The structural field check over the project specs"
+        - "Fresh runner evidence, ingest and strict coverage, with one final verdict"
+        - "The coverage report the gate prints"
+        - "The three release callers, their accepted forms, and the pre-release job setup"
+      excludes:
+        - "Any change to spec-check C-16 or C-17, or to coverage modes for adopters"
+        - "Choosing the project's coverage thresholds or annotation settings"
+        - "Interpreting arbitrary shell, workflow trigger filters, or GitHub's runtime evaluation"
+  constraints:
+    - id: C-01
+      description: "The gate MUST enumerate the spec files Specter discovers for the project manifest: `*.spec.yaml` under the manifest's `settings.specs_dir`, after the manifest's exclusions. It MUST fail when that directory is absent or unreadable, when it yields zero spec files, when a file cannot be read, and when a file is not valid YAML or has no `spec` mapping. An empty enumeration is a failure, never a pass."
+      type: technical
+      enforcement: error
+    - id: C-02
+      description: "For every acceptance criterion of every enumerated spec, at every tier, `inputs` and `expected_output` MUST each be a YAML mapping with at least one key. An absent key, a null value, an empty mapping, a scalar, and a sequence each fail. The check MUST read YAML nodes, not text. The report MUST name the file, spec id, AC id and failing field for every failure, sorted by file then AC id."
+      type: technical
+      enforcement: error
+    - id: C-03
+      description: "The gate MUST run `specter check --concrete --strict` with the candidate binary, and any non-zero exit MUST fail the gate."
+      type: technical
+      enforcement: error
+    - id: C-04
+      description: "The gate MUST use only evidence this run produces. Before any runner starts, it MUST remove the results file and every runner report path it will read. It MUST run Go tests with an argument list that includes `-count=1` and `-json` over `./...`, and the extension's jest suite with its JUnit reporter, and MUST print each runner's command line. It MUST record each runner's exit code and stderr. After each runner, the expected report MUST exist, be newly written by this run, and be non-empty; a missing, empty or unreadable report is a failure even when the runner exited 0. Ingest MUST read only these reports and write a new results file, and coverage MUST read only that file."
+      type: technical
+      enforcement: error
+    - id: C-05
+      description: "The gate MUST produce one final verdict and exit 0 only when every required stage succeeded: C-01 and C-02, C-03, both runners exiting 0, both reports valid under C-04, ingest exiting 0, and `specter coverage --strict` exiting 0. A failure in any stage MUST fail the gate even when later stages run for diagnosis and succeed. After a runner failure, the gate still runs ingest on the reports this run produced, so recorded failures are visible; when a runner produced no report, the gate MUST name the missing report and MUST NOT claim that a failure was recorded."
+      type: technical
+      enforcement: error
+    - id: C-06
+      description: "The gate MUST print each stage's outcome and a coverage status that is either `complete` or `unavailable`. The status is `complete` only when coverage ran on this run's results file and produced a valid report. With `complete`, the gate MUST print the resolved strictness mode, the `settings.annotation.permissive` value and every uncovered AC by spec and AC id, taken from the product's own manifest loading and coverage report rather than a second resolver, and MUST print the line stating that every AC is covered only when that list is empty. With `unavailable`, because coverage did not run or produced no valid report, the gate MUST print `unavailable` and the cause, and MUST print neither an uncovered list nor the all-covered line. An empty uncovered list MUST NOT be reported as full coverage unless the status is `complete`."
+      type: technical
+      enforcement: error
+    - id: C-07
+      description: "Each release caller MUST invoke the gate in exactly its accepted form, and a structural guard MUST parse the workflow YAML and the Makefile and reject every other form; it does not interpret arbitrary shell. Workflows: each of `.github/workflows/ci.yml` and `.github/workflows/pre-release-test.yml` at the repository root has one step whose `run` is exactly `make release-gate`, whose effective working directory is `specter`, and which has no `if` and no `continue-on-error` key; the job holding that step, and every job in its transitive `needs`, has no `if` and no `continue-on-error` key. Makefile: `release-gate` is a prerequisite of `prerelease`; the Makefile has no `.IGNORE` target and does not add `-i` or `--ignore-errors` to `MAKEFLAGS`; and no recipe line of `release-gate` starts with `-` or ends with `|| true`, `|| :` or `; true`."
+      type: technical
+      enforcement: error
+    - id: C-08
+      description: "The pre-release job that runs the gate MUST declare its own toolchain: `actions/setup-go` reading `specter/go.mod`, `actions/setup-node` pinned to the Node major that `ci.yml` uses, `npm ci` in the extension directory, and `make build` from the candidate checkout. It MUST NOT run the gate with a downloaded binary or rely on tools the runner image happens to carry."
+      type: technical
+      enforcement: error
+    - id: C-09
+      description: "The gate MUST take the project root and the candidate binary path as inputs, defaulting to the Specter project and the binary `make build` writes. It MUST read the manifest, specs, test sources, runner reports and results file only under the project root, and write reports and the results file only there. The structural guard MUST take the repository root as an input and read workflow files only under it. Toolchain reads, such as the Go standard library and module cache, the Node install and installed `node_modules`, are outside this boundary. Integration tests MUST supply fixture roots and MUST NOT run the gate on the real project, because the real gate runs `go test ./...` and would run those tests again."
+      type: technical
+      enforcement: error
+  acceptance_criteria:
+    - id: AC-01
+      description: "A fixture project whose specs at tiers 1, 2 and 3 each give every AC non-empty mappings for both fields passes the field check."
+      inputs:
+        fixture_tiers: [1, 2, 3]
+        ac_inputs: {mode: threshold}
+        ac_expected_output: {exit_code: 0}
+      expected_output:
+        field_check_exit: 0
+        failures_reported: 0
+      references_constraints: ["C-02"]
+      priority: critical
+    - id: AC-02
+      description: "At each of tiers 1, 2 and 3, one AC with `inputs` absent fails the field check, naming the file, spec id, AC id and the field `inputs`."
+      inputs:
+        fixture_tiers: [1, 2, 3]
+        failing_case: inputs_absent
+      expected_output:
+        field_check_exit_nonzero: true
+        failure_fields: ["inputs"]
+        failures_reported_per_tier: 1
+      references_constraints: ["C-02"]
+      priority: critical
+    - id: AC-03
+      description: "At each tier, one AC with `expected_output` absent and `inputs` present fails, naming `expected_output`. This is the case `check --concrete --strict` passes."
+      inputs:
+        fixture_tiers: [1, 2, 3]
+        failing_case: expected_output_absent
+      expected_output:
+        field_check_exit_nonzero: true
+        failure_fields: ["expected_output"]
+        product_check_concrete_strict_exit: 0
+      references_constraints: ["C-02", "C-03"]
+      priority: critical
+    - id: AC-04
+      description: "Each rejected value form fails for each field: null, an empty mapping, a string, a number, a boolean and a sequence."
+      inputs:
+        fields: ["inputs", "expected_output"]
+        values: [null, {}, "text", 3, true, [1]]
+      expected_output:
+        field_check_exit_nonzero: true
+        failures_reported: 12
+      references_constraints: ["C-02"]
+      priority: critical
+    - id: AC-05
+      description: "The field check fails when the specs directory is absent, when it is unreadable, and when it holds zero spec files, and each failure names the cause."
+      inputs:
+        cases: ["specs_dir_absent", "specs_dir_unreadable", "zero_spec_files"]
+      expected_output:
+        field_check_exit_nonzero_for_each: true
+        reports_empty_pass: false
+      references_constraints: ["C-01"]
+      priority: critical
+    - id: AC-06
+      description: "The field check fails on an unreadable spec file, on invalid YAML, and on a file with no `spec` mapping, naming the file."
+      inputs:
+        cases: ["unreadable_file", "invalid_yaml", "no_spec_mapping"]
+      expected_output:
+        field_check_exit_nonzero_for_each: true
+        file_named_in_report: true
+      references_constraints: ["C-01"]
+      priority: critical
+    - id: AC-07
+      description: "A spec file under a manifest exclusion is not enumerated, and a spec file outside `settings.specs_dir` is not enumerated, so the gate checks the same set Specter discovers."
+      inputs:
+        excluded_spec_has_gaps: true
+        outside_specs_dir_spec_has_gaps: true
+        included_specs_complete: true
+      expected_output:
+        field_check_exit: 0
+        enumerated_files_match_specter_discovery: true
+      references_constraints: ["C-01"]
+      priority: high
+    - id: AC-08
+      description: "When `specter check --concrete --strict` exits non-zero on the fixture, the gate fails even though the field check and both runners pass."
+      inputs:
+        product_check_exit: 1
+        field_check_exit: 0
+        runners_exit: [0, 0]
+      expected_output:
+        gate_exit_nonzero: true
+        failed_stage_named: "check --concrete --strict"
+      references_constraints: ["C-03", "C-05"]
+      priority: critical
+    - id: AC-09
+      description: "A fixture whose Go test fails makes the gate fail. Ingest still runs on the new report, and the results file records that test as failed."
+      inputs:
+        go_tests: {passing: 1, failing: 1}
+      expected_output:
+        gate_exit_nonzero: true
+        failed_stage_named: "go test"
+        results_record_failed_ac: true
+      references_constraints: ["C-04", "C-05"]
+      priority: critical
+    - id: AC-10
+      description: "A fixture whose jest test fails makes the gate fail, with the same diagnosis as a Go failure."
+      inputs:
+        jest_tests: {passing: 1, failing: 1}
+      expected_output:
+        gate_exit_nonzero: true
+        failed_stage_named: "jest"
+        results_record_failed_ac: true
+      references_constraints: ["C-04", "C-05"]
+      priority: critical
+    - id: AC-11
+      description: "With an old passing results file and an old passing JUnit report seeded in place, a jest run that writes no new report fails the gate, names the missing report, and does not ingest the old one."
+      inputs:
+        seeded_old_results_file: passing
+        seeded_old_junit_report: passing
+        jest_writes_report: false
+        jest_exit: 0
+      expected_output:
+        gate_exit_nonzero: true
+        missing_report_named: true
+        old_report_ingested: false
+      references_constraints: ["C-04"]
+      priority: critical
+    - id: AC-12
+      description: "With Go source unchanged between two gate runs, the second run executes the fixture test again rather than replaying a cached result: an execution marker the test appends to grows from one line to two, and the printed Go command contains `-count=1` and `-json`. A paired mutation control repeats the sequence with `-count=1` removed and must observe a cached replay, the marker staying at one line and the event stream reporting the package as cached. A control that does not observe a replay fails the test rather than passing it."
+      inputs:
+        source_changed_between_runs: false
+        gate_runs: 2
+        mutation_control: count_flag_removed
+      expected_output:
+        marker_lines_after_second_run: 2
+        go_command_contains: ["-count=1", "-json"]
+        control_marker_lines_after_second_run: 1
+        control_reports_cached: true
+      references_constraints: ["C-04"]
+      priority: critical
+    - id: AC-13
+      description: "With both runners passing, a malformed report that makes ingest exit non-zero fails the gate, and coverage does not read an older results file."
+      inputs:
+        runners_exit: [0, 0]
+        ingest_exit: 1
+      expected_output:
+        gate_exit_nonzero: true
+        failed_stage_named: "ingest"
+        coverage_read_old_results: false
+      references_constraints: ["C-04", "C-05"]
+      priority: critical
+    - id: AC-14
+      description: "With every earlier stage passing, a non-zero exit from `coverage --strict` fails the gate."
+      inputs:
+        earlier_stages: passing
+        coverage_exit: 1
+      expected_output:
+        gate_exit_nonzero: true
+        failed_stage_named: "coverage --strict"
+      references_constraints: ["C-05"]
+      priority: critical
+    - id: AC-15
+      description: "A field-check failure keeps the gate failed when every later stage passes, so a later success never masks an earlier failure."
+      inputs:
+        field_check_exit: 1
+        later_stages: passing
+      expected_output:
+        gate_exit_nonzero: true
+        failed_stage_named: "field check"
+      references_constraints: ["C-05"]
+      priority: critical
+    - id: AC-16
+      description: "A Go runner that crashes before writing any event fails the gate, names the missing report, and does not claim a failure was recorded."
+      inputs:
+        go_runner: exits_2_before_output
+      expected_output:
+        gate_exit_nonzero: true
+        missing_report_named: true
+        claims_failure_recorded: false
+      references_constraints: ["C-04", "C-05"]
+      priority: high
+    - id: AC-17
+      description: "With a complete coverage report showing two uncovered ACs, the gate prints coverage status `complete`, the strictness mode, the permissive value and both AC ids, and prints no all-covered line."
+      inputs:
+        coverage_report: complete
+        uncovered: ["spec-x/AC-01", "spec-y/AC-02"]
+        manifest: {strictness: threshold, annotation_permissive: true}
+      expected_output:
+        coverage_status: complete
+        prints_mode: threshold
+        prints_permissive: true
+        prints_uncovered_ids: ["spec-x/AC-01", "spec-y/AC-02"]
+        prints_all_covered_line: false
+      references_constraints: ["C-06"]
+      priority: high
+    - id: AC-18
+      description: "The structural guard passes on the real `ci.yml` and `pre-release-test.yml` and on fixture copies in the accepted form, and fails for each workflow under each of ten mutations: gate step removed, step commented out, `if: false` on the step, `if: false` on its job, `if: false` on a job in its `needs`, `continue-on-error: true` on the step, `continue-on-error: true` on its job, and the `run` line followed by `|| true`, by `|| :`, or by `; true`. That is 20 cases; the guard does not execute GitHub's evaluation."
+      inputs:
+        callers: ["ci.yml", "pre-release-test.yml"]
+        mutations: ["step_removed", "step_commented", "step_if_false", "job_if_false", "needed_job_if_false", "step_continue_on_error", "job_continue_on_error", "or_true", "or_colon", "semicolon_true"]
+      expected_output:
+        real_and_fixture_guard_exit: 0
+        each_mutation_guard_fails: true
+        mutation_cases: 20
+      references_constraints: ["C-07"]
+      priority: critical
+    - id: AC-19
+      description: "The structural guard fails when the pre-release job lacks any of setup-go from `specter/go.mod`, a pinned setup-node, `npm ci`, or `make build`, or when it downloads a binary for the gate."
+      inputs:
+        removed_steps: ["setup-go", "setup-node", "npm ci", "make build"]
+        downloaded_binary_case: true
+      expected_output:
+        each_case_guard_fails: true
+        unmutated_guard_exit: 0
+      references_constraints: ["C-08"]
+      priority: high
+    - id: AC-20
+      description: "Run with a fixture project root, the gate enumerates only the fixture's specs and writes reports and the results file only under it; the real project's results file and reports have the same content after the run as before. Run with a fixture repository root, the structural guard reads only that root's workflow files. No integration test runs the gate on the real project."
+      inputs:
+        project_root: fixture
+        repository_root: fixture
+        fixture_spec_count: 2
+      expected_output:
+        specs_enumerated: 2
+        real_project_evidence_unchanged: true
+        real_project_gate_invoked: false
+      references_constraints: ["C-09"]
+      priority: high
+    - id: AC-21
+      description: "When ingest fails so that no new results file exists, the gate prints coverage status `unavailable` with that cause, prints neither an uncovered list nor the all-covered line, and fails, even though no AC is listed as uncovered."
+      inputs:
+        ingest_exit: 1
+        results_file_written: false
+      expected_output:
+        gate_exit_nonzero: true
+        coverage_status: unavailable
+        cause_named: true
+        prints_uncovered_list: false
+        prints_all_covered_line: false
+      references_constraints: ["C-06", "C-05"]
+      priority: critical
+    - id: AC-22
+      description: "A complete fixture project, with concrete specs at tiers 1, 2 and 3 and every AC bound to a passing Go or jest test, makes the whole gate exit 0. Every stage reports success, the results file is newly written by this run and records every AC as passed, coverage status is `complete` with no uncovered AC, and the all-covered line is printed."
+      inputs:
+        fixture_tiers: [1, 2, 3]
+        runners: ["go", "jest"]
+        every_ac_bound_to_passing_test: true
+      expected_output:
+        gate_exit: 0
+        stage_outcomes: {field_check: pass, concrete_check: pass, go_test: pass, jest: pass, ingest: pass, coverage: pass}
+        results_file_written_this_run: true
+        coverage_status: complete
+        uncovered: 0
+        prints_all_covered_line: true
+      references_constraints: ["C-05", "C-06", "C-04"]
+      priority: critical
+    - id: AC-23
+      description: "The structural guard passes on the real Makefile and fails for each of nine Makefile mutations: `release-gate` removed from the prerequisites of `prerelease`, that prerequisite line commented out, a bare `.IGNORE:` target, `.IGNORE: release-gate`, `MAKEFLAGS += -i`, and a `release-gate` recipe line prefixed with `-` or followed by `|| true`, by `|| :`, or by `; true`. On a minimal fixture Makefile in the accepted form whose `release-gate` recipe is `false`, `make prerelease` exits non-zero, and under each mutation it exits 0, so each case is a real way to skip or ignore the gate."
+      inputs:
+        caller: "Makefile prerelease"
+        mutations: ["prerequisite_removed", "prerequisite_commented", "ignore_all", "ignore_release_gate", "makeflags_ignore_errors", "dash_prefix", "or_true", "or_colon", "semicolon_true"]
+        fixture_gate_recipe: "false"
+      expected_output:
+        real_makefile_guard_exit: 0
+        each_mutation_guard_fails: true
+        fixture_accepted_make_exit_nonzero: true
+        fixture_each_mutation_make_exit: 0
+        mutation_cases: 9
+      references_constraints: ["C-07"]
+      priority: critical
+  changelog:
+    - version: "1.0.0"
+      date: "2026-11-22"
+      type: initial
+      description: "Initial spec for the project release gate. Owner requirement recorded in the v0.16 release record: every project AC has both concrete fields, and release paths run the concrete check and strict coverage on fresh evidence. Draft for review."
