@@ -299,11 +299,34 @@ func commentOutGate(t *testing.T, text string) string {
 	return out
 }
 
+// realGateHasNoNeeds reports the real workflow's gate job name and whether
+// that job has no needs. It never fails the test. When the real workflow
+// cannot be read or parsed, or does not hold exactly one gate step, it
+// reports false, so every real-copy subtest is created and reports its own
+// setup failure.
+func realGateHasNoNeeds(wf string) (string, bool) {
+	b, err := os.ReadFile(filepath.Join(realRepoRoot, filepath.FromSlash(wf)))
+	if err != nil {
+		return "", false
+	}
+	var doc yaml.Node
+	if yaml.Unmarshal(b, &doc) != nil || doc.Kind != yaml.DocumentNode ||
+		len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return "", false
+	}
+	g := gateSteps(&doc)
+	if len(g) != 1 {
+		return "", false
+	}
+	return g[0].jobName, len(needsOf(g[0].job)) == 0
+}
+
 // gateMutations returns the ten listed mutations. realCopy selects how a
 // gate job with no needs is handled: for a copy of a real workflow the
-// needed-job mutation is inapplicable and skips, saying so, so it is never
-// counted as a passed mutation; for a fixture it is a setup failure, because
-// the fixture matrix must exercise all 20 mutations.
+// caller omits the needed-job mutation before creating it, and the skip
+// below is only a backstop, so it is never counted as a passed mutation;
+// for a fixture it is a setup failure, because the fixture matrix must
+// exercise all 20 mutations.
 func gateMutations(realCopy bool) []mutation {
 	setRun := func(name, suffix string) mutation {
 		return nodeMutation(name, func(t *testing.T, doc *yaml.Node) {
@@ -387,9 +410,19 @@ func TestCallers_WorkflowsCallTheGateInTheAcceptedFormOnly(t *testing.T) {
 		}
 	}
 
-	// The same mutations of copies of the real workflows.
+	// The same mutations of copies of the real workflows. A needed-job
+	// mutation of a real gate job with no needs is inapplicable. It is not
+	// created as a subtest, so it is neither a pass nor a skip under AC-18;
+	// ingest records a skipped subtest as a skipped AC, which would leave
+	// AC-18 uncovered. The omission is logged on this test instead.
 	for _, wf := range []string{ciPath, prePath} {
+		jobName, noNeeds := realGateHasNoNeeds(wf)
 		for _, m := range gateMutations(true) {
+			if m.name == "needed_job_if_false" && noNeeds {
+				t.Logf("spec-release-gate/AC-18/real-copy/%s/%s: inapplicable, not run and not counted: the real gate job %s has no needs",
+					filepath.Base(wf), m.name, jobName)
+				continue
+			}
 			t.Run("spec-release-gate/AC-18/real-copy/"+filepath.Base(wf)+"/"+m.name, func(t *testing.T) {
 				t.Parallel()
 				files := realCallers(t)
