@@ -51,7 +51,7 @@ jobs:
         run: go test ./...
 
       - name: Test (race detector)
-        run: go test -race ./...
+        run: make test-race
 
       - name: Release gate tests
         working-directory: .

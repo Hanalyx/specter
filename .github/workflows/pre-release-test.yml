@@ -60,7 +60,7 @@ jobs:
         run: go test ./...
 
       - name: Test (race detector)
-        run: go test -race ./...
+        run: make test-race
 
       - name: Vulnerability scan
         run: |

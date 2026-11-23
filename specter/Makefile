@@ -12,9 +12,12 @@ test:
 test-verbose:
 	go test -v ./...
 
-# Race condition detector, slower but catches concurrency bugs
+# Race condition detector, slower but catches concurrency bugs. The CLI tests
+# start the race-built test binary once per command, and each exit waits the
+# detector's default second, so cmd/specter runs past Go's 10 minute default.
+# The timeout is a cap per package, not a wait.
 test-race:
-	go test -race ./...
+	go test -race -timeout 40m ./...
 
 # Format all Go source files in place
 fmt:
