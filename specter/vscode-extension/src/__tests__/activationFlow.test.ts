@@ -90,11 +90,13 @@ function load(): Loaded {
 }
 
 // The extension context. packageJSON is the real manifest unless a test
-// passes another: resolveBinary reads specterCli from it.
+// passes another: resolveBinary reads specterCli from it. `id` is what the
+// host gives every extension: `<publisher>.<name>` from its manifest.
 function makeContext(packageJSON: unknown = PKG) {
+  const m = (packageJSON ?? {}) as { publisher?: string; name?: string };
   return {
     subscriptions: [] as unknown[],
-    extension: { packageJSON },
+    extension: { id: `${m.publisher}.${m.name}`, packageJSON },
     environmentVariableCollection: { prepend: jest.fn() },
     globalState: { get: jest.fn((_k: string, fallback?: unknown) => fallback), update: jest.fn() },
   };
