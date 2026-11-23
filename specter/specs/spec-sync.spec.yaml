@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.0.0"
+  version: "3.0.1"
   status: approved
   tier: 2
 
@@ -114,7 +114,7 @@ spec:
       version_range: "^8.0.0"
       relationship: requires
     - spec_id: spec-coverage
-      version_range: "^1.23.0"
+      version_range: "^2.0.0"
       relationship: requires
 
   acceptance_criteria:
@@ -419,6 +419,11 @@ spec:
       references_constraints: ["C-13"]
       priority: high
   changelog:
+    - version: "3.0.1"
+      date: "2026-11-23"
+      author: specter-team
+      type: patch
+      description: "Raise the `spec-coverage` dependency floor from `^1.23.0` to `^2.0.0`. spec-coverage 2.0.0 adds `inputs` and `expected_output` to nine criteria and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
     - version: "3.0.0"
       date: "2026-11-23"
       author: specter-team

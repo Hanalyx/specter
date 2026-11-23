@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "1.27.0"
+  version: "2.0.0"
   status: approved
   tier: 2
 
@@ -369,16 +369,43 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-06
       description: "Per-spec coverage_threshold: 75 overrides tier threshold — a Tier 1 spec with coverage_threshold: 75 passes at 80% (not the default 100%)"
+      inputs:
+        command: "specter coverage --strictness annotation"
+        spec: "payment, tier 1, coverage_threshold 75, AC-01 to AC-05"
+        test_file: "tests/pay_test.go annotating payment AC-01, AC-02, AC-03 and AC-04"
+      expected_output:
+        coverage_pct: 80
+        threshold: 75
+        passes_threshold: true
+        exit_code: 0
       references_constraints: ["C-06"]
       priority: high
 
     - id: AC-07
       description: "Tier 1 spec with annotation but failed .specter-results.json entry is NOT counted as covered"
+      inputs:
+        command: "specter coverage --strictness annotation --json"
+        spec: "engine, tier 1, AC-01"
+        test_file: "tests/e_test.go annotating engine AC-01"
+        results_file: '{"results":[{"spec_id":"engine","ac_id":"AC-01","passed":false}]}'
+      expected_output:
+        covered_acs: []
+        uncovered_acs: ["AC-01"]
+        coverage_pct: 0
+        passes_threshold: false
       references_constraints: ["C-07"]
       priority: high
 
     - id: AC-08
       description: "spec A depends_on spec B; spec B has uncovered ACs; CheckDependencyCoverage emits dependency_coverage warning for spec A"
+      inputs:
+        command: "specter coverage --strictness annotation"
+        specs: ["spec-a, tier 1, AC-01, depends_on spec-b", "spec-b, tier 1, AC-01"]
+        test_file: "tests/a_test.go annotating spec-a AC-01"
+      expected_output:
+        warning_count: 1
+        warning_kind: "dependency_coverage"
+        warning_line: 'warn [dependency_coverage] spec "spec-a" depends on "spec-b" which has 1 uncovered AC(s): AC-01'
       references_constraints: ["C-08"]
       priority: high
 
@@ -483,11 +510,31 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-12
       description: "`specter coverage --json` run in a workspace with 3 .spec.yaml files (all schema-invalid) emits spec_candidates_count: 3, entries: [], parse_errors populated. Run in an empty workspace emits spec_candidates_count: 0, entries: [], parse_errors absent or empty."
+      inputs:
+        command: "specter coverage --json"
+        invalid_workspace: 'specs/one.spec.yaml, specs/two.spec.yaml and specs/three.spec.yaml, each missing the required objective block, and .specter-results.json holding {"results": []}'
+        empty_workspace: 'no .spec.yaml file, and .specter-results.json holding {"results": []}'
+      expected_output:
+        invalid_spec_candidates_count: 3
+        invalid_entries: []
+        invalid_parse_errors_count: 3
+        empty_spec_candidates_count: 0
+        empty_entries: []
+        empty_parse_errors_count: 0
       references_constraints: ["C-12"]
       priority: high
 
     - id: AC-13
       description: "SummarizeParseErrors, given 20 ParseErrorEntry values all with Type=\"required\" and Path=\"spec.objective\", returns one ParseErrorPattern with Count=20, Type=\"required\", Path=\"spec.objective\", Files containing all 20 unique file paths. When mixed with one entry of Type=\"enum\", the \"required\"/\"spec.objective\" pattern sorts first by count."
+      inputs:
+        call: "SummarizeParseErrors(entries)"
+        entries: "20 entries for files specs/s01.spec.yaml to specs/s20.spec.yaml, each with type required and path spec.objective"
+        mixed_entries: "one entry for specs/t21.spec.yaml with type enum and path spec.status, followed by the same 20 entries"
+      expected_output:
+        patterns: [{type: "required", path: "spec.objective", count: 20, unique_files: 20}]
+        mixed_patterns_in_order:
+          - {type: "required", path: "spec.objective", count: 20, unique_files: 20}
+          - {type: "enum", path: "spec.status", count: 1, unique_files: 1}
       references_constraints: ["C-13"]
       priority: high
 
@@ -588,16 +635,45 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-20
       description: "Under StrictMode=true with a nil ResultsFile (no `.specter-results.json` on disk), the coverage command MUST return an error (surfaces as exit non-zero). The error message MUST contain the literal string `--strict requires .specter-results.json`. Rationale: silently falling back to annotation-only under --strict defeats the gate's purpose. An empty-but-parseable ResultsFile (file exists, `{\"results\":[]}`) is a separate case covered by AC-23 (warn-and-continue) to support staged adoption where zero tests have been migrated yet."
+      inputs:
+        command: "specter coverage --strict"
+        spec: "alpha, tier 2, AC-01"
+        test_file: "tests/a_test.go annotating alpha AC-01"
+        results_file: "absent"
+      expected_output:
+        exit_code: 1
+        stderr_contains: "--strict requires .specter-results.json"
+        stdout: ""
       references_constraints: ["C-20"]
       priority: critical
 
     - id: AC-21
       description: "ParseResultsFile accepts JSON {\"results\":[{\"spec_id\":\"s\",\"ac_id\":\"AC-01\",\"status\":\"failed\"}]} and returns a ResultsFile whose entry has Status=\"failed\" and Passed=false. Given back-compat input {\"results\":[{\"spec_id\":\"s\",\"ac_id\":\"AC-01\",\"passed\":true}]} (no status field), the entry has Status=\"passed\" (derived) and Passed=true. Status and Passed are kept internally consistent."
+      inputs:
+        call: "ParseResultsFile(data)"
+        status_data: '{"results":[{"spec_id":"s","ac_id":"AC-01","status":"failed"}]}'
+        legacy_data: '{"results":[{"spec_id":"s","ac_id":"AC-01","passed":true}]}'
+      expected_output:
+        status_entry: {status: "failed", passed: false}
+        legacy_entry: {status: "passed", passed: true}
       references_constraints: ["C-21"]
       priority: high
 
     - id: AC-22
       description: "The result-lookup function ResultsFile.status(specID, acID) returns `passed` when an entry has status=passed, `failed`/`skipped`/`errored` for matching entries, and `unknown` when no entry exists. Under StrictMode=true, `unknown` and any non-passed status demote the AC to uncovered. Under StrictMode=false, behavior matches today's boolean passed() function."
+      inputs:
+        results:
+          - {spec_id: "s", ac_id: "AC-01", status: "passed"}
+          - {spec_id: "s", ac_id: "AC-02", status: "failed"}
+          - {spec_id: "s", ac_id: "AC-03", status: "skipped"}
+          - {spec_id: "s", ac_id: "AC-04", status: "errored"}
+        lookups: ["s/AC-01", "s/AC-02", "s/AC-03", "s/AC-04", "s/AC-05"]
+        coverage_workspace: "spec alpha, tier 2, AC-01, annotated in tests/a_test.go, with the results entry for alpha AC-01 set to each status in turn and then removed"
+      expected_output:
+        lookup_results: ["passed", "failed", "skipped", "errored", "unknown"]
+        strict_covered_for: ["passed"]
+        strict_uncovered_for: ["failed", "skipped", "errored", "unknown"]
+        non_strict_tier_2_covered_for: ["passed", "failed", "skipped", "errored", "unknown"]
       references_constraints: ["C-19", "C-21"]
       priority: high
 
@@ -640,6 +716,19 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-26
       description: "`specter coverage --strict --scope <domain> --tests <glob>` applies both filters as AND: annotations are scanned only in files matching the glob, AND demotion under --strict applies only to ACs of specs in the scope domain. An AC covered by a test outside the glob is not scanned; an AC of a spec outside the scope domain uses boolean-passed logic even if its test is inside the glob."
+      inputs:
+        command: "specter coverage --strict --scope payments --tests 'tests/in/*_test.go'"
+        manifest: "specter.yaml with domain payments listing scoped-spec only"
+        specs: ["scoped-spec, tier 2, AC-01 and AC-02", "other-spec, tier 2, AC-01 and AC-02"]
+        file_in_glob: "tests/in/svc_test.go annotating scoped-spec AC-01 and other-spec AC-01"
+        file_out_of_glob: "other-tests/other_test.go annotating scoped-spec AC-02 and other-spec AC-02"
+        results_file: '{"results":[]}'
+      expected_output:
+        scoped_spec_covered_acs: []
+        scoped_spec_uncovered_acs: ["AC-01", "AC-02"]
+        other_spec_covered_acs: ["AC-01"]
+        other_spec_uncovered_acs: ["AC-02"]
+        exit_code: 1
       references_constraints: ["C-23"]
       priority: medium
 
@@ -1410,6 +1499,11 @@ A shape is required rather than left to the implementation because asserting onl
       priority: high
 
   changelog:
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: specter-team
+      type: major
+      description: "AC-06, AC-07, AC-08, AC-12, AC-13, AC-20, AC-21, AC-22 and AC-26 gain `inputs` and `expected_output`. Behavior did not change. Each example names a workspace or a function input and the report fields, lines and exit code that follow. The command examples were confirmed by running the built binary, and the function examples for AC-13, AC-21 and AC-22 by calling the functions. One value is the promise and not the measured result: AC-12 keeps `entries: []`, and the binary writes `entries: null` when no spec parses, which C-14 also forbids. The AC-12 workspaces carry an empty results file so that the run reaches the report under the default strictness. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "1.27.0"
       date: "2026-11-11"
       author: specter-team
