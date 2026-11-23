@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "1.11.1"
+  version: "2.0.0"
   status: draft
   tier: 2
 
@@ -199,6 +199,14 @@ spec:
 
     - id: AC-08
       description: "doctor produces no file writes — project directory is unchanged after running"
+      inputs:
+        command: "specter doctor"
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01), tests/auth_test.go annotating user-auth AC-01, .specter-results.json, no specter.yaml"
+        compared: "path, size, modification time and sha256 of every file, before and after the run"
+      expected_output:
+        files_created: 0
+        files_deleted: 0
+        files_modified: 0
       references_constraints: ["C-07"]
       priority: high
 
@@ -529,6 +537,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-08 gains `inputs` and `expected_output`. Behavior did not change. The example names a workspace and the count of files created, deleted and modified by one doctor run. The values were confirmed by running the built binary and comparing a snapshot of the directory before and after. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "1.11.1"
       date: "2026-11-23"
       author: "specter-team"
