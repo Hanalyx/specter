@@ -1,6 +1,6 @@
 spec:
   id: spec-ci-action
-  version: "1.1.0"
+  version: "2.0.0"
   status: draft
   tier: 3
   context:
@@ -58,22 +58,54 @@ spec:
   acceptance_criteria:
     - id: AC-01
       description: "action.yml has version (required, no default) and args (optional, default: sync) inputs"
+      inputs:
+        file: ".github/actions/specter-sync/action.yml"
+      expected_output:
+        version_required: true
+        version_has_default: false
+        args_required: false
+        args_default: "sync"
       references_constraints: ["C-01"]
       priority: critical
     - id: AC-02
       description: "Download URL is constructed as: .../releases/download/v{version}/specter_{version}_{os}_{arch}.tar.gz"
+      inputs:
+        version: "0.15.3"
+        os: "linux"
+        arch: "arm64"
+      expected_output:
+        download_url: "https://github.com/Hanalyx/specter/releases/download/v0.15.3/specter_0.15.3_linux_arm64.tar.gz"
       references_constraints: ["C-02"]
       priority: critical
     - id: AC-03
       description: "actions/cache step is present with key: specter-{runner.os}-{inputs.version}-v2, and sets no restore-keys. The old key, specter-{runner.os}-{inputs.version}, fails this criterion."
+      inputs:
+        file: ".github/actions/specter-sync/action.yml"
+        step: "the step whose uses value starts with actions/cache@"
+      expected_output:
+        key: "specter-${{ runner.os }}-${{ inputs.version }}-v2"
+        restore_keys_set: false
+        rejected_key: "specter-${{ runner.os }}-${{ inputs.version }}"
       references_constraints: ["C-03"]
       priority: high
     - id: AC-04
       description: "Architecture is detected from runner.arch and mapped: X64→amd64, ARM64→arm64"
+      inputs:
+        runner_os: "Linux"
+        runner_arch_values: ["X64", "ARM64"]
+      expected_output:
+        x64_output: "arch=amd64"
+        arm64_output: "arch=arm64"
       references_constraints: ["C-04"]
       priority: high
     - id: AC-05
       description: "specter command invocation uses ${{ inputs.args }} and inherits CI exit code"
+      inputs:
+        args: "check --strict"
+        specter_exit_code: 3
+      expected_output:
+        command_run: "specter check --strict"
+        step_exit_code: 3
       references_constraints: ["C-05"]
       priority: critical
     - id: AC-06
@@ -111,6 +143,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-01 through AC-05 gain `inputs` and `expected_output`. Behavior did not change. AC-01 and AC-03 name the values action.yml declares. AC-02, AC-04 and AC-05 name runner values and the URL, output line and exit code the steps produce. Those three were confirmed by running the step scripts under bash with a stub curl and a stub specter. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "1.1.0"
       date: "2026-10-22"
       author: "specter-team"
