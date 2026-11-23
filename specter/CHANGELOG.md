@@ -10,7 +10,7 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
-- The VS Code extension now opens its Getting Started walkthrough in a workspace with no specs and no `specter.yaml`. Activation asked VS Code for the walkthrough under a publisher name the extension is not published under, so the request matched nothing. The reference now uses the extension's own identifier. Tests check the request the extension sends; opening the page in a live VS Code host remains unverified. spec-vscode C-25 and AC-46.
+- When the VS Code extension activates in a workspace with no specs or `specter.yaml`, it now requests the Getting Started walkthrough using its own extension ID. Activation asked VS Code for the walkthrough under a publisher name the extension is not published under, so the request matched nothing. Tests check the request the extension sends; opening the page in a live VS Code host remains unverified. spec-vscode C-25 and AC-46.
 
 - Annotation hover now returns empty contents when the supplied spec index has no own entry for the selected ID. Inherited entries cannot supply hover data or cause a crash. An own `constructor` entry keeps normal hover output. This fixes lookup for supplied index entries. A separate index-builder defect still prevents a real `constructor` spec from being indexed live. Tests compose the real helpers; the provider and live VS Code host remain unverified. spec-vscode C-36 and AC-88 through AC-90.
 
