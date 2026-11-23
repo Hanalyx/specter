@@ -130,9 +130,12 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   const specFiles = filePaths.filter(f => path.basename(f).endsWith('.spec.yaml'));
   const manifestFiles = filePaths.filter(f => path.basename(f) === 'specter.yaml');
   if (shouldShowWalkthrough({ specFiles, hasSpecterManifest: manifestFiles.length > 0 })) {
+    // The host files a contributed walkthrough under the contributing
+    // extension's own id, so the reference is built from that id and never
+    // from a literal publisher.
     void vscode.commands.executeCommand(
       'workbench.action.openWalkthrough',
-      'specter-team.specter-vscode#specter.gettingStarted',
+      `${ctx.extension.id}#specter.gettingStarted`,
     );
   }
 
