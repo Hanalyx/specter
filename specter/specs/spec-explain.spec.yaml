@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "1.2.3"
+  version: "2.0.0"
   status: draft
   tier: 2
 
@@ -164,6 +164,13 @@ spec:
 
     - id: AC-06
       description: "Output includes count of test files scanned"
+      inputs:
+        command: "specter explain user-auth"
+        spec: "user-auth, tier 2, AC-01"
+        test_files: ["tests/auth_test.go annotating user-auth AC-01", "tests/other_test.go annotating spec other"]
+      expected_output:
+        exit_code: 0
+        output_contains: "Scanned 2 test file(s)"
       references_constraints: ["C-04"]
       priority: high
 
@@ -260,6 +267,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: specter-team
+      type: major
+      description: "AC-06 gains `inputs` and `expected_output`. Behavior did not change. The example names two test files and the line that reports the count. The values were confirmed by running the built binary. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "1.2.3"
       date: "2026-11-23"
       author: specter-team
