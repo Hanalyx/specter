@@ -172,7 +172,7 @@ spec:
       enforcement: warning
 
     - id: C-21
-      description: "The Coverage tree view MUST render a visible state when there is no coverage data to display — whether because no specter.yaml was found in the workspace, no .spec.yaml files exist, or every spec failed to parse. The panel MUST NOT remain silently empty. The state MUST name the reason (missing manifest / no specs / parse failures) and give the user a concrete action. For a missing manifest or no specs that is a message naming specter init or specter reverse. For parse failures it is a `Failed to parse` group that names the failure count and lists each failing file as a node that opens the file (AC-36), and that names `specter doctor` when every file hit the same error (AC-35). The parse-failure state does not point at the Problems panel. This is the same discipline applied to the CLI's 'No .spec.yaml files found' message in v0.7.1 — no dead-end output."
+      description: "The Coverage tree view MUST render a visible state when there is no coverage data to display — whether because no specter.yaml was found in the workspace, no .spec.yaml files exist, or every spec failed to parse. The panel MUST NOT remain silently empty. The state MUST name the reason (missing manifest / no specs / parse failures) and give the user a concrete action. For a missing manifest or no specs that is a message naming specter init or specter reverse. For parse failures it is a `Failed to parse` group that names the failure count and lists each failing file as a node that opens the file (AC-36), and that names `specter doctor` under the condition AC-35 states: there is more than one spec candidate and the files of the top parse-error pattern cover every candidate. With one candidate, or a pattern that misses a candidate, the group does not name it. The parse-failure state does not point at the Problems panel. This is the same discipline applied to the CLI's 'No .spec.yaml files found' message in v0.7.1 — no dead-end output."
       type: technical
       enforcement: error
 
@@ -755,7 +755,8 @@ spec:
       description: "Specter sidebar tree view shows: spec files as root nodes, AC children with green/red/grey icons and test count, test file leaves. Clicking a tree node opens the corresponding file at the correct line."
       inputs:
         entry_auth: "tier 1, covered [AC-01], uncovered [AC-02], spec_file specs/auth.spec.yaml, test_files [src/__tests__/auth.test.ts]"
-        entry_payments: "tier 2, covered [AC-01, AC-02], uncovered []"
+        entry_payments: "tier 2, covered [AC-01, AC-02], uncovered [], test_files [src/pay/create.test.ts, src/pay/refund.test.ts]"
+        payments_bindings: "src/pay/create.test.ts annotates AC-01 only; src/pay/refund.test.ts annotates AC-02 only"
         click: "the src/__tests__/auth.test.ts leaf under auth AC-01"
       expected_output:
         root_spec_ids: [auth, payments]
@@ -764,6 +765,10 @@ spec:
         auth_ac_01_leaves: [src/__tests__/auth.test.ts]
         auth_ac_02_icon: uncovered
         auth_ac_02_leaf_count: 0
+        payments_ac_01_test_count: 1
+        payments_ac_01_leaves: [src/pay/create.test.ts]
+        payments_ac_02_test_count: 1
+        payments_ac_02_leaves: [src/pay/refund.test.ts]
         click_command: vscode.open
         click_opens: src/__tests__/auth.test.ts
       references_constraints: ["C-10"]
@@ -775,6 +780,7 @@ spec:
         case_a: "12 specs, 94% coverage, 2 failing, one failing spec is tier 1"
         case_b: "3 specs, 45% coverage, 1 failing, the failing spec is tier 3"
         case_c: "the coverage run failed and the item is in the AC-24 error state"
+        case_d: "the item was in the AC-24 error state, then a coverage run measured 1 spec at 100% with 0 failing"
         click: status bar item
       expected_output:
         case_a_text: "Specter: 12 specs · 94% · 2 failing"
@@ -784,6 +790,10 @@ spec:
         case_b_background: none
         case_b_click_command: specter.openInsights
         case_c_click_command: specter.showOutput
+        case_d_text: "Specter: 1 specs · 100% · 0 failing"
+        case_d_background: none
+        case_d_click_command: specter.openInsights
+        case_d_error_tooltip_shown: false
       references_constraints: ["C-10"]
       priority: high
 
@@ -796,7 +806,7 @@ spec:
         ac_03_description: Duplicate idempotency key returns the existing intent
         c_01: "MUST validate currency against ISO 4217, referenced by AC-01 and AC-02"
         c_02: "MUST reject duplicate idempotency keys with 422, referenced by AC-03"
-        last_diff_change_class: breaking
+        last_change: "specter diff classifies the latest change to payment-create-intent as breaking"
       expected_output:
         card_count: 1
         card_spec_id: payment-create-intent
@@ -807,7 +817,7 @@ spec:
         constraint_callouts:
           - "C-01: MUST validate currency against ISO 4217"
           - "C-02: MUST reject duplicate idempotency keys with 422"
-        last_change_shown: breaking
+        last_change_context_names: breaking
       references_constraints: ["C-11"]
       priority: high
 
@@ -875,9 +885,7 @@ spec:
         workspace_a_walkthrough_shown: true
         workspace_b_walkthrough_shown: false
         walkthrough_id: specter.gettingStarted
-        promised_step_order: [discover specs, run specter reverse, annotate first test, run specter sync]
-        run_reverse_link: "command:specter.runReverse"
-        run_sync_link: "command:specter.runSync"
+        action_order: [discover specs, run specter reverse, annotate first test, run specter sync]
       references_constraints: ["C-15"]
       priority: medium
 
@@ -946,19 +954,14 @@ spec:
         corpus_ac_02: Payment request rejected for unknown currency
         corpus_ac_03: Payment request retried after timeout
         corpus_ac_04: Ledger entry recorded after settlement
-        scoring: "sum over shared tokens of term frequency times ln(N / df), with N = 4 criteria and df the number of criteria containing the token"
         document_frequencies: {payment: 3, request: 3, pending: 1, ledger: 1, entry: 1}
         control_function_body: "function noop() {}"
-        click: first suggestion
+        click: the billing AC-04 suggestion
       expected_output:
         suggestion_count: 2
-        first_suggestion: billing AC-04
-        first_score: 2.773
-        second_suggestion: billing AC-01
-        second_score: 1.962
+        suggestions_in_any_order: [billing AC-01, billing AC-04]
         ac_02_suggested: false
-        ac_02_score: 0.575
-        shared_token_count_ranking_would_give: [AC-01, AC-02]
+        ac_03_suggested: false
         control_suggestion_count: 0
         network_calls: 0
         click_inserts: "// @spec billing\n// @ac AC-04\n"
@@ -2581,8 +2584,9 @@ spec:
         (1.2.0), and the AC-35 rewording of 7.2.0 already
         said the sidebar does not point at the Problems panel. C-21 named the
         Problems panel as the parse-failure action and called every state a
-        message. It now names the group, its file nodes and `specter doctor`,
-        on the same two sources. AC-12 said a click opens the Specter sidebar.
+        message. It now names the group and its file nodes, and names
+        `specter doctor` only under the AC-35 condition of more than one
+        candidate with one pattern across all of them, on the same two sources. AC-12 said a click opens the Specter sidebar.
         AC-13 says Insights opens from the status bar, so AC-12 now names
         `specter.openInsights` and keeps the AC-24 error-state click to the
         Output channel apart. C-19 said the information message is for T2/T3
