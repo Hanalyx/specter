@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "3.8.0"
+  version: "3.8.1"
   status: draft
   tier: 2
 
@@ -1441,10 +1441,15 @@ spec:
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-sync
-      version_range: ">=1.0.0 <3.0.0"
+      version_range: ">=1.0.0 <4.0.0"
       relationship: requires
 
   changelog:
+    - version: "3.8.1"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: patch
+      description: "Widen the `spec-sync` dependency range from `>=1.0.0 <3.0.0` to `>=1.0.0 <4.0.0`. spec-sync 3.0.0 adds `inputs` and `expected_output` to AC-01 through AC-05 and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
     - version: "3.8.0"
       date: "2026-11-12"
       author: "specter-team"

@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "2.5.5"
+  version: "3.0.0"
   status: approved
   tier: 2
 
@@ -120,26 +120,73 @@ spec:
   acceptance_criteria:
     - id: AC-01
       description: "Valid specs with full coverage produce exit code 0"
+      inputs:
+        command: "specter sync"
+        spec: "user-auth, tier 2, AC-01"
+        test_file: "tests/auth_test.go with // @spec user-auth and // @ac AC-01"
+        results_file: '{"results":[{"spec_id":"user-auth","ac_id":"AC-01","status":"passed"}]}'
+      expected_output:
+        exit_code: 0
+        phases_passed: ["parse", "resolve", "check", "coverage"]
+        final_line: "All checks passed."
       references_constraints: ["C-01", "C-03"]
       priority: critical
 
     - id: AC-02
       description: "Parse errors stop the pipeline and produce exit code 1"
+      inputs:
+        command: "specter sync"
+        spec_file: "specs/user-auth.spec.yaml holding only spec.id, version, status and tier"
+      expected_output:
+        exit_code: 1
+        stopped_at: "parse"
+        phases_run: ["parse"]
+        phase_line: "FAIL parse: 1 file(s) failed to parse"
+        final_line: "Pipeline failed at parse phase."
       references_constraints: ["C-02", "C-03"]
       priority: critical
 
     - id: AC-03
       description: "Dependency errors stop the pipeline after resolve phase"
+      inputs:
+        command: "specter sync"
+        spec: "user-auth, tier 2, AC-01, depends_on billing with version_range ^1.0.0"
+        other_specs: "none, so no spec has the id billing"
+      expected_output:
+        exit_code: 1
+        stopped_at: "resolve"
+        phases_run: ["parse", "resolve"]
+        phase_line: "FAIL resolve: 1 dependency error(s)"
+        final_line: "Pipeline failed at resolve phase."
       references_constraints: ["C-02", "C-03"]
       priority: high
 
     - id: AC-04
       description: "Check diagnostics (errors) produce exit code 1"
+      inputs:
+        command: "specter sync"
+        spec: "user-auth, tier 1, constraints C-01 and C-02, AC-01 references C-01 only"
+        test_file: "tests/auth_test.go with // @spec user-auth and // @ac AC-01"
+      expected_output:
+        exit_code: 1
+        stopped_at: "check"
+        phases_run: ["parse", "resolve", "check"]
+        phase_line: "FAIL check: 1 error(s), 0 warning(s)"
       references_constraints: ["C-03"]
       priority: high
 
     - id: AC-05
       description: "Coverage below tier threshold produces exit code 1"
+      inputs:
+        command: "specter sync"
+        spec: "user-auth, tier 1, AC-01 and AC-02"
+        test_file: "tests/auth_test.go with // @spec user-auth and // @ac AC-01"
+        results_file: '{"results":[{"spec_id":"user-auth","ac_id":"AC-01","status":"passed"}]}'
+      expected_output:
+        exit_code: 1
+        stopped_at: "coverage"
+        phases_passed: ["parse", "resolve", "check"]
+        phase_line: "FAIL coverage: 1 spec(s) below coverage threshold"
       references_constraints: ["C-03", "C-04"]
       priority: high
 
@@ -372,6 +419,11 @@ spec:
       references_constraints: ["C-13"]
       priority: high
   changelog:
+    - version: "3.0.0"
+      date: "2026-11-23"
+      author: specter-team
+      type: major
+      description: "AC-01 through AC-05 gain `inputs` and `expected_output`. Behavior did not change. Each example names a workspace, the command and the exit code, stop phase and phase line it produces. The values were confirmed by running the built binary on those workspaces. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "2.5.5"
       date: "2026-11-11"
       author: specter-team
