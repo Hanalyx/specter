@@ -489,7 +489,7 @@ func TestGate_StaysInsideTheFixtureProjectRoot(t *testing.T) {
 			if err := os.Chmod(unreadable, 0); err != nil {
 				setupFatal(t, err)
 			}
-			defer os.Chmod(unreadable, 0o644)
+			defer func() { _ = os.Chmod(unreadable, 0o644) }()
 			if _, err := diffTree(want, sentinel); err == nil {
 				t.Errorf("an unreadable sentinel file was not reported as an error")
 			}

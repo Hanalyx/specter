@@ -48,7 +48,7 @@ func runTests(m *testing.M) int {
 		fmt.Fprintf(os.Stderr, "create tool dir: %v\n", err)
 		return 1
 	}
-	defer os.RemoveAll(toolDir)
+	defer func() { _ = os.RemoveAll(toolDir) }()
 
 	realProjectRoot, err = filepath.Abs(filepath.Join("..", ".."))
 	if err == nil {

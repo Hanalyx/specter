@@ -48,7 +48,7 @@ func main() {
 // the process exit code.
 func dispatch(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
+		_, _ = fmt.Fprint(stderr, usage)
 		return 2
 	}
 	switch args[0] {
@@ -57,7 +57,7 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	case "check-callers":
 		return mainCheckCallers(args[1:], stdout, stderr)
 	case "-h", "--help", "help":
-		fmt.Fprint(stdout, usage)
+		_, _ = fmt.Fprint(stdout, usage)
 		return 0
 	}
 	fmt.Fprintf(stderr, "release-gate: unknown command %q\n\n%s", args[0], usage)
