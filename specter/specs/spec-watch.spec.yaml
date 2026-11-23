@@ -81,6 +81,8 @@ spec:
       inputs:
         command: "specter watch"
         specs_dir: "specs"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
         workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
         file_changes: "none"
       expected_output:
@@ -93,6 +95,8 @@ spec:
       description: "Modifying a .spec.yaml file triggers a re-run within 500ms"
       inputs:
         command: "specter watch"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
         workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
         change: "after the initial run line, rewrite specs/user-auth.spec.yaml to add AC-03"
       expected_output:
@@ -106,6 +110,8 @@ spec:
       description: "Modifying a test file triggers a re-run within 500ms"
       inputs:
         command: "specter watch"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
         workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
         change: "after the initial run line, rewrite tests/auth_test.go to add // @ac AC-02"
       expected_output:
@@ -119,7 +125,11 @@ spec:
       description: "Each run prints a line with timestamp, PASS or FAIL, and summary counts"
       inputs:
         local_time: "14:32:05"
-        specs: 8
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
+        specs: "eight tier 2 specs, svc-1 to svc-8; svc-1 to svc-4 have 7 criteria each and svc-5 to svc-8 have 6 each"
+        test_files: "one test file per spec, annotating 6 criteria for each of svc-1 to svc-7 and 5 for svc-8"
+        spec_count: 8
         total_acs: 52
         covered_acs: 47
         specs_below_threshold: 0
@@ -142,6 +152,8 @@ spec:
       description: "Rapid successive writes within 150ms produce exactly one pipeline run, not multiple"
       inputs:
         command: "specter watch"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
         workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
         change: "after the initial run line, three writes to tests/auth_test.go spaced 30ms apart"
         debounce_ms: 150
@@ -154,14 +166,22 @@ spec:
       description: "A FAIL run does not stop the watch loop — subsequent file changes still trigger re-runs"
       inputs:
         command: "specter watch"
-        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
-        first_change: "replace specs/user-auth.spec.yaml with a file holding only spec.id, so parse fails"
-        second_change: "800ms later, restore the valid spec"
+        restart_workspace: "no specter.yaml, so strictness is the default threshold; specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02); tests/auth_test.go annotating user-auth AC-01 and AC-02; .specter-results.json with passed entries for user-auth AC-01 and AC-02"
+        restart_first_change: "replace specs/user-auth.spec.yaml with a file holding only spec.id, so parse fails"
+        restart_second_change: "800ms later, restore the valid spec"
+        default_workspace: "no specter.yaml and no .specter-results.json; specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02); tests/auth_test.go annotating user-auth AC-01 and AC-02"
+        default_change: "after the initial run line, rewrite tests/auth_test.go with the same annotations and one added comment line"
       expected_output:
-        first_change_run_line_contains: "FAIL  parse"
-        process_running_after_fail: true
-        second_change_new_run_lines: 1
-        second_change_run_line_contains: "1 spec(s)  1/2 ACs covered"
+        restart_first_change_run_line_contains: "FAIL  parse"
+        restart_process_running_after_fail: true
+        restart_second_change_new_run_lines: 1
+        restart_second_change_run_line_contains: "PASS  1 spec(s)  2/2 ACs covered"
+        default_sync_exit_code: 1
+        default_sync_stopped_at: "coverage"
+        default_initial_run_line_status: "FAIL"
+        default_process_running_after_fail: true
+        default_change_new_run_lines: 1
+        default_change_run_line_status: "FAIL"
       references_constraints: ["C-07"]
       priority: critical
 
@@ -175,7 +195,7 @@ spec:
       date: "2026-11-23"
       author: "specter-team"
       type: major
-      description: "AC-01, AC-04 and AC-05 gain `inputs`. AC-02, AC-03, AC-06 and AC-07 gain `inputs` and `expected_output`. Behavior did not change. The examples name one workspace, the file change or signal applied to a running watcher, and the run lines that follow. The values for AC-01 to AC-03 and AC-05 to AC-07 were confirmed by running the built binary. The AC-04 inputs supply the time and the counts that its existing `format_example` shows. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
+      description: "AC-01, AC-04 and AC-05 gain `inputs`. AC-02, AC-03, AC-06 and AC-07 gain `inputs` and `expected_output`. Behavior did not change. Each example states its strictness, because the default strictness, threshold, needs a results file before it measures. AC-01, AC-02, AC-03, AC-04 and AC-06 set `settings.strictness: annotation` in specter.yaml. The AC-07 restart case keeps the default strictness and supplies passing results. Those values were confirmed by running the built binary, and `specter sync` gave the same verdict on each workspace. The AC-04 inputs describe a measured workspace of eight specs with 47 of 52 criteria covered, and its existing `format_example` stays an illustration under C-03. AC-07 also carries a default case with no results file. Its expected run lines are FAIL, the verdict `specter sync` gives when it exits 1 at the coverage phase. That value is the promise and not the measured result: the binary prints PASS with 2/2 covered there, because watch counts annotations and does not read the results file. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "1.1.2"
       date: "2026-11-23"
       author: "specter-team"
