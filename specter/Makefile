@@ -1,4 +1,4 @@
-.PHONY: build test test-race lint fmt fmt-check vulncheck check clean dogfood prerelease install-hooks version-sync publish-vscode release-check doc-style doc-style-changed doc-style-grades
+.PHONY: build test test-race lint fmt fmt-check vulncheck check clean dogfood dogfood-strict release-gate prerelease install-hooks version-sync publish-vscode release-check doc-style doc-style-changed doc-style-grades
 
 BINARY := bin/specter
 VERSION := $(shell cat VERSION 2>/dev/null || echo "dev")
@@ -121,9 +121,14 @@ dogfood: build
 # streams into specter ingest, then runs specter coverage --strict.
 # Every annotated AC must have a passing test result or the gate fails.
 # Artifacts (.specter-results.json, junit.xml) are gitignored.
+#
+# The Go runner's exit code is not masked. A failing Go test stops this target
+# before ingest. `make release-gate` is the release path, and it still ingests
+# the reports of a failed run so the failures are recorded.
 dogfood-strict: build
+	rm -f .specter-go-results.json vscode-extension/junit.xml .specter-results.json
 	@echo "--- Go tests → go test -json ---"
-	go test -json ./... 2>/dev/null > .specter-go-results.json || true
+	go test -count=1 -json ./... > .specter-go-results.json
 	@echo ""
 	@echo "--- VS Code extension tests → jest + jest-junit ---"
 	cd vscode-extension && npm test
@@ -134,8 +139,18 @@ dogfood-strict: build
 	@echo "--- specter coverage --strict ---"
 	./$(BINARY) coverage --strict
 
+# Project release gate (specs/spec-release-gate.spec.yaml). It fails unless
+# every project AC has non-empty `inputs` and `expected_output` mappings,
+# `specter check --concrete --strict` passes, go test and jest pass with
+# reports this run wrote, and ingest and `coverage --strict` succeed on those
+# reports. Every stage runs and prints its outcome. CI, pre-release-test.yml
+# and prerelease call it, and `release-gate check-callers` guards those calls.
+release-gate: build
+	go build -o bin/release-gate ./cmd/release-gate/
+	./bin/release-gate run
+
 # Full pre-release gate. Run this before every release
-prerelease: check test-race vulncheck dogfood
+prerelease: check test-race vulncheck dogfood release-gate
 	@echo ""
 	@echo "--- Cross-compiling for all platforms ---"
 	$(MAKE) build-all

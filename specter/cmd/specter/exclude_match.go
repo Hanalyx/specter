@@ -14,7 +14,11 @@
 // dispatched on its own characters.
 package main
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/Hanalyx/specter/internal/pathmatch"
+)
 
 // matchExcludePattern reports whether the given pattern excludes the
 // candidate directory at relPath (with directory name dirName).
@@ -27,11 +31,11 @@ import "strings"
 //   - If pattern contains a glob metacharacter (`*`, `?`), match via
 //     matchGlob against relPath.
 //   - Otherwise, match by directory name exactly.
+//
+// The decision itself is pathmatch.ExcludePattern, which cmd/release-gate
+// calls too, so the product and the release gate share one copy of it.
 func matchExcludePattern(pattern, relPath, dirName string) bool {
-	if patternHasGlob(pattern) {
-		return matchGlob(pattern, relPath)
-	}
-	return pattern == dirName
+	return pathmatch.ExcludePattern(pattern, relPath, dirName)
 }
 
 // manifestExcludesDir reports whether any manifest exclude pattern excludes
@@ -63,13 +67,4 @@ func manifestExcludesDir(patterns []string, path, name string) bool {
 		}
 	}
 	return false
-}
-
-// patternHasGlob reports whether a pattern contains any glob
-// metacharacter that selects path-match semantics over name-match.
-// Square brackets `[...]` are NOT included — they're rare in
-// exclude lists, and the simple split between name-match and
-// path-match is more important than supporting the full glob alphabet.
-func patternHasGlob(pattern string) bool {
-	return strings.ContainsAny(pattern, "*?")
 }

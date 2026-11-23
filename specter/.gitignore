@@ -10,6 +10,9 @@ specter-windows-*
 # (without -o) drops the binary here matching the dir name — ignore it so
 # it can't get committed by accident.
 /specter
+# The same for a bare `go build ./cmd/release-gate`. `make release-gate`
+# writes bin/release-gate.
+/release-gate
 
 # IDE
 .vscode/

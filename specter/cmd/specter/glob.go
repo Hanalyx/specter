@@ -23,6 +23,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/pathmatch"
 )
 
 // globMatchWalk walks `.` and returns paths matching the given glob.
@@ -56,51 +58,8 @@ func globMatchWalk(pattern string) []string {
 }
 
 // matchGlob reports whether path matches the glob pattern. Supports
-// `*`, `**`, and `?`. Anchored at both ends.
-//
-// Implementation: split both pattern and path on `/`, walk in parallel,
-// recurse on `**` segments to try every possible "consume zero or more
-// path components" choice.
+// `*`, `**`, and `?`. Anchored at both ends. The rule is pathmatch.Glob,
+// shared with the release gate's spec discovery.
 func matchGlob(pattern, path string) bool {
-	patParts := strings.Split(pattern, "/")
-	pathParts := strings.Split(path, "/")
-	return matchParts(patParts, pathParts)
-}
-
-func matchParts(pat, path []string) bool {
-	for len(pat) > 0 {
-		head := pat[0]
-		if head == "**" {
-			// `**` consumes zero or more path components. Try each tail
-			// position; succeed if any matches the remaining pattern.
-			rest := pat[1:]
-			for i := 0; i <= len(path); i++ {
-				if matchParts(rest, path[i:]) {
-					return true
-				}
-			}
-			return false
-		}
-		if len(path) == 0 {
-			return false
-		}
-		if !matchSegment(head, path[0]) {
-			return false
-		}
-		pat = pat[1:]
-		path = path[1:]
-	}
-	return len(path) == 0
-}
-
-// matchSegment matches one pattern segment (no `/`) against one path
-// segment. Supports `*` (any chars) and `?` (one char).
-func matchSegment(pat, segment string) bool {
-	// Use filepath.Match for the well-tested per-segment semantics.
-	// Match returns false on syntax errors; treat as no-match.
-	ok, err := filepath.Match(pat, segment)
-	if err != nil {
-		return false
-	}
-	return ok
+	return pathmatch.Glob(pattern, path)
 }
