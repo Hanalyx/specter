@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "8.0.3"
+  version: "8.1.0"
   status: draft
   tier: 2
 
@@ -583,6 +583,86 @@ spec:
         this contract. Index construction, other index consumers and provider
         trigger syntax are unchanged. The helper composition can run in Jest
         without a VS Code host or network. It does not verify a live host.
+      type: technical
+      enforcement: error
+
+    - id: C-37
+      description: >-
+        The extension MUST keep, for each activated workspace folder, a spec
+        index that carries the content of the spec files the CLI measured in
+        that folder.
+
+        Source. A folder's index is built from a completed coverage
+        measurement of that folder, which is a `coverage --json` report that
+        carries no `stop_reason`. For each entry of that report that names a
+        spec file, the extension MUST resolve the path against the directory
+        the folder's CLI ran in, read the file through that folder's
+        `parse --json`, and, when the parse succeeds, hold one entry keyed by
+        the spec ID. The entry MUST carry: the absolute path of the spec file;
+        the tier and status the spec declares; every acceptance criterion in
+        file order with its ID and description; every constraint in file order
+        with its ID and description; and, for each constraint, the IDs in file
+        order of the criteria whose `references_constraints` name it. A spec
+        file in the workspace that the report does not list is not indexed.
+
+        A spec in a completed report has no index entry, and loses any earlier
+        one, when its report entry names no spec file, when the parse call
+        fails, or when the parse document reports an error. None of these
+        changes the entry of any other spec.
+
+        Verdicts. Which criteria are covered, and every percentage and
+        threshold result, stay sourced from the coverage report. Reading a
+        spec file MUST NOT change them.
+
+        Refresh. Each completed measurement of a folder replaces that folder's
+        index as a whole: a spec the report no longer lists is gone, a spec
+        whose file changed carries the new content, and a completed report
+        with no entries empties the folder's index. A report that carries
+        `stop_reason`, a coverage run that fails and a coverage run that is
+        cancelled are not measurements (C-33), and the folder keeps its last
+        completed index. Before a folder's first completed build, requests are
+        answered from an empty index. Every later build MUST be published
+        complete, never spec by spec. Until a build is published the
+        folder's previous index stays whole. A build that started from an
+        older report MUST NOT replace or add to the result of a newer one, and
+        a build that belongs to a folder that has since been removed MUST NOT
+        write into any index, including that of a folder added again at the
+        same path. The
+        serialization of C-04 and the cancellation of C-18 are unchanged.
+
+        Folders. Each folder's index is separate. A provider or command that
+        acts on a document MUST answer from the index of the folder that owns
+        that document. A workspace-wide view, such as the Insights panel, has
+        no single owning document: for each coverage entry it shows, it MUST
+        take the spec's content from the index of the folder whose measurement
+        produced that entry, whichever editor is active. Refreshing, emptying or removing one folder MUST NOT change
+        another folder's entries, including when two folders declare the same
+        spec ID or use the same relative spec path. When a workspace folder is
+        removed its index is discarded. A request on a document that no
+        activated folder owns MUST NOT return content from any folder.
+
+        Index keys are own properties: a spec whose ID is also an inherited
+        object key, such as constructor, MUST be indexed like any other.
+
+        Verification MUST run the extension's real activation and index
+        construction against a stand-in for the host and for the CLI, and MUST
+        observe results through the providers and commands that activation
+        registers. A test that hands a builder or a provider helper an index
+        the test itself wrote does not verify this constraint.
+
+        Rationale: since the first release the index was built from coverage
+        entries alone, with an empty file path, no criteria and no constraints.
+        In a packaged extension in a live host, on a workspace with
+        one covered criterion, `@ac` completion returned no items, the hovers
+        on the annotation and on the constraint returned nothing,
+        go-to-definition on the constraint returned no destination, and the AI
+        context block held only its header. The shipped helpers, called with an
+        index of that shape, returned no annotation suggestions, an empty file
+        path for a spec reference, and the uncovered criterion's ID in place of
+        its description in Insights; those three were not observed in the
+        editor. The criteria for these features reported covered throughout,
+        because every test supplied its own populated index. This constraint
+        does not change what those consumers do with a populated index.
       type: technical
       enforcement: error
 
@@ -2532,6 +2612,239 @@ spec:
       references_constraints: [C-08, C-35, C-36]
       priority: high
 
+    - id: AC-91
+      description: >-
+        After activation, the registered providers and the Copy Spec Context
+        command return the spec's own status, criteria, constraints, references
+        and file, in file order.
+      inputs:
+        workspace: >-
+          One folder with specter.yaml at its root. specs/test-simple.spec.yaml
+          declares spec test-simple, tier 2, status review. Constraints in file
+          order: C-02 MUST reject an empty document, then C-01 MUST return a
+          valid SpecAST. Criteria in file order: AC-02 Parser rejects an empty
+          document, references [C-02]; AC-01 Parser returns a valid SpecAST,
+          references [C-01]; AC-03 Parser reports the file name, references
+          [C-01, C-02]. One test file holds `// @spec test-simple` then
+          `// @ac AC-01`.
+        cli_stand_in: >-
+          `coverage --json` returns one entry for test-simple with spec_file
+          specs/test-simple.spec.yaml and covered_acs [AC-01]. `parse --json`
+          on that file returns its parsed content.
+        run: >-
+          The real activate() with a host stand-in. Then invoke, as registered:
+          the completion provider after `// @ac ` in the test file; the hover
+          provider on the `// @ac AC-01` line; the hover provider on C-01 and
+          on C-02 in the spec file; the definition provider on C-01 in the spec
+          file and on a reference to test-simple from a second spec file; and
+          the specter.copySpecContext command with the spec file active.
+        control: >-
+          The same run with index construction replaced by the coverage-only
+          form (empty file, no criteria, no constraints).
+      expected_output:
+        ac_completion_labels_in_order: [AC-02, AC-01, AC-03]
+        ac_hover_contains: Parser returns a valid SpecAST
+        c_01_hover_names: [AC-01, AC-03]
+        c_01_hover_names_ac_02: false
+        c_02_hover_names: [AC-02, AC-03]
+        c_02_hover_names_ac_01: false
+        constraint_definition_file: absolute path of specs/test-simple.spec.yaml
+        spec_definition_file: absolute path of specs/test-simple.spec.yaml
+        clipboard_status: review
+        clipboard_constraint_order: [C-02, C-01]
+        clipboard_criterion_order: [AC-02, AC-01, AC-03]
+        clipboard_contains: [MUST return a valid SpecAST, Parser reports the file name]
+        control_ac_completion_labels: []
+        control_ac_hover: none
+        control_clipboard_contains_criterion: false
+      references_constraints: [C-37]
+      priority: critical
+
+    - id: AC-92
+      description: >-
+        A completed measurement replaces the folder's index. A refusal, a
+        failed run and a cancelled run leave the last completed index in place.
+      inputs:
+        start: >-
+          One folder after activation with two specs in the coverage report,
+          test-simple and other-spec, each with AC-01. The `@spec` completion
+          lists exactly both IDs.
+        edit: >-
+          Change the AC-01 description in test-simple from Parser returns a
+          valid SpecAST to Parser returns a complete SpecAST and save the spec
+          file, so the save hook takes in a new completed report.
+        removal: >-
+          From the start state, run Specter: Run Sync with a completed report
+          that lists only test-simple.
+        empty_report: From the start state, run Run Sync with a completed report whose entries are [].
+        refusal: >-
+          From the start state, run Run Sync where coverage returns a report
+          with stop_reason and entries [].
+        failed_run: From the start state, run Run Sync where the coverage call rejects.
+        cancelled_run: From the start state, run Run Sync where the coverage call is aborted.
+      expected_output:
+        hover_after_edit_contains: Parser returns a complete SpecAST
+        hover_after_edit_contains_old_text: false
+        spec_completion_ids_after_removal: [test-simple]
+        spec_completion_ids_after_empty_report: []
+        spec_completion_ids_after_refusal: [other-spec, test-simple]
+        ac_hover_after_refusal_contains: Parser returns a valid SpecAST
+        spec_completion_ids_after_failed_run: [other-spec, test-simple]
+        spec_completion_ids_after_cancelled_run: [other-spec, test-simple]
+        spec_completion_ids_compared_as: a set, order not asserted
+      references_constraints: [C-37]
+      priority: critical
+
+    - id: AC-93
+      description: >-
+        A spec that cannot be read from its file leaves the index and does not
+        disturb its neighbor, and a spec file the report does not list is
+        never indexed.
+      inputs:
+        start: >-
+          One folder after activation. The coverage report lists test-simple
+          and broken-spec, both with valid files and AC-01, so `@spec`
+          completion lists exactly both IDs. The workspace also holds
+          specs/unlisted.spec.yaml, a valid spec declaring ID unlisted, which
+          the report does not list.
+        parse_error_document: >-
+          From the start state, take in a completed report with the same two
+          entries where `parse --json` on broken-spec's file returns ok false
+          with one error.
+        parse_call_rejects: >-
+          From the start state, the same report where the parse call for
+          broken-spec's file rejects, as for an unreadable file.
+        entry_without_file: >-
+          From the start state, the same report where the broken-spec entry
+          carries its ID and no spec_file.
+      expected_output:
+        spec_completion_ids_at_start: [broken-spec, test-simple]
+        spec_completion_ids_after_each_case: [test-simple]
+        test_simple_ac_completion_labels_after_each_case: [AC-01]
+        test_simple_ac_hover_after_each_case_contains: Parser returns a valid SpecAST
+        unlisted_in_spec_completion_at_any_point: false
+        any_case_throws: false
+      references_constraints: [C-37]
+      priority: high
+
+    - id: AC-94
+      description: >-
+        A spec whose ID is an inherited object key is indexed from its file
+        like any other spec.
+      inputs:
+        workspace: >-
+          One coverage entry for spec constructor with a valid spec file
+          declaring AC-01 with description Builds the object; a test file
+          holding `// @spec constructor` then `// @ac AC-01`.
+        run: the real activate(), then `@ac` completion and the `@ac` hover.
+      expected_output:
+        ac_completion_labels: [AC-01]
+        ac_hover_contains: Builds the object
+      references_constraints: [C-37]
+      priority: medium
+
+    - id: AC-95
+      description: >-
+        Coverage verdicts follow the coverage report and not the spec file.
+        With the parsed content held fixed, changing only the report flips the
+        verdict of both criteria, while each description stays available.
+      inputs:
+        workspace: >-
+          test-simple with AC-01 and AC-02 in the spec file. The parse document
+          is identical in both runs.
+        first_report: covered_acs [AC-01], uncovered_acs [AC-02].
+        second_report: covered_acs [AC-02], uncovered_acs [AC-01], taken in through Run Sync.
+        run: >-
+          The real activate(). After each report, read the CodeLens the
+          registered provider returns for the AC-01 and AC-02 lines of the spec
+          file, and the hover on an `// @ac AC-02` line in a test file.
+      expected_output:
+        first_ac_01_codelens: covered
+        first_ac_02_codelens: uncovered
+        second_ac_01_codelens: uncovered
+        second_ac_02_codelens: covered
+        ac_02_hover_contains_description_after_each_report: true
+      references_constraints: [C-37]
+      priority: high
+
+    - id: AC-96
+      description: >-
+        Each workspace folder has its own index. A colliding spec ID resolves
+        to the requesting document's folder, a relative spec path resolves
+        against the folder's CLI directory, a refresh or removal of one folder
+        leaves the other intact, the Insights panel shows each card from the
+        folder that measured it, and a document no folder owns gets nothing.
+      inputs:
+        workspace: >-
+          Two open folders, /A/service and /B/service. Each manifest is one
+          level above the open folder, at /A/specter.yaml and /B/specter.yaml,
+          where activation finds it by walking up, so each CLI runs in /A or
+          /B. Each open folder holds specs/shared.spec.yaml declaring spec
+          shared, tier 1, with AC-01 and AC-02: in A the AC-02 description is
+          From folder A, in B it is From folder B. Each coverage report lists
+          shared with the relative spec_file service/specs/shared.spec.yaml,
+          covered_acs [AC-01], uncovered_acs [AC-02], below its threshold.
+          Each open folder has a test file holding `// @spec shared` then
+          `// @ac AC-02`, and a second spec file that references shared. A
+          third file with the same two annotation lines lies outside both
+          folders.
+        run: >-
+          The real activate(). Hover the `@ac` line in A's test file and in
+          B's. Request the definition of shared from the second spec file in
+          A. Open Insights once with a file of A active and once with a file of
+          B active. Then take in, for B only, a completed report with no
+          entries, and repeat both hovers. Then remove folder B from the
+          workspace and repeat A's hover. Hover and request `@ac` completion in
+          the outside file.
+      expected_output:
+        a_hover_contains: From folder A
+        a_hover_contains_folder_b_text: false
+        b_hover_contains: From folder B
+        a_definition_file: /A/service/specs/shared.spec.yaml
+        insights_cards_for_shared: 2
+        insights_uncovered_descriptions_as_a_set: [From folder A, From folder B]
+        insights_same_with_either_editor_active: true
+        a_hover_after_b_emptied_contains: From folder A
+        b_hover_after_b_emptied: none
+        a_hover_after_b_removed_contains: From folder A
+        outside_file_hover: none
+        outside_file_ac_completion_labels: []
+      references_constraints: [C-37]
+      priority: critical
+
+    - id: AC-97
+      description: >-
+        A folder's index changes only by publishing a complete build. During a
+        refresh the previous index stays whole, and a build that belongs to a
+        folder instance that was removed cannot write into its replacement.
+      inputs:
+        mid_refresh: >-
+          One folder after activation with spec-one and spec-two, whose AC-01
+          descriptions are One old and Two old. Both spec files are changed to
+          One new and Two new and a completed report is taken in. The stand-in
+          returns the new parse of spec-one and holds the parse of spec-two.
+          Hover AC-01 of each spec while that parse is held, then release it
+          and hover both again. CLI calls stay serialized as C-04 requires; no
+          second coverage call is started while the parse is held.
+        folder_replaced: >-
+          Two folders as in AC-96. A measurement of B is in progress and its
+          last parse response, carrying the AC-02 description B old, is held.
+          Folder B is removed from the workspace and added again at the same
+          path, which gives it a new client. The new B completes a build whose
+          AC-02 description is B new. The held response of the old client is
+          then released. Hover the `@ac` line in B's test file and in A's.
+      expected_output:
+        spec_one_hover_while_held_contains: One old
+        spec_two_hover_while_held_contains: Two old
+        spec_one_hover_after_release_contains: One new
+        spec_two_hover_after_release_contains: Two new
+        b_hover_after_old_release_contains: B new
+        b_hover_after_old_release_contains_old_text: false
+        a_hover_after_old_release_contains: From folder A
+        release_throws: false
+      references_constraints: [C-37]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -2553,6 +2866,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "8.1.0"
+      date: "2026-11-23"
+      author: specter-team
+      type: minor
+      description: "Add C-37 and AC-91 through AC-97: each workspace folder keeps a spec index that carries the content of the spec files the CLI measured. The index was built from coverage entries alone, with an empty file path, no criteria and no constraints. In a packaged extension in a live host, `@ac` completion returned no items, the annotation and constraint hovers returned nothing, go-to-definition on a constraint returned no destination, and the AI context block held only its header. The shipped helpers, given an index of that shape, returned no suggestions, an empty path for a spec reference, and the criterion ID in place of its description in Insights; those three were not observed in the editor. The indexed set is the entries of a completed coverage report, each spec file is read through `parse --json`, verdicts stay sourced from the report, a refusal or failed run keeps the last completed index, and folders do not share entries. Verification runs the real activation and observes the registered providers. Minor: one new constraint and seven new criteria; no existing constraint or criterion changes."
     - version: "8.0.3"
       date: "2026-11-23"
       author: specter-team
