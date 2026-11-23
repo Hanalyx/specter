@@ -262,4 +262,19 @@ describe('[spec-vscode/AC-46] onboarding walkthrough in an empty workspace', () 
     const ids = (PKG.contributes?.walkthroughs ?? []).map((w: { id: string }) => w.id);
     expect(ids).toContain('specter.gettingStarted');
   });
+
+  it('names the walkthrough by the id this extension publishes it under', async () => {
+    // workbench.action.openWalkthrough takes `<publisher>.<name>#<walkthrough
+    // id>`. The host files a contributed walkthrough under the id of the
+    // extension that contributes it, so a reference built from another
+    // publisher names a walkthrough that does not exist and nothing opens.
+    const l = load();
+    binaryOnPath(l);
+    setFiles(l, []);
+    await l.activate(makeContext());
+
+    const calls = walkthroughCalls(l);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toBe(`${PKG.publisher}.${PKG.name}#specter.gettingStarted`);
+  });
 });
