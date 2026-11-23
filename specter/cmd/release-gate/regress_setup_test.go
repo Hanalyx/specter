@@ -166,3 +166,166 @@ func TestRegress_PreReleaseSetupInsideASkippedShellBranch(t *testing.T) {
 		}
 	})
 }
+
+// --- DIR must be a literal relative path ------------------------------------
+
+// dirCase is a setup run value with its step's working directory: wd is the
+// setupRunMutation token ("" keeps the step's own, "-" removes it so the
+// workflow default applies, "." is the repository root), and eff is the
+// effective working directory relative to the repository root.
+type dirCase struct {
+	setupRun
+	wd, eff string
+}
+
+// absoluteDirCases name the setup command with a DIR that is not a literal
+// relative path. Each operand is chosen so that joining it lexically onto
+// the effective working directory gives the right directory, so a guard that
+// only joins and cleans would accept it.
+func absoluteDirCases() []dirCase {
+	return []dirCase{
+		{setupRun{"npm_prefix_absolute", "npm", "npm ci --prefix /vscode-extension"}, "-", "specter"},
+		{setupRun{"npm_prefix_equals_absolute", "npm", "npm ci --prefix=/vscode-extension"}, "-", "specter"},
+		{setupRun{"npm_cd_absolute", "npm", "cd /vscode-extension && npm ci"}, "-", "specter"},
+		{setupRun{"npm_prefix_absolute_from_root", "npm", "npm ci --prefix /specter/vscode-extension"}, ".", "."},
+		{setupRun{"npm_prefix_tilde", "npm", "npm ci --prefix ~/../vscode-extension"}, "-", "specter"},
+		{setupRun{"make_C_absolute", "make", "make -C /specter build"}, ".", "."},
+		{setupRun{"make_directory_absolute", "make", "make --directory /specter build"}, ".", "."},
+		{setupRun{"make_directory_equals_absolute", "make", "make --directory=/specter build"}, ".", "."},
+		{setupRun{"make_cd_absolute", "make", "cd /specter && make build"}, ".", "."},
+		{setupRun{"make_C_variable", "make", "make -C $RUNNER_TEMP/../specter build"}, ".", "."},
+	}
+}
+
+// acceptedDirCases are the accepted forms with the working directories the
+// guard controls give them.
+func acceptedDirCases() []dirCase {
+	var out []dirCase
+	for _, s := range acceptedSetupRuns() {
+		c := dirCase{setupRun: s}
+		switch s.name {
+		case "npm_ci":
+			c.eff = "specter/vscode-extension"
+		case "make_build":
+			c.eff = "specter"
+		case "npm_ci_prefix", "npm_ci_prefix_equals", "npm_cd_and_ci":
+			c.wd, c.eff = "-", "specter"
+		default:
+			c.wd, c.eff = ".", "."
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func intendedDir(tool string) string {
+	if tool == "npm" {
+		return "specter/vscode-extension"
+	}
+	return "specter"
+}
+
+// dirOperand returns the DIR operand of a run value, or "" when it has none.
+func dirOperand(run string) string {
+	f := strings.Fields(run)
+	for i, w := range f {
+		switch {
+		case (w == "--prefix" || w == "-C" || w == "--directory" || w == "cd") && i+1 < len(f):
+			return f[i+1]
+		case strings.HasPrefix(w, "--prefix="), strings.HasPrefix(w, "--directory="):
+			return w[strings.Index(w, "=")+1:]
+		}
+	}
+	return ""
+}
+
+// actingDirs runs one run value under bash -e in a copy of the repository
+// layout, from the effective working directory, with stand-in npm and make
+// that log their working directory and arguments. It returns the exit code,
+// the directory each call would act in, and the directory the step should
+// act in.
+func actingDirs(t *testing.T, c dirCase) (int, []string, string) {
+	t.Helper()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		setupFatalf(t, "bash is required for this proof: %v", err)
+	}
+	tools, repo, home, runnerTemp := t.TempDir(), t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "_temp")
+	logPath := filepath.Join(t.TempDir(), "calls.log")
+	for _, name := range []string{"npm", "make"} {
+		script := "#!/bin/sh\nprintf 'cwd=%s argv=%s\\n' \"$(pwd -P)\" \"$*\" >> '" + logPath + "'\n"
+		if err := os.WriteFile(filepath.Join(tools, name), []byte(script), 0o755); err != nil {
+			setupFatal(t, err)
+		}
+	}
+	for _, d := range []string{filepath.Join(repo, "specter", "vscode-extension"), runnerTemp} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			setupFatal(t, err)
+		}
+	}
+	env := append(os.Environ(),
+		"PATH="+tools+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"HOME="+home, "RUNNER_TEMP="+runnerTemp)
+	r := execute(t, filepath.Join(repo, filepath.FromSlash(c.eff)), env, bash, "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", c.run)
+	var dirs []string
+	for _, l := range readLog(t, logPath) {
+		cwd, argv, _ := strings.Cut(strings.TrimPrefix(l, "cwd="), " argv=")
+		dir := cwd
+		if op := dirOperand(argv); op != "" {
+			if filepath.IsAbs(op) {
+				dir = filepath.Clean(op)
+			} else {
+				dir = filepath.Join(cwd, op)
+			}
+		}
+		dirs = append(dirs, evalOr(dir))
+	}
+	return r.code, dirs, evalOr(filepath.Join(repo, filepath.FromSlash(intendedDir(c.tool))))
+}
+
+// @ac AC-19
+func TestRegress_PreReleaseSetupDirMustBeLiteralRelative(t *testing.T) {
+	for _, c := range absoluteDirCases() {
+		// Each operand must fool a lexical join, or the case proves less.
+		if op := dirOperand(c.run); op == "" || filepath.ToSlash(filepath.Join(c.eff, op)) != intendedDir(c.tool) {
+			setupFatalf(t, "case %s: operand %q joined onto %s does not give %s", c.name, op, c.eff, intendedDir(c.tool))
+		}
+		m := setupRunMutation(c.setupRun, c.wd)
+		t.Run("spec-release-gate/AC-19/regress/literal-dir/fixture/"+c.name, func(t *testing.T) {
+			t.Parallel()
+			files := fixtureCallers(t)
+			root := files.with(prePath, m.apply(t, files[prePath])).root(t)
+			wantCallersFail(t, runCallers(t, root), root, prePath)
+		})
+		t.Run("spec-release-gate/AC-19/regress/literal-dir/real-copy/"+c.name, func(t *testing.T) {
+			t.Parallel()
+			files := realCallers(t)
+			root := files.with(prePath, m.apply(t, files[prePath])).root(t)
+			wantCallersFail(t, runCallers(t, root), root, prePath)
+		})
+	}
+
+	// Executable proof: no absolute, `~` or `$` form acts in the directory the
+	// step must set up. Each either stops (cd to a missing directory under
+	// bash -e) or calls its tool on another directory. The accepted relative
+	// forms, the controls, each call their tool once in that directory. The
+	// guard controls for the relative forms are control-accepted/* in
+	// TestRegress_PreReleaseSetupInsideASkippedShellBranch.
+	t.Run("spec-release-gate/AC-19/regress/literal-dir/bash-proof", func(t *testing.T) {
+		t.Parallel()
+		for _, c := range absoluteDirCases() {
+			_, dirs, want := actingDirs(t, c)
+			for _, d := range dirs {
+				if d == want {
+					t.Errorf("%s: %q acted in %s, the directory the step must set up", c.name, c.run, d)
+				}
+			}
+		}
+		for _, c := range acceptedDirCases() {
+			code, dirs, want := actingDirs(t, c)
+			if code != 0 || len(dirs) != 1 || dirs[0] != want {
+				t.Errorf("%s: %q from %s: exit %d, acted in %v; want exit 0 and one call in %s", c.name, c.run, c.eff, code, dirs, want)
+			}
+		}
+	})
+}

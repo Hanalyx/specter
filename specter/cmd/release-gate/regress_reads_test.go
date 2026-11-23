@@ -45,6 +45,13 @@ func standIn(t *testing.T, dir, name, tool, logPath string) {
 // boundaryRun runs the gate on root with the stand-ins in place.
 func boundaryRun(t *testing.T, root string) (result, childLogs) {
 	t.Helper()
+	bin, binLog := wrapper(t, filepath.Join(t.TempDir(), "specter"))
+	return boundaryRunBinary(t, root, bin, binLog)
+}
+
+// boundaryRunBinary is boundaryRun with a given --binary and its log.
+func boundaryRunBinary(t *testing.T, root, bin, binLog string) (result, childLogs) {
+	t.Helper()
 	realGo, err := exec.LookPath("go")
 	if err != nil {
 		setupFatalf(t, "go is required: %v", err)
@@ -54,11 +61,9 @@ func boundaryRun(t *testing.T, root string) (result, childLogs) {
 		setupFatalf(t, "npm is required: %v", err)
 	}
 	tools, logDir := t.TempDir(), t.TempDir()
-	logs := childLogs{goTool: filepath.Join(logDir, "go.log"), npm: filepath.Join(logDir, "npm.log")}
+	logs := childLogs{specter: binLog, goTool: filepath.Join(logDir, "go.log"), npm: filepath.Join(logDir, "npm.log")}
 	standIn(t, tools, "go", realGo, logs.goTool)
 	standIn(t, tools, "npm", realNpm, logs.npm)
-	var bin string
-	bin, logs.specter = wrapper(t, filepath.Join(t.TempDir(), "specter"))
 	path := "PATH=" + tools + string(os.PathListSeparator) + os.Getenv("PATH")
 	return runGate(t, root, gateOpts{binary: bin, extraEnv: []string{path}}), logs
 }
@@ -124,16 +129,25 @@ func evalOr(p string) string {
 // runs; when specsIntact, it can read every spec and passes.
 func wantBoundaryFailure(t *testing.T, r result, root, rel string, specsIntact bool) {
 	t.Helper()
+	wantBoundaryFailureNaming(t, r, root, rel+" or a path under it", func(p string) bool {
+		return p == rel || strings.HasPrefix(p, rel+"/")
+	}, specsIntact)
+}
+
+// wantBoundaryFailureNaming is wantBoundaryFailure with any test of the
+// reported path; desc says what the test accepts.
+func wantBoundaryFailureNaming(t *testing.T, r result, root, desc string, named func(string) bool, specsIntact bool) {
+	t.Helper()
 	wantGateFailed(t, r)
 	paths := boundaryPaths(r, root)
-	named := false
+	found := false
 	for _, p := range paths {
-		if p == rel || strings.HasPrefix(p, rel+"/") {
-			named = true
+		if named(p) {
+			found = true
 		}
 	}
-	if !named {
-		t.Errorf("no `boundary: <path>: <cause>` line naming %s or a path under it (got %v):\n%s", rel, paths, r)
+	if !found {
+		t.Errorf("no `boundary: <path>: <cause>` line naming %s (got %v):\n%s", desc, paths, r)
 	}
 	for _, s := range childStages {
 		if !hasLine(r, "stage: "+s+": fail: not run: boundary") {
