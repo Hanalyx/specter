@@ -162,7 +162,7 @@ spec:
       enforcement: error
 
     - id: C-19
-      description: "MUST use non-modal notifications. Status bar update only for transient errors. showInformationMessage (non-modal, rate-limited 1/spec/60s) for T2/T3 threshold drops. showWarningMessage for breaking spec changes. showErrorMessage modal only for binary-not-found at startup."
+      description: "MUST use non-modal notifications. Status bar update only for transient errors. showInformationMessage (non-modal, rate-limited 1/spec/60s) for T1/T2 threshold drops. A T3 threshold drop updates the status bar only (AC-18). showWarningMessage for breaking spec changes. showErrorMessage modal only for binary-not-found at startup."
       type: business
       enforcement: error
 
@@ -172,7 +172,7 @@ spec:
       enforcement: warning
 
     - id: C-21
-      description: "The Coverage tree view MUST render a visible state message when there is no coverage data to display — whether because no specter.yaml was found in the workspace, no .spec.yaml files exist, or every spec failed to parse. The panel MUST NOT remain silently empty. The message MUST name the reason (missing manifest / no specs / parse failures) and point the user at a concrete action (specter init, specter reverse, or the Problems panel). This is the same discipline applied to the CLI's 'No .spec.yaml files found' message in v0.7.1 — no dead-end output."
+      description: "The Coverage tree view MUST render a visible state when there is no coverage data to display — whether because no specter.yaml was found in the workspace, no .spec.yaml files exist, or every spec failed to parse. The panel MUST NOT remain silently empty. The state MUST name the reason (missing manifest / no specs / parse failures) and give the user a concrete action. For a missing manifest or no specs that is a message naming specter init or specter reverse. For parse failures it is a `Failed to parse` group that names the failure count and lists each failing file as a node that opens the file (AC-36), and that names `specter doctor` when every file hit the same error (AC-35). The parse-failure state does not point at the Problems panel. This is the same discipline applied to the CLI's 'No .spec.yaml files found' message in v0.7.1 — no dead-end output."
       type: technical
       enforcement: error
 
@@ -604,11 +604,12 @@ spec:
     - id: AC-02
       description: "specter.binaryPath workspace setting overrides PATH lookup; if neither resolves, extension auto-downloads from GitHub Releases with SHA256 verification and shows progress notification"
       inputs:
-        case_setting: "specter.binaryPath is /custom/specter and the file exists; specter is also on PATH at /usr/local/bin/specter"
+        case_setting: "specter.binaryPath is /custom/specter; the file exists, starts with ELF magic bytes and answers --version with 0.15.1; specter is also on PATH at /usr/local/bin/specter"
         case_none: "specter.binaryPath unset, no specter on PATH, no ~/.specter/bin/specter, no private copy, specter.autoDownload true"
       expected_output:
         case_setting_resolved: /custom/specter
         case_setting_source: workspace-setting
+        case_setting_error_shown: false
         case_none_source: private
         case_none_download_planned: true
         case_none_sha256_verified_before_install: true
@@ -769,17 +770,20 @@ spec:
       priority: high
 
     - id: AC-12
-      description: "Status bar item shows 'Specter: N specs · X% · F failing'. Background is statusBarItem.warningBackground when any T1/T2 spec fails threshold. Clicking the item opens the Specter sidebar."
+      description: "Status bar item shows 'Specter: N specs · X% · F failing'. Background is statusBarItem.warningBackground when any T1/T2 spec fails threshold. Clicking the item opens the Specter Insights panel (`specter.openInsights`), the status bar entry point AC-13 names. In the error state of AC-24 the click opens the Specter Output channel instead."
       inputs:
         case_a: "12 specs, 94% coverage, 2 failing, one failing spec is tier 1"
         case_b: "3 specs, 45% coverage, 1 failing, the failing spec is tier 3"
+        case_c: "the coverage run failed and the item is in the AC-24 error state"
         click: status bar item
       expected_output:
         case_a_text: "Specter: 12 specs · 94% · 2 failing"
         case_a_background: statusBarItem.warningBackground
+        case_a_click_command: specter.openInsights
         case_b_text: "Specter: 3 specs · 45% · 1 failing"
         case_b_background: none
-        click_opens: Specter sidebar
+        case_b_click_command: specter.openInsights
+        case_c_click_command: specter.showOutput
       references_constraints: ["C-10"]
       priority: high
 
@@ -788,7 +792,10 @@ spec:
       inputs:
         entry_a: "payment-create-intent, tier 1, threshold 100, covered [AC-01], uncovered [AC-02, AC-03]"
         entry_b: "auth-verify-token, tier 1, threshold 100, covered [AC-01, AC-02], uncovered []"
-        constraint_references: "C-01 is referenced by AC-01 and AC-02; C-02 is referenced by AC-03"
+        ac_02_description: Invalid currency returns 422 with error code INVALID_CURRENCY
+        ac_03_description: Duplicate idempotency key returns the existing intent
+        c_01: "MUST validate currency against ISO 4217, referenced by AC-01 and AC-02"
+        c_02: "MUST reject duplicate idempotency keys with 422, referenced by AC-03"
         last_diff_change_class: breaking
       expected_output:
         card_count: 1
@@ -797,7 +804,9 @@ spec:
         uncovered_ac_descriptions:
           - Invalid currency returns 422 with error code INVALID_CURRENCY
           - Duplicate idempotency key returns the existing intent
-        constraint_callouts: [C-01, C-02]
+        constraint_callouts:
+          - "C-01: MUST validate currency against ISO 4217"
+          - "C-02: MUST reject duplicate idempotency keys with 422"
         last_change_shown: breaking
       references_constraints: ["C-11"]
       priority: high
@@ -842,13 +851,14 @@ spec:
       inputs:
         command: specter.copySpecContext
         spec: "payment-create-intent, tier 1, status approved"
+        objective_summary: Create a payment intent for a validated currency and amount
         constraint: "C-01 MUST validate currency against ISO 4217"
         criterion: "AC-01 Valid currency creates intent successfully"
         network: unavailable
       expected_output:
         first_line: "## Spec Contract"
         contains_tier: "**Tier:** T1"
-        contains_objective: true
+        contains_objective_text: Create a payment intent for a validated currency and amount
         contains_constraint_line: "- **C-01:** MUST validate currency against ISO 4217"
         contains_criterion_line: "- **AC-01:** Valid currency creates intent successfully"
         clipboard_written: true
@@ -865,7 +875,9 @@ spec:
         workspace_a_walkthrough_shown: true
         workspace_b_walkthrough_shown: false
         walkthrough_id: specter.gettingStarted
-        step_order: [discover specs, run specter reverse, annotate first test, run specter sync]
+        promised_step_order: [discover specs, run specter reverse, annotate first test, run specter sync]
+        run_reverse_link: "command:specter.runReverse"
+        run_sync_link: "command:specter.runSync"
       references_constraints: ["C-15"]
       priority: medium
 
@@ -876,13 +888,17 @@ spec:
         save_b: "a test file save at 30s leaves auth below its threshold again"
         save_c: "a test file save at 61s leaves auth below its threshold again"
         save_d: "a test file save leaves tier 3 spec notes below its threshold"
+        save_e: "a save of specs/pay.spec.yaml leaves tier 2 spec pay below its threshold (AC-55)"
       expected_output:
         save_a_notification: showInformationMessage
+        save_a_message: "Specter: auth dropped below threshold (T1)."
         save_a_modal: false
         save_b_notification: none
         save_c_notification: showInformationMessage
         save_d_notification: none
         save_d_status_bar_updated: true
+        save_e_notification: showInformationMessage
+        save_e_message: "Specter: pay dropped below threshold (T2)."
       references_constraints: ["C-19"]
       priority: high
 
@@ -924,17 +940,28 @@ spec:
     - id: AC-21
       description: "CodeLens above unannotated test functions shows top-2 AC suggestions ranked by tf-idf against the spec corpus. Suggestions are computed offline with no LM API call. Clicking a suggestion inserts the annotation."
       inputs:
-        function_body: "function testCreatePaymentWithValidCurrency() { const result = createIntent({ currency: 'USD', amount: 1000 }); expect(result.status).toBe('pending'); }"
-        corpus: "payment-create-intent AC-01 Valid currency creates intent successfully, AC-02 Invalid currency returns 422 with error code INVALID_CURRENCY, AC-03 Duplicate idempotency key returns the existing intent; auth-verify-token AC-01 Valid token returns decoded claims, AC-02 Expired token returns 401"
+        function_body: "function testPendingPaymentRequestWritesLedgerEntry() {}"
+        corpus_spec: billing
+        corpus_ac_01: Payment request returns pending status
+        corpus_ac_02: Payment request rejected for unknown currency
+        corpus_ac_03: Payment request retried after timeout
+        corpus_ac_04: Ledger entry recorded after settlement
+        scoring: "sum over shared tokens of term frequency times ln(N / df), with N = 4 criteria and df the number of criteria containing the token"
+        document_frequencies: {payment: 3, request: 3, pending: 1, ledger: 1, entry: 1}
         control_function_body: "function noop() {}"
         click: first suggestion
       expected_output:
         suggestion_count: 2
-        first_suggestion: payment-create-intent AC-01
-        second_suggestion: payment-create-intent AC-02
+        first_suggestion: billing AC-04
+        first_score: 2.773
+        second_suggestion: billing AC-01
+        second_score: 1.962
+        ac_02_suggested: false
+        ac_02_score: 0.575
+        shared_token_count_ranking_would_give: [AC-01, AC-02]
         control_suggestion_count: 0
         network_calls: 0
-        click_inserts: "// @spec payment-create-intent\n// @ac AC-01\n"
+        click_inserts: "// @spec billing\n// @ac AC-04\n"
       references_constraints: ["C-20"]
       priority: medium
 
@@ -1061,19 +1088,25 @@ spec:
       priority: high
 
     - id: AC-29
-      description: "When the loaded CoverageReport has parseErrors[] non-empty (CLI ran but specs failed to parse), the tree provider returns one synthetic 'message' node whose text names the parse-failure count and points at the Problems panel / Output channel. Distinguished from AC-28 (not-yet-run) and AC-30 (no-specs-yet) by the presence of structured parse failures in the report."
+      description: "When the loaded CoverageReport has parseErrors[] non-empty (CLI ran but specs failed to parse), the tree provider returns a `Failed to parse` group, not a message node. The group label names the number of failing files, and each failing file is a child node that opens the file (AC-36). When entries is empty the group is the only root. The group does not point at the Problems panel (AC-35). Distinguished from AC-28 (not-yet-run) and AC-30 (no-specs-yet), which each return one synthetic 'message' node, by the presence of structured parse failures in the report."
       inputs:
         entries: []
-        parse_errors:
-          - "specs/broken.spec.yaml: missing required field 'objective'"
-          - "specs/other.spec.yaml: yaml: syntax error"
+        spec_candidates_count: 2
+        parse_error_1: '{"file": "specs/broken.spec.yaml", "path": "spec", "type": "required", "message": "Missing required field ''objective''. Add an objective block with a summary"}'
+        parse_error_2: '{"file": "specs/other.spec.yaml", "type": "yaml_syntax", "message": "yaml: line 3: mapping values are not allowed in this context", "line": 3}'
+        control_null_report: "null"
+        control_empty_workspace: "entries [] and parse_errors []"
       expected_output:
-        node_count: 1
-        node_kind: message
-        text_names_failure_count: 2
-        text_points_at: Problems panel and Output channel
-        same_as_null_report_message: false
-        same_as_no_specs_message: false
+        root_count: 1
+        root_kind: parseErrorGroup
+        group_label: "Failed to parse: 2 file(s)"
+        group_children: [specs/broken.spec.yaml, specs/other.spec.yaml]
+        child_click_command: vscode.open
+        points_at_problems_panel: false
+        control_null_report_root_kind: message
+        control_null_report_label: No coverage data loaded yet.
+        control_empty_workspace_root_kind: message
+        control_empty_workspace_label: No specs found in this workspace.
       references_constraints: ["C-21"]
       priority: high
 
@@ -1110,19 +1143,23 @@ spec:
       description: "Hovering an `@ac AC-XX` annotation in a test file produces a hover that lists the actual covering test files for that AC — read from the workspace's current CoverageReport entry's testFiles, filtered to files whose annotations reference this (spec, AC) pair. The hover is 'uncovered' only when the AC is genuinely absent from the report's coveredACs. Fixes the v0.8.x regression where hovers always showed the empty-state content because the caller passed coveredByFiles: []."
       inputs:
         spec_id: payment-create-intent
-        covered_acs: [AC-01]
+        covered_acs: [AC-01, AC-03]
         uncovered_acs: [AC-02]
-        entry_test_files: [src/payments/create_test.ts, src/integration/payment_test.ts]
-        current_file: src/payments/create_test.ts
-        hover_a: "// @ac AC-01"
-        hover_b: "// @ac AC-02"
-        hover_c: "// @ac AC-01 when entry_test_files is [src/payments/create_test.ts] only"
+        file_a: "src/payments/create_test.ts annotates AC-01"
+        file_b: "src/integration/payment_test.ts annotates AC-01"
+        file_c: "src/payments/refund_test.ts annotates AC-03 and no other criterion"
+        entry_test_files: [src/payments/create_test.ts, src/integration/payment_test.ts, src/payments/refund_test.ts]
+        hover_a: "// @ac AC-01 in src/payments/create_test.ts"
+        hover_b: "// @ac AC-02 in src/payments/create_test.ts"
+        hover_c: "// @ac AC-03 in src/payments/refund_test.ts, the only file that covers AC-03"
       expected_output:
         hover_a_status: covered
         hover_a_listed_files: [src/integration/payment_test.ts]
+        hover_a_lists_refund_test: false
         hover_b_status: uncovered
         hover_b_listed_files: []
         hover_c_status: covered
+        hover_c_listed_files: []
       references_constraints: ["C-10"]
       priority: high
 
@@ -1151,19 +1188,25 @@ spec:
       description: "When `specter coverage --json` returns parseErrors, the extension pushes one VS Code diagnostic per error into the per-folder DiagnosticCollection (keyed by the absolute file URI after resolving relative CLI paths). VS Code's Problems panel shows one clickable entry per broken spec, positioned at the reported line/column, labelled with the error type prefix. Previously the Problems panel stayed empty even when the sidebar said '22 parse errors' — users could see there was a problem but not which files. The diagnostic collection is cleared before re-populating so stale errors don't accumulate across coverage runs."
       inputs:
         folder_root: /ws/alpha
-        parse_error_1: "file specs/a.spec.yaml, type required, path spec.objective, message missing, line 5, column 3"
-        parse_error_2: "file specs/a.spec.yaml, type enum, path spec.status, message bad value, line 2, column 1"
-        parse_error_3: "file specs/b.spec.yaml, type required, path spec.objective, message missing, line 1, column 1"
+        parse_error_1: '{"file": "specs/a.spec.yaml", "path": "spec", "type": "required", "message": "Missing required field ''objective''. Add an objective block with a summary"}'
+        parse_error_2: '{"file": "specs/a.spec.yaml", "path": "spec.status", "type": "validation", "message": "at ''/spec/status'': value must be one of ''draft'', ''review'', ''approved'', ''deprecated'', ''removed''"}'
+        parse_error_3: '{"file": "specs/b.spec.yaml", "path": "spec", "type": "required", "message": "Missing required field ''objective''. Add an objective block with a summary"}'
+        parse_error_4: '{"file": "specs/c.spec.yaml", "type": "yaml_syntax", "message": "yaml: line 3: mapping values are not allowed in this context", "line": 3}'
         stale_diagnostic: "one diagnostic on /ws/alpha/specs/old.spec.yaml from the previous coverage run"
       expected_output:
-        diagnostic_count: 3
+        diagnostic_count: 4
         a_uri: /ws/alpha/specs/a.spec.yaml
         a_diagnostic_count: 2
         b_uri: /ws/alpha/specs/b.spec.yaml
         b_diagnostic_count: 1
-        first_a_message: "[required] missing (at spec.objective)"
-        first_a_start_line: 4
-        first_a_start_character: 2
+        c_uri: /ws/alpha/specs/c.spec.yaml
+        c_diagnostic_count: 1
+        first_a_message: "[required] Missing required field 'objective'. Add an objective block with a summary (at spec)"
+        first_a_start_line: 0
+        first_a_start_character: 0
+        c_message: "[yaml_syntax] yaml: line 3: mapping values are not allowed in this context"
+        c_start_line: 2
+        c_start_character: 0
         severity: Error
         stale_diagnostic_count_after_run: 0
       references_constraints: ["C-10"]
@@ -1264,18 +1307,22 @@ spec:
       priority: high
 
     - id: AC-41
-      description: "An automated test reads vscode-extension/package.json, extracts every `contributes.commands[].command` identifier, extracts every id passed to `vscode.commands.registerCommand(id, ...)` in vscode-extension/src/extension.ts (and any file it imports from), and asserts set equality. Missing registrations fail the build. The test runs in CI (jest or equivalent) so the gap cannot ship. Prevents the 'declared but unregistered' class demonstrated by specter.revealInTree (v0.9.0), specter.runReverse (v0.9.1), and specter.openQuickStart (v0.9.1)."
+      description: "An automated test reads vscode-extension/package.json, extracts every `contributes.commands[].command` identifier, extracts every id passed to `vscode.commands.registerCommand(id, ...)` in vscode-extension/src/extension.ts (and any file it imports from), and asserts parity in both directions. Every declared command is registered (C-22). Every registered public command is declared, where a public command has an id that starts with `specter.` and not with `specter._`. An id that starts with `specter._` is a private handler, invoked from a CodeLens or CodeAction and never from the palette, and needs no declaration. Missing registrations fail the build. The test runs in CI (jest or equivalent) so the gap cannot ship. Prevents the 'declared but unregistered' class demonstrated by specter.revealInTree (v0.9.0), specter.runReverse (v0.9.1), and specter.openQuickStart (v0.9.1)."
       inputs:
         declared_source: "vscode-extension/package.json, contributes.commands[].command"
         registered_source: "vscode-extension/src/extension.ts and the files it imports, ids passed to vscode.commands.registerCommand"
-        mutation: "remove the registerCommand call for specter.revealInTree"
+        private_handler: "specter._insertAnnotation is registered and not declared"
+        mutation_a: "remove the registerCommand call for specter.revealInTree"
+        mutation_b: "register specter.newThing without declaring it"
       expected_output:
         declared_without_registration: []
-        registered_without_declaration: []
-        sets_equal: true
+        public_registered_without_declaration: []
+        private_handler_reported: false
         test_runner: jest
-        mutation_test_result: fail
-        mutation_reported_id: specter.revealInTree
+        mutation_a_test_result: fail
+        mutation_a_reported_id: specter.revealInTree
+        mutation_b_test_result: fail
+        mutation_b_reported_id: specter.newThing
       references_constraints: ["C-22"]
       priority: critical
 
@@ -1305,12 +1352,14 @@ spec:
       description: "`specter.openQuickStart` is either implemented as a registered command (opens a QuickStart walkthrough/webview) OR its declaration is removed from package.json contributes.commands. An orphan declaration is prohibited. Verified by the same parity test as AC-41."
       inputs:
         command_id: specter.openQuickStart
-        declared_source: "vscode-extension/package.json, contributes.commands[].command"
-        registered_source: "vscode-extension/src/extension.ts, ids passed to vscode.commands.registerCommand"
+        case_registered: "package.json declares the command and extension.ts registers it"
+        case_removed: "package.json does not declare the command and extension.ts does not register it"
+        case_orphan: "package.json declares the command and extension.ts does not register it"
       expected_output:
-        declared: false
-        registered: false
-        orphan_declaration: false
+        case_registered_parity_test: pass
+        case_removed_parity_test: pass
+        case_orphan_parity_test: fail
+        case_orphan_reported_id: specter.openQuickStart
       references_constraints: ["C-22"]
       priority: high
 
@@ -1349,16 +1398,22 @@ spec:
       priority: critical
 
     - id: AC-48
-      description: "The on-type debounce handler in onDidChangeTextDocument catches parse errors and writes a `[timestamp] parse failed for <file>: <message>` line to the Specter Output channel. The user editing a .spec.yaml and introducing invalid YAML can open the Output channel and see the failure, rather than observing nothing."
+      description: "The on-type debounce handler in onDidChangeTextDocument catches a failed `specter parse --json` invocation and writes a `[timestamp] parse failed for <file>: <message>` line to the Specter Output channel, so the user can open the Output channel and see the failure rather than observing nothing. A failed invocation is one that returns no usable document (AC-59) or does not spawn (AC-60). Invalid YAML in the file on disk is not that case: the CLI returns a document with a structured `yaml_syntax` error, which is published as a diagnostic (AC-57) and is not logged here."
       inputs:
         file: /project/specs/auth.spec.yaml
         event: "an edit, then 400ms with no further edit"
-        parse_failure_message: spawn specter ENOENT
+        case_a: "parse --json exits 1 with empty stdout"
+        case_b: "the file on disk has invalid YAML; parse --json exits 1 and writes a complete document with one yaml_syntax error at line 3"
+        existing_diagnostics: 1
         clock: "2026-11-23T10:00:00.000Z"
       expected_output:
         output_channel: Specter
-        output_line: "[2026-11-23T10:00:00.000Z] parse failed for /project/specs/auth.spec.yaml: spawn specter ENOENT"
-        failure_discarded: false
+        case_a_output_lines: 1
+        case_a_output_line_starts_with: "[2026-11-23T10:00:00.000Z] parse failed for /project/specs/auth.spec.yaml: "
+        case_a_existing_diagnostics_after: 1
+        case_b_output_lines: 0
+        case_b_diagnostics: 1
+        case_b_diagnostic_start_line: 2
       references_constraints: ["C-26"]
       priority: medium
 
@@ -2503,10 +2558,31 @@ spec:
         add `inputs` and `expected_output` to the 44 criteria that had
         neither: AC-01 through AC-34, AC-36 through AC-39, AC-41, AC-42, AC-44,
         AC-48, AC-49 and AC-50. The release gate requires both fields on every
-        criterion. No description, constraint, priority or id changes, and no
-        behavior changes. Major because spec-diff C-13 counts a change to a
-        concrete field as breaking, the rule spec-check 4.0.0 followed. No spec
-        depends on spec-vscode, so no version range moves.
+        criterion. No priority or id changes and no behavior changes. Four
+        criteria and two constraints are reworded. Each rewording replaces
+        text that a later decision in this spec had already superseded.
+        AC-29 said a parse failure renders one message node that points at the
+        Problems panel. It now describes the `Failed to parse` group of AC-36
+        (1.2.0), and the AC-35 rewording of 7.2.0 already
+        said the sidebar does not point at the Problems panel. C-21 named the
+        Problems panel as the parse-failure action and called every state a
+        message. It now names the group, its file nodes and `specter doctor`,
+        on the same two sources. AC-12 said a click opens the Specter sidebar.
+        AC-13 says Insights opens from the status bar, so AC-12 now names
+        `specter.openInsights` and keeps the AC-24 error-state click to the
+        Output channel apart. C-19 said the information message is for T2/T3
+        drops. AC-18 has said T1/T2, with T3 status bar only, since 1.0.0, and
+        C-19 now agrees. AC-41 said set equality. C-22 requires only that every
+        declared command is registered, so AC-41 now states both directions
+        and exempts private `specter._` handlers from declaration. AC-48 said
+        invalid YAML is logged to the Output channel. C-30 with AC-57, AC-59
+        and AC-60 route a structured parse error to a diagnostic and only an
+        invocation with no usable document to the Output channel, and AC-48
+        now says so. Promises the extension does not yet meet are kept as
+        written, in AC-05, AC-06, AC-10, AC-11, AC-13 to AC-19, AC-21, AC-32
+        and AC-42. Major because spec-diff C-13 counts a change to a concrete
+        field as breaking, the rule spec-check 4.0.0 followed. No spec depends
+        on spec-vscode, so no version range moves.
     - version: "7.5.0"
       date: "2026-11-12"
       author: specter-team
