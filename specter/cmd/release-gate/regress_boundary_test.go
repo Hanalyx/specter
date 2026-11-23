@@ -1,7 +1,10 @@
 // regress_boundary_test.go holds regressions for the project-root boundary of
-// `release-gate run` (C-09): a path under the root that is a symlink to a place
-// outside it. The gate MUST read and write evidence only under the project
-// root, so it must not remove, truncate or write a file through such a link.
+// `release-gate run` (C-09): a report path, or a directory on the way to one,
+// that links to a place outside the root. The gate MUST write evidence only
+// under the project root, so it must not remove, truncate or write a file
+// through such a link. Under the interface's boundary rule it fails before it
+// starts any child command; the shared cases and assertions are in
+// regress_reads_test.go.
 //
 // Each case keeps its outside files in a separate temp directory and compares
 // that whole tree, entry by entry, before and after the run.
@@ -21,18 +24,6 @@ import (
 
 // gateStages is every stage name the interface fixes, in order.
 var gateStages = []string{"field check", "check --concrete --strict", "go test", "jest", "ingest", "coverage --strict"}
-
-// failedStages returns the names of the stages the run reports as failed.
-func failedStages(t *testing.T, r result) []string {
-	t.Helper()
-	var out []string
-	for _, s := range gateStages {
-		if stageOutcome(t, r, s) == "fail" {
-			out = append(out, s)
-		}
-	}
-	return out
-}
 
 // treeEntry is one entry of a directory tree: its kind and its bytes (file
 // content or symlink target).
@@ -118,120 +109,28 @@ func outsideSentinel(nonce, rel string) string {
 	return "outside-sentinel " + nonce + " " + rel + "\n"
 }
 
-// linkOutside moves root/rel to a new directory outside the root, or creates
-// it there with sentinel bytes when it does not exist, and makes root/rel a
-// symlink to it. It returns the outside directory.
-func linkOutside(t *testing.T, root, rel, nonce string) string {
-	t.Helper()
-	outside := t.TempDir()
-	inside := filepath.Join(root, filepath.FromSlash(rel))
-	target := filepath.Join(outside, filepath.Base(inside))
-	if _, err := os.Lstat(inside); err == nil {
-		if err := os.Rename(inside, target); err != nil {
-			setupFatal(t, err)
-		}
-	} else {
-		writeFile(t, target, outsideSentinel(nonce, rel))
-		if err := os.Chtimes(target, oldTime, oldTime); err != nil {
-			setupFatal(t, err)
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(inside), 0o755); err != nil {
-		setupFatal(t, err)
-	}
-	if err := os.Symlink(target, inside); err != nil {
-		setupFatal(t, err)
-	}
-	if !isUnder(inside, outside) {
-		setupFatalf(t, "%s does not resolve into %s", inside, outside)
-	}
-	return outside
-}
-
 // @ac AC-20
 func TestRegress_GateWritesNothingOutsideRootThroughSymlinks(t *testing.T) {
-	// Negative: the parent of the Jest report is a symlink to a directory
-	// outside the root. That directory holds a junit.xml with sentinel bytes
-	// and a package.json whose test script writes a new junit.xml. Removing
-	// the old report, or running npm test there, changes the outside tree.
-	t.Run("spec-release-gate/AC-20/regress/symlinked-vscode-extension-dir", func(t *testing.T) {
-		t.Parallel()
-		def := completeProject()
-		def.nonce = newNonce(t)
-		root := def.build(t)
-		outside := linkOutside(t, root, "vscode-extension", def.nonce)
-		report := filepath.Join(outside, "vscode-extension", "junit.xml")
-		writeFile(t, report, outsideSentinel(def.nonce, jestReport))
-		if err := os.Chtimes(report, oldTime, oldTime); err != nil {
-			setupFatal(t, err)
-		}
-		if !exists(filepath.Join(root, jestReport)) {
-			setupFatalf(t, "%s does not reach the outside report through the link", jestReport)
-		}
-		before := snapshotTree(t, outside)
-
-		r := runGate(t, root, gateOpts{})
-		wantGateFailed(t, r)
-		if len(failedStages(t, r)) == 0 {
-			t.Errorf("no `stage: <name>: fail` line, although the extension directory is outside the root:\n%s", r)
-		}
-		wantTreeUnchanged(t, outside, before)
-		if got := readFile(t, report); got != outsideSentinel(def.nonce, jestReport) {
-			t.Errorf("outside junit.xml is %q, want the sentinel bytes", got)
-		}
-	})
-
-	// Negative: the specs directory is a symlink to a directory outside the
-	// root. C-09 allows reading specs only under the root.
-	t.Run("spec-release-gate/AC-20/regress/symlinked-specs-dir", func(t *testing.T) {
-		t.Parallel()
-		def := completeProject()
-		def.nonce = newNonce(t)
-		root := def.build(t)
-		outside := linkOutside(t, root, "specs", def.nonce)
-		before := snapshotTree(t, outside)
-
-		r := runGate(t, root, gateOpts{})
-		wantGateFailed(t, r)
-		if len(failedStages(t, r)) == 0 {
-			t.Errorf("no `stage: <name>: fail` line, although the specs directory is outside the root:\n%s", r)
-		}
-		wantTreeUnchanged(t, outside, before)
-	})
-
-	// A report path that is itself a symlink to an outside file. The gate may
-	// refuse it and fail, or remove the link and write a new file under the
-	// root and pass. Either way the outside file keeps its sentinel bytes.
-	for _, rel := range []string{goReport, jestReport, resultsFile} {
-		t.Run("spec-release-gate/AC-20/regress/symlinked-leaf/"+filepath.Base(rel), func(t *testing.T) {
-			t.Parallel()
-			def := completeProject()
-			def.nonce = newNonce(t)
-			root := def.build(t)
-			outside := linkOutside(t, root, rel, def.nonce)
-			target := filepath.Join(outside, filepath.Base(rel))
-			before := snapshotTree(t, outside)
-
-			r := runGate(t, root, gateOpts{})
-			switch {
-			case r.code == 0 && lastLine(r) == "release-gate: PASS":
-				info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel)))
-				if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
-					t.Errorf("the gate passed, but %s is not a new non-empty regular file under the root (%v, %v)", rel, info, err)
+	// The parent of the Jest report links to a directory outside the root.
+	// That directory holds a junit.xml with sentinel bytes and the fixture's
+	// package.json, whose test script writes a new junit.xml. Removing the old
+	// report, or running npm test there, would change the outside tree.
+	// The other three cases link a report path itself to an outside file
+	// with sentinel bytes. Each case also runs with its link inside the root
+	// as a control.
+	runLinkCases(t, []linkCase{
+		{name: "vscode-extension-dir-linked-outside", rel: "vscode-extension", specsIntact: true,
+			prepare: func(t *testing.T, nonce, target string) {
+				report := filepath.Join(target, "junit.xml")
+				writeFile(t, report, outsideSentinel(nonce, jestReport))
+				if err := os.Chtimes(report, oldTime, oldTime); err != nil {
+					setupFatal(t, err)
 				}
-			case r.code == 1 && lastLine(r) == "release-gate: FAIL":
-				if len(failedStages(t, r)) == 0 {
-					t.Errorf("the gate failed with no `stage: <name>: fail` line:\n%s", r)
-				}
-			default:
-				t.Errorf("want exit 0 with `release-gate: PASS` or exit 1 with `release-gate: FAIL`:\n%s", r)
-			}
-			wantTreeUnchanged(t, outside, before)
-			if got := readFile(t, target); got != outsideSentinel(def.nonce, rel) {
-				t.Errorf("outside %s is %q, want the sentinel bytes", filepath.Base(rel), got)
-			}
-		})
-	}
+			}},
+		{name: "go-report-linked-outside", rel: goReport, specsIntact: true},
+		{name: "jest-report-linked-outside", rel: jestReport, specsIntact: true},
+		{name: "results-file-linked-outside", rel: resultsFile, specsIntact: true},
+	})
 
 	// Control: the same fixture with no symlinks, and the same outside files
 	// in a directory the root does not link to, passes as AC-22 expects and

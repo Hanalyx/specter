@@ -16,7 +16,8 @@ import (
 // --- Makefile conditionals (C-07) -------------------------------------------
 
 // conditionalForm wraps the rule line `prerelease: release-gate` in a make
-// conditional. runs says whether make reads the wrapped line.
+// conditional. runs says whether make reads the wrapped line; the guard
+// rejects every form either way.
 type conditionalForm struct {
 	name   string
 	before []string // lines before the wrapped rule line
@@ -57,20 +58,6 @@ func conditionalMutation(c conditionalForm) mutation {
 	})
 }
 
-// wantCallersVerdict accepts either verdict, but requires the documented exit
-// code, final line and, on FAIL, a violation naming only file.
-func wantCallersVerdict(t *testing.T, r result, root, file string) {
-	t.Helper()
-	switch {
-	case r.code == 0 && lastLine(r) == "check-callers: PASS":
-		wantCallersPass(t, r)
-	case r.code == 1 && lastLine(r) == "check-callers: FAIL":
-		wantCallersFail(t, r, root, file)
-	default:
-		t.Errorf("want exit 0 with `check-callers: PASS` or exit 1 with `check-callers: FAIL`:\n%s", r)
-	}
-}
-
 // @ac AC-23
 func TestRegress_MakefileGateRuleInsideAConditional(t *testing.T) {
 	bases := []struct {
@@ -98,15 +85,10 @@ func TestRegress_MakefileGateRuleInsideAConditional(t *testing.T) {
 			t.Run("spec-release-gate/AC-23/regress/"+b.name+"/"+m.name, func(t *testing.T) {
 				t.Parallel()
 				root := fixtureCallers(t).with(makefilePath, m.apply(t, b.text(t))).root(t)
-				r := runCallers(t, root)
-				if c.runs {
-					// Make reads this rule line, so the gate runs. The guard
-					// need not evaluate conditionals: either verdict is
-					// accepted, but it must be a well-formed one.
-					wantCallersVerdict(t, r, root, makefilePath)
-					return
-				}
-				wantCallersFail(t, r, root, makefilePath)
+				// The interface rejects a gate rule inside any conditional
+				// block, so the guard need not evaluate conditionals. That
+				// covers ifeq_true too, where make does read the rule.
+				wantCallersFail(t, runCallers(t, root), root, makefilePath)
 			})
 		}
 	}
