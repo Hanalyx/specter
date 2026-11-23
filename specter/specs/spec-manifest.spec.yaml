@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "3.8.1"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -314,6 +314,9 @@ spec:
 
     - id: AC-08
       description: "Defaults() returns sensible manifest when no specter.yaml exists"
+      inputs:
+        call: "Defaults()"
+        specter_yaml: "absent"
       expected_output:
         specs_dir: "specs"
         coverage_t1: 100
@@ -347,11 +350,25 @@ spec:
 
     - id: AC-13
       description: "All existing commands produce identical output without specter.yaml"
+      inputs:
+        commands: ["specter parse", "specter resolve", "specter check", "specter coverage", "specter sync"]
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01), tests/auth_test.go annotating user-auth AC-01, .specter-results.json with a passed entry for user-auth AC-01"
+        run_without_manifest: "no specter.yaml"
+        run_with_default_manifest: "specter.yaml with system.name demo, settings.specs_dir specs, settings.coverage tier1 100, tier2 80, tier3 50"
+      expected_output:
+        output_identical_for_each_command: true
+        exit_code_for_each_command_in_both_runs: 0
       references_constraints: ["C-09"]
       priority: critical
 
     - id: AC-14
       description: "Manifest package has zero CLI or I/O dependencies"
+      inputs:
+        package: "internal/manifest"
+        files: "every .go file in the package except _test.go files"
+        forbidden_imports: ["os", "os/exec", "net", "net/http", "github.com/spf13/cobra", "github.com/Hanalyx/specter/cmd/"]
+      expected_output:
+        forbidden_import_count: 0
       references_constraints: ["C-10"]
       priority: high
 
@@ -1445,6 +1462,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-08 gains `inputs`. AC-13 and AC-14 gain `inputs` and `expected_output`. Behavior did not change. AC-13 names five commands and a workspace run once with no specter.yaml and once with a manifest that states the defaults. Those values were confirmed by running the built binary. AC-14 names the imports the package must not have, confirmed with go list. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "3.8.1"
       date: "2026-11-23"
       author: "specter-team"
