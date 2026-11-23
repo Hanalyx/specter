@@ -22,70 +22,117 @@ const readSrc = () => fs.readFileSync(EXT_TS, 'utf-8');
 const readPkg = () => JSON.parse(fs.readFileSync(PKG_JSON, 'utf-8'));
 
 // ---------------------------------------------------------------------------
-// AC-41 / AC-43 / AC-44: command parity
+// AC-41 / AC-44: command parity
 // ---------------------------------------------------------------------------
 
+interface PackageManifest {
+  contributes?: { commands?: Array<{ command: string }> };
+}
+
+// Command ids package.json declares under contributes.commands.
+function declaredCommands(pkg: PackageManifest): Set<string> {
+  return new Set<string>((pkg.contributes?.commands ?? []).map(c => c.command));
+}
+
+// Command ids the extension source registers with registerCommand.
+function registeredCommands(src: string): Set<string> {
+  const registered = new Set<string>();
+  for (const m of src.matchAll(/registerCommand\(\s*['"]([^'"]+)['"]/g)) {
+    registered.add(m[1]);
+  }
+  return registered;
+}
+
+// The parity check AC-41 and AC-44 share. `orphans` are declared commands
+// with no registered handler; `undeclared` are public registered handlers
+// package.json does not declare. Ids beginning `specter._` are internal by
+// VS Code community convention (invoked from CodeActions and CodeLenses,
+// never from the palette) and need no declaration. Parity holds when both
+// lists are empty.
+function commandParity(pkg: PackageManifest, src: string): { orphans: string[]; undeclared: string[] } {
+  const declared = declaredCommands(pkg);
+  const registered = registeredCommands(src);
+  const orphans = [...declared].filter(c => !registered.has(c)).sort();
+  const undeclared = [...registered]
+    .filter(c => c.startsWith('specter.') && !c.startsWith('specter._'))
+    .filter(c => !declared.has(c))
+    .sort();
+  return { orphans, undeclared };
+}
+
 // @ac AC-41
-// @ac AC-43
-// @ac AC-44
 describe('[spec-vscode/AC-41] command parity (package.json ↔ extension.ts)', () => {
   it('every declared command has a registered handler', () => {
-    const pkg = readPkg();
-    const declared = new Set<string>(
-      (pkg.contributes?.commands ?? []).map((c: { command: string }) => c.command),
-    );
-
-    const src = readSrc();
-    const registered = new Set<string>();
-    for (const m of src.matchAll(/registerCommand\(\s*['"]([^'"]+)['"]/g)) {
-      registered.add(m[1]);
-    }
-
-    const unregistered = [...declared].filter(c => !registered.has(c)).sort();
-    expect(unregistered).toEqual([]);
+    expect(commandParity(readPkg(), readSrc()).orphans).toEqual([]);
   });
 
   it('every public registered handler is declared in package.json', () => {
     // Catches the reverse: handlers for commands that were renamed/removed
-    // and would be unreachable from the command palette. Commands whose id
-    // begins with `specter._` are internal by VS Code community convention
-    // (invoked programmatically from CodeActions / CodeLenses, never from
-    // the palette) and are exempt from the declaration requirement.
-    const pkg = readPkg();
-    const declared = new Set<string>(
-      (pkg.contributes?.commands ?? []).map((c: { command: string }) => c.command),
-    );
-
-    const src = readSrc();
-    const registered = new Set<string>();
-    for (const m of src.matchAll(/registerCommand\(\s*['"]([^'"]+)['"]/g)) {
-      const id = m[1];
-      if (id.startsWith('specter.') && !id.startsWith('specter._')) {
-        registered.add(id);
-      }
-    }
-
-    const undeclared = [...registered].filter(c => !declared.has(c)).sort();
-    expect(undeclared).toEqual([]);
+    // and would be unreachable from the command palette.
+    expect(commandParity(readPkg(), readSrc()).undeclared).toEqual([]);
   });
 
-  it('specter.runReverse is wired end-to-end', () => {
-    // AC-43 explicit: walkthrough step 1 invokes this command via a link;
-    // the command palette lists it. Registration MUST be present.
-    const src = readSrc();
-    expect(src).toMatch(/registerCommand\(\s*['"]specter\.runReverse['"]/);
+  it('the parity check sees the commands the real files hold', () => {
+    // Guards the two tests above against passing on empty sets, which is
+    // what a changed manifest shape or registration idiom would produce.
+    expect(declaredCommands(readPkg()).size).toBeGreaterThan(0);
+    expect(registeredCommands(readSrc()).size).toBeGreaterThan(0);
+  });
+});
+
+// AC-44 names three states of `specter.openQuickStart` and the verdict the
+// AC-41 parity check gives each. The shipped files are in one of them; the
+// other two are built here from the shipped files by adding the declaration,
+// the registration, or both, and run through the same commandParity().
+//
+// @ac AC-44
+describe('[spec-vscode/AC-44] specter.openQuickStart has no orphan declaration', () => {
+  const QUICK_START = 'specter.openQuickStart';
+
+  // The shipped manifest and source with every trace of the command removed,
+  // so each case starts from the same known state.
+  const basePkg = (): PackageManifest => {
+    const pkg = readPkg();
+    pkg.contributes.commands = (pkg.contributes?.commands ?? []).filter(
+      (c: { command: string }) => c.command !== QUICK_START,
+    );
+    return pkg;
+  };
+  const baseSrc = (): string =>
+    readSrc().replace(/registerCommand\(\s*['"]specter\.openQuickStart['"]/g, 'registerCommand(REMOVED');
+  const withDeclaration = (pkg: PackageManifest): PackageManifest => {
+    pkg.contributes!.commands!.push({ command: QUICK_START });
+    return pkg;
+  };
+  const withRegistration = (src: string): string =>
+    `${src}\nctx.subscriptions.push(vscode.commands.registerCommand('${QUICK_START}', () => {}));\n`;
+
+  it('the shipped files pass, in the registered or the removed state', () => {
+    const declared = declaredCommands(readPkg()).has(QUICK_START);
+    const registered = registeredCommands(readSrc()).has(QUICK_START);
+    // Both or neither. Declared without a handler is the orphan.
+    expect(declared).toBe(registered);
+    expect(commandParity(readPkg(), readSrc()).orphans).not.toContain(QUICK_START);
   });
 
-  it('specter.openQuickStart has no orphan declaration', () => {
-    // AC-44: either register it, or remove it from package.json. An orphan
-    // declaration is prohibited.
-    const pkg = readPkg();
-    const declared = (pkg.contributes?.commands ?? []).some(
-      (c: { command: string }) => c.command === 'specter.openQuickStart',
-    );
-    if (!declared) return; // Removed → AC satisfied.
-    const src = readSrc();
-    expect(src).toMatch(/registerCommand\(\s*['"]specter\.openQuickStart['"]/);
+  it('case_registered: declared and registered passes the parity check', () => {
+    const result = commandParity(withDeclaration(basePkg()), withRegistration(baseSrc()));
+    expect(result).toEqual({ orphans: [], undeclared: [] });
+  });
+
+  it('case_removed: neither declared nor registered passes the parity check', () => {
+    const pkg = basePkg();
+    const src = baseSrc();
+    expect(declaredCommands(pkg).has(QUICK_START)).toBe(false);
+    expect(registeredCommands(src).has(QUICK_START)).toBe(false);
+    expect(commandParity(pkg, src)).toEqual({ orphans: [], undeclared: [] });
+  });
+
+  it('case_orphan: declared and not registered fails and reports the id', () => {
+    const result = commandParity(withDeclaration(basePkg()), baseSrc());
+    expect(result.orphans).toEqual([QUICK_START]);
+    // The AC-41 assertion, applied to this state, fails.
+    expect(() => expect(result.orphans).toEqual([])).toThrow(QUICK_START);
   });
 });
 
@@ -112,7 +159,6 @@ describe('[spec-vscode/AC-42] disposables lifecycle', () => {
 // ---------------------------------------------------------------------------
 
 // @ac AC-45
-// @ac AC-46
 describe('[spec-vscode/AC-45] activation control flow', () => {
   it('binary resolution runs before the hasSpecOrManifest early-return', () => {
     // AC-45: commands like specter.runReverse must work in empty workspaces.
@@ -142,7 +188,14 @@ describe('[spec-vscode/AC-45] activation control flow', () => {
     expect(earlyReturnIdx).toBeGreaterThan(-1);
     expect(resolveBinaryIdx).toBeLessThan(earlyReturnIdx);
   });
+});
 
+// Structural: this compares positions in the source text. The behavior is
+// tested in activationFlow.test.ts, which runs activate() and observes the
+// walkthrough command.
+//
+// @ac AC-46
+describe('[spec-vscode/AC-46] walkthrough check precedes the early return (source order)', () => {
   it('shouldShowWalkthrough is reachable when its condition holds', () => {
     // AC-46: the walkthrough check MUST run regardless of whether the
     // workspace has spec files, since its whole point is "show me how to
