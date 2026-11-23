@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "8.0.1"
+  version: "8.0.2"
   status: draft
   tier: 2
 
@@ -2543,13 +2543,18 @@ spec:
       version_range: "^2.0.0"
       relationship: requires
     - spec_id: spec-diff
-      version_range: ">=1.0.0 <3.0.0"
+      version_range: ">=1.0.0 <4.0.0"
       relationship: requires
     - spec_id: spec-explain
       version_range: "^1.0.0"
       relationship: requires
 
   changelog:
+    - version: "8.0.2"
+      date: "2026-11-23"
+      author: specter-team
+      type: patch
+      description: "Widen the `spec-diff` dependency range from `>=1.0.0 <3.0.0` to `>=1.0.0 <4.0.0`. spec-diff 3.0.0 adds `inputs` and `expected_output` to AC-01 through AC-10 and AC-14 and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
     - version: "8.0.1"
       date: "2026-11-23"
       author: specter-team

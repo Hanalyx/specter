@@ -1,6 +1,6 @@
 spec:
   id: spec-diff
-  version: "2.5.0"
+  version: "3.0.0"
   status: draft
   tier: 2
   context:
@@ -103,42 +103,118 @@ spec:
   acceptance_criteria:
     - id: AC-01
       description: "path@HEAD~1 is parsed as path=the-path ref=HEAD~1"
+      inputs:
+        argument: "specs/example.spec.yaml@HEAD~1"
+      expected_output:
+        path: "specs/example.spec.yaml"
+        ref: "HEAD~1"
       references_constraints: ["C-01"]
       priority: critical
     - id: AC-02
       description: "AC added between revisions appears as +AC-03: <description>"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@HEAD~1 specs/example.spec.yaml@HEAD"
+        old_criteria: ["AC-01: Login succeeds", "AC-02: Logout clears the session"]
+        new_criteria: ["AC-01: Login succeeds", "AC-02: Logout clears the session", "AC-03: Refresh rotates the token"]
+      expected_output:
+        exit_code: 0
+        output_contains: "+AC-03: Refresh rotates the token"
       references_constraints: ["C-02", "C-03"]
       priority: critical
     - id: AC-03
       description: "AC removed between revisions appears as -AC-02: <description>"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@HEAD specs/example.spec.yaml"
+        old_criteria: ["AC-01: Login succeeds", "AC-02: Logout clears the session"]
+        new_criteria: ["AC-01: Login succeeds"]
+      expected_output:
+        exit_code: 0
+        output_contains: "-AC-02: Logout clears the session"
       references_constraints: ["C-03"]
       priority: critical
     - id: AC-04
       description: "Constraint added appears as +C-05: <description>"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@HEAD specs/example.spec.yaml"
+        old_constraints: ["C-04: Tokens MUST expire"]
+        new_constraints: ["C-04: Tokens MUST expire", "C-05: Sessions MUST be revocable"]
+      expected_output:
+        exit_code: 0
+        output_contains: "+C-05: Sessions MUST be revocable"
       references_constraints: ["C-04"]
       priority: high
     - id: AC-05
       description: "depends_on version_range changed appears as ~depends_on auth: any → ^1.0.0"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@HEAD specs/example.spec.yaml"
+        old_depends_on: {spec_id: "auth", version_range: "any"}
+        new_depends_on: {spec_id: "auth", version_range: "^1.0.0"}
+      expected_output:
+        exit_code: 0
+        output_contains: "~depends_on auth: any → ^1.0.0"
       references_constraints: ["C-05"]
       priority: high
     - id: AC-06
       description: "Removing an AC is classified as breaking"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@HEAD specs/example.spec.yaml"
+        old_version: "1.0.0"
+        old_criteria: ["AC-01: Login succeeds", "AC-02: Logout clears the session"]
+        new_version: "2.0.0"
+        new_criteria: ["AC-01: Login succeeds"]
+      expected_output:
+        classification: "breaking"
+        header_line: "spec example 1.0.0 → 2.0.0 [breaking]"
       references_constraints: ["C-06"]
       priority: high
     - id: AC-07
       description: "Adding an AC is classified as additive"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@HEAD specs/example.spec.yaml"
+        old_version: "1.0.0"
+        old_criteria: ["AC-01: Login succeeds", "AC-02: Logout clears the session"]
+        new_version: "1.1.0"
+        new_criteria: ["AC-01: Login succeeds", "AC-02: Logout clears the session", "AC-03: Refresh rotates the token"]
+      expected_output:
+        classification: "additive"
+        header_line: "spec example 1.0.0 → 1.1.0 [additive]"
       references_constraints: ["C-06"]
       priority: high
     - id: AC-08
       description: "Only description changes (no add/remove) is classified as patch"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@HEAD specs/example.spec.yaml"
+        old_version: "1.0.0"
+        old_criteria: ["AC-01: Login succeeds", "AC-02: Logout clears the session"]
+        new_version: "1.0.1"
+        new_criteria: ["AC-01: Login succeeds with a valid password", "AC-02: Logout clears the session"]
+      expected_output:
+        classification: "patch"
+        header_line: "spec example 1.0.0 → 1.0.1 [patch]"
+        output_contains: "~AC-01: Login succeeds → Login succeeds with a valid password"
       references_constraints: ["C-06"]
       priority: medium
     - id: AC-09
       description: "git show failure prints 'error: git show failed: <stderr>' and exits 1"
+      inputs:
+        command: "specter diff specs/example.spec.yaml@no-such-ref specs/example.spec.yaml"
+        git_stderr: "fatal: invalid object name 'no-such-ref'."
+      expected_output:
+        exit_code: 1
+        stderr: "error: git show failed: fatal: invalid object name 'no-such-ref'."
       references_constraints: ["C-07"]
       priority: high
     - id: AC-10
       description: "DiffSpecs(v1, v2) with two identical SpecASTs returns empty diff"
+      inputs:
+        call: "DiffSpecs(v1, v2)"
+        v1: {id: "example", version: "1.0.0", criteria: ["AC-01: Login succeeds"], constraints: ["C-04: Tokens MUST expire"], depends_on: ["auth any"]}
+        v2: "the same value as v1"
+      expected_output:
+        class: "unchanged"
+        ac_changes: 0
+        constraint_changes: 0
+        dep_changes: 0
       references_constraints: ["C-08"]
       priority: high
 
@@ -180,6 +256,15 @@ spec:
 
     - id: AC-14
       description: "DiffCoverageReports(baseline, current) with two identical CoverageReports returns empty diff. Pure-function contract per C-11; no I/O."
+      inputs:
+        call: "DiffCoverageReports(baseline, current)"
+        baseline: {entries: [{spec_id: "spec-foo", covered_acs: ["AC-01"], uncovered_acs: ["AC-02"], coverage_pct: 50.0, passes_threshold: false}]}
+        current: "the same value as baseline"
+      expected_output:
+        is_empty: true
+        specs_added: 0
+        specs_removed: 0
+        spec_changes: 0
       references_constraints: ["C-11"]
       priority: high
 
@@ -252,6 +337,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "3.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-01 through AC-10 and AC-14 gain `inputs` and `expected_output`. Behavior did not change. The examples use one spec, example, at two revisions and name the diff line, header line, classification and exit code. AC-02 to AC-08 were confirmed by running the built binary in a small git repository, and AC-10 and AC-14 by calling the functions. One value is the promise and not the measured result: AC-09 keeps the line `error: git show failed: <stderr>` from its description. The binary prints `error reading <arg>: git show failed: exit status 128` and leaves out git's own message. Major by project rule: adding either field to an existing criterion changes its contract, C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
     - version: "2.5.0"
       date: "2026-08-23"
       author: "specter-team"
