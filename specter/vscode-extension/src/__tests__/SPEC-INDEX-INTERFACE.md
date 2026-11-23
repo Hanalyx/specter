@@ -1,0 +1,253 @@
+# spec index test interface
+
+This note is for whoever implements spec-vscode C-37. You will not see the
+test source. This note says what the tests stub, what they send, and how they
+read results. It does not say how to build the index.
+
+The tests are in `specIndexContract.test.ts`. The stand-ins are in
+`specIndexHarness.ts`. There is no other test file.
+
+## What runs for real
+
+- `activate()` and everything it calls in `extension.ts`.
+- `SpecterClient`: its arguments, its queue, its JSON reading and its key
+  conversion.
+- Manifest discovery through `resolveManifestPath`.
+
+`planBinaryResolution` is replaced, as in `activationFlow.test.ts`. The CLI
+resolves to `/opt/specter/bin/specter`. Each test loads a fresh copy of the
+extension module.
+
+## The CLI seam
+
+The tests replace `child_process.execFile`, the one call `SpecterClient`
+makes. The stand-in reads the binary path, the argument list and
+`options.cwd`. It answers on a later turn of the event loop.
+
+| Request | Answer |
+| --- | --- |
+| `coverage` with `--json` | The report scripted for `cwd`. Other flags are ignored. |
+| `parse` with `--json` and one file | The answer scripted for that file. |
+| `check` with `--json` | An empty diagnostics document, exit 0. |
+| `diff ...` | No output, exit 1, as outside a git repository. |
+
+A relative `parse` operand is resolved against `cwd`, as the real CLI does.
+A report names spec files relative to the manifest directory. The client's
+`parse()` resolves a relative path against the workspace folder. In the
+two-folder tests those directories differ, so give `parse()` an absolute
+path.
+
+The stand-in does not care how often `parse` is called, or in what order.
+
+### Documents
+
+Each document has the shape the real CLI writes.
+
+| Case | Document |
+| --- | --- |
+| Completed coverage | `entries`, `summary`, `spec_candidates_count`. No `stop_reason`. |
+| Coverage entry | `spec_id`, `tier`, `total_acs`, `covered_acs`, `uncovered_acs`, `no_test_acs`, `coverage_pct`, `threshold`, `passes_threshold`, `test_files`, `spec_file`. One AC-93 entry has no `spec_file`. |
+| Refused coverage | `entries: []`, a zero `summary`, and `stop_reason` with `kind` and `message`. |
+| Parse, valid | `errors: null`, `file`, `ok: true`, `value`. |
+| Parse, schema error | `errors` with one item, `file`, `ok: false`, `value: null`. Exit 1. |
+| Parse, unreadable file | Empty stdout, a message on stderr, exit 1. The client rejects. |
+| Failed coverage run | The spawn fails with `EACCES`. The client rejects. |
+
+`value` holds `id`, `version`, `status`, `tier`, `context`, `objective`,
+`constraints[]` (`id`, `description`) and `acceptance_criteria[]` (`id`,
+`description`, `references_constraints`). Arrays are in file order.
+
+### Unrecognized requests
+
+These fail as a spawn error with code `ESTANDIN`. Each one is also recorded,
+and the test then fails with the request text:
+
+- any binary other than `/opt/specter/bin/specter`
+- any `execFileSync` call
+- a request with no `cwd`
+- `coverage` in a directory with no scripted report
+- `parse` of a file with no scripted answer
+- any other command
+
+Every spec file in a test workspace has a scripted parse answer. That
+includes the files no report lists. So a build that reads such a file gets
+content, and fails on an assertion.
+
+### Overlap rule (C-04)
+
+A process is live from the `execFile` call until its callback runs. That
+holds whether the stand-in will answer on the next turn or the test is
+holding the answer. A process the client killed is not live.
+
+The stand-in records every call that starts in a working directory where
+another process is live. A test with one such record fails. So while a test
+holds a `parse` or `coverage` answer, no other CLI call may start in that
+directory. Calls queued inside `SpecterClient` are fine: they have not
+started.
+
+The AC-97 mid-refresh test also checks the stand-in itself. While the parse
+is held, and after the old hover text has been read, it runs four controls on
+fresh stand-in instances. Two prove that a call started beside a held or an
+unanswered process is recorded. Two prove that a killed process and calls in
+sequence are not. The extension takes no part in them. A product that fails
+the mid-refresh hovers never reaches them.
+
+### Held requests
+
+A test can hold the next `parse` of one file, or the next `coverage` in one
+directory. The answer is fixed when the request arrives, from the scripts in
+force then. It is delivered when the test releases it. If the client killed
+the process first, the release delivers the output with an error that has
+`killed: true` and no exit code.
+
+### The canceled run in AC-92
+
+The client makes its `aborted` error only inside `dispose()`. The product
+calls `dispose()` only on deactivation and on folder removal. AC-92 needs a
+canceled run on a folder that stays active. So the stand-in fails the spawn
+with an error whose message is `aborted`. The client passes it on unchanged.
+This tests that the index is kept. It does not test a cancellation the host
+started. It is the one answer the real CLI could not give.
+
+## The file seam
+
+An in-memory tree is laid over `fs`. Paths under `/work`, `/A`, `/B` and
+`/elsewhere` are served from it by `accessSync`, `existsSync`, `statSync` and
+`readFileSync`. Every other `fs` function sees the real disk, where those
+paths do not exist. Read spec content through `parse --json`, as C-37
+requires.
+
+## The host seam
+
+The `vscode` stand-in sends a request to every registered provider whose
+selector matches the document. A selector may use `language`, `scheme` and a
+glob string in `pattern`. Any other selector shape throws. A request for a
+document that no provider matches also throws.
+
+- Spec files have language `yaml`. Test files are `*.test.ts`.
+- `getWorkspaceFolder` returns the open folder that contains the file.
+- `findFiles` returns files inside open folders only.
+- `window.visibleTextEditors` is empty. `window.activeTextEditor` is what the
+  test set.
+- Save handlers and workspace-folder handlers are called directly. Their
+  promises are awaited.
+
+After each action the tests wait for the handler's promise. Then they wait
+until no answer is on its way and no new request has come for ten turns of
+the event loop. A build started from a timer is not waited for.
+
+## Workspaces
+
+### One folder
+
+The open folder is `/work/project`. The CLI runs there.
+
+| File | Content |
+| --- | --- |
+| `specter.yaml` | Manifest, `specs_dir: specs`. |
+| `specs/<id>.spec.yaml` | One per spec. Reports name it `specs/<id>.spec.yaml`. |
+| `src/parser.test.ts` | A `// @spec <id>` line, then a `// @ac <AC>` line. Some tests have two such pairs. |
+| `drafts/consumer.spec.yaml` | AC-91 only. Depends on `test-simple`. No report lists it. |
+| `specs/unlisted.spec.yaml` | AC-93 only. Valid spec `unlisted`. No report lists it. |
+
+### The unlisted spec in AC-93
+
+`specs/unlisted.spec.yaml` is a valid spec file inside the open folder. The
+real CLI would list it on its next run. Its absence from the report is
+scripted. The tests make no claim that a manifest setting caused it.
+
+The extension can still meet this state. A report is a record of one past
+run. A spec file added after that run is on disk, and the report the
+extension holds does not name it. The extension must index what the report
+names and nothing more.
+
+### Two folders
+
+The open folders are `/A/service` and `/B/service`. The manifests are
+`/A/specter.yaml` and `/B/specter.yaml`. Each CLI runs in `/A` or `/B`.
+
+| File under `/A` or `/B` | Content |
+| --- | --- |
+| `specter.yaml` | `specs_dir: service/specs`, `tests_glob: "service/checks/**/*.test.ts"`. |
+| `service/specs/shared.spec.yaml` | Spec `shared` with AC-01 and AC-02. Reports name it `service/specs/shared.spec.yaml`. |
+| `service/drafts/consumer.spec.yaml` | Depends on `shared`. Outside `specs_dir`, so no report lists it. |
+| `service/checks/covering.test.ts` | Annotates AC-01. The CLI measures it. |
+| `service/src/shared.test.ts` | `// @spec shared`, then `// @ac AC-02`. Outside `tests_glob`. Hovers happen here. |
+
+`/elsewhere/outside.test.ts` holds the same two annotation lines. No folder
+owns it.
+
+These bytes were written to a real directory and measured with the real CLI.
+For the literal AC-96 folder it returned one entry: `shared`, tier 1,
+`covered_acs` `[AC-01]`, `uncovered_acs` `[AC-02]`, `coverage_pct` 50,
+`threshold` 100, `passes_threshold` false, `test_files`
+`[service/checks/covering.test.ts]`, `spec_file`
+`service/specs/shared.spec.yaml`. The scripted report equals that output.
+The same check passed for the tier 2 variant and the two-spec variant below.
+
+## What each test does
+
+Completed reports reach the product through `specter.runSync`, unless a row
+says "save". A save calls the registered save handlers with the named file.
+
+| AC | Actions | Observed |
+| --- | --- | --- |
+| 91 | Activate. | `@ac` completion, `@ac` hover, hover on `id: C-01` and `id: C-02`, definition on `C-01` inside `references_constraints`, definition on `test-simple` in the consumer file, Copy Spec Context with the spec file active. |
+| 91 control | Activate with a parse error document for the spec. | Completion is empty, hover is none, the clipboard lacks the criterion text. |
+| 92 | Save the edited spec file. Or Run Sync with: one entry fewer, no entries, a refusal, a failed spawn, the injected `aborted` error. | `@spec` completion IDs and the `@ac` hover. |
+| 93 | Run Sync with: a parse error document, an unreadable file, an entry with no `spec_file`. | `@spec` IDs, `@ac` labels, `@ac` hover. `unlisted` is never offered. Run Sync resolves. |
+| 94 | Activate with spec `constructor`. | `@ac` completion and hover. |
+| 95 | Activate. Run Sync with the verdicts exchanged. The parse answer does not change. | CodeLens on the `id: AC-01` and `id: AC-02` lines. Hover on `// @ac AC-02`. |
+| 96 | Activate both folders. | Hovers in A and in B. Definition of `shared` from A's consumer file. Insights with a file of A active, then a file of B. |
+| 96 pairing | As above, but B declares and measures `shared` at tier 2. | Each Insights card pairs its own summary with its own description. |
+| 96 | Save B's spec file with an empty report scripted for `/B`. Remove folder B. | A's hover stays. B's hover is none. The outside file gets no hover and no completion. |
+| 97 mid refresh | Run Sync. The parse of `spec-two` is held. | Both hovers show the old text while it is held, the new text after release. No CLI call starts meanwhile. |
+| 97 two refreshes | See below. | The folder ends empty. |
+| 97 replaced | Save B's consumer file. The parse of B's `shared` is held. Remove B. Add B again. Release. | B's hover shows the new B's text. A's hover is unchanged. |
+| 97 replaced, two specs | The same with two specs in B. Both parses are armed. | Both of B's hovers show the new B's text. |
+
+### Two refreshes of one open folder
+
+One folder stays open. Its index holds two specs.
+
+1. The test holds the next `coverage` answer. Its report lists both specs.
+2. The test runs `specter.runSync`. That call waits on the held answer.
+3. The test scripts an empty report and runs `specter.runSync` again.
+4. The test releases the held answer and awaits both commands.
+
+The client then runs the second `coverage` call. A build of the first report
+may still be waiting on its `parse` calls behind it. The second report is the
+newer one, and it is empty. The test asserts that `@spec` completion returns
+nothing and the `@ac` hover is none. A design that finishes one whole build
+before it starts the next measurement also passes.
+
+### Folder replaced, two specs
+
+`dispose()` cancels the call in flight and no other. If the old build goes on
+to another `parse` after the removal, that call runs on the old client. The
+stand-in holds it until the new B has finished its build. Then it delivers
+the old answer. B must still show the new text. An old build that stops at
+the removal never makes that call, and the test passes.
+
+## How results are read
+
+- Completion labels are compared in the order the provider returns them.
+  The tests claim nothing about how a live editor sorts them.
+- Hover text is the joined `value` of the hover contents.
+- A definition is read from `uri.fsPath` or `targetUri.fsPath`.
+- A CodeLens verdict is read from the title: `uncovered` or `circle-slash`
+  means uncovered, `covered` or `$(check)` means covered.
+- Copy Spec Context is read from `vscode.env.clipboard.writeText`.
+- Insights is read from `webview.html`, as follows.
+
+A card for `shared` starts at an `<h2>` that holds `shared`. It ends at the
+next such `<h2>`, or at the end of the page. Inside one card the tests read:
+
+- the summary, by the text `Tier N requires P%`
+- each uncovered criterion, as one
+  `<li><strong>AC-NN</strong> - description</li>` item, with either dash
+
+In the pairing test the card with `Tier 1 requires 100%` must hold
+`From folder A` and nothing else. The card with `Tier 2 requires 80%` must
+hold `From folder B` and nothing else. That must hold with either editor
+active.

@@ -1,0 +1,1052 @@
+// @spec spec-vscode
+//
+// The spec index contract: spec-vscode C-37, AC-91 to AC-97.
+//
+// Every test runs the real activate() and the real index construction. The
+// host is a stand-in for the `vscode` module and the CLI is a stand-in for
+// child_process.execFile, so the real SpecterClient runs above it. Results
+// are read only through what activation registers: the completion, hover,
+// definition and CodeLens providers, the registered commands, the save
+// handler and the workspace-folder change handler, and through what those
+// write (the clipboard, the Insights webview HTML).
+//
+// No test builds an index, imports the index builder or reads a module
+// variable. specIndexHarness.ts holds the stand-ins and SPEC-INDEX-INTERFACE.md says
+// what they recognize.
+//
+// planBinaryResolution is replaced, as in activationFlow.test.ts, so no test
+// probes PATH, the home directory or the network.
+
+import {
+  addSpec,
+  coverageDocument,
+  parseDocument,
+  parseErrorDocument,
+  refusalDocument,
+  serviceFolderFiles,
+  specYaml,
+  testFileText,
+  MANIFEST_TEXT,
+  SERVICE_CONSUMER,
+} from './specIndexHarness';
+import type { CliStandIn, SpecFixture, World } from './specIndexHarness';
+
+jest.mock('vscode', () => require('./specIndexHarness').createVscodeStandIn(), { virtual: true });
+jest.mock('child_process', () =>
+  require('./specIndexHarness').createChildProcessStandIn(jest.requireActual('child_process')),
+);
+jest.mock('fs', () => require('./specIndexHarness').createFsOverlay(jest.requireActual('fs')));
+jest.mock('../binaryDiscovery', () => ({
+  ...jest.requireActual('../binaryDiscovery'),
+  planBinaryResolution: jest.fn(),
+}));
+
+// ---------------------------------------------------------------------------
+// Loading and activation
+// ---------------------------------------------------------------------------
+
+interface Loaded extends World {
+  activate(): Promise<void>;
+  deactivate(): void;
+}
+
+let current: Loaded | undefined;
+
+// A fresh copy of the extension and of the stand-ins. resetModules, and not
+// isolateModules: the product calls require('fs') and require('child_process')
+// at run time, and those calls must reach the same stand-ins as the test.
+function load(): Loaded {
+  jest.resetModules();
+  const harness = require('./specIndexHarness');
+  const discovery = require('../binaryDiscovery');
+  const pkg = require('../../package.json');
+  const w: World = harness.world;
+  // A CLI the user already has on PATH: nothing to download or write.
+  discovery.planBinaryResolution.mockReturnValue({
+    resolved: w.binaryPath,
+    source: 'path',
+    download: null,
+    skipped: [],
+    writes: [],
+  });
+  const extension = require('../extension');
+  const loaded: Loaded = Object.assign(w, {
+    activate: () => extension.activate(w.host.context(pkg)) as Promise<void>,
+    deactivate: () => extension.deactivate() as void,
+  });
+  current = loaded;
+  return loaded;
+}
+
+// Arrange the files and the CLI scripts, open the folders, run activate().
+// The checks at the end separate a broken setup from a broken product: the
+// run reached provider registration and asked the CLI for every folder's
+// coverage.
+async function activateIn(folders: string[], arrange: (w: Loaded) => void): Promise<Loaded> {
+  const w = load();
+  arrange(w);
+  w.host.setWorkspaceFolders(folders);
+  await w.activate();
+  await w.settle();
+
+  expect(w.host.messages.error).toEqual([]);
+  expect(w.host.providers.hover.length).toBeGreaterThan(0);
+  for (const cwd of w.cli.coverageDirectories()) {
+    expect(w.cli.requestsFor('coverage', { cwd }).length).toBeGreaterThan(0);
+  }
+  return w;
+}
+
+afterEach(() => {
+  const w = current;
+  current = undefined;
+  if (!w) return;
+  w.deactivate();
+  // A request with no script is a test or product defect, never an empty
+  // answer. Two live requests in one directory break C-04.
+  expect(w.cli.unexpected).toEqual([]);
+  expect(w.cli.overlaps).toEqual([]);
+});
+
+async function runSync(w: Loaded): Promise<void> {
+  await w.host.executeCommand('specter.runSync');
+  await w.settle();
+}
+
+// ---------------------------------------------------------------------------
+// Reading results
+// ---------------------------------------------------------------------------
+
+// `C-02` is a substring of `AC-02`, so IDs are matched as whole tokens.
+function tokenIndex(text: string, id: string): number {
+  const m = new RegExp(`(?<![A-Za-z0-9-])${id}(?![0-9])`).exec(text);
+  return m ? m.index : -1;
+}
+
+function names(text: string, id: string): boolean {
+  return tokenIndex(text, id) >= 0;
+}
+
+// The IDs of `ids` that the text names, in the order the text names them.
+function orderIn(text: string, ids: string[]): string[] {
+  return ids
+    .filter(id => names(text, id))
+    .sort((a, b) => tokenIndex(text, a) - tokenIndex(text, b));
+}
+
+// `@spec` completion at the end of the n-th `// @spec ` in the file.
+function specCompletion(w: Loaded, file: string): Promise<string[]> {
+  return w.host.completionLabels(file, w.host.locate(file, '// @spec ', { offset: '// @spec '.length }));
+}
+
+// `@ac` completion right after the n-th `// @ac ` in the file.
+function acCompletion(w: Loaded, file: string, occurrence = 0): Promise<string[]> {
+  return w.host.completionLabels(
+    file,
+    w.host.locate(file, '// @ac ', { occurrence, offset: '// @ac '.length }),
+  );
+}
+
+// Hover on the criterion ID of the n-th `// @ac <id>` line in the file.
+function acHover(w: Loaded, file: string, ac: string, occurrence = 0): Promise<string | undefined> {
+  return w.host.hoverText(file, w.host.locate(file, `// @ac ${ac}`, { occurrence, offset: '// @ac '.length + 1 }));
+}
+
+function sorted(ids: string[]): string[] {
+  return [...ids].sort();
+}
+
+// ---------------------------------------------------------------------------
+// One-folder workspace
+// ---------------------------------------------------------------------------
+
+const ROOT = '/work/project';
+const MANIFEST = `${ROOT}/specter.yaml`;
+const TEST_FILE = `${ROOT}/src/parser.test.ts`;
+const SIMPLE_FILE = `${ROOT}/specs/test-simple.spec.yaml`;
+const SIMPLE_RELATIVE = 'specs/test-simple.spec.yaml';
+
+const VALID_SPECAST = 'Parser returns a valid SpecAST';
+
+// AC-91's spec. Constraints and criteria are deliberately not in ID order.
+const TEST_SIMPLE: SpecFixture = {
+  id: 'test-simple',
+  tier: 2,
+  status: 'review',
+  constraints: [
+    { id: 'C-02', description: 'MUST reject an empty document' },
+    { id: 'C-01', description: 'MUST return a valid SpecAST' },
+  ],
+  criteria: [
+    { id: 'AC-02', description: 'Parser rejects an empty document', references: ['C-02'] },
+    { id: 'AC-01', description: VALID_SPECAST, references: ['C-01'] },
+    { id: 'AC-03', description: 'Parser reports the file name', references: ['C-01', 'C-02'] },
+  ],
+};
+
+// A spec with one constraint and the criteria given, each referencing it.
+function smallSpec(id: string, criteria: Record<string, string>, tier = 2): SpecFixture {
+  return {
+    id,
+    tier,
+    status: 'approved',
+    constraints: [{ id: 'C-01', description: `MUST hold for ${id}` }],
+    criteria: Object.entries(criteria).map(([ac, description]) => ({
+      id: ac,
+      description,
+      references: ['C-01'],
+    })),
+  };
+}
+
+// @ac AC-91
+describe('[spec-vscode/AC-91] providers and Copy Spec Context return the spec file content', () => {
+  // Outside specs/, so the real CLI would not measure it either: the report
+  // lists test-simple alone.
+  const CONSUMER_FILE = `${ROOT}/drafts/consumer.spec.yaml`;
+  const CONSUMER: SpecFixture = {
+    ...smallSpec('consumer', { 'AC-01': 'Consumer calls the parser' }, 3),
+    dependsOn: ['test-simple'],
+  };
+
+  // The workspace and CLI of AC-91. `parseAnswer` is what `parse --json`
+  // writes for the spec file: its content by default.
+  function arrange(w: Loaded, parseAnswer = parseDocument(SIMPLE_FILE, TEST_SIMPLE)): void {
+    w.files.write(MANIFEST, MANIFEST_TEXT);
+    addSpec(w, SIMPLE_FILE, TEST_SIMPLE);
+    // The second spec file. The report does not list it.
+    addSpec(w, CONSUMER_FILE, CONSUMER);
+    w.files.write(TEST_FILE, testFileText([{ spec: 'test-simple', ac: 'AC-01' }]));
+    w.cli.parseReturns(SIMPLE_FILE, parseAnswer);
+    w.cli.coverageReturns(
+      ROOT,
+      coverageDocument([
+        {
+          specId: 'test-simple',
+          tier: 2,
+          covered: ['AC-01'],
+          uncovered: ['AC-02', 'AC-03'],
+          specFile: SIMPLE_RELATIVE,
+          testFiles: ['src/parser.test.ts'],
+        },
+      ]),
+    );
+  }
+
+  it('`@ac` completion lists the criteria in file order', async () => {
+    const w = await activateIn([ROOT], arrange);
+
+    expect(await acCompletion(w, TEST_FILE)).toEqual(['AC-02', 'AC-01', 'AC-03']);
+  });
+
+  it('the `@ac` hover carries the criterion description', async () => {
+    const w = await activateIn([ROOT], arrange);
+
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
+  });
+
+  it('each constraint hover names the criteria that reference it, in file order, and no other', async () => {
+    const w = await activateIn([ROOT], arrange);
+    const criteria = ['AC-01', 'AC-02', 'AC-03'];
+
+    const c01 = await w.host.hoverText(SIMPLE_FILE, w.host.locate(SIMPLE_FILE, 'id: C-01', { offset: 5 }));
+    expect(c01).toBeDefined();
+    expect(orderIn(c01!, criteria)).toEqual(['AC-01', 'AC-03']);
+    expect(names(c01!, 'AC-02')).toBe(false);
+
+    const c02 = await w.host.hoverText(SIMPLE_FILE, w.host.locate(SIMPLE_FILE, 'id: C-02', { offset: 5 }));
+    expect(c02).toBeDefined();
+    expect(orderIn(c02!, criteria)).toEqual(['AC-02', 'AC-03']);
+    expect(names(c02!, 'AC-01')).toBe(false);
+  });
+
+  it('go-to-definition resolves a constraint and a spec reference to the absolute spec file', async () => {
+    const w = await activateIn([ROOT], arrange);
+
+    // C-01 where AC-01 references it.
+    const onConstraint = w.host.locate(SIMPLE_FILE, 'references_constraints: [C-01]', {
+      offset: 'references_constraints: ['.length + 1,
+    });
+    expect(await w.host.definitionFiles(SIMPLE_FILE, onConstraint)).toEqual([SIMPLE_FILE]);
+
+    // test-simple where the second spec file depends on it.
+    const onSpecReference = w.host.locate(CONSUMER_FILE, 'spec_id: test-simple', {
+      offset: 'spec_id: '.length + 1,
+    });
+    expect(await w.host.definitionFiles(CONSUMER_FILE, onSpecReference)).toEqual([SIMPLE_FILE]);
+  });
+
+  it('Copy Spec Context writes the status, constraints and criteria in file order', async () => {
+    const w = await activateIn([ROOT], arrange);
+    w.host.setActiveEditor(SIMPLE_FILE);
+
+    await w.host.executeCommand('specter.copySpecContext');
+
+    expect(w.host.clipboard).toHaveLength(1);
+    const text = w.host.clipboard[0];
+    expect(text).toMatch(/\breview\b/);
+    expect(orderIn(text, ['C-01', 'C-02'])).toEqual(['C-02', 'C-01']);
+    expect(orderIn(text, ['AC-01', 'AC-02', 'AC-03'])).toEqual(['AC-02', 'AC-01', 'AC-03']);
+    expect(text).toContain('MUST return a valid SpecAST');
+    expect(text).toContain('Parser reports the file name');
+  });
+
+  it('control: the same run with no spec content from `parse --json` returns none of it', async () => {
+    // The spec's control replaces index construction with the coverage-only
+    // form. A test cannot edit the product, so this is the nearest run the
+    // CLI seam allows: the same workspace and the same coverage report, with
+    // a parse answer that carries no content. It shows the results above
+    // come from the parse document and from nowhere else. The stricter
+    // control, the product as it stood before C-37, is the failure of every
+    // other test in this block against that product.
+    const w = await activateIn([ROOT], w0 => arrange(w0, parseErrorDocument(SIMPLE_FILE)));
+    w.host.setActiveEditor(SIMPLE_FILE);
+
+    // The report was taken in: the run is the same up to the parse answer.
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(1);
+
+    expect(await acCompletion(w, TEST_FILE)).toEqual([]);
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toBeUndefined();
+    await w.host.executeCommand('specter.copySpecContext');
+    expect(w.host.clipboard.join('\n')).not.toContain(VALID_SPECAST);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AC-92 and AC-93: two specs in one folder
+// ---------------------------------------------------------------------------
+
+// A one-folder workspace whose report lists test-simple and one neighbor,
+// each with AC-01. Returns after checking the start state the criteria name.
+async function startWithNeighbor(
+  neighborId: string,
+  extra: (w: Loaded) => void = () => undefined,
+): Promise<{ w: Loaded; neighborFile: string; entries: Parameters<typeof coverageDocument>[0] }> {
+  const neighborFile = `${ROOT}/specs/${neighborId}.spec.yaml`;
+  const entries = [
+    {
+      specId: 'test-simple',
+      tier: 2,
+      covered: ['AC-01'],
+      uncovered: [],
+      specFile: SIMPLE_RELATIVE,
+      testFiles: ['src/parser.test.ts'],
+    },
+    {
+      specId: neighborId,
+      tier: 2,
+      covered: [],
+      uncovered: ['AC-01'],
+      specFile: `specs/${neighborId}.spec.yaml`,
+    },
+  ];
+  const w = await activateIn([ROOT], w0 => {
+    w0.files.write(MANIFEST, MANIFEST_TEXT);
+    addSpec(w0, SIMPLE_FILE, smallSpec('test-simple', { 'AC-01': VALID_SPECAST }));
+    addSpec(w0, neighborFile, smallSpec(neighborId, { 'AC-01': 'The neighbor does its work' }));
+    w0.files.write(TEST_FILE, testFileText([{ spec: 'test-simple', ac: 'AC-01' }]));
+    w0.cli.coverageReturns(ROOT, coverageDocument(entries));
+    extra(w0);
+  });
+
+  // The start state: both IDs, and the index holds content, not IDs alone.
+  expect(sorted(await specCompletion(w, TEST_FILE))).toEqual(sorted([neighborId, 'test-simple']));
+  expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
+  return { w, neighborFile, entries };
+}
+
+// @ac AC-92
+describe('[spec-vscode/AC-92] a completed measurement replaces the index, anything else keeps it', () => {
+  const BOTH = ['other-spec', 'test-simple'];
+
+  it('edit: a saved spec file carries its new description after the save hook', async () => {
+    const { w } = await startWithNeighbor('other-spec');
+    const edited = smallSpec('test-simple', { 'AC-01': 'Parser returns a complete SpecAST' });
+    w.files.write(SIMPLE_FILE, specYaml(edited));
+    w.cli.parseReturns(SIMPLE_FILE, parseDocument(SIMPLE_FILE, edited));
+
+    await w.host.save(SIMPLE_FILE);
+    await w.settle();
+
+    const hover = await acHover(w, TEST_FILE, 'AC-01');
+    expect(hover).toContain('Parser returns a complete SpecAST');
+    expect(hover).not.toContain(VALID_SPECAST);
+  });
+
+  it('removal: a spec the new report no longer lists is gone', async () => {
+    const { w, entries } = await startWithNeighbor('other-spec');
+    w.cli.coverageReturns(ROOT, coverageDocument([entries[0]]));
+
+    await runSync(w);
+
+    expect(await specCompletion(w, TEST_FILE)).toEqual(['test-simple']);
+  });
+
+  it('empty report: a completed report with no entries empties the index', async () => {
+    const { w } = await startWithNeighbor('other-spec');
+    w.cli.coverageReturns(ROOT, coverageDocument([]));
+
+    await runSync(w);
+
+    // The start state above listed both, so this is a change, not a default.
+    expect(await specCompletion(w, TEST_FILE)).toEqual([]);
+  });
+
+  it('refusal: a report with stop_reason and no entries keeps the last completed index', async () => {
+    const { w } = await startWithNeighbor('other-spec');
+    w.cli.coverageReturns(ROOT, refusalDocument());
+
+    await runSync(w);
+
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(2);
+    expect(sorted(await specCompletion(w, TEST_FILE))).toEqual(BOTH);
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
+  });
+
+  it('failed run: a coverage call that rejects keeps the last completed index', async () => {
+    const { w } = await startWithNeighbor('other-spec');
+    w.cli.coverageFailsToSpawn(ROOT);
+
+    await runSync(w);
+
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(2);
+    expect(sorted(await specCompletion(w, TEST_FILE))).toEqual(BOTH);
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
+  });
+
+  it('canceled run: a coverage call that is aborted keeps the last completed index', async () => {
+    const { w } = await startWithNeighbor('other-spec');
+    // See coverageIsCanceled in the harness for why the abort is injected.
+    w.cli.coverageIsCanceled(ROOT);
+
+    await runSync(w);
+
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(2);
+    expect(sorted(await specCompletion(w, TEST_FILE))).toEqual(BOTH);
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
+  });
+});
+
+// @ac AC-93
+describe('[spec-vscode/AC-93] an unreadable spec leaves the index alone, an unlisted one never enters', () => {
+  const UNLISTED_FILE = `${ROOT}/specs/unlisted.spec.yaml`;
+
+  // The start state of AC-93. unlisted.spec.yaml is a valid spec file inside
+  // the open folder with a valid parse answer, so findFiles returns it and
+  // `parse --json` would read it. Only the report leaves it out.
+  async function start(): Promise<Awaited<ReturnType<typeof startWithNeighbor>>> {
+    const started = await startWithNeighbor('broken-spec', w0 => {
+      addSpec(w0, UNLISTED_FILE, smallSpec('unlisted', { 'AC-01': 'Unlisted criterion' }));
+    });
+    const found: Array<{ fsPath: string }> = await (
+      require('vscode') as { workspace: { findFiles(glob: string): Promise<Array<{ fsPath: string }>> } }
+    ).workspace.findFiles('**/*.spec.yaml');
+    expect(found.map(u => u.fsPath)).toContain(UNLISTED_FILE);
+    expect(await specCompletion(started.w, TEST_FILE)).not.toContain('unlisted');
+    return started;
+  }
+
+  // What every case leaves behind: broken-spec is gone, test-simple is whole.
+  async function expectOnlyTestSimple(w: Loaded): Promise<void> {
+    const ids = await specCompletion(w, TEST_FILE);
+    expect(ids).toEqual(['test-simple']);
+    expect(ids).not.toContain('unlisted');
+    expect(await acCompletion(w, TEST_FILE)).toEqual(['AC-01']);
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
+  }
+
+  it('parse error document: `parse --json` answers ok false with one error', async () => {
+    const { w, neighborFile } = await start();
+    w.cli.parseReturns(neighborFile, parseErrorDocument(neighborFile));
+
+    await expect(runSync(w)).resolves.toBeUndefined();
+
+    await expectOnlyTestSimple(w);
+  });
+
+  it('parse call rejects: `parse --json` writes no document, as for an unreadable file', async () => {
+    const { w, neighborFile } = await start();
+    w.cli.parseWritesNoDocument(neighborFile);
+
+    await expect(runSync(w)).resolves.toBeUndefined();
+
+    await expectOnlyTestSimple(w);
+  });
+
+  it('entry without a file: the report entry carries the ID and no spec_file', async () => {
+    const { w, entries } = await start();
+    // The file and its parse answer stay valid. Only the entry lost its path.
+    const { specFile: _dropped, ...withoutFile } = entries[1];
+    w.cli.coverageReturns(ROOT, coverageDocument([entries[0], withoutFile]));
+
+    await expect(runSync(w)).resolves.toBeUndefined();
+
+    await expectOnlyTestSimple(w);
+  });
+});
+
+// @ac AC-94
+describe('[spec-vscode/AC-94] a spec whose ID is an inherited object key is indexed from its file', () => {
+  it('spec `constructor` answers `@ac` completion and the `@ac` hover', async () => {
+    const file = `${ROOT}/specs/constructor.spec.yaml`;
+    const w = await activateIn([ROOT], w0 => {
+      w0.files.write(MANIFEST, MANIFEST_TEXT);
+      addSpec(w0, file, smallSpec('constructor', { 'AC-01': 'Builds the object' }));
+      w0.files.write(TEST_FILE, testFileText([{ spec: 'constructor', ac: 'AC-01' }]));
+      w0.cli.coverageReturns(
+        ROOT,
+        coverageDocument([
+          {
+            specId: 'constructor',
+            tier: 2,
+            covered: ['AC-01'],
+            uncovered: [],
+            specFile: 'specs/constructor.spec.yaml',
+            testFiles: ['src/parser.test.ts'],
+          },
+        ]),
+      );
+    });
+
+    expect(await acCompletion(w, TEST_FILE)).toEqual(['AC-01']);
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toContain('Builds the object');
+  });
+});
+
+// @ac AC-95
+describe('[spec-vscode/AC-95] coverage verdicts follow the report, not the spec file', () => {
+  const REJECTS_EMPTY = 'Parser rejects an empty document';
+
+  // The verdict a CodeLens shows for the criterion declared on `id: <ac>`.
+  async function verdict(w: Loaded, ac: string): Promise<string> {
+    const line = w.host.locate(SIMPLE_FILE, `id: ${ac}`).line;
+    const onLine = (await w.host.codeLenses(SIMPLE_FILE)).filter(l => l.line === line);
+    expect(onLine).toHaveLength(1);
+    const title = onLine[0].title;
+    if (/uncovered|circle-slash/.test(title)) return 'uncovered';
+    if (/covered|\$\(check\)/.test(title)) return 'covered';
+    return `unreadable CodeLens title: ${title}`;
+  }
+
+  it('changing only the report flips both verdicts while each description stays', async () => {
+    const spec = smallSpec('test-simple', { 'AC-01': VALID_SPECAST, 'AC-02': REJECTS_EMPTY });
+    const report = (covered: string, uncovered: string): Record<string, unknown> =>
+      coverageDocument([
+        {
+          specId: 'test-simple',
+          tier: 2,
+          covered: [covered],
+          uncovered: [uncovered],
+          specFile: SIMPLE_RELATIVE,
+          testFiles: ['src/parser.test.ts'],
+        },
+      ]);
+    const w = await activateIn([ROOT], w0 => {
+      w0.files.write(MANIFEST, MANIFEST_TEXT);
+      addSpec(w0, SIMPLE_FILE, spec);
+      w0.files.write(TEST_FILE, testFileText([{ spec: 'test-simple', ac: 'AC-02' }]));
+      w0.cli.coverageReturns(ROOT, report('AC-01', 'AC-02'));
+    });
+
+    expect(await verdict(w, 'AC-01')).toBe('covered');
+    expect(await verdict(w, 'AC-02')).toBe('uncovered');
+    expect(await acHover(w, TEST_FILE, 'AC-02')).toContain(REJECTS_EMPTY);
+
+    // The parse answer is not touched: only the report changes.
+    w.cli.coverageReturns(ROOT, report('AC-02', 'AC-01'));
+    await runSync(w);
+
+    expect(await verdict(w, 'AC-01')).toBe('uncovered');
+    expect(await verdict(w, 'AC-02')).toBe('covered');
+    expect(await acHover(w, TEST_FILE, 'AC-02')).toContain(REJECTS_EMPTY);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AC-96 and AC-97: two folders
+// ---------------------------------------------------------------------------
+
+// Each open folder is /X/service and its manifest is one level up, at
+// /X/specter.yaml, so the folder's CLI runs in /X and the report names the
+// spec file relative to /X.
+const A = { open: '/A/service', cwd: '/A' };
+const B = { open: '/B/service', cwd: '/B' };
+const OUTSIDE_TEST = '/elsewhere/outside.test.ts';
+
+const sharedFile = (f: typeof A): string => `${f.open}/specs/shared.spec.yaml`;
+// Outside the manifest's specs_dir, so no report lists it.
+const consumerFile = (f: typeof A): string => `${f.open}/drafts/consumer.spec.yaml`;
+// Outside the manifest's tests_glob: the tests hover here, the CLI does not
+// read it, and so AC-02 stays uncovered although this file annotates it.
+const sharedTest = (f: typeof A): string => `${f.open}/src/shared.test.ts`;
+
+function sharedSpec(ac02: string, tier = 1): SpecFixture {
+  return smallSpec('shared', { 'AC-01': 'Shared criterion one', 'AC-02': ac02 }, tier);
+}
+
+// One of two criteria covered: below the threshold of tier 1 and of tier 2.
+function sharedEntry(tier = 1): Parameters<typeof coverageDocument>[0][0] {
+  return {
+    specId: 'shared',
+    tier,
+    covered: ['AC-01'],
+    uncovered: ['AC-02'],
+    specFile: 'service/specs/shared.spec.yaml',
+    testFiles: ['service/checks/covering.test.ts'],
+  };
+}
+
+// Write one service folder: its files, a parse answer for each of its spec
+// files, and its coverage report.
+function arrangeFolder(
+  w: Loaded,
+  f: typeof A,
+  specs: SpecFixture[],
+  report: Record<string, unknown>,
+  annotations: Array<{ spec: string; ac: string }> = [{ spec: 'shared', ac: 'AC-02' }],
+): void {
+  for (const [file, text] of Object.entries(serviceFolderFiles(f.cwd, specs, annotations))) {
+    w.files.write(file, text);
+  }
+  for (const sp of specs) {
+    const file = `${f.open}/specs/${sp.id}.spec.yaml`;
+    w.cli.parseReturns(file, parseDocument(file, sp));
+  }
+  w.cli.parseReturns(consumerFile(f), parseDocument(consumerFile(f), SERVICE_CONSUMER));
+  w.cli.coverageReturns(f.cwd, report);
+}
+
+function arrangeTwoFolders(w: Loaded): void {
+  arrangeFolder(w, A, [sharedSpec('From folder A')], coverageDocument([sharedEntry()]));
+  arrangeFolder(w, B, [sharedSpec('From folder B')], coverageDocument([sharedEntry()]));
+  w.files.write(OUTSIDE_TEST, testFileText([{ spec: 'shared', ac: 'AC-02' }]));
+}
+
+// Activate with both folders open. The product found each manifest one level
+// up by its own walk-up, so one coverage run started in /A and one in /B.
+async function startTwoFolders(): Promise<Loaded> {
+  const w = await activateIn([A.open, B.open], arrangeTwoFolders);
+  expect(w.cli.requestsFor('coverage').map(r => r.cwd)).toEqual([A.cwd, B.cwd]);
+  return w;
+}
+
+// @ac AC-96
+describe('[spec-vscode/AC-96] each workspace folder has its own index', () => {
+  // The Insights panel as the webview receives it, opened with `file` active.
+  async function insights(w: Loaded, file: string): Promise<{ sharedCards: number; uncovered: string[] }> {
+    w.host.setActiveEditor(file);
+    const before = w.host.panels.length;
+    await w.host.executeCommand('specter.openInsights');
+    expect(w.host.panels).toHaveLength(before + 1);
+    const html = w.host.panels[before].webview.html;
+
+    const sharedCards = (html.match(/<h2>\s*shared\s*<\/h2>/g) ?? []).length;
+    // One list item per uncovered criterion: its ID, a dash, its description.
+    const uncovered = Array.from(
+      html.matchAll(/<li><strong>AC-\d+<\/strong>\s*[—-]\s*([^<]*)<\/li>/g),
+      m => m[1].trim(),
+    );
+    return { sharedCards, uncovered: sorted(uncovered) };
+  }
+
+  // The same panel, read card by card. A card for `shared` runs from its
+  // heading to the next `shared` heading, so a summary and a description are
+  // reported together only when the panel put them in the same card.
+  async function sharedCards(w: Loaded, file: string): Promise<Array<{ requires: string; uncovered: string[] }>> {
+    w.host.setActiveEditor(file);
+    const before = w.host.panels.length;
+    await w.host.executeCommand('specter.openInsights');
+    expect(w.host.panels).toHaveLength(before + 1);
+    return readSharedCards(w.host.panels[before].webview.html);
+  }
+
+  function readSharedCards(html: string): Array<{ requires: string; uncovered: string[] }> {
+    const starts = Array.from(html.matchAll(/<h2>\s*shared\s*<\/h2>/g), m => m.index as number);
+    return starts
+      .map((start, i) => {
+        const card = html.slice(start, starts[i + 1] ?? html.length);
+        return {
+          // The summary sentence comes from the report entry: its tier and threshold.
+          requires: /Tier \d+ requires \d+%/.exec(card)?.[0] ?? 'no summary',
+          uncovered: Array.from(
+            card.matchAll(/<li><strong>AC-\d+<\/strong>\s*[\u2014-]\s*([^<]*)<\/li>/g),
+            m => m[1].trim(),
+          ),
+        };
+      })
+      .sort((a, b) => a.requires.localeCompare(b.requires));
+  }
+
+  it('a colliding spec ID resolves to the requesting document`s folder', async () => {
+    const w = await startTwoFolders();
+
+    const inA = await acHover(w, sharedTest(A), 'AC-02');
+    expect(inA).toContain('From folder A');
+    expect(inA).not.toContain('From folder B');
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+  });
+
+  it('a relative spec path resolves against the folder`s CLI directory', async () => {
+    const w = await startTwoFolders();
+
+    const onReference = w.host.locate(consumerFile(A), 'spec_id: shared', { offset: 'spec_id: '.length + 1 });
+    expect(await w.host.definitionFiles(consumerFile(A), onReference)).toEqual([
+      '/A/service/specs/shared.spec.yaml',
+    ]);
+  });
+
+  it('Insights shows each card from the folder that measured it, whichever editor is active', async () => {
+    const w = await startTwoFolders();
+
+    const withA = await insights(w, sharedTest(A));
+    const withB = await insights(w, sharedTest(B));
+
+    expect(withA).toEqual({ sharedCards: 2, uncovered: ['From folder A', 'From folder B'] });
+    expect(withB).toEqual(withA);
+  });
+
+  it('Insights pairs each description with the card of the entry that folder measured', async () => {
+    // The literal fixture above gives both cards the same summary, so it
+    // cannot tell a card that shows the other folder's description. Here
+    // the two entries differ in what only the report carries: A measures
+    // `shared` at tier 1 (requires 100%), B at tier 2 (requires 80%).
+    const w = await activateIn([A.open, B.open], w0 => {
+      arrangeTwoFolders(w0);
+      arrangeFolder(w0, B, [sharedSpec('From folder B', 2)], coverageDocument([sharedEntry(2)]));
+    });
+    const paired = [
+      { requires: 'Tier 1 requires 100%', uncovered: ['From folder A'] },
+      { requires: 'Tier 2 requires 80%', uncovered: ['From folder B'] },
+    ];
+
+    expect(await sharedCards(w, sharedTest(A))).toEqual(paired);
+    expect(await sharedCards(w, sharedTest(B))).toEqual(paired);
+  });
+
+  it('emptying B, then removing it, leaves A intact, and a file no folder owns gets nothing', async () => {
+    const w = await startTwoFolders();
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+
+    // For B only: saving a spec file of B runs B's coverage and no other.
+    w.cli.coverageReturns(B.cwd, coverageDocument([]));
+    const before = w.cli.requestsFor('coverage', { cwd: A.cwd }).length;
+    await w.host.save(sharedFile(B));
+    await w.settle();
+    expect(w.cli.requestsFor('coverage', { cwd: A.cwd })).toHaveLength(before);
+    expect(w.cli.requestsFor('coverage', { cwd: B.cwd })).toHaveLength(2);
+
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toBeUndefined();
+
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    await w.settle();
+
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    // The same two annotation lines, outside both folders. A's index still
+    // holds `shared` with AC-02, so nothing here is empty by default.
+    expect(await acHover(w, OUTSIDE_TEST, 'AC-02')).toBeUndefined();
+    expect(await acCompletion(w, OUTSIDE_TEST)).toEqual([]);
+  });
+});
+
+// Controls for the CLI stand-in's own C-04 check, run from inside the AC-97
+// mid-refresh test, where "no overlap while a parse is held" is asserted
+// about the product. They call fresh stand-in instances the way
+// SpecterClient calls execFile, and touch neither the extension nor the
+// test's own stand-in. They are not product evidence by themselves, which is
+// why they are not tests of their own.
+async function expectStandInDetectsOverlaps(): Promise<void> {
+  const harness = require('./specIndexHarness');
+  const binary: string = harness.world.binaryPath;
+  const cwd = '/control/project';
+  const file = `${cwd}/specs/one.spec.yaml`;
+  const fresh = (): CliStandIn => {
+    const cli: CliStandIn = new harness.CliStandIn();
+    cli.parseReturns(file, parseDocument(file, smallSpec('one', { 'AC-01': 'It holds' })));
+    cli.coverageReturns(cwd, coverageDocument([]));
+    cli.coverageReturns('/control/other', coverageDocument([]));
+    return cli;
+  };
+  // Start a CLI process. `done` resolves when its callback runs.
+  const run = (cli: CliStandIn, args: string[], dir = cwd): { kill(): void; done: Promise<void> } => {
+    let proc!: { kill(): boolean };
+    const done = new Promise<void>(resolve => {
+      proc = cli.execFile(binary, args, { cwd: dir }, () => resolve()) as { kill(): boolean };
+    });
+    return { kill: () => void proc.kill(), done };
+  };
+  const turns = async (): Promise<void> => {
+    for (let i = 0; i < 5; i++) await new Promise<void>(resolve => setImmediate(resolve));
+  };
+
+  // 1. A call started while a held process is running is an overlap. Waiting
+  //    does not release the held process and does not hide it.
+  {
+    const cli = fresh();
+    const held = cli.holdNextParse(file);
+    const first = run(cli, ['parse', '--json', file]);
+    expect(held.hasArrived()).toBe(true);
+    await turns();
+    expect(cli.isIdle()).toBe(true);
+    expect(cli.overlaps).toEqual([]);
+    const second = run(cli, ['check', '--json']);
+    expect(cli.overlaps).toHaveLength(1);
+    expect(cli.overlaps[0]).toContain('check --json');
+    expect(cli.overlaps[0]).toContain(`parse --json ${file}`);
+    held.release();
+    await Promise.all([first.done, second.done]);
+  }
+
+  // 2. So is a call started while an unanswered process is running.
+  {
+    const cli = fresh();
+    const first = run(cli, ['coverage', '--json']);
+    const second = run(cli, ['check', '--json']);
+    expect(cli.overlaps).toHaveLength(1);
+    await Promise.all([first.done, second.done]);
+  }
+
+  // 3. A held process the client killed is not live, and says it was killed.
+  //    The folder-replacement tests depend on this.
+  {
+    const cli = fresh();
+    const held = cli.holdNextParse(file);
+    const first = run(cli, ['parse', '--json', file]);
+    first.kill();
+    expect(held.wasKilled()).toBe(true);
+    const second = run(cli, ['check', '--json']);
+    expect(cli.overlaps).toEqual([]);
+    held.release();
+    await Promise.all([first.done, second.done]);
+  }
+
+  // 4. Calls in sequence, and calls in two directories, are not overlaps.
+  {
+    const cli = fresh();
+    await run(cli, ['coverage', '--json']).done;
+    await run(cli, ['check', '--json']).done;
+    const here = run(cli, ['coverage', '--json']);
+    const there = run(cli, ['coverage', '--json'], '/control/other');
+    await Promise.all([here.done, there.done]);
+    expect(cli.overlaps).toEqual([]);
+    expect(cli.unexpected).toEqual([]);
+  }
+}
+
+// @ac AC-97
+describe('[spec-vscode/AC-97] an index changes only by publishing a complete build', () => {
+  it('mid refresh: while one parse is held, both specs still answer from the previous index', async () => {
+    const one = `${ROOT}/specs/spec-one.spec.yaml`;
+    const two = `${ROOT}/specs/spec-two.spec.yaml`;
+    const w = await activateIn([ROOT], w0 => {
+      w0.files.write(MANIFEST, MANIFEST_TEXT);
+      addSpec(w0, one, smallSpec('spec-one', { 'AC-01': 'One old' }));
+      addSpec(w0, two, smallSpec('spec-two', { 'AC-01': 'Two old' }));
+      w0.files.write(
+        TEST_FILE,
+        testFileText([
+          { spec: 'spec-one', ac: 'AC-01' },
+          { spec: 'spec-two', ac: 'AC-01' },
+        ]),
+      );
+      w0.cli.coverageReturns(
+        ROOT,
+        coverageDocument([
+          { specId: 'spec-one', tier: 2, covered: ['AC-01'], uncovered: [], specFile: 'specs/spec-one.spec.yaml' },
+          { specId: 'spec-two', tier: 2, covered: ['AC-01'], uncovered: [], specFile: 'specs/spec-two.spec.yaml' },
+        ]),
+      );
+    });
+    const hoverOne = (): Promise<string | undefined> => acHover(w, TEST_FILE, 'AC-01', 0);
+    const hoverTwo = (): Promise<string | undefined> => acHover(w, TEST_FILE, 'AC-01', 1);
+    expect(await hoverOne()).toContain('One old');
+    expect(await hoverTwo()).toContain('Two old');
+
+    // Both files change. The stand-in answers spec-one and holds spec-two.
+    addSpec(w, one, smallSpec('spec-one', { 'AC-01': 'One new' }));
+    addSpec(w, two, smallSpec('spec-two', { 'AC-01': 'Two new' }));
+    const held = w.cli.holdNextParse(two);
+    const sync = w.host.executeCommand('specter.runSync');
+    await w.settle(() => held.hasArrived());
+    expect(held.hasArrived()).toBe(true);
+    // Let anything the product can do without the held answer happen first.
+    await w.settle();
+    const startedBeforeHovers = w.cli.requests.length;
+
+    const oneWhileHeld = await hoverOne();
+    expect(oneWhileHeld).toContain('One old');
+    expect(oneWhileHeld).not.toContain('One new');
+    expect(await hoverTwo()).toContain('Two old');
+    // CLI calls stayed serialized (C-04). The held parse is a live process,
+    // so any call started in this directory before the release is recorded
+    // as an overlap and fails the test in afterEach. On top of that, nothing
+    // started during the hovers and no second coverage call was started.
+    expect(w.cli.overlaps).toEqual([]);
+    // An empty overlap list is evidence only if the stand-in would have
+    // recorded one. Prove that here, on stand-in instances of its own.
+    await expectStandInDetectsOverlaps();
+    expect(w.cli.requests).toHaveLength(startedBeforeHovers);
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(2);
+
+    held.release();
+    await sync;
+    await w.settle();
+
+    expect(await hoverOne()).toContain('One new');
+    expect(await hoverTwo()).toContain('Two new');
+  });
+
+  it('two refreshes: a build from an older report cannot replace the result of a newer one', async () => {
+    // One folder that stays open, and two measurements of it. C-04
+    // serializes single CLI calls, not whole builds, so the client can run
+    // the newer coverage call between the older report and the older
+    // build's parse. The newer report is empty. Whichever way the product
+    // orders the two builds, the folder must end empty.
+    const { w } = await startWithNeighbor('other-spec');
+
+    // The older measurement: its report, fixed on arrival, lists both specs.
+    const held = w.cli.holdNextCoverage(ROOT);
+    const older = w.host.executeCommand('specter.runSync');
+    await w.settle(() => held.hasArrived());
+    expect(held.hasArrived()).toBe(true);
+
+    // The newer measurement, started while the older report is still held.
+    w.cli.coverageReturns(ROOT, coverageDocument([]));
+    const newer = w.host.executeCommand('specter.runSync');
+    await w.settle();
+    // The client keeps the newer call queued behind the held one.
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(2);
+
+    held.release();
+    await Promise.all([older, newer]);
+    await w.settle();
+
+    // Both measurements ran: activation, the older one, the newer one.
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(3);
+    expect(await specCompletion(w, TEST_FILE)).toEqual([]);
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toBeUndefined();
+  });
+
+  // Start a measurement of B and of no other folder: save B's second spec
+  // file. The save hook reads that file for diagnostics and then runs B's
+  // coverage. Run Sync is not used here because it walks every folder and
+  // would measure a B added during the walk a second time, after the old
+  // answer is released, which would repair a stale write before the test
+  // could see it.
+  function measureB(w: Loaded): Promise<void> {
+    return w.host.save(consumerFile(B));
+  }
+
+  it('folder replaced: a build of a removed folder cannot write into the folder added at its path', async () => {
+    const w = await startTwoFolders();
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+
+    // A measurement of B is in progress. Its parse answer, fixed on arrival
+    // with the description `B old`, is held.
+    addSpec(w, sharedFile(B), sharedSpec('B old'));
+    const held = w.cli.holdNextParse(sharedFile(B));
+    const measurement = measureB(w);
+    await w.settle(() => held.hasArrived());
+    expect(held.hasArrived()).toBe(true);
+
+    // B is removed, then added again at the same path. The new B gets a new
+    // client and completes a build whose description is `B new`.
+    addSpec(w, sharedFile(B), sharedSpec('B new'));
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    // The removal canceled the old client's call (C-18). The process is
+    // still held: the stand-in decides when it exits.
+    expect(held.wasKilled()).toBe(true);
+    await w.settle();
+    await w.host.changeWorkspaceFolders({ add: [B.open] });
+    await w.settle();
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('B new');
+
+    // The old client's held answer arrives last.
+    expect(() => held.release()).not.toThrow();
+    await measurement;
+    await w.settle();
+
+    const inB = await acHover(w, sharedTest(B), 'AC-02');
+    expect(inB).toContain('B new');
+    expect(inB).not.toContain('B old');
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+  });
+
+  it('folder replaced, two specs: a call the old client still makes after removal cannot publish', async () => {
+    // Beyond the letter of AC-97, which gives B one spec. With one spec the
+    // removal cancels the only call in flight (C-18), so the old build ends
+    // at the removal, before the new B exists, and the case above cannot
+    // tell a guarded build from an unguarded one. dispose() cancels the call
+    // in flight and no other: a call the old build makes afterwards runs to
+    // completion. With two specs that call can be held past the new B's
+    // build, which is the order the criterion describes.
+    const extraFile = `${B.open}/specs/extra.spec.yaml`;
+    const bSpecs = (shared: string, extra: string): void => {
+      addSpec(w, sharedFile(B), sharedSpec(shared));
+      addSpec(w, extraFile, smallSpec('extra', { 'AC-01': extra }));
+    };
+    const w = await activateIn([A.open, B.open], w0 => {
+      arrangeTwoFolders(w0);
+      arrangeFolder(
+        w0,
+        B,
+        [smallSpec('extra', { 'AC-01': 'Extra at start' }), sharedSpec('From folder B')],
+        coverageDocument([
+          {
+            specId: 'extra',
+            tier: 2,
+            covered: ['AC-01'],
+            uncovered: [],
+            specFile: 'service/specs/extra.spec.yaml',
+            testFiles: ['service/checks/covering.test.ts'],
+          },
+          sharedEntry(),
+        ]),
+        [
+          { spec: 'shared', ac: 'AC-02' },
+          { spec: 'extra', ac: 'AC-01' },
+        ],
+      );
+    });
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+    expect(await acHover(w, sharedTest(B), 'AC-01')).toContain('Extra at start');
+
+    // A measurement of B is in progress. Whichever spec file it reads first
+    // is held. The order is the product's choice, so both are armed.
+    bSpecs('B old', 'Extra old');
+    const holds = [w.cli.holdNextParse(sharedFile(B)), w.cli.holdNextParse(extraFile)];
+    const measurement = measureB(w);
+    await w.settle(() => holds.some(h => h.hasArrived()));
+    expect(holds.some(h => h.hasArrived())).toBe(true);
+
+    // B is removed. If the old build goes on to its other spec file, that
+    // call is now held too. A hold nothing arrived for is dropped, so it
+    // cannot catch a call of the new B.
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    await w.settle();
+    for (const h of holds) w.cli.dropHold(h);
+
+    bSpecs('B new', 'Extra new');
+    await w.host.changeWorkspaceFolders({ add: [B.open] });
+    await w.settle();
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('B new');
+    expect(await acHover(w, sharedTest(B), 'AC-01')).toContain('Extra new');
+
+    // Everything the old client was still owed arrives last.
+    for (const h of holds) {
+      if (h.hasArrived()) expect(() => h.release()).not.toThrow();
+    }
+    await measurement;
+    await w.settle();
+
+    const shared = await acHover(w, sharedTest(B), 'AC-02');
+    expect(shared).toContain('B new');
+    expect(shared).not.toContain('B old');
+    const extra = await acHover(w, sharedTest(B), 'AC-01');
+    expect(extra).toContain('Extra new');
+    expect(extra).not.toContain('Extra old');
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+  });
+});
