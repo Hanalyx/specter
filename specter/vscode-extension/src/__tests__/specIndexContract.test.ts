@@ -1019,6 +1019,95 @@ describe('[spec-vscode/AC-96] each workspace folder has its own index', () => {
     expect(w.cli.requestsFor('coverage', { cwd: B.cwd }).length).toBeGreaterThan(0);
     expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
   });
+
+  // A workspace that holds no Specter project when activation starts: the
+  // anchor alone. Files and CLI answers of A and B exist, unused so far.
+  function loadEmptyWorkspace(): Loaded {
+    const w = load();
+    arrangeTwoFolders(w);
+    arrangeAnchor(w);
+    w.host.setWorkspaceFolders([ANCHOR]);
+    return w;
+  }
+
+  // The first project has joined: it was measured in its own directory, the
+  // editor now has providers to ask, and they answer from that folder.
+  async function expectServedLikeAnyFolder(w: Loaded, f: typeof A, text: string): Promise<void> {
+    expect(w.host.messages.error).toEqual([]);
+    expect(w.cli.requestsFor('coverage', { cwd: f.cwd }).length).toBeGreaterThan(0);
+    expect(w.host.providerCountFor('hover', sharedTest(f))).toBe(1);
+    expect(await acHover(w, sharedTest(f), 'AC-02')).toContain(text);
+  }
+
+  it('control: a workspace with no project still gets the walkthrough request and the commands', async () => {
+    const w = loadEmptyWorkspace();
+    await w.activate();
+    await w.settle();
+
+    expect(w.host.messages.error).toEqual([]);
+    const walkthrough = w.host.commandsRequested.filter(c => c.id === 'workbench.action.openWalkthrough');
+    expect(walkthrough).toHaveLength(1);
+    expect(String(walkthrough[0].args[0])).toMatch(/#specter\.gettingStarted$/);
+    for (const id of ['specter.runReverse', 'specter.runSync', 'specter.openInsights', 'specter.copySpecContext']) {
+      expect(w.host.commandHandlers.has(id)).toBe(true);
+    }
+    // Nothing to measure yet: no CLI call was made anywhere.
+    expect(w.cli.requests).toEqual([]);
+  });
+
+  it('empty start: the first project, added while activate() searches for files, is activated and indexed', async () => {
+    const w = loadEmptyWorkspace();
+
+    // activate() has run up to its first wait, the search for YAML files.
+    // The editor adds B now. The search may or may not see it.
+    const activation = w.activate();
+    await w.host.changeWorkspaceFoldersAtAnyTime({ add: [B.open] });
+    await activation;
+    await w.settle();
+
+    await expectServedLikeAnyFolder(w, B, 'From folder B');
+  });
+
+  it('empty start: the first project, added after activate() has finished, is activated and indexed', async () => {
+    const w = loadEmptyWorkspace();
+    await w.activate();
+    await w.settle();
+    expect(w.cli.requests).toEqual([]);
+
+    // The editor adds B and fires the event. Nothing is reloaded.
+    await w.host.changeWorkspaceFoldersAtAnyTime({ add: [B.open] });
+    await w.settle();
+
+    await expectServedLikeAnyFolder(w, B, 'From folder B');
+    // More than one registered surface exists and answers from B.
+    expect(w.host.providerCountFor('completion', sharedTest(B))).toBe(1);
+    expect(await acCompletion(w, sharedTest(B))).toEqual(['AC-01', 'AC-02']);
+    const { copied } = await copySpecContext(w, sharedFile(B));
+    expect(copied).toHaveLength(1);
+    expect(copied[0]).toContain('From folder B');
+  });
+
+  it('empty start: providers are registered once, however many projects join afterwards', async () => {
+    const w = loadEmptyWorkspace();
+    await w.activate();
+    await w.settle();
+
+    await w.host.changeWorkspaceFoldersAtAnyTime({ add: [B.open] });
+    await w.settle();
+    await expectServedLikeAnyFolder(w, B, 'From folder B');
+    const registered = w.host.providerCounts();
+    const commands = Array.from(w.host.commandHandlers.keys()).sort();
+
+    // A second project joins. It is served by the providers already there.
+    await w.host.changeWorkspaceFoldersAtAnyTime({ add: [A.open] });
+    await w.settle();
+
+    await expectServedLikeAnyFolder(w, A, 'From folder A');
+    expect(w.host.providerCounts()).toEqual(registered);
+    expect(Array.from(w.host.commandHandlers.keys()).sort()).toEqual(commands);
+    expect(w.host.providerCountFor('hover', sharedTest(B))).toBe(1);
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+  });
 });
 
 // Controls for the CLI stand-in's own C-04 check, run from inside the AC-97

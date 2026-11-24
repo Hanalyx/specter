@@ -229,6 +229,7 @@ says "save". A save calls the registered save handlers with the named file.
 | 96 verdicts | See "Opposite verdicts in two folders". | CodeLens and `@ac` hover in each folder. |
 | 96 startup | See "Folder changes during startup". | Coverage requests, hovers, Insights. |
 | 92 refusal by file | Copy Spec Context and the constraint hover on `test-simple`'s file. Run Sync with a refusal. Ask again. | The `@ac` hover keeps its text. The copy writes the same text as before and shows no warning. The constraint hover still answers. |
+| 96 empty start | See "A workspace that starts with no project". | Walkthrough request, registered commands, coverage requests, provider counts, hover, completion, Copy Spec Context. |
 | 96 early add | See "Folder changes during startup". | Coverage requests in `/B`, both hovers. |
 | 97 spec dropped | See "A spec dropped by a build that is not published yet". | `@spec` completion, Copy Spec Context and the constraint hover on the dropped spec's file. |
 | 97 mixed event | See "Folder events that overlap a build". | Hovers in A and B, Insights. |
@@ -323,6 +324,53 @@ The folder list read at the top of `activate()` can be stale by the time
 the folders are set up. A design may listen from the first line of
 `activate()`. Or it may compare its folders with
 `workspace.workspaceFolders` after it starts to listen. Both pass.
+
+### A workspace that starts with no project
+
+Only `/anchor/notes` is open when `activate()` starts. It has no spec file
+and no manifest. The files and CLI answers of A and B exist but nothing is
+open there yet.
+
+Control, which passes today. `activate()` finishes. The extension has asked
+for `workbench.action.openWalkthrough` once, with an argument that ends in
+`#specter.gettingStarted`. The commands `specter.runReverse`,
+`specter.runSync`, `specter.openInsights` and `specter.copySpecContext` are
+registered. No CLI call was made.
+
+Added during the file search. The test calls `activate()` and the host adds
+`/B/service` at once, while the first `findFiles` call is pending. That
+search may or may not return B's files. After activation:
+
+- `/B` has received a `coverage` request
+- exactly one hover provider matches B's test file
+- the `@ac` hover there holds `From folder B`
+
+Added after activation. `activate()` finishes in the empty workspace. Then
+the host adds `/B/service` and fires the change event. Nothing is reloaded.
+The same three checks must hold. In addition one completion provider matches
+B's test file, `@ac` completion returns `[AC-01, AC-02]`, and Copy Spec
+Context on B's spec file writes text that holds `From folder B`.
+
+Registered once. After B has joined that way, the test records how many
+providers of each kind are registered and which commands exist. Then the
+host adds `/A/service`. A must be served like B. The provider counts and the
+command list must be the same as before A joined, and exactly one hover
+provider still matches B's test file. A second `registerCommand` for an
+existing ID throws in the stand-in, as in the editor.
+
+Two older test files constrain how this may be done. Neither may be edited.
+
+- `commands.test.ts` reads the source of `extension.ts`. It needs the text
+  `await resolveBinary(ctx)` and `shouldShowWalkthrough(` to appear before
+  the text of the early return, `if (!hasSpecOrManifest) return`.
+- `activationFlow.test.ts` runs `activate()` in an empty workspace against
+  its own small `vscode` stand-in. That stand-in has `workspace.findFiles`,
+  `workspace.getConfiguration`, `workspace.workspaceFolders` and, since this
+  round, `workspace.onDidChangeWorkspaceFolders`. It has no
+  `window.onDidChangeActiveTextEditor`, no `languages` and no
+  `createFileSystemWatcher`, and it asserts that no status bar item is
+  created. So in a workspace with no project, activation may listen for
+  folder changes and may search for files, and nothing more.
 
 ### One index for both ways of asking
 

@@ -789,6 +789,11 @@ export class HostStandIn {
     workspaceFolders: [] as Array<(e: { added: WorkspaceFolder[]; removed: WorkspaceFolder[] }) => unknown>,
   };
 
+  /**
+   * Every vscode.commands.executeCommand call the extension made, in order.
+   * Commands a test runs through this stand-in are not listed.
+   */
+  readonly commandsRequested: Array<{ id: string; args: unknown[] }> = [];
   /** Every string handed to vscode.env.clipboard.writeText, in order. */
   readonly clipboard: string[] = [];
   /** Every webview panel created, in order. Tests read `webview.html`. */
@@ -891,6 +896,28 @@ export class HostStandIn {
   }
 
   // -- What a test reads from the registered providers ----------------------
+
+  /**
+   * How many registered providers of this kind the editor would ask about
+   * this file. A test of a state where providers may be missing asserts on
+   * this first, so the failure names the missing provider. The reading
+   * methods below throw when no provider matches.
+   */
+  providerCountFor(kind: ProviderKind, file: string): number {
+    const doc = this.openDocument(file);
+    return this.providers[kind].filter(r => matchesSelector(r.selector, doc)).length;
+  }
+
+  /** How many providers of each kind are registered, whatever they match. */
+  providerCounts(): Record<ProviderKind, number> {
+    return {
+      completion: this.providers.completion.length,
+      hover: this.providers.hover.length,
+      definition: this.providers.definition.length,
+      codeLens: this.providers.codeLens.length,
+      codeAction: this.providers.codeAction.length,
+    };
+  }
 
   private matching(kind: ProviderKind, doc: TextDocument): any[] {
     const matched = this.providers[kind].filter(r => matchesSelector(r.selector, doc)).map(r => r.provider);
@@ -1050,7 +1077,10 @@ export class HostStandIn {
           host.commandHandlers.set(id, handler);
           return disposable(() => void host.commandHandlers.delete(id));
         },
-        executeCommand: (id: string, ...args: unknown[]) => host.executeCommand(id, ...args),
+        executeCommand: (id: string, ...args: unknown[]) => {
+          host.commandsRequested.push({ id, args });
+          return host.executeCommand(id, ...args);
+        },
       },
 
       env: {

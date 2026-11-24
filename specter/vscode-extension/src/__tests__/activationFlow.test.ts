@@ -43,6 +43,10 @@ jest.mock(
       workspace: {
         workspaceFolders: undefined as unknown,
         findFiles: jest.fn(async () => [] as Array<{ fsPath: string }>),
+        // The editor always provides this event. No test here fires it. It
+        // is present so that activation may listen for folder changes in a
+        // workspace with no project (spec-vscode C-37, AC-96).
+        onDidChangeWorkspaceFolders: jest.fn(() => ({ dispose: jest.fn() })),
         getConfiguration: jest.fn(() => ({
           get: (_key: string, fallback?: unknown) => fallback,
         })),
