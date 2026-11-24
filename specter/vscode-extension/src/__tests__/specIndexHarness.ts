@@ -821,12 +821,23 @@ export class HostStandIn {
    * If there is none, the event is lost: the editor does not replay it to a
    * handler registered later, and only `workspace.workspaceFolders` shows
    * the new state. Returns how many handlers were called.
+   *
+   * The first folder cannot change this way. The editor does not deliver an
+   * event for that: it stops every extension and starts it again. A test
+   * that needs to remove or replace a folder keeps another one first.
    */
   async changeWorkspaceFoldersAtAnyTime(change: { add?: string[]; remove?: string[] }): Promise<number> {
     const removed = this.folders.filter(f => (change.remove ?? []).includes(f.uri.fsPath));
     const kept = this.folders.filter(f => !removed.includes(f));
     const added = (change.add ?? []).map(p => ({ uri: Uri.file(p), name: path.basename(p), index: 0 }));
-    this.folders = [...kept, ...added].map((f, index) => ({ ...f, index }));
+    const next = [...kept, ...added].map((f, index) => ({ ...f, index }));
+    if (this.folders[0]?.uri.fsPath !== next[0]?.uri.fsPath) {
+      throw new Error(
+        'host stand-in: this change would add, remove or replace the first workspace folder. ' +
+          'The editor restarts extensions for that and fires no event.',
+      );
+    }
+    this.folders = next;
     const fresh = this.folders.slice(kept.length);
     const told = [...this.listeners.workspaceFolders];
     await Promise.all(told.map(l => l({ added: fresh, removed })));

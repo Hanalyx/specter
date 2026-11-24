@@ -168,6 +168,11 @@ async function lensVerdict(w: Loaded, file: string, ac: string): Promise<string>
   return `unreadable CodeLens title: ${title}`;
 }
 
+// Hover on the constraint ID of the `id: C-01` line of a spec file.
+function constraintHover(w: Loaded, file: string): Promise<string | undefined> {
+  return w.host.hoverText(file, w.host.locate(file, 'id: C-01', { offset: 5 }));
+}
+
 // Run Copy Spec Context with `file` active. Returns what this one run wrote
 // to the clipboard and which warnings it showed.
 async function copySpecContext(w: Loaded, file: string): Promise<{ copied: string[]; warnings: string[] }> {
@@ -239,7 +244,16 @@ function activateWithBilling(): Promise<Loaded> {
       BILLING_FILE,
       smallSpec('invoice', { 'AC-01': 'Invoice criterion one', 'AC-02': 'Invoice criterion two' }),
     );
-    w.files.write(TEST_FILE, testFileText([{ spec: 'invoice', ac: 'AC-02' }]));
+    // One annotation per covered criterion, so the real CLI returns the
+    // report scripted below. `invoice` comes first: the `@ac` completion in
+    // this file is asked under `@spec invoice`.
+    w.files.write(
+      TEST_FILE,
+      testFileText([
+        { spec: 'invoice', ac: 'AC-02' },
+        { spec: 'alpha', ac: 'AC-01' },
+      ]),
+    );
     w.cli.coverageReturns(
       ROOT,
       coverageDocument([
@@ -503,6 +517,27 @@ describe('[spec-vscode/AC-92] a completed measurement replaces the index, anythi
     expect(sorted(await specCompletion(w, TEST_FILE))).toEqual(BOTH);
     expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
   });
+
+  it('refusal: content asked for by spec file is kept like content asked for by annotation', async () => {
+    // The same index answers both ways of asking. The `@ac` hover names the
+    // spec by annotation. Copy Spec Context and the constraint hover name it
+    // by the spec file that is open.
+    const { w } = await startWithNeighbor('other-spec');
+    const copiedBefore = await copySpecContext(w, SIMPLE_FILE);
+    expect(copiedBefore.copied).toHaveLength(1);
+    expect(copiedBefore.copied[0]).toContain(VALID_SPECAST);
+    expect(await constraintHover(w, SIMPLE_FILE)).toContain('MUST hold for test-simple');
+
+    w.cli.coverageReturns(ROOT, refusalDocument());
+    await runSync(w);
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(2);
+
+    expect(await acHover(w, TEST_FILE, 'AC-01')).toContain(VALID_SPECAST);
+    const copiedAfter = await copySpecContext(w, SIMPLE_FILE);
+    expect(copiedAfter.warnings).toEqual([]);
+    expect(copiedAfter.copied).toEqual(copiedBefore.copied);
+    expect(await constraintHover(w, SIMPLE_FILE)).toContain('MUST hold for test-simple');
+  });
 });
 
 // @ac AC-93
@@ -746,6 +781,17 @@ function arrangeTwoFolders(w: Loaded): void {
   w.files.write(OUTSIDE_TEST, testFileText([{ spec: 'shared', ac: 'AC-02' }]));
 }
 
+// A folder with no manifest above it, kept first in the workspace by the
+// tests that remove or replace A or B. The editor delivers a folder-change
+// event only when the first folder stays as it is. For any other change it
+// restarts the extension. The anchor has no CLI, no index and no Insights
+// card.
+const ANCHOR = '/anchor/notes';
+
+function arrangeAnchor(w: Loaded): void {
+  w.files.write(`${ANCHOR}/README.md`, 'No specs here.\n');
+}
+
 // Activate with both folders open. The product found each manifest one level
 // up by its own walk-up, so one coverage run started in /A and one in /B.
 async function startTwoFolders(): Promise<Loaded> {
@@ -754,25 +800,25 @@ async function startTwoFolders(): Promise<Loaded> {
   return w;
 }
 
+// The Insights panel as the webview receives it, opened with `file` active.
+async function insights(w: Loaded, file: string): Promise<{ sharedCards: number; uncovered: string[] }> {
+  w.host.setActiveEditor(file);
+  const before = w.host.panels.length;
+  await w.host.executeCommand('specter.openInsights');
+  expect(w.host.panels).toHaveLength(before + 1);
+  const html = w.host.panels[before].webview.html;
+
+  const sharedCards = (html.match(/<h2>\s*shared\s*<\/h2>/g) ?? []).length;
+  // One list item per uncovered criterion: its ID, a dash, its description.
+  const uncovered = Array.from(
+    html.matchAll(/<li><strong>AC-\d+<\/strong>\s*[—-]\s*([^<]*)<\/li>/g),
+    m => m[1].trim(),
+  );
+  return { sharedCards, uncovered: sorted(uncovered) };
+}
+
 // @ac AC-96
 describe('[spec-vscode/AC-96] each workspace folder has its own index', () => {
-  // The Insights panel as the webview receives it, opened with `file` active.
-  async function insights(w: Loaded, file: string): Promise<{ sharedCards: number; uncovered: string[] }> {
-    w.host.setActiveEditor(file);
-    const before = w.host.panels.length;
-    await w.host.executeCommand('specter.openInsights');
-    expect(w.host.panels).toHaveLength(before + 1);
-    const html = w.host.panels[before].webview.html;
-
-    const sharedCards = (html.match(/<h2>\s*shared\s*<\/h2>/g) ?? []).length;
-    // One list item per uncovered criterion: its ID, a dash, its description.
-    const uncovered = Array.from(
-      html.matchAll(/<li><strong>AC-\d+<\/strong>\s*[—-]\s*([^<]*)<\/li>/g),
-      m => m[1].trim(),
-    );
-    return { sharedCards, uncovered: sorted(uncovered) };
-  }
-
   // The same panel, read card by card. A card for `shared` runs from its
   // heading to the next `shared` heading, so a summary and a description are
   // reported together only when the panel put them in the same card.
@@ -953,6 +999,25 @@ describe('[spec-vscode/AC-96] each workspace folder has its own index', () => {
     // A workspace-wide view shows what the workspace holds: A's card alone.
     expect(await insights(w, sharedTest(A))).toEqual({ sharedCards: 1, uncovered: ['From folder A'] });
     expect(await acHover(w, sharedTest(B), 'AC-02')).toBeUndefined();
+  });
+
+  it('a folder added before activate() listens for folder changes is activated and indexed', async () => {
+    const w = load();
+    arrangeTwoFolders(w);
+    w.host.setWorkspaceFolders([A.open]);
+
+    // activate() has run up to its first wait, the search for YAML files.
+    // The editor adds B now. If no handler is registered yet the event is
+    // lost, and only `workspace.workspaceFolders` shows that B is open.
+    const activation = w.activate();
+    await w.host.changeWorkspaceFoldersAtAnyTime({ add: [B.open] });
+    await activation;
+    await w.settle();
+
+    expect(w.host.messages.error).toEqual([]);
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    expect(w.cli.requestsFor('coverage', { cwd: B.cwd }).length).toBeGreaterThan(0);
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
   });
 });
 
@@ -1299,5 +1364,145 @@ describe('[spec-vscode/AC-97] an index changes only by publishing a complete bui
     // process. If one was still running when the new B's client started in
     // the same directory, the stand-in recorded it here.
     expect(w.cli.overlaps).toEqual([]);
+  });
+
+  it('mid refresh, spec dropped: its file still answers with the old content until the build is published', async () => {
+    const NEIGHBOR_TEXT = 'The neighbor does its work';
+    const { w, neighborFile, entries } = await startWithNeighbor('other-spec');
+    const copiedBefore = await copySpecContext(w, neighborFile);
+    expect(copiedBefore.copied).toHaveLength(1);
+    expect(copiedBefore.copied[0]).toContain(NEIGHBOR_TEXT);
+    expect(await constraintHover(w, neighborFile)).toContain('MUST hold for other-spec');
+
+    // The next completed report lists test-simple alone. Its parse is held,
+    // so the build that drops other-spec cannot be published yet.
+    w.cli.coverageReturns(ROOT, coverageDocument([entries[0]]));
+    const held = w.cli.holdNextParse(SIMPLE_FILE);
+    const sync = w.host.executeCommand('specter.runSync');
+    await w.settle(() => held.hasArrived());
+    expect(held.hasArrived()).toBe(true);
+    await w.settle();
+
+    // The previous index is whole: by annotation and by spec file alike.
+    expect(sorted(await specCompletion(w, TEST_FILE))).toEqual(['other-spec', 'test-simple']);
+    const copiedWhileHeld = await copySpecContext(w, neighborFile);
+    expect(copiedWhileHeld.warnings).toEqual([]);
+    expect(copiedWhileHeld.copied).toEqual(copiedBefore.copied);
+    expect(await constraintHover(w, neighborFile)).toContain('MUST hold for other-spec');
+
+    held.release();
+    await sync;
+    await w.settle();
+
+    // Published: other-spec is gone both ways. test-simple still answers.
+    expect(await specCompletion(w, TEST_FILE)).toEqual(['test-simple']);
+    const copiedAfter = await copySpecContext(w, neighborFile);
+    expect(copiedAfter.copied).toEqual([]);
+    expect(copiedAfter.warnings).toHaveLength(1);
+    expect(await constraintHover(w, neighborFile)).toBeUndefined();
+    expect(await constraintHover(w, SIMPLE_FILE)).toContain('MUST hold for test-simple');
+  });
+
+  it('one event replaces B with A: a B added again while A builds is not torn down', async () => {
+    // The anchor and B are open at first. A's files and CLI answers exist,
+    // unused.
+    const w = load();
+    arrangeTwoFolders(w);
+    arrangeAnchor(w);
+    w.host.setWorkspaceFolders([ANCHOR, B.open]);
+    await w.activate();
+    await w.settle();
+    expect(w.host.messages.error).toEqual([]);
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+
+    // One event: B removed, A added. A's build stops on its held parse.
+    const held = w.cli.holdNextParse(sharedFile(A));
+    const replaced = w.host.changeWorkspaceFolders({ remove: [B.open], add: [A.open] });
+    await w.settle(() => held.hasArrived());
+    expect(held.hasArrived()).toBe(true);
+
+    // While A is building, B is added again with new content. This B is a
+    // new folder instance. It builds in /B, where nothing is held.
+    addSpec(w, sharedFile(B), sharedSpec('Replacement B'));
+    const readded = w.host.changeWorkspaceFolders({ add: [B.open] });
+    await w.settle();
+
+    held.release();
+    await Promise.all([replaced, readded]);
+    await w.settle();
+
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    const inB = await acHover(w, sharedTest(B), 'AC-02');
+    expect(inB).toContain('Replacement B');
+    expect(inB).not.toContain('From folder B');
+  });
+
+  it('one event adds A and B: a B removed while A builds is not set up afterwards', async () => {
+    const w = await activateIn([ANCHOR, A.open, B.open], w0 => {
+      arrangeTwoFolders(w0);
+      arrangeAnchor(w0);
+    });
+    await w.host.changeWorkspaceFolders({ remove: [A.open, B.open] });
+    await w.settle();
+
+    // One event adds both. A comes first and its build stops on its parse.
+    const held = w.cli.holdNextParse(sharedFile(A));
+    const added = w.host.changeWorkspaceFolders({ add: [A.open, B.open] });
+    await w.settle(() => held.hasArrived());
+    expect(held.hasArrived()).toBe(true);
+    await w.settle();
+
+    // B leaves again while A is still building. A product may set the two
+    // folders up one after the other or side by side, so B may or may not
+    // have been measured by now. Either is fine. What counts is that
+    // nothing is measured for B from here on.
+    const measuredWhenRemoved = w.cli.requestsFor('coverage', { cwd: B.cwd }).length;
+    const removed = w.host.changeWorkspaceFolders({ remove: [B.open] });
+    held.release();
+    await Promise.all([added, removed]);
+    await w.settle();
+
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    // B is not open. Nothing of it is shown, and no measurement of it was
+    // started after it left.
+    expect(await insights(w, sharedTest(A))).toEqual({ sharedCards: 1, uncovered: ['From folder A'] });
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toBeUndefined();
+    expect(w.cli.requestsFor('coverage', { cwd: B.cwd })).toHaveLength(measuredWhenRemoved);
+  });
+
+  it('folder replaced, answer already delivered: the old report is not taken for the new folder`s', async () => {
+    // The other folder-replacement cases cancel or never start the old call.
+    // Here the old coverage call has finished: its callback has run and the
+    // client's promise is resolved. Only the code waiting on that promise
+    // has not run yet. B is removed and added again in the same turn, before
+    // it can. Nothing can cancel the call any more, so the result itself
+    // must be dropped.
+    const w = await startTwoFolders();
+    const BOTH = { sharedCards: 2, uncovered: ['From folder A', 'From folder B'] };
+    expect(await insights(w, sharedTest(A))).toEqual(BOTH);
+
+    const old = w.cli.holdNextCoverage(B.cwd);
+    const save = w.host.save(consumerFile(B));
+    await w.settle(() => old.hasArrived());
+    expect(old.hasArrived()).toBe(true);
+
+    // No `await` between these four lines: they run in one turn.
+    old.release();
+    const removed = w.host.changeWorkspaceFoldersAtAnyTime({ remove: [B.open] });
+    const fresh = w.cli.holdNextCoverage(B.cwd);
+    const added = w.host.changeWorkspaceFoldersAtAnyTime({ add: [B.open] });
+
+    await w.settle(() => fresh.hasArrived());
+    expect(fresh.hasArrived()).toBe(true);
+    await w.settle();
+
+    // The new B has asked for its first measurement and has no answer yet.
+    // A workspace-wide view has nothing of B to show.
+    expect(await insights(w, sharedTest(A))).toEqual({ sharedCards: 1, uncovered: ['From folder A'] });
+
+    fresh.release();
+    await Promise.all([save, removed, added]);
+    await w.settle();
+    expect(await insights(w, sharedTest(A))).toEqual(BOTH);
   });
 });

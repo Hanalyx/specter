@@ -111,8 +111,8 @@ started. It is the one answer the real CLI could not give.
 
 ## The file seam
 
-An in-memory tree is laid over `fs`. Paths under `/work`, `/A`, `/B` and
-`/elsewhere` are served from it by `accessSync`, `existsSync`, `statSync` and
+An in-memory tree is laid over `fs`. Paths under `/work`, `/A`, `/B`,
+`/anchor` and `/elsewhere` are served from it by `accessSync`, `existsSync`, `statSync` and
 `readFileSync`. Every other `fs` function sees the real disk, where those
 paths do not exist. Read spec content through `parse --json`, as C-37
 requires.
@@ -133,8 +133,11 @@ document that no provider matches also throws.
   promises are awaited.
 - A folder change updates `workspace.workspaceFolders` first. Then the event
   goes to the handlers registered at that moment. With no handler the event
-  is lost, as in the editor. Two tests change the folders while `activate()`
-  is still running.
+  is lost, as in the editor. Some tests change the folders while
+  `activate()` is still running.
+- The first workspace folder never changes after activation starts. The
+  editor fires no event for such a change: it restarts the extension. The
+  stand-in throws if a test tries it.
 
 After each action the tests wait for the handler's promise. Then they wait
 until no answer is on its way and no new request has come for ten turns of
@@ -173,6 +176,11 @@ declares `alpha`. The report lists `alpha` first, then `invoice` with
 `spec_file` `specs/billing.spec.yaml`. Their verdicts are opposite: `alpha`
 covers AC-01 and not AC-02, `invoice` covers AC-02 and not AC-01. The report
 entry that names a file says which spec that file is.
+
+`src/parser.test.ts` annotates `invoice` AC-02 and then `alpha` AC-01. With
+these bytes the real CLI returned exactly the scripted report: `alpha`
+covers `[AC-01]`, `invoice` covers `[AC-02]`, both at 50% against a threshold
+of 80.
 
 ### Two folders
 
@@ -220,6 +228,11 @@ says "save". A save calls the registered save handlers with the named file.
 | 95 file name | Activate with the billing workspace. | CodeLens in `billing.spec.yaml`: AC-01 uncovered, AC-02 covered. In `alpha.spec.yaml`: the opposite. |
 | 96 verdicts | See "Opposite verdicts in two folders". | CodeLens and `@ac` hover in each folder. |
 | 96 startup | See "Folder changes during startup". | Coverage requests, hovers, Insights. |
+| 92 refusal by file | Copy Spec Context and the constraint hover on `test-simple`'s file. Run Sync with a refusal. Ask again. | The `@ac` hover keeps its text. The copy writes the same text as before and shows no warning. The constraint hover still answers. |
+| 96 early add | See "Folder changes during startup". | Coverage requests in `/B`, both hovers. |
+| 97 spec dropped | See "A spec dropped by a build that is not published yet". | `@spec` completion, Copy Spec Context and the constraint hover on the dropped spec's file. |
+| 97 mixed event | See "Folder events that overlap a build". | Hovers in A and B, Insights. |
+| 97 delivered answer | See "Folder replaced, answer already delivered". | Insights cards. |
 | 97 queued coverage | See "Folder replaced, queued coverage". | B's hover, A's hover, the overlap record. |
 | 97 mid refresh | Run Sync. The parse of `spec-two` is held. | Both hovers show the old text while it is held, the new text after release. No CLI call starts meanwhile. |
 | 97 two refreshes | See below. | The folder ends empty. |
@@ -299,9 +312,100 @@ request has reached `/B` yet. The host removes `/B/service`. After
 activation, A's hover is intact, Insights shows one `shared` card with
 `From folder A`, and B's test file gets no hover.
 
-A design may listen for folder changes before the first build. Or it may
-compare its folders with `workspace.workspaceFolders` after startup. Both
-pass.
+Added before any handler. Only `/A/service` is open. The test calls
+`activate()`. That call returns as soon as activation reaches its first wait,
+the search for YAML files. The host adds `/B/service` at once. Whatever
+handler exists at that moment gets the event. With none, the event is lost
+and only `workspace.workspaceFolders` shows B. After activation `/B` must
+have received a `coverage` request, and both hovers must answer.
+
+The folder list read at the top of `activate()` can be stale by the time
+the folders are set up. A design may listen from the first line of
+`activate()`. Or it may compare its folders with
+`workspace.workspaceFolders` after it starts to listen. Both pass.
+
+### One index for both ways of asking
+
+A spec's content can be asked for by annotation (`@spec` completion, the
+`@ac` hover) or by the spec file that is open (Copy Spec Context, the
+constraint hover). Both must answer from the folder's published index. The
+latest coverage report says nothing about content. It still decides
+verdicts: the CodeLens tests for a failed parse and for
+`billing.spec.yaml` are unchanged.
+
+After a refusal the stored report has no entries. The index is kept (C-37).
+So Copy Spec Context on the spec file must write what it wrote before, with
+no warning, and the constraint hover must still answer.
+
+### A spec dropped by a build that is not published yet
+
+Two specs are indexed, `test-simple` and `other-spec`.
+
+1. The test copies from `other-spec`'s file and hovers its constraint. Both
+   answer.
+2. It scripts a completed report that lists `test-simple` alone, holds the
+   next `parse` of `test-simple`'s file, and runs `specter.runSync`.
+3. While the parse is held: `@spec` completion offers both IDs. Copy Spec
+   Context on `other-spec`'s file writes the same text as in step 1 and
+   shows no warning. Its constraint hover answers.
+4. The test releases the parse and awaits the command.
+5. Now `@spec` completion offers `test-simple` alone. Copy Spec Context on
+   `other-spec`'s file writes nothing and shows one warning. Its constraint
+   hover is none. `test-simple`'s constraint hover answers.
+
+### Folder events that overlap a build
+
+Both tests keep a third folder, `/anchor/notes`, first in the workspace. It
+holds one text file and has no `specter.yaml` at or above it. So it gets no
+client, no coverage request, no index and no Insights card. It is there
+because every change below removes or replaces A or B, and the first folder
+must stay.
+
+Replace, then add again. The open folders are the anchor and `/B/service`.
+B is indexed.
+
+1. One event removes B and adds A. The test holds the `parse` of A's spec
+   file, so A's build does not finish.
+2. The test writes new spec text for B, `Replacement B`, and a second event
+   adds B again. Nothing in `/B` is held.
+3. The test releases A's parse and awaits both events.
+
+A's hover must show `From folder A`. B's hover must show `Replacement B`. The
+B of step 2 is a new folder instance. The handler of step 1 must not treat it
+as the B it was told to remove.
+
+Batch, then remove. The open folders are the anchor, A and B.
+
+1. One event removes A and B.
+2. One event adds A and B. A's parse is held.
+3. The test counts the `coverage` requests `/B` has received so far. Then a
+   second event removes B.
+4. The test releases the parse and awaits both events.
+
+Afterwards A's hover answers, Insights shows one `shared` card with
+`From folder A`, and B's test file gets no hover. The count for `/B` must be
+the same as in step 3: no measurement of B starts after B has left. A
+request made while B was open, before step 3, is allowed. So a design may
+set up the folders of one event one after the other, or side by side.
+
+### Folder replaced, answer already delivered
+
+Both folders are open. Insights shows two `shared` cards.
+
+1. The test holds the next `coverage` call in `/B` and saves B's consumer
+   file.
+2. In one turn of the event loop, with no wait between the steps: it
+   releases that call, so the callback runs and the client's promise is
+   resolved; it removes B; it holds the next `coverage` call in `/B`; it
+   adds B again.
+3. The new B asks for its first measurement, which is held.
+4. Insights must show one card, `From folder A`. The new B has no report
+   yet, and the old B's report is not its report.
+5. The test releases the call. Insights must show two cards again.
+
+The old call was complete before B was removed. Nothing can cancel it or
+stop it from starting. The result has to be dropped by the code that was
+waiting for it.
 
 ## How results are read
 
