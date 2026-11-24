@@ -131,6 +131,10 @@ document that no provider matches also throws.
   test set.
 - Save handlers and workspace-folder handlers are called directly. Their
   promises are awaited.
+- A folder change updates `workspace.workspaceFolders` first. Then the event
+  goes to the handlers registered at that moment. With no handler the event
+  is lost, as in the editor. Two tests change the folders while `activate()`
+  is still running.
 
 After each action the tests wait for the handler's promise. Then they wait
 until no answer is on its way and no new request has come for ten turns of
@@ -149,6 +153,7 @@ The open folder is `/work/project`. The CLI runs there.
 | `src/parser.test.ts` | A `// @spec <id>` line, then a `// @ac <AC>` line. Some tests have two such pairs. |
 | `drafts/consumer.spec.yaml` | AC-91 only. Depends on `test-simple`. No report lists it. |
 | `specs/unlisted.spec.yaml` | AC-93 only. Valid spec `unlisted`. No report lists it. |
+| `specs/alpha.spec.yaml`, `specs/billing.spec.yaml` | The "file name is not the ID" tests. See below. |
 
 ### The unlisted spec in AC-93
 
@@ -160,6 +165,14 @@ The extension can still meet this state. A report is a record of one past
 run. A spec file added after that run is on disk, and the report the
 extension holds does not name it. The extension must index what the report
 names and nothing more.
+
+### A spec file whose name is not its ID
+
+`specs/billing.spec.yaml` declares spec `invoice`. `specs/alpha.spec.yaml`
+declares `alpha`. The report lists `alpha` first, then `invoice` with
+`spec_file` `specs/billing.spec.yaml`. Their verdicts are opposite: `alpha`
+covers AC-01 and not AC-02, `invoice` covers AC-02 and not AC-01. The report
+entry that names a file says which spec that file is.
 
 ### Two folders
 
@@ -201,6 +214,13 @@ says "save". A save calls the registered save handlers with the named file.
 | 96 | Activate both folders. | Hovers in A and in B. Definition of `shared` from A's consumer file. Insights with a file of A active, then a file of B. |
 | 96 pairing | As above, but B declares and measures `shared` at tier 2. | Each Insights card pairs its own summary with its own description. |
 | 96 | Save B's spec file with an empty report scripted for `/B`. Remove folder B. | A's hover stays. B's hover is none. The outside file gets no hover and no completion. |
+| 91 file name | Activate with the billing workspace. Copy Spec Context with `billing.spec.yaml` active. | One clipboard write. It holds both `invoice` criteria and no `alpha` text. |
+| 93 copy | Copy Spec Context with the neighbor's file active. Make its parse write no document. Run Sync with the same report. Copy again. | First copy holds the neighbor's own criterion. Second run writes nothing to the clipboard and shows one warning. |
+| 95 failed parse | Two specs, one covered and one not. Make the uncovered spec's parse fail (no document, then `ok: false`). Run Sync with the same report. | CodeLens on `id: AC-01` of each spec file, before and after. Both verdicts stay. |
+| 95 file name | Activate with the billing workspace. | CodeLens in `billing.spec.yaml`: AC-01 uncovered, AC-02 covered. In `alpha.spec.yaml`: the opposite. |
+| 96 verdicts | See "Opposite verdicts in two folders". | CodeLens and `@ac` hover in each folder. |
+| 96 startup | See "Folder changes during startup". | Coverage requests, hovers, Insights. |
+| 97 queued coverage | See "Folder replaced, queued coverage". | B's hover, A's hover, the overlap record. |
 | 97 mid refresh | Run Sync. The parse of `spec-two` is held. | Both hovers show the old text while it is held, the new text after release. No CLI call starts meanwhile. |
 | 97 two refreshes | See below. | The folder ends empty. |
 | 97 replaced | Save B's consumer file. The parse of B's `shared` is held. Remove B. Add B again. Release. | B's hover shows the new B's text. A's hover is unchanged. |
@@ -229,6 +249,60 @@ stand-in holds it until the new B has finished its build. Then it delivers
 the old answer. B must still show the new text. An old build that stops at
 the removal never makes that call, and the test passes.
 
+### Folder replaced, queued coverage
+
+1. The test scripts an empty report for `/B` and holds the next two
+   `coverage` calls there.
+2. It saves B's consumer file twice without waiting. The first `coverage`
+   call arrives and is held. The second waits in the old client's queue.
+3. It removes B. The first call must be killed.
+4. If the old client now starts its queued call, the stand-in holds it. If
+   no call came, the test drops that hold.
+5. It scripts a one-entry report and new spec text, `Replacement B`. It adds
+   B again and waits. B's hover must show `Replacement B`.
+6. It releases every held call and awaits both saves.
+
+B's hover must still show `Replacement B`, and A's hover is unchanged. The
+overlap record must be empty. A queued call of the removed folder that starts
+after the removal is a live process in `/B`. It is still live when the new B's
+client starts there, and that is recorded. So the test passes only when the
+removed folder's queued work does not start a CLI call. Dropping its answer
+is not enough.
+
+### Opposite verdicts in two folders
+
+Both folders declare `shared`. In one folder the report covers AC-02 and
+leaves AC-01 uncovered, and `test_files` names that folder's
+`service/checks/covering.test.ts`. The other folder keeps the literal report:
+AC-01 covered, AC-02 uncovered. The test runs both ways round.
+
+- CodeLens on `id: AC-02` says covered in the first folder's spec file and
+  uncovered in the other's.
+- The `@ac AC-02` hover in the covering folder holds the path of its own
+  `covering.test.ts`, lacks the word `uncovered`, and names no path under the
+  other folder's manifest directory.
+- The hover in the other folder holds `uncovered` and names no path under the
+  covering folder's manifest directory.
+
+Nothing else about the hover text is asserted.
+
+### Folder changes during startup
+
+Added folder. Only `/A/service` is open. The test holds the first `parse` of
+A's spec file and calls `activate()` without waiting. When that parse is
+held, the host adds `/B/service`. The test releases the parse and awaits
+activation. Then `/B` must have received a `coverage` request, B's hover must
+show `From folder B`, and A's hover `From folder A`.
+
+Removed folder. Both folders are open. The same parse is held. No `coverage`
+request has reached `/B` yet. The host removes `/B/service`. After
+activation, A's hover is intact, Insights shows one `shared` card with
+`From folder A`, and B's test file gets no hover.
+
+A design may listen for folder changes before the first build. Or it may
+compare its folders with `workspace.workspaceFolders` after startup. Both
+pass.
+
 ## How results are read
 
 - Completion labels are compared in the order the provider returns them.
@@ -237,7 +311,8 @@ the removal never makes that call, and the test passes.
 - A definition is read from `uri.fsPath` or `targetUri.fsPath`.
 - A CodeLens verdict is read from the title: `uncovered` or `circle-slash`
   means uncovered, `covered` or `$(check)` means covered.
-- Copy Spec Context is read from `vscode.env.clipboard.writeText`.
+- Copy Spec Context is read from `vscode.env.clipboard.writeText`. A miss is
+  read from `window.showWarningMessage`.
 - Insights is read from `webview.html`, as follows.
 
 A card for `shared` starts at an `<h2>` that holds `shared`. It ends at the

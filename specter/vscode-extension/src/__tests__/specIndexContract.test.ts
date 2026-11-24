@@ -156,6 +156,31 @@ function sorted(ids: string[]): string[] {
   return [...ids].sort();
 }
 
+// The verdict the CodeLens shows for the criterion declared on `id: <ac>` in
+// a spec file. Exactly one lens must sit on that line.
+async function lensVerdict(w: Loaded, file: string, ac: string): Promise<string> {
+  const line = w.host.locate(file, `id: ${ac}`).line;
+  const onLine = (await w.host.codeLenses(file)).filter(l => l.line === line);
+  expect(onLine).toHaveLength(1);
+  const title = onLine[0].title;
+  if (/uncovered|circle-slash/.test(title)) return 'uncovered';
+  if (/covered|\$\(check\)/.test(title)) return 'covered';
+  return `unreadable CodeLens title: ${title}`;
+}
+
+// Run Copy Spec Context with `file` active. Returns what this one run wrote
+// to the clipboard and which warnings it showed.
+async function copySpecContext(w: Loaded, file: string): Promise<{ copied: string[]; warnings: string[] }> {
+  const clipboardBefore = w.host.clipboard.length;
+  const warningsBefore = w.host.messages.warning.length;
+  w.host.setActiveEditor(file);
+  await w.host.executeCommand('specter.copySpecContext');
+  return {
+    copied: w.host.clipboard.slice(clipboardBefore),
+    warnings: w.host.messages.warning.slice(warningsBefore),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // One-folder workspace
 // ---------------------------------------------------------------------------
@@ -197,6 +222,46 @@ function smallSpec(id: string, criteria: Record<string, string>, tier = 2): Spec
       references: ['C-01'],
     })),
   };
+}
+
+// A spec file whose name is not its spec ID: specs/billing.spec.yaml declares
+// `invoice`. The report names that path for `invoice`. A second spec, `alpha`,
+// comes first in the report and has the opposite verdict on each criterion.
+const ALPHA_FILE = `${ROOT}/specs/alpha.spec.yaml`;
+const BILLING_FILE = `${ROOT}/specs/billing.spec.yaml`;
+
+function activateWithBilling(): Promise<Loaded> {
+  return activateIn([ROOT], w => {
+    w.files.write(MANIFEST, MANIFEST_TEXT);
+    addSpec(w, ALPHA_FILE, smallSpec('alpha', { 'AC-01': 'Alpha criterion one', 'AC-02': 'Alpha criterion two' }));
+    addSpec(
+      w,
+      BILLING_FILE,
+      smallSpec('invoice', { 'AC-01': 'Invoice criterion one', 'AC-02': 'Invoice criterion two' }),
+    );
+    w.files.write(TEST_FILE, testFileText([{ spec: 'invoice', ac: 'AC-02' }]));
+    w.cli.coverageReturns(
+      ROOT,
+      coverageDocument([
+        {
+          specId: 'alpha',
+          tier: 2,
+          covered: ['AC-01'],
+          uncovered: ['AC-02'],
+          specFile: 'specs/alpha.spec.yaml',
+          testFiles: ['src/parser.test.ts'],
+        },
+        {
+          specId: 'invoice',
+          tier: 2,
+          covered: ['AC-02'],
+          uncovered: ['AC-01'],
+          specFile: 'specs/billing.spec.yaml',
+          testFiles: ['src/parser.test.ts'],
+        },
+      ]),
+    );
+  });
 }
 
 // @ac AC-91
@@ -309,6 +374,19 @@ describe('[spec-vscode/AC-91] providers and Copy Spec Context return the spec fi
     expect(await acHover(w, TEST_FILE, 'AC-01')).toBeUndefined();
     await w.host.executeCommand('specter.copySpecContext');
     expect(w.host.clipboard.join('\n')).not.toContain(VALID_SPECAST);
+  });
+
+  it('Copy Spec Context copies the spec the active file declares when the file name is not the spec ID', async () => {
+    const w = await activateWithBilling();
+    // The index holds `invoice`: its criteria are offered under `@spec invoice`.
+    expect(await acCompletion(w, TEST_FILE)).toEqual(['AC-01', 'AC-02']);
+
+    const { copied } = await copySpecContext(w, BILLING_FILE);
+
+    expect(copied).toHaveLength(1);
+    expect(copied[0]).toContain('Invoice criterion one');
+    expect(copied[0]).toContain('Invoice criterion two');
+    expect(copied[0]).not.toContain('Alpha criterion');
   });
 });
 
@@ -483,6 +561,32 @@ describe('[spec-vscode/AC-93] an unreadable spec leaves the index alone, an unli
 
     await expectOnlyTestSimple(w);
   });
+
+  it('Copy Spec Context on the unreadable spec copies nothing of its neighbor', async () => {
+    const NEIGHBOR_TEXT = 'The neighbor does its work';
+    const { w, neighborFile } = await start();
+    // While both specs are indexed the command copies the active file's own.
+    const whileReadable = await copySpecContext(w, neighborFile);
+    expect(whileReadable.copied).toHaveLength(1);
+    expect(whileReadable.copied[0]).toContain(NEIGHBOR_TEXT);
+    expect(whileReadable.copied[0]).not.toContain(VALID_SPECAST);
+
+    // Same report. Only broken-spec's file can no longer be read.
+    w.cli.parseWritesNoDocument(neighborFile);
+    await runSync(w);
+    await expectOnlyTestSimple(w);
+
+    // broken-spec has no content now, so there is nothing of its own to
+    // copy. test-simple's content is not an answer for this file.
+    const afterFailure = await copySpecContext(w, neighborFile);
+    for (const text of afterFailure.copied) {
+      expect(text).not.toContain(VALID_SPECAST);
+      expect(names(text, 'test-simple')).toBe(false);
+    }
+    // The product's own miss path: nothing copied, and the user is told.
+    expect(afterFailure.copied).toEqual([]);
+    expect(afterFailure.warnings).toHaveLength(1);
+  });
 });
 
 // @ac AC-94
@@ -517,16 +621,7 @@ describe('[spec-vscode/AC-94] a spec whose ID is an inherited object key is inde
 describe('[spec-vscode/AC-95] coverage verdicts follow the report, not the spec file', () => {
   const REJECTS_EMPTY = 'Parser rejects an empty document';
 
-  // The verdict a CodeLens shows for the criterion declared on `id: <ac>`.
-  async function verdict(w: Loaded, ac: string): Promise<string> {
-    const line = w.host.locate(SIMPLE_FILE, `id: ${ac}`).line;
-    const onLine = (await w.host.codeLenses(SIMPLE_FILE)).filter(l => l.line === line);
-    expect(onLine).toHaveLength(1);
-    const title = onLine[0].title;
-    if (/uncovered|circle-slash/.test(title)) return 'uncovered';
-    if (/covered|\$\(check\)/.test(title)) return 'covered';
-    return `unreadable CodeLens title: ${title}`;
-  }
+  const verdict = (w: Loaded, ac: string): Promise<string> => lensVerdict(w, SIMPLE_FILE, ac);
 
   it('changing only the report flips both verdicts while each description stays', async () => {
     const spec = smallSpec('test-simple', { 'AC-01': VALID_SPECAST, 'AC-02': REJECTS_EMPTY });
@@ -559,6 +654,35 @@ describe('[spec-vscode/AC-95] coverage verdicts follow the report, not the spec 
     expect(await verdict(w, 'AC-01')).toBe('uncovered');
     expect(await verdict(w, 'AC-02')).toBe('covered');
     expect(await acHover(w, TEST_FILE, 'AC-02')).toContain(REJECTS_EMPTY);
+  });
+
+  it.each([
+    ['writes no document', (w: Loaded, file: string): void => w.cli.parseWritesNoDocument(file)],
+    ['answers ok false', (w: Loaded, file: string): void => w.cli.parseReturns(file, parseErrorDocument(file))],
+  ])('a spec file whose parse %s keeps the verdict its report entry gives', async (_how, failParse) => {
+    // test-simple is covered and other-spec is not. The report says so before
+    // and after, byte for byte. Only other-spec's parse answer changes.
+    const { w, neighborFile } = await startWithNeighbor('other-spec');
+    expect(await lensVerdict(w, neighborFile, 'AC-01')).toBe('uncovered');
+    expect(await lensVerdict(w, SIMPLE_FILE, 'AC-01')).toBe('covered');
+
+    failParse(w, neighborFile);
+    await runSync(w);
+    // The failed read took effect: other-spec has left the index.
+    expect(await specCompletion(w, TEST_FILE)).toEqual(['test-simple']);
+
+    expect(await lensVerdict(w, neighborFile, 'AC-01')).toBe('uncovered');
+    expect(await lensVerdict(w, SIMPLE_FILE, 'AC-01')).toBe('covered');
+  });
+
+  it('a spec file whose name is not its spec ID shows the verdicts of the entry that names the file', async () => {
+    const w = await activateWithBilling();
+
+    // `alpha`, the first spec of the report, has the opposite verdicts.
+    expect(await lensVerdict(w, ALPHA_FILE, 'AC-01')).toBe('covered');
+    expect(await lensVerdict(w, ALPHA_FILE, 'AC-02')).toBe('uncovered');
+    expect(await lensVerdict(w, BILLING_FILE, 'AC-01')).toBe('uncovered');
+    expect(await lensVerdict(w, BILLING_FILE, 'AC-02')).toBe('covered');
   });
 });
 
@@ -747,6 +871,88 @@ describe('[spec-vscode/AC-96] each workspace folder has its own index', () => {
     // holds `shared` with AC-02, so nothing here is empty by default.
     expect(await acHover(w, OUTSIDE_TEST, 'AC-02')).toBeUndefined();
     expect(await acCompletion(w, OUTSIDE_TEST)).toEqual([]);
+  });
+
+  // Both folders declare `shared`. In `passing` the report covers AC-02, by
+  // that folder's own service/checks/covering.test.ts. In the other folder
+  // the report leaves AC-02 uncovered, as in the literal fixture.
+  function arrangeOppositeVerdicts(w: Loaded, passing: typeof A): void {
+    arrangeTwoFolders(w);
+    w.files.write(`${passing.open}/checks/covering.test.ts`, testFileText([{ spec: 'shared', ac: 'AC-02' }]));
+    w.cli.coverageReturns(
+      passing.cwd,
+      coverageDocument([{ ...sharedEntry(), covered: ['AC-02'], uncovered: ['AC-01'] }]),
+    );
+  }
+
+  it.each([
+    ['A covers AC-02 and B does not', A, B],
+    ['B covers AC-02 and A does not', B, A],
+  ])('verdicts come from the owning folder`s report: %s', async (_case, passing, failing) => {
+    const w = await activateIn([A.open, B.open], w0 => arrangeOppositeVerdicts(w0, passing));
+    const coveringFile = (f: typeof A): string => `${f.open}/checks/covering.test.ts`;
+
+    // Only what differs between the two folders is asserted: the verdict
+    // word and whose test file is named.
+    expect(await lensVerdict(w, sharedFile(passing), 'AC-02')).toBe('covered');
+    expect(await lensVerdict(w, sharedFile(failing), 'AC-02')).toBe('uncovered');
+
+    const inPassing = await acHover(w, sharedTest(passing), 'AC-02');
+    expect(inPassing).toContain(coveringFile(passing));
+    expect(inPassing).not.toContain('uncovered');
+    expect(inPassing).not.toContain(`${failing.cwd}/`);
+
+    const inFailing = await acHover(w, sharedTest(failing), 'AC-02');
+    expect(inFailing).toContain('uncovered');
+    expect(inFailing).not.toContain(`${passing.cwd}/`);
+  });
+
+  // Start activate() with `folders` open and stop it inside A's first build,
+  // on the parse of A's spec file. Returns once that parse is held.
+  async function activateUpToFirstParse(
+    folders: string[],
+  ): Promise<{ w: Loaded; activation: Promise<void>; release: () => void }> {
+    const w = load();
+    arrangeTwoFolders(w);
+    w.host.setWorkspaceFolders(folders);
+    const held = w.cli.holdNextParse(sharedFile(A));
+    const activation = w.activate();
+    await w.settle(() => held.hasArrived());
+    expect(held.hasArrived()).toBe(true);
+    return { w, activation, release: () => held.release() };
+  }
+
+  it('a folder added while the first build is running is activated and indexed', async () => {
+    const { w, activation, release } = await activateUpToFirstParse([A.open]);
+
+    // The editor adds B now. Its folder list shows B from this moment. The
+    // change event reaches whatever handler is registered now, and no other.
+    const added = w.host.changeWorkspaceFoldersAtAnyTime({ add: [B.open] });
+    release();
+    await Promise.all([activation, added]);
+    await w.settle();
+
+    expect(w.host.messages.error).toEqual([]);
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    expect(w.cli.requestsFor('coverage', { cwd: B.cwd }).length).toBeGreaterThan(0);
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+  });
+
+  it('a folder removed while the first build is running is not shown afterwards', async () => {
+    const { w, activation, release } = await activateUpToFirstParse([A.open, B.open]);
+    // B has not been measured yet: activation is still inside A's build.
+    expect(w.cli.requestsFor('coverage', { cwd: B.cwd })).toHaveLength(0);
+
+    const removed = w.host.changeWorkspaceFoldersAtAnyTime({ remove: [B.open] });
+    release();
+    await Promise.all([activation, removed]);
+    await w.settle();
+
+    expect(w.host.messages.error).toEqual([]);
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    // A workspace-wide view shows what the workspace holds: A's card alone.
+    expect(await insights(w, sharedTest(A))).toEqual({ sharedCards: 1, uncovered: ['From folder A'] });
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toBeUndefined();
   });
 });
 
@@ -1048,5 +1254,50 @@ describe('[spec-vscode/AC-97] an index changes only by publishing a complete bui
     expect(extra).toContain('Extra new');
     expect(extra).not.toContain('Extra old');
     expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+  });
+
+  it('folder replaced, queued coverage: a report owed to the removed folder cannot empty its replacement', async () => {
+    const w = await startTwoFolders();
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('From folder B');
+
+    // Two saves of B close together. Every report the old B can still be
+    // given is empty. The first coverage call is held. The second waits in
+    // the old client's queue behind it.
+    w.cli.coverageReturns(B.cwd, coverageDocument([]));
+    const first = w.cli.holdNextCoverage(B.cwd);
+    const second = w.cli.holdNextCoverage(B.cwd);
+    const saves = [w.host.save(consumerFile(B)), w.host.save(consumerFile(B))];
+    await w.settle(() => first.hasArrived());
+    expect(first.hasArrived()).toBe(true);
+    expect(second.hasArrived()).toBe(false);
+
+    // B is removed, which cancels the call in flight (C-18). If the old
+    // client goes on to start its queued call, the stand-in holds that one
+    // too. A hold nothing arrived for is dropped, so it cannot catch a call
+    // of the new B.
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    expect(first.wasKilled()).toBe(true);
+    await w.settle();
+    w.cli.dropHold(second);
+
+    // B is added again at the same path and completes its own build.
+    w.cli.coverageReturns(B.cwd, coverageDocument([sharedEntry()]));
+    addSpec(w, sharedFile(B), sharedSpec('Replacement B'));
+    await w.host.changeWorkspaceFolders({ add: [B.open] });
+    await w.settle();
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('Replacement B');
+
+    // Whatever the old client was still owed arrives last.
+    first.release();
+    if (second.hasArrived()) second.release();
+    await Promise.all(saves);
+    await w.settle();
+
+    expect(await acHover(w, sharedTest(B), 'AC-02')).toContain('Replacement B');
+    expect(await acHover(w, sharedTest(A), 'AC-02')).toContain('From folder A');
+    // C-04: a call of the removed folder that was not killed is a live
+    // process. If one was still running when the new B's client started in
+    // the same directory, the stand-in recorded it here.
+    expect(w.cli.overlaps).toEqual([]);
   });
 });

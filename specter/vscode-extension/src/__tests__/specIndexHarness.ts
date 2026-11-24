@@ -808,15 +808,29 @@ export class HostStandIn {
    * own promises do.
    */
   async changeWorkspaceFolders(change: { add?: string[]; remove?: string[] }): Promise<void> {
+    if (this.listeners.workspaceFolders.length === 0) {
+      throw new Error('host stand-in: activation registered no workspace-folder change handler');
+    }
+    await this.changeWorkspaceFoldersAtAnyTime(change);
+  }
+
+  /**
+   * The same change, made the way the editor makes it at any moment,
+   * including while activate() is still running. The folder list changes
+   * first. Then the event goes to the handlers registered at that moment.
+   * If there is none, the event is lost: the editor does not replay it to a
+   * handler registered later, and only `workspace.workspaceFolders` shows
+   * the new state. Returns how many handlers were called.
+   */
+  async changeWorkspaceFoldersAtAnyTime(change: { add?: string[]; remove?: string[] }): Promise<number> {
     const removed = this.folders.filter(f => (change.remove ?? []).includes(f.uri.fsPath));
     const kept = this.folders.filter(f => !removed.includes(f));
     const added = (change.add ?? []).map(p => ({ uri: Uri.file(p), name: path.basename(p), index: 0 }));
     this.folders = [...kept, ...added].map((f, index) => ({ ...f, index }));
     const fresh = this.folders.slice(kept.length);
-    if (this.listeners.workspaceFolders.length === 0) {
-      throw new Error('host stand-in: activation registered no workspace-folder change handler');
-    }
-    await Promise.all(this.listeners.workspaceFolders.map(l => l({ added: fresh, removed })));
+    const told = [...this.listeners.workspaceFolders];
+    await Promise.all(told.map(l => l({ added: fresh, removed })));
+    return told.length;
   }
 
   /** The document the editor would hold for this file, from the file tree. */
