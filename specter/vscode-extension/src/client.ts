@@ -49,6 +49,7 @@ export interface CheckResult {
 export class SpecterClient {
   private queue: Promise<void> = Promise.resolve();
   private abortController: AbortController | null = null;
+  private disposed = false;
 
   constructor(private readonly opts: ClientOptions) {}
 
@@ -65,6 +66,10 @@ export class SpecterClient {
   private enqueue<T>(task: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const controller = new AbortController();
     const result = this.queue.then(() => {
+      // C-18: a disposed client starts nothing. A call that was still queued
+      // at dispose() would otherwise run in the directory of a folder that
+      // was removed, beside the client of a folder added again at that path.
+      if (this.disposed) throw new Error('aborted');
       this.abortController = controller;
       return task(controller.signal);
     });
@@ -159,8 +164,12 @@ export class SpecterClient {
     );
   }
 
-  /** Cancel any in-flight invocation — called on deactivation (C-18). */
+  /**
+   * Cancel any in-flight invocation and reject every queued one — called on
+   * deactivation and on folder removal (C-18).
+   */
   dispose(): void {
+    this.disposed = true;
     this.abortController?.abort();
   }
 

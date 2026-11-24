@@ -53,11 +53,14 @@ import { buildConstraintHover, resolveDefinitionTarget } from './navigation';
 import { buildInsightCards, computeInsightsStatus, formatSpecContextForAI, shouldShowWalkthrough } from './insights';
 import { detectDrift, buildDriftHover } from './drift';
 import { SpecterClient } from './client';
+import { SpecIndexStore } from './specIndex';
 import { detectShellConfig, isPathAlreadyPresent, formatAppendBlock, shouldPromptAddPath } from './shellPath';
 import * as crypto from 'crypto';
 import * as os from 'os';
 import type {
   SpecIndex,
+  SpecEntry,
+  SpecCoverageEntry,
   CoverageReport,
   MergedCoverageReport,
 } from './types';
@@ -69,7 +72,9 @@ import type {
 const clients = new Map<string, SpecterClient>();
 const diagnosticReplacers = new Map<string, DiagnosticReplacer>();
 const diagnosticCollections = new Map<string, vscode.DiagnosticCollection>();
-let specIndex: SpecIndex = { specs: {} };
+// C-37: one spec index per folder, keyed like `clients`. Read it through
+// specIndexFor, which picks the folder that owns the document.
+const specIndexes = new SpecIndexStore();
 // AC-54 (v1.7.0): per-folder coverage reports, keyed like `clients`. The
 // pre-1.7.0 single module-global meant the last folder's coverage run
 // silently overwrote every other folder's report in a multi-root
@@ -99,6 +104,8 @@ let treeProvider: SpecterTreeProvider | null = null;
 let specterTreeView: vscode.TreeView<unknown> | null = null;
 let driftDecorationType: vscode.TextEditorDecorationType | null = null;
 let outputChannel: vscode.OutputChannel | null = null;
+// Set by startWorkspaceServices, which runs at most once per activation.
+let workspaceServicesStarted = false;
 
 // ---------------------------------------------------------------------------
 // Activation
@@ -109,8 +116,6 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   // If they are registered inside the shouldActivate guard, clicking a toolbar
   // button before the workspace passes that check produces "command not found".
   registerCommands(ctx);
-
-  const folders = vscode.workspace.workspaceFolders ?? [];
 
   // Output channel for errors and logs — create early so every downstream
   // path (binary resolution, walkthrough, download) can route errors here.
@@ -165,11 +170,49 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     void maybePromptAddCliToShellPath(ctx, specterBinDir, shellDecision.install);
   }
 
+  // Per-workspace-folder setup (AC-22)
+  // Subscribed before the initial setup, which awaits one coverage run and
+  // one index build per folder: a folder added meanwhile would otherwise
+  // never be set up. Removed folders are retired first and without an await,
+  // so a handler that is still setting up its additions cannot later tear
+  // down a folder that was added again at the same path.
+  //
+  // Subscribed in every workspace, including one with no project: the first
+  // project may join later, and its event is the only notice of it.
+  vscode.workspace.onDidChangeWorkspaceFolders(async e => {
+    for (const folder of e.removed) teardownFolder(folder);
+    await setupOpenFolders(ctx, e.added);
+  }, undefined, ctx.subscriptions);
+
+  // The folder list is read here, after the subscription: activation has
+  // awaited since it started, and a folder added in that time fired its event
+  // before anything was listening. A folder with no manifest costs one walk
+  // up the directory tree and gets no client, so in a workspace with no
+  // project this loop starts no CLI call and no shared service.
+  await setupOpenFolders(ctx, vscode.workspace.workspaceFolders ?? []);
+
   // If the workspace has no specs or manifest, we're done. Commands are
   // registered, the binary is available, the walkthrough fired if needed.
   // No per-folder client wiring, no tree provider — there's nothing to
-  // track coverage for yet.
+  // track coverage for yet. The shared services start when the first folder
+  // with a manifest is set up (setupFolder).
   if (!hasSpecOrManifest) return;
+
+  // Spec files with no manifest above them: no folder was set up, and the
+  // status bar, the sidebar and the providers are still shown.
+  startWorkspaceServices(ctx);
+}
+
+/**
+ * Create what every activated folder shares: the status bar item, the
+ * manifest watcher, the Coverage sidebar, the drift decoration type, and the
+ * providers and document hooks. Runs once per activation, however many
+ * folders are set up and whichever is first: every creation is behind the one
+ * flag, and nothing else in this file creates any of them.
+ */
+function startWorkspaceServices(ctx: vscode.ExtensionContext): void {
+  if (workspaceServicesStarted) return;
+  workspaceServicesStarted = true;
 
   // Status bar (AC-12) — only when we have something to report on.
   statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
@@ -177,16 +220,6 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   statusBarItem.text = 'Specter: loading…';
   statusBarItem.show();
   ctx.subscriptions.push(statusBarItem);
-
-  // Per-workspace-folder setup (AC-22)
-  for (const folder of folders) {
-    await setupFolder(ctx, folder);
-  }
-
-  vscode.workspace.onDidChangeWorkspaceFolders(async e => {
-    for (const folder of e.added) await setupFolder(ctx, folder);
-    for (const folder of e.removed) teardownFolder(folder);
-  }, undefined, ctx.subscriptions);
 
   // Watch for specter.yaml creation so `specter init` works without reload.
   const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/specter.yaml');
@@ -231,11 +264,30 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
 export function deactivate(): void {
   for (const client of clients.values()) client.dispose();
   clients.clear();
+  // C-37: a build still waiting on a canceled call must not go on to the next.
+  specIndexes.clear();
 }
 
 // ---------------------------------------------------------------------------
 // Per-folder lifecycle
 // ---------------------------------------------------------------------------
+
+/**
+ * Set up each of `folders` that is still open when its turn comes. Each setup
+ * awaits a coverage run and an index build, and the workspace can change
+ * meanwhile: a folder that has left is skipped.
+ */
+async function setupOpenFolders(
+  ctx: vscode.ExtensionContext,
+  folders: readonly vscode.WorkspaceFolder[],
+): Promise<void> {
+  for (const folder of folders) {
+    const open = (vscode.workspace.workspaceFolders ?? []).some(
+      f => f.uri.fsPath === folder.uri.fsPath,
+    );
+    if (open) await setupFolder(ctx, folder);
+  }
+}
 
 async function setupFolder(
   ctx: vscode.ExtensionContext,
@@ -263,12 +315,18 @@ async function setupFolder(
   );
   if (!manifestPath) return;
 
+  // The first folder with a manifest brings up the shared services, before
+  // its coverage run so the status bar and the providers exist when the
+  // report arrives. It may be a folder that joined a workspace with no project.
+  startWorkspaceServices(ctx);
+
   const client = new SpecterClient({
     binaryPath: binaryPath!,
     manifestPath,
     workspaceFolder: folder.uri.fsPath,
   });
   clients.set(key, client);
+  specIndexes.open(key);
 
   const dc = vscode.languages.createDiagnosticCollection(`specter-${key}`);
   ctx.subscriptions.push(dc);
@@ -288,6 +346,8 @@ function teardownFolder(folder: vscode.WorkspaceFolder): void {
   const key = createClientKey(folder.uri.fsPath);
   clients.get(key)?.dispose();
   clients.delete(key);
+  // C-37: the index goes with the folder, and a build in progress goes stale.
+  specIndexes.close(key);
   diagnosticCollections.get(key)?.dispose();
   diagnosticCollections.delete(key);
   diagnosticReplacers.delete(key);
@@ -539,8 +599,13 @@ async function maybePromptAddCliToShellPath(
 // ---------------------------------------------------------------------------
 
 async function runCoverageForFolder(key: string, client: SpecterClient): Promise<void> {
+  // C-37: the run belongs to the folder instance that owns `client`. Once that
+  // folder is removed, or removed and added again under the same key, its
+  // answer and its failure are dropped before anything is written.
+  const retired = (): boolean => clients.get(key) !== client;
   try {
     const result = await client.coverage();
+    if (retired()) return;
     // AC-54: store under the folder key; AC-33: normalize CLI-relative
     // paths against the owning folder's CLI cwd at ingestion time.
     //
@@ -572,8 +637,6 @@ async function runCoverageForFolder(key: string, client: SpecterClient): Promise
       return;
     }
 
-    updateSpecIndex(report);
-
     // v0.9.0: parse errors flow through the report now, not a rejected
     // promise. Distinguish "CLI ran but parses failed" from the happy path
     // so the sidebar + status bar reflect the real state.
@@ -594,13 +657,19 @@ async function runCoverageForFolder(key: string, client: SpecterClient): Promise
       coverageErrorFolders.delete(key);
     }
     treeProvider?.refresh();
+
+    // C-37: a completed measurement replaces the folder's index. This is the
+    // last step, so everything above still runs in the turn the report
+    // arrived in. The build reads each spec file through the same client, so
+    // its calls queue behind one another (C-04), and it never rejects.
+    await specIndexes.rebuild(key, report.entries ?? [], client);
   } catch (e) {
     // AC-59: the run yielded no parseable document, either because it failed
     // to spawn or because stdout carried nothing the client could read. Those
     // are process-level problems, not per-spec parse failures. The stored
     // report and the folder's diagnostics stay as they were, because an empty
     // sidebar would claim a clean workspace that was never measured.
-    if (isAborted(e)) return;
+    if (isAborted(e) || retired()) return;
     const msg = e instanceof Error ? e.message : String(e);
     outputChannel?.appendLine(`[${new Date().toISOString()}] coverage failed for ${key}: ${msg}`);
     setStatusBarError('Specter coverage failed. Click to view details.');
@@ -705,23 +774,6 @@ function setStatusBarError(tooltip: string): void {
   statusBarItem.command = 'specter.showOutput';
 }
 
-function updateSpecIndex(report: CoverageReport): void {
-  const entries = report.entries ?? [];
-  for (const entry of entries) {
-    if (!specIndex.specs[entry.specID]) {
-      specIndex.specs[entry.specID] = {
-        id: entry.specID,
-        title: entry.specID,
-        tier: entry.tier,
-        file: '',
-        acs: [],
-        coveragePct: entry.coveragePct,
-        status: 'approved',
-      };
-    }
-  }
-}
-
 function updateStatusBar(report: MergedCoverageReport | null): void {
   if (!statusBarItem) return;
 
@@ -764,14 +816,14 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           const lineText = doc.lineAt(pos.line).text;
 
           if (/@spec\s*$/.test(lineText.slice(0, pos.character))) {
-            return buildSpecCompletions(specIndex, doc.uri.fsPath).map(item =>
+            return buildSpecCompletions(specIndexFor(doc.uri), doc.uri.fsPath).map(item =>
               toVscodeCompletion(item),
             );
           }
 
           if (/@ac\s*$/.test(lineText.slice(0, pos.character))) {
             return buildACCompletions(
-              specIndex,
+              specIndexFor(doc.uri),
               doc.getText(),
               pos.line,
             ).map(item => toVscodeCompletion(item));
@@ -799,15 +851,16 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         // hover reflects reality. The previous implementation hard-coded []
         // which made every `@ac` hover display as "uncovered" — a UX
         // regression caught by the quality audit (H3).
+        // C-37: the verdict is the owning folder's, not the workspace's.
         const coveredByFiles = resolveCoveringFiles(
-          coverageReports.merged(),
+          coverageReportFor(doc.uri) ?? null,
           specID,
           m[1],
           doc.uri.fsPath,
           path.resolve,
         );
 
-        const hover = buildAnnotationHover(specIndex, specID, m[1], {
+        const hover = buildAnnotationHover(specIndexFor(doc.uri), specID, m[1], {
           coveredByFiles,
         });
         if (!hover.contents) return;
@@ -823,10 +876,10 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         const word = doc.getText(doc.getWordRangeAtPosition(pos, /C-\d+/));
         if (!word) return;
 
-        const specID = guessSpecIDFromFile(doc.uri.fsPath);
+        const specID = specEntryFor(doc.uri)?.id;
         if (!specID) return;
 
-        const hover = buildConstraintHover(specIndex, specID, word, { coveredACIDs: [] });
+        const hover = buildConstraintHover(specIndexFor(doc.uri), specID, word, { coveredACIDs: [] });
         if (!hover.contents) return;
         return new vscode.Hover(new vscode.MarkdownString(hover.contents));
       },
@@ -842,7 +895,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
 
         // Check if it's a constraint ref (C-NN pattern)
         if (/^C-\d+$/.test(word)) {
-          const target = resolveDefinitionTarget(specIndex, {
+          const target = resolveDefinitionTarget(specIndexFor(doc.uri), {
             kind: 'constraint_ref',
             value: word,
             sourceFile: doc.uri.fsPath,
@@ -853,7 +906,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         }
 
         // Check if it's a spec_id reference
-        const target = resolveDefinitionTarget(specIndex, {
+        const target = resolveDefinitionTarget(specIndexFor(doc.uri), {
           kind: 'spec_id',
           value: word,
           sourceFile: doc.uri.fsPath,
@@ -960,7 +1013,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           if (/@spec|@ac/.test(prevLine)) continue;
 
           const body = text.slice(m.index, m.index + 400);
-          const suggestions = suggestACsForFunction(specIndex, body);
+          const suggestions = suggestACsForFunction(specIndexFor(doc.uri), body);
           if (suggestions.length === 0) continue;
 
           for (const sug of suggestions) {
@@ -984,13 +1037,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
     vscode.window.registerFileDecorationProvider({
       provideFileDecoration(uri) {
         if (!uri.fsPath.endsWith('.spec.yaml')) return;
-        const coverageReport = coverageReports.merged();
-        if (!coverageReport) return;
-
-        const specID = guessSpecIDFromFile(uri.fsPath);
-        if (!specID) return;
-
-        const entry = (coverageReport.entries ?? []).find(e => e.specID === specID);
+        const entry = coverageEntryFor(uri);
         if (!entry) return;
 
         const dec = buildFileDecoration(entry);
@@ -1007,12 +1054,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     vscode.languages.registerCodeLensProvider(specYamlSelector, {
       provideCodeLenses(doc) {
-        const coverageReport = coverageReports.merged();
-        if (!coverageReport) return [];
-        const specID = guessSpecIDFromFile(doc.uri.fsPath);
-        if (!specID) return [];
-
-        const entry = (coverageReport.entries ?? []).find(e => e.specID === specID);
+        const entry = coverageEntryFor(doc.uri);
         if (!entry) return [];
 
         const decorations = buildACDecorations({
@@ -1129,6 +1171,9 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
         if (folder) {
           const key = createClientKey(folder.uri.fsPath);
           await runCoverageForFolder(key, client);
+          // The folder was removed during the run. Whatever the key holds now
+          // belongs to another folder instance, so this save stops here.
+          if (clients.get(key) !== client) return;
 
           // Notification discipline (AC-18), evaluated against the fresh
           // report's entry for the saved spec — located by specFile, not
@@ -1261,7 +1306,11 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
       // renderInsightsHTML refuses any script that doesn't carry this nonce,
       // so a future regression that misses an escapeHtml call cannot execute.
       const nonce = require('crypto').randomBytes(16).toString('hex');
-      const cards = buildInsightCards(entries, specIndex);
+      // C-37: each card's content comes from the folder whose measurement
+      // produced its entry, so the cards are built folder by folder.
+      const cards = Array.from(clients.keys()).flatMap(key =>
+        buildInsightCards(coverageReports.get(key)?.entries ?? [], specIndexes.get(key)),
+      );
       panel.webview.html = renderInsightsHTML({
         cards,
         parseErrors,
@@ -1290,8 +1339,7 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
 
-      const specID = guessSpecIDFromFile(editor.document.uri.fsPath);
-      const spec = specID ? specIndex.specs[specID] : undefined;
+      const spec = specEntryFor(editor.document.uri);
       if (!spec) {
         vscode.window.showWarningMessage('No spec found for this file.');
         return;
@@ -1547,9 +1595,41 @@ function replacerForUri(uri: vscode.Uri): DiagnosticReplacer | undefined {
   return diagnosticReplacers.get(createClientKey(folder.uri.fsPath));
 }
 
-function guessSpecIDFromFile(filePath: string): string | undefined {
-  const base = path.basename(filePath, '.spec.yaml');
-  return specIndex.specs[base] ? base : Object.keys(specIndex.specs)[0];
+/**
+ * C-37: the index of the folder that owns `uri`. A file no activated folder
+ * owns gets an empty index.
+ */
+function specIndexFor(uri: vscode.Uri): SpecIndex {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  return specIndexes.get(folder ? createClientKey(folder.uri.fsPath) : undefined);
+}
+
+/** C-37: the report of the folder that owns `uri`, never another folder's. */
+function coverageReportFor(uri: vscode.Uri): CoverageReport | undefined {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  return folder ? coverageReports.get(createClientKey(folder.uri.fsPath)) : undefined;
+}
+
+/**
+ * The coverage entry of the spec file at `uri`: the entry of the owning
+ * folder's report that names this file. The report says which spec a file
+ * is, so a file named billing.spec.yaml that declares `invoice` resolves to
+ * `invoice`, and the answer does not depend on the file having parsed. A file
+ * the report does not name has no entry. There is no fallback to another spec.
+ */
+function coverageEntryFor(uri: vscode.Uri): SpecCoverageEntry | undefined {
+  return findEntryBySpecFile(coverageReportFor(uri)?.entries ?? [], uri.fsPath);
+}
+
+/**
+ * The indexed content of the spec file at `uri`: the entry of the owning
+ * folder's published index that was read from this file. Content asked for by
+ * file comes from the same index as content asked for by annotation, so it is
+ * kept after a refusal and stays whole until the next build is published. The
+ * coverage report is not consulted: it decides verdicts, not content.
+ */
+function specEntryFor(uri: vscode.Uri): SpecEntry | undefined {
+  return Object.values(specIndexFor(uri).specs).find(spec => spec.file === uri.fsPath);
 }
 
 function maybeNotify(specID: string, kind: string, tier: number): void {
