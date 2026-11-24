@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "8.1.0"
+  version: "9.0.0"
   status: draft
   tier: 2
 
@@ -666,6 +666,86 @@ spec:
       type: technical
       enforcement: error
 
+    - id: C-38
+      description: >-
+        The coverage verdict a hover shows for a criterion MUST come from the
+        coverage report of the folder that owns the hovered document, and the
+        test files an annotation hover cites MUST be files verified to
+        reference that exact spec and criterion.
+
+        Verdict. This applies to the annotation hover on `@ac` in a test file
+        and to the constraint hover in a spec file. The verdict is read from
+        the entry for the spec in the owning folder's current measured report:
+        `covered` when the criterion is in the entry's covered list,
+        `uncovered` when it is in the entry's uncovered list. In every other
+        case the verdict is `not measured` and the hover MUST NOT say covered
+        or uncovered: the folder has no measured report, its current report is
+        a refusal (C-33), the report has no entry for the spec, or the entry
+        lists the criterion in neither list. The last case arises while the
+        index of C-37 still holds a criterion that a newer report no longer
+        measures. A coverage call that fails or is cancelled supplies no
+        report and leaves the stored one, and the verdicts read from it, as
+        they were. The verdict MUST NOT depend on the list of peer files, on
+        which file is hovered, on whether any file could be read, or on
+        another folder's report.
+
+        Content. C-38 changes no rule about hover content. A hover with no
+        indexed content for the criterion stays empty as C-36 and C-37
+        define. A hover with content and no measurement shows the content and
+        the `not measured` verdict.
+
+        Peer files. The annotation hover's peer list MUST hold exactly the
+        files that satisfy all of these: the report entry for the spec lists
+        the file among its test files; it is not the hovered file; and it
+        holds a verified reference to the pair. Whether a file references a
+        pair MUST be decided as the CLI's coverage decides it, by the source
+        annotation association of spec-coverage C-01, C-02 and C-11: lines
+        inside a multi-line string literal are not annotations and cannot
+        change the active spec; a recognized `@spec` with an invalid or empty
+        candidate clears the active spec; and every valid criterion ID on a
+        recognized `@ac` record counts, whatever its position among several.
+        The nearest-spec lookup of C-35 serves the cursor in the hovered
+        document and MUST NOT be used to decide peer evidence. The criterion
+        ID in prose, in a string, as part of a longer token, or under a
+        different active spec is not a reference. A listed file that cannot
+        be read, or that holds no verified reference, is not cited. A covered
+        criterion with no peer shows the covered verdict and no peer list. An
+        uncovered or unmeasured criterion shows no peer list.
+
+        Timing. A folder's peer evidence MUST be read from the listed files
+        when a completed measurement is taken in, and published together with
+        that measurement's index under the rules of C-37: whole, never from an
+        older measurement over a newer one, and never into a folder added
+        again at the same path. Until it is published the previous evidence
+        stays in use. The candidate files and their references both belong to
+        that published evidence: while a refresh is unpublished the verdict is
+        read from the current report and the peer list from the last published
+        evidence, so the list can name a file the current report no longer
+        lists and omit one it now lists. A hover request MUST NOT start a CLI call and MUST NOT
+        read a peer file. A test file edited after the last completed
+        measurement is therefore cited, or not, as it stood at that
+        measurement.
+
+        Verification MUST run the real activation against stand-ins for the
+        host and the CLI and observe both hovers through the registered
+        providers, as C-37 requires. A test that hands a hover helper a
+        verdict or a file list the test itself wrote does not verify this
+        constraint.
+
+        Rationale: the annotation hover derived its verdict from the peer list,
+        which excludes the hovered file, so a criterion tested only in the
+        hovered file read uncovered; the constraint hover was always given an
+        empty covered list, so every criterion read uncovered; and the peer
+        list was the spec's whole test file list, so it cited files that test
+        other criteria. In packaged-host checks the CLI
+        measured a criterion covered while both hovers labeled it uncovered.
+        The coverage report carries test files per spec, not per criterion, so
+        the extension verifies each listed file itself. A report format with
+        files per criterion, if one is specified later, would replace that
+        reading; it is not part of this contract.
+      type: technical
+      enforcement: error
+
   acceptance_criteria:
     - id: AC-01
       description: "Extension activates in a workspace containing specter.yaml; does NOT activate in a workspace with only generic YAML files"
@@ -759,6 +839,7 @@ spec:
         c_01_referenced_by: [AC-01, AC-02]
         c_03_referenced_by: []
         covered_ac_ids: [AC-01]
+        uncovered_ac_ids: [AC-02]
         hover_a: C-01
         hover_b: C-03
       expected_output:
@@ -804,7 +885,11 @@ spec:
       inputs:
         file_lines: ["// @spec payment-create-intent", "// @ac AC-01", "// @ac AC-02"]
         ac_01_description: Valid currency creates intent successfully
+        hovered_file: src/payments/intent_test.go
+        ac_01_measured: covered, in the report entry's covered list
         ac_01_covered_by_files: [src/payments/create_test.go, src/integration/payment_test.go]
+        ac_01_peer_evidence: each of the two files holds `// @spec payment-create-intent` then `// @ac AC-01`
+        ac_02_measured: uncovered, in the report entry's uncovered list
         ac_02_covered_by_files: []
       expected_output:
         ac_01_hover_contains: Valid currency creates intent successfully
@@ -2532,7 +2617,7 @@ spec:
       inputs:
         empty_index: >-
           Call buildAnnotationHover on {specs: {}} with each spec ID below,
-          AC-01 and {coveredByFiles: []}. Use an ordinary object with the default
+          AC-01, the verdict uncovered and no peer files. Use an ordinary object with the default
           Object prototype, not a null-prototype dictionary.
         spec_ids: [constructor, toString, __proto__, missing]
         inherited_entry: >-
@@ -2561,9 +2646,12 @@ spec:
           AC-01 with description The full description stays intact. and no other
           ACs. Neither AC declares approval metadata or notes.
         hover_calls: >-
-          For each entry call buildAnnotationHover for AC-01, once with
-          coveredByFiles [] and once with the two paths below in order. Also
-          request absent AC-02 on each entry with both file lists.
+          For each entry call buildAnnotationHover for AC-01 four times: with
+          the verdict uncovered and no peer files; with the verdict covered and
+          the two peer paths below in order; with the verdict covered and no
+          peer files; and with the verdict not measured and no peer files. The
+          verdict is supplied on its own and is never inferred from the file
+          list. Also request absent AC-02 on each entry with each of the four.
         covered_by_files: [/tests/one.test.ts, /tests/two.test.ts]
         completion_control: >-
           For each ID call buildACCompletions with its // @spec line followed
@@ -2571,9 +2659,12 @@ spec:
       expected_output:
         uncovered_contents: "**AC-01** \u2014 The full description stays intact.\n\nStatus: **uncovered**"
         covered_contents: "**AC-01** \u2014 The full description stays intact.\n\nStatus: **covered**\n\nAlso covered by:\n  - /tests/one.test.ts\n  - /tests/two.test.ts"
+        covered_alone_contents: "**AC-01** \u2014 The full description stays intact.\n\nStatus: **covered**"
+        not_measured_contents: "**AC-01** \u2014 The full description stays intact.\n\nStatus: **not measured**"
         comparison: >-
           Each hover result is exactly {contents: the matching string above}.
-          Constructor and alpha give identical results for each file list.
+          Constructor and alpha give identical results for each of the four
+          calls.
         each_missing_ac: {contents: ''}
         each_completion:
           - {label: AC-01, insertText: AC-01, detail: AC-01, documentation: "The full description stays intact."}
@@ -2589,12 +2680,16 @@ spec:
         document: "// @spec alpha\n// @spec constructor\n// @ac AC-01"
         lookup: findNearestSpecAnnotation(document, 2).
         coverage: >-
-          Supply a report entry for constructor with coveredACs [AC-01] and
-          testFiles [/tests/current.test.ts, /tests/other.test.ts]. Call
-          resolveCoveringFiles with that report, the selected spec ID, AC-01,
-          currentFile /tests/current.test.ts and path.resolve as normalize.
+          Supply a report entry for constructor with coveredACs [AC-01],
+          uncoveredACs [] and testFiles [/tests/current.test.ts,
+          /tests/other.test.ts]. Supply peer evidence in which
+          /tests/other.test.ts holds `// @spec constructor` then `// @ac AC-01`
+          and /tests/current.test.ts holds the document above. Call
+          resolveCoveringFiles with that report, that evidence, the selected
+          spec ID, AC-01, currentFile /tests/current.test.ts and path.resolve
+          as normalize. Read the verdict for AC-01 from the same report entry.
         hover: >-
-          Pass the selected ID and resolved files into buildAnnotationHover
+          Pass the selected ID, that verdict and the resolved files into buildAnnotationHover
           for AC-01. First use an index with only an own alpha entry. Then add
           an own constructor entry. Both entries contain AC-01 with description
           The full description stays intact. and no approval metadata or notes.
@@ -2603,6 +2698,7 @@ spec:
           with toString or __proto__. No hover call is made for a null result.
       expected_output:
         selected_spec: constructor
+        verdict: covered
         covering_files: [/tests/other.test.ts]
         absent_constructor_hover: {contents: ''}
         own_constructor_hover:
@@ -2845,6 +2941,211 @@ spec:
       references_constraints: [C-37]
       priority: high
 
+    - id: AC-98
+      description: >-
+        A criterion tested only in the hovered file reads covered in both
+        hovers, with no peer list.
+      inputs:
+        workspace: >-
+          One folder. Spec payments, tier 2, declares constraint C-01
+          referenced by AC-01 and AC-02. One test file, tests/create.test.ts,
+          holds `// @spec payments` then `// @ac AC-01`.
+        report: >-
+          One entry for payments: covered_acs [AC-01], uncovered_acs [AC-02],
+          test_files [tests/create.test.ts].
+        run: >-
+          The real activate(). Hover the `// @ac AC-01` line in
+          tests/create.test.ts, and hover C-01 in the spec file, both through
+          the registered providers.
+      expected_output:
+        ac_hover_status_line: "Status: **covered**"
+        ac_hover_has_peer_list: false
+        constraint_hover_ac_01_line: "  - AC-01 (covered)"
+        constraint_hover_ac_02_line: "  - AC-02 (uncovered)"
+      references_constraints: [C-38]
+      priority: critical
+
+    - id: AC-99
+      description: >-
+        The annotation hover cites only other files that reference the hovered
+        spec and criterion as the CLI's coverage would attribute them.
+      inputs:
+        workspace: >-
+          One folder with specs payments and refunds. Test files, each listed
+          in the payments entry: a.test.ts holds `// @spec payments` then
+          `// @ac AC-01`. b.test.ts holds the same two lines. c.test.ts holds
+          `// @spec payments` then `// @ac AC-03` and no other annotation.
+          d.test.ts holds `// @spec refunds`, `// @ac AC-01`, then
+          `// @spec payments`, `// @ac AC-03`. e.test.ts holds
+          `// @spec payments`, `// @ac AC-02`, a later prose comment line
+          `// see AC-01 in the spec` and a one-line string containing
+          `@ac AC-01`. f.test.ts cannot be read. g.test.ts holds
+          `// @spec payments` then `// @ac AC-011`. h.test.ts holds
+          `// @spec payments`, then a template literal that opens on one line,
+          holds the line `// @spec refunds` at line start, and closes on a
+          later line, then `// @ac AC-02; AC-01`. i.test.ts holds
+          `// @spec payments`, then `// @spec Not_Valid`, then `// @ac AC-01`.
+        report: >-
+          payments: covered_acs [AC-01, AC-02, AC-03, AC-011], test_files a
+          through i. refunds: covered_acs [], uncovered_acs [AC-01],
+          test_files [d.test.ts].
+        run: >-
+          The real activate(). Hover `// @ac AC-01` in a.test.ts, `// @ac
+          AC-03` in c.test.ts, and the `// @ac AC-01` line under `// @spec
+          refunds` in d.test.ts.
+        why_h_and_i: >-
+          h separates the CLI's association from the nearest-spec lookup: the
+          lookup of C-35 selects refunds for h's `@ac` line, and coverage
+          attributes it to payments. i is the reverse control: the invalid
+          `@spec` clears the active spec, so its AC-01 belongs to no spec.
+      expected_output:
+        a_hover_status: covered
+        a_hover_peer_files: [b.test.ts, h.test.ts]
+        a_hover_cites_c_d_e_f_g_or_i: false
+        c_hover_status: covered
+        c_hover_peer_files: [d.test.ts]
+        d_refunds_hover_status: uncovered
+        d_refunds_hover_has_peer_list: false
+        peer_files_compared_as: workspace-relative paths, as a set
+      references_constraints: [C-38]
+      priority: critical
+
+    - id: AC-100
+      description: >-
+        With the same spec ID and criterion ID in two folders and opposite
+        measurements, both hovers in each folder show that folder's verdict.
+      inputs:
+        workspace: >-
+          Two folders after an unchanged first folder, each with its own
+          manifest and a spec shared declaring C-01 referenced by AC-01. In
+          each, one test file annotates shared AC-01.
+        reports: >-
+          Folder A: shared covered_acs [AC-01], uncovered_acs []. Folder B:
+          shared covered_acs [], uncovered_acs [AC-01].
+        run: >-
+          The real activate(). In each folder hover the `// @ac AC-01` line of
+          its test file and hover C-01 in its spec file. Then take in swapped
+          reports through Run Sync and repeat.
+      expected_output:
+        a_ac_hover_status: covered
+        a_constraint_hover_ac_01: covered
+        b_ac_hover_status: uncovered
+        b_constraint_hover_ac_01: uncovered
+        after_swap_a_ac_hover_status: uncovered
+        after_swap_a_constraint_hover_ac_01: uncovered
+        after_swap_b_ac_hover_status: covered
+        after_swap_b_constraint_hover_ac_01: covered
+      references_constraints: [C-38]
+      priority: critical
+
+    - id: AC-101
+      description: >-
+        Without a measurement the hovers say so: they keep the content of the
+        last published index, claim neither covered nor uncovered, and cite no
+        peer. A failed call changes nothing.
+      inputs:
+        start: >-
+          One folder, spec payments with C-01 referenced by AC-01 and AC-02.
+          a.test.ts and b.test.ts both hold `// @spec payments` then
+          `// @ac AC-01`. Report: covered_acs [AC-01], uncovered_acs [AC-02],
+          test_files [a.test.ts, b.test.ts]. After activation, hover
+          `// @ac AC-01` in a.test.ts and hover C-01 in the spec file.
+        failed_run: Run Sync where the coverage call rejects. Hover both again.
+        refusal: >-
+          Run Sync where coverage returns a report with stop_reason and
+          entries []. Hover both again.
+        recovery: Run Sync again with the start report. Hover both again.
+      expected_output:
+        start_ac_hover_status_line: "Status: **covered**"
+        start_ac_hover_peer_files: [b.test.ts]
+        failed_run_ac_hover_status_line: "Status: **covered**"
+        failed_run_ac_hover_peer_files: [b.test.ts]
+        failed_run_constraint_hover_ac_02_line: "  - AC-02 (uncovered)"
+        refusal_ac_hover_contains_description: true
+        refusal_ac_hover_status_line: "Status: **not measured**"
+        refusal_ac_hover_has_peer_list: false
+        refusal_constraint_hover_ac_01_line: "  - AC-01 (not measured)"
+        refusal_constraint_hover_ac_02_line: "  - AC-02 (not measured)"
+        recovery_ac_hover_status_line: "Status: **covered**"
+        recovery_ac_hover_peer_files: [b.test.ts]
+        recovery_constraint_hover_ac_02_line: "  - AC-02 (uncovered)"
+      references_constraints: [C-38]
+      priority: high
+
+    - id: AC-102
+      description: >-
+        Peer evidence is as of the last completed measurement. An edited peer
+        is still cited until the next completed measurement is taken in, and a
+        hover starts no CLI call and reads no peer file.
+      inputs:
+        start: >-
+          One folder, spec payments, a.test.ts and b.test.ts both annotating
+          payments AC-01, report covered_acs [AC-01] with both files listed.
+          Hover `// @ac AC-01` in a.test.ts.
+        edit: >-
+          b.test.ts is rewritten on disk to annotate payments AC-02 only. No
+          coverage run is started. Hover again.
+        refresh: >-
+          A completed report is taken in through Run Sync with covered_acs
+          [AC-01, AC-02] and the same two files. Hover again.
+        counted: >-
+          During each of the three hover requests, count the CLI requests
+          started and the reads of a.test.ts and b.test.ts.
+      expected_output:
+        start_peer_files: [b.test.ts]
+        after_edit_status: covered
+        after_edit_peer_files: [b.test.ts]
+        after_refresh_status: covered
+        after_refresh_has_peer_list: false
+        cli_requests_during_each_hover: 0
+        peer_file_reads_during_each_hover: 0
+      references_constraints: [C-38]
+      priority: high
+
+    - id: AC-103
+      description: >-
+        While a refresh is unpublished, verdicts come from the new report and
+        peer files from the last published evidence. A criterion the new
+        report no longer measures reads not measured in both hovers, and a
+        criterion it still measures cites the previous peers. After
+        publication the removed criterion is gone and the new peers are
+        cited.
+      inputs:
+        start: >-
+          One folder, spec payments with C-01 referenced by AC-01 and AC-02.
+          a.test.ts annotates payments AC-01; b.test.ts and c.test.ts both
+          annotate payments AC-02. Report: covered_acs [AC-01, AC-02],
+          uncovered_acs [], test_files [a.test.ts, b.test.ts, c.test.ts].
+        change: >-
+          c.test.ts is renamed to d.test.ts on disk, with a.test.ts and
+          b.test.ts untouched. AC-01 is then removed from the spec file and
+          the spec is saved. The report the save takes in lists payments with
+          covered_acs [AC-02], uncovered_acs [] and test_files [a.test.ts,
+          b.test.ts, d.test.ts]: a.test.ts still annotates AC-01 on disk, so
+          the CLI still lists it. The save's own parse and check are allowed
+          to finish. The parse that builds the index, after coverage returns,
+          is held, so the index and the evidence of the new measurement are
+          not published.
+        while_held: >-
+          Hover `// @ac AC-01` in a.test.ts, `// @ac AC-02` in b.test.ts, and
+          C-01 in the spec file.
+        after_release: Repeat the three hovers once the build is published.
+      expected_output:
+        held_ac_01_hover_contains_description: true
+        held_ac_01_hover_status_line: "Status: **not measured**"
+        held_ac_01_hover_has_peer_list: false
+        held_ac_02_hover_status_line: "Status: **covered**"
+        held_ac_02_hover_peer_files: [c.test.ts]
+        held_constraint_hover_ac_01_line: "  - AC-01 (not measured)"
+        held_constraint_hover_ac_02_line: "  - AC-02 (covered)"
+        released_ac_01_hover: none
+        released_ac_02_hover_status_line: "Status: **covered**"
+        released_ac_02_hover_peer_files: [d.test.ts]
+        released_constraint_hover_names_ac_01: false
+        released_constraint_hover_ac_02_line: "  - AC-02 (covered)"
+      references_constraints: [C-38]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -2866,6 +3167,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "9.0.0"
+      date: "2026-11-24"
+      author: specter-team
+      type: major
+      description: "Add C-38 and AC-98 through AC-103, and give AC-06, AC-09, AC-88, AC-89 and AC-90 explicit measured verdicts and peer evidence. The coverage verdict in the annotation hover and the constraint hover comes from the owning folder's coverage report: covered or uncovered when the entry lists the criterion in that list, and not measured otherwise, including after a refusal and for a criterion a newer report no longer measures. The annotation hover cites only other listed files that reference the spec and criterion as the CLI's coverage attributes them, read when a completed measurement is taken in and published with its index; a hover starts no CLI call and reads no peer file. The annotation hover took its verdict from the peer file list, which excludes the hovered file; the constraint hover was always given an empty covered list; and the peer list was the spec's whole test file list. Major: `specter diff` classifies the change as breaking, because the inputs of five existing criteria change. Their intended labels and lists do not change: the fixtures inferred coverage from whether a file list was empty, and now state the measured verdict and the peer evidence the outputs rely on. AC-89 gains two outputs, covered with no peer and not measured. AC-32 is unchanged. No spec depends on spec-vscode."
     - version: "8.1.0"
       date: "2026-11-23"
       author: specter-team
