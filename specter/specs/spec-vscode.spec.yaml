@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "9.0.0"
+  version: "10.0.0"
   status: draft
   tier: 2
 
@@ -2979,16 +2979,19 @@ spec:
           `// @spec payments`, `// @ac AC-03`. e.test.ts holds
           `// @spec payments`, `// @ac AC-02`, a later prose comment line
           `// see AC-01 in the spec` and a one-line string containing
-          `@ac AC-01`. f.test.ts cannot be read. g.test.ts holds
+          `@ac AC-01`. f.test.ts holds `// @spec payments` then `// @ac AC-01`;
+          it is readable when the CLI measures, so the report lists it, and
+          every read of it fails when the extension verifies peers. g.test.ts holds
           `// @spec payments` then `// @ac AC-011`. h.test.ts holds
           `// @spec payments`, then a template literal that opens on one line,
           holds the line `// @spec refunds` at line start, and closes on a
           later line, then `// @ac AC-02; AC-01`. i.test.ts holds
           `// @spec payments`, then `// @spec Not_Valid`, then `// @ac AC-01`.
         report: >-
-          payments: covered_acs [AC-01, AC-02, AC-03, AC-011], test_files a
-          through i. refunds: covered_acs [], uncovered_acs [AC-01],
-          test_files [d.test.ts].
+          As the CLI measures these files. payments: covered_acs [AC-01,
+          AC-02, AC-03, AC-011], test_files a through i. refunds: covered_acs
+          [AC-01], uncovered_acs [], test_files [d.test.ts]. The refunds spec
+          declares AC-01 with the description Refund is issued once.
         run: >-
           The real activate(). Hover `// @ac AC-01` in a.test.ts, `// @ac
           AC-03` in c.test.ts, and the `// @ac AC-01` line under `// @spec
@@ -2996,15 +2999,18 @@ spec:
         why_h_and_i: >-
           h separates the CLI's association from the nearest-spec lookup: the
           lookup of C-35 selects refunds for h's `@ac` line, and coverage
-          attributes it to payments. i is the reverse control: the invalid
-          `@spec` clears the active spec, so its AC-01 belongs to no spec.
+          attributes it to payments. h also carries AC-01 as the second ID of
+          a multi-ID record. i checks that an invalid `@spec` clears the
+          previous spec, so its AC-01 belongs to no spec; it does not separate
+          the two lookups, which agree on it.
       expected_output:
         a_hover_status: covered
         a_hover_peer_files: [b.test.ts, h.test.ts]
         a_hover_cites_c_d_e_f_g_or_i: false
         c_hover_status: covered
         c_hover_peer_files: [d.test.ts]
-        d_refunds_hover_status: uncovered
+        d_refunds_hover_contains: Refund is issued once
+        d_refunds_hover_status: covered
         d_refunds_hover_has_peer_list: false
         peer_files_compared_as: workspace-relative paths, as a set
       references_constraints: [C-38]
@@ -3013,28 +3019,47 @@ spec:
     - id: AC-100
       description: >-
         With the same spec ID and criterion ID in two folders and opposite
-        measurements, both hovers in each folder show that folder's verdict.
+        measurements, both hovers in each folder show that folder's verdict,
+        before and after the measurements trade places.
       inputs:
         workspace: >-
-          Two folders after an unchanged first folder, each with its own
-          manifest and a spec shared declaring C-01 referenced by AC-01. In
-          each, one test file annotates shared AC-01.
-        reports: >-
-          Folder A: shared covered_acs [AC-01], uncovered_acs []. Folder B:
-          shared covered_acs [], uncovered_acs [AC-01].
+          Two folders, A and B, after an unchanged first folder. Each has its
+          own manifest, with tests_glob service/checks/**/*.test.ts, and a
+          spec shared declaring C-01 referenced by AC-01. In each folder the
+          hovered test file is service/src/shared.test.ts, which holds
+          `// @spec shared` then `// @ac AC-01` and lies outside the test
+          glob, so it never counts as evidence. Each folder also has
+          service/checks/evidence.test.ts inside the glob. The specs and the
+          two hovered files never change.
+        first_measurement: >-
+          A's evidence file holds `// @spec shared` then `// @ac AC-01`; B's
+          holds ordinary test code with no annotation. As the CLI measures
+          them: A has shared covered_acs [AC-01], uncovered_acs [],
+          test_files [service/checks/evidence.test.ts]. B has shared
+          covered_acs [], uncovered_acs [AC-01], test_files [], and the CLI
+          exits 1 for the threshold miss with the report on stdout.
+        second_measurement: >-
+          The annotation is removed from A's evidence file and added to B's.
+          Run Sync takes in both folders' new reports, which are the first
+          measurement with A and B exchanged.
         run: >-
           The real activate(). In each folder hover the `// @ac AC-01` line of
-          its test file and hover C-01 in its spec file. Then take in swapped
-          reports through Run Sync and repeat.
+          service/src/shared.test.ts and hover C-01 in the spec file. Repeat
+          after Run Sync.
       expected_output:
         a_ac_hover_status: covered
+        a_ac_hover_peer_files: [service/checks/evidence.test.ts]
         a_constraint_hover_ac_01: covered
         b_ac_hover_status: uncovered
+        b_ac_hover_has_peer_list: false
         b_constraint_hover_ac_01: uncovered
-        after_swap_a_ac_hover_status: uncovered
-        after_swap_a_constraint_hover_ac_01: uncovered
-        after_swap_b_ac_hover_status: covered
-        after_swap_b_constraint_hover_ac_01: covered
+        after_sync_a_ac_hover_status: uncovered
+        after_sync_a_ac_hover_has_peer_list: false
+        after_sync_a_constraint_hover_ac_01: uncovered
+        after_sync_b_ac_hover_status: covered
+        after_sync_b_ac_hover_peer_files: [service/checks/evidence.test.ts]
+        after_sync_b_constraint_hover_ac_01: covered
+        peer_files_compared_as: paths relative to the folder's manifest directory, as a set
       references_constraints: [C-38]
       priority: critical
 
@@ -3167,6 +3192,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "10.0.0"
+      date: "2026-11-24"
+      author: specter-team
+      type: major
+      description: "Correct two fixtures of 9.0.0 that the CLI does not produce. In AC-99 the refunds entry said AC-01 was uncovered while d.test.ts annotates it; the CLI measures it covered and lists only d.test.ts, so the refunds hover in that file now reads covered with the refund description and no peer. In AC-100 both folders' test files annotated the criterion, so both measured covered; the hovered files now lie outside the test glob and a separate evidence file in each folder carries the annotation, first in A and then in B, so the two measurements are opposite and trade places. AC-99 also states that f.test.ts is readable at measurement and unreadable at verification, and that i.test.ts checks the clearing of the previous spec, not the difference between the two lookups. Major: `specter diff --exit-code` exits 10, because the inputs and expected outputs of AC-99 and AC-100 change. C-38 and every other criterion are unchanged. Found by the test stage, which checked the scripted reports against the CLI."
     - version: "9.0.0"
       date: "2026-11-24"
       author: specter-team
