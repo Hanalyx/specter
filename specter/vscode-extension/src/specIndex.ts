@@ -1,11 +1,19 @@
 // @spec spec-vscode
 
+import { extractAnnotationEvidence } from './annotations';
 import type { ParseResult } from './client';
-import type { SpecCoverageEntry, SpecEntry, SpecIndex } from './types';
+import type {
+  AnnotationEvidence,
+  CoverageReport,
+  SpecCoverageEntry,
+  SpecEntry,
+  SpecIndex,
+} from './types';
 
 // ---------------------------------------------------------------------------
 // C-37: one spec index per workspace folder, built from the spec files a
 // completed coverage measurement lists
+// C-38: the peer evidence of the same measurement, published with that index
 // ---------------------------------------------------------------------------
 
 /**
@@ -30,8 +38,24 @@ export interface SpecFileReader {
   parse(filePath: string): Promise<ParseResult>;
 }
 
+/** Reads one test file as text. It rejects when the file cannot be read. */
+export type TestFileReader = (filePath: string) => Promise<string>;
+
+/**
+ * What a folder knows about which test file references which spec and
+ * criterion (C-38): the measured report whose listed test files were read,
+ * and what each of them held at that time. The candidate files and their
+ * references are one published unit, so `report` is the report of this
+ * evidence and can be older than the folder's current one.
+ */
+export interface PeerEvidence {
+  report: CoverageReport | null;
+  records: AnnotationEvidence[];
+}
+
 interface FolderState {
   index: SpecIndex;
+  peers: PeerEvidence;
   /** Number of the newest build started for this folder. */
   latestBuild: number;
 }
@@ -43,6 +67,10 @@ interface FolderState {
  */
 function emptyIndex(): SpecIndex {
   return { specs: Object.create(null) as SpecIndex['specs'] };
+}
+
+function noPeers(): PeerEvidence {
+  return { report: null, records: [] };
 }
 
 /**
@@ -93,23 +121,38 @@ async function readSpec(
 }
 
 /**
- * The spec indexes of the activated workspace folders, keyed like the
- * per-folder clients.
+ * What one listed test file references. A file that cannot be read holds no
+ * verified reference, so it yields no record and is never cited (C-38).
+ */
+async function readEvidence(file: string, read: TestFileReader): Promise<AnnotationEvidence[]> {
+  try {
+    return extractAnnotationEvidence(await read(file), file);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The spec indexes and the peer evidence of the activated workspace folders,
+ * keyed like the per-folder clients.
  */
 export class SpecIndexStore {
   private readonly folders = new Map<string, FolderState>();
 
   /**
-   * A folder was activated. It answers from an empty index until its first
-   * build is published. A folder removed and added again at the same path
-   * gets a new state object, which is how a build of the removed one is told
-   * apart from it.
+   * A folder was activated. It answers from an empty index and with no peer
+   * evidence until its first build is published. A folder removed and added
+   * again at the same path gets a new state object, which is how a build of
+   * the removed one is told apart from it.
    */
   open(key: string): void {
-    this.folders.set(key, { index: emptyIndex(), latestBuild: 0 });
+    this.folders.set(key, { index: emptyIndex(), peers: noPeers(), latestBuild: 0 });
   }
 
-  /** A folder was removed: its index is discarded and its builds go stale. */
+  /**
+   * A folder was removed: its index and its peer evidence are discarded and
+   * its builds go stale.
+   */
   close(key: string): void {
     this.folders.delete(key);
   }
@@ -129,26 +172,44 @@ export class SpecIndexStore {
   }
 
   /**
-   * Build a folder's index from the entries of a completed coverage report
-   * and publish it in one assignment. `entries` carry absolute spec file
-   * paths: the report store resolves them against the CLI's directory when it
-   * takes a report in (AC-33).
+   * The peer evidence last published for one folder. A key that names no
+   * activated folder, and no key at all, get none.
+   */
+  peers(key: string | undefined): PeerEvidence {
+    return (key !== undefined ? this.folders.get(key)?.peers : undefined) ?? noPeers();
+  }
+
+  /**
+   * Build a folder's index and peer evidence from a completed coverage
+   * report and publish both in one step. `report` carries absolute paths: the
+   * report store resolves them against the CLI's directory when it takes a
+   * report in (AC-33).
    *
-   * The spec files are read one at a time, and the build checks before each
-   * read and before publishing that it is still the newest build of a folder
-   * that is still open. A build that is not stops there, so it starts no
-   * further CLI call and writes nothing.
+   * The listed test files are read first, as they stand when the measurement
+   * is taken in, then the spec files, one at a time. The build checks before
+   * each read and before publishing that it is still the newest build of a
+   * folder that is still open. A build that is not stops there, so it starts
+   * no further CLI call and writes nothing. Until it publishes, the folder's
+   * previous index and evidence stay in use, whole.
    */
   async rebuild(
     key: string,
-    entries: SpecCoverageEntry[],
+    report: CoverageReport,
     reader: SpecFileReader,
+    readTestFile: TestFileReader,
   ): Promise<void> {
     const folder = this.folders.get(key);
     if (!folder) return;
     const build = ++folder.latestBuild;
     const isCurrent = (): boolean =>
       this.folders.get(key) === folder && folder.latestBuild === build;
+    const entries = report.entries ?? [];
+
+    const records: AnnotationEvidence[] = [];
+    for (const file of new Set(entries.flatMap(entry => entry.testFiles ?? []))) {
+      if (!isCurrent()) return;
+      records.push(...(await readEvidence(file, readTestFile)));
+    }
 
     const next = emptyIndex();
     for (const entry of entries) {
@@ -157,6 +218,8 @@ export class SpecIndexStore {
       const spec = await readSpec(entry, entry.specFile, reader);
       if (spec) next.specs[entry.specID] = spec;
     }
-    if (isCurrent()) folder.index = next;
+    if (!isCurrent()) return;
+    folder.index = next;
+    folder.peers = { report, records };
   }
 }

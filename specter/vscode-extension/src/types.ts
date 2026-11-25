@@ -315,6 +315,23 @@ export interface HoverResult {
   contents: string;
 }
 
+/**
+ * What a hover says about a criterion's coverage (spec-vscode C-38). It is
+ * read from the owning folder's report and from nothing else.
+ */
+export type CoverageVerdict = 'covered' | 'uncovered' | 'not measured';
+
+/**
+ * One test file's annotations for one spec, as the CLI's coverage attributes
+ * them. A file has one record per spec it selects, and a spec selected with
+ * no criterion under it has a record with no IDs.
+ */
+export interface AnnotationEvidence {
+  file: string;
+  specID: string;
+  acIDs: string[];
+}
+
 // ---------------------------------------------------------------------------
 // Quick-fix result
 // ---------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 
 import { shouldActivate, resolveManifestPath, createClientKey, isSpecFilePath } from './activation';
 import {
@@ -40,6 +41,8 @@ import {
   buildCoverageTreeRoot,
   NotificationRateLimiter,
   resolveCoveringFiles,
+  criterionVerdict,
+  measuredEntry,
   formatSyncCompletion,
   resolveWorkspacePathPure,
   matchFileInIndex,
@@ -53,7 +56,7 @@ import { buildConstraintHover, resolveDefinitionTarget } from './navigation';
 import { buildInsightCards, computeInsightsStatus, formatSpecContextForAI, shouldShowWalkthrough } from './insights';
 import { detectDrift, buildDriftHover } from './drift';
 import { SpecterClient } from './client';
-import { SpecIndexStore } from './specIndex';
+import { SpecIndexStore, PeerEvidence } from './specIndex';
 import { detectShellConfig, isPathAlreadyPresent, formatAppendBlock, shouldPromptAddPath } from './shellPath';
 import * as crypto from 'crypto';
 import * as os from 'os';
@@ -73,7 +76,8 @@ const clients = new Map<string, SpecterClient>();
 const diagnosticReplacers = new Map<string, DiagnosticReplacer>();
 const diagnosticCollections = new Map<string, vscode.DiagnosticCollection>();
 // C-37: one spec index per folder, keyed like `clients`. Read it through
-// specIndexFor, which picks the folder that owns the document.
+// specIndexFor, which picks the folder that owns the document. C-38: the
+// store also holds each folder's peer evidence, read through peerEvidenceFor.
 const specIndexes = new SpecIndexStore();
 // AC-54 (v1.7.0): per-folder coverage reports, keyed like `clients`. The
 // pre-1.7.0 single module-global meant the last folder's coverage run
@@ -662,7 +666,9 @@ async function runCoverageForFolder(key: string, client: SpecterClient): Promise
     // last step, so everything above still runs in the turn the report
     // arrived in. The build reads each spec file through the same client, so
     // its calls queue behind one another (C-04), and it never rejects.
-    await specIndexes.rebuild(key, report.entries ?? [], client);
+    // C-38: the same build reads the test files the report lists and
+    // publishes that peer evidence with the index.
+    await specIndexes.rebuild(key, report, client, file => fs.promises.readFile(file, 'utf8'));
   } catch (e) {
     // AC-59: the run yielded no parseable document, either because it failed
     // to spawn or because stdout carried nothing the client could read. Those
@@ -847,13 +853,16 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         const specID = findNearestSpecAnnotation(doc.getText(), pos.line);
         if (!specID) return;
 
-        // AC-32: populate coveredByFiles from the live CoverageReport so the
-        // hover reflects reality. The previous implementation hard-coded []
-        // which made every `@ac` hover display as "uncovered" — a UX
-        // regression caught by the quality audit (H3).
-        // C-37: the verdict is the owning folder's, not the workspace's.
+        // C-38: the verdict is read from the owning folder's current report
+        // and from nothing else. The peer files come from the evidence last
+        // published with that folder's index, which can be one measurement
+        // behind the report. The list is shown only for a covered verdict,
+        // whatever the older report read. Nothing is read or run here.
+        const verdict = criterionVerdict(coverageReportFor(doc.uri), specID, m[1]);
+        const peers = peerEvidenceFor(doc.uri);
         const coveredByFiles = resolveCoveringFiles(
-          coverageReportFor(doc.uri) ?? null,
+          peers.report,
+          peers.records,
           specID,
           m[1],
           doc.uri.fsPath,
@@ -861,6 +870,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         );
 
         const hover = buildAnnotationHover(specIndexFor(doc.uri), specID, m[1], {
+          verdict,
           coveredByFiles,
         });
         if (!hover.contents) return;
@@ -879,7 +889,14 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         const specID = specEntryFor(doc.uri)?.id;
         if (!specID) return;
 
-        const hover = buildConstraintHover(specIndexFor(doc.uri), specID, word, { coveredACIDs: [] });
+        // C-38: each criterion's verdict comes from the spec's entry in the
+        // owning folder's current measured report. With no such entry both
+        // lists are empty and every criterion reads not measured.
+        const entry = measuredEntry(coverageReportFor(doc.uri), specID);
+        const hover = buildConstraintHover(specIndexFor(doc.uri), specID, word, {
+          coveredACIDs: entry?.coveredACs ?? [],
+          uncoveredACIDs: entry?.uncoveredACs ?? [],
+        });
         if (!hover.contents) return;
         return new vscode.Hover(new vscode.MarkdownString(hover.contents));
       },
@@ -1602,6 +1619,15 @@ function replacerForUri(uri: vscode.Uri): DiagnosticReplacer | undefined {
 function specIndexFor(uri: vscode.Uri): SpecIndex {
   const folder = vscode.workspace.getWorkspaceFolder(uri);
   return specIndexes.get(folder ? createClientKey(folder.uri.fsPath) : undefined);
+}
+
+/**
+ * C-38: the peer evidence last published for the folder that owns `uri`. A
+ * file no activated folder owns gets none.
+ */
+function peerEvidenceFor(uri: vscode.Uri): PeerEvidence {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  return specIndexes.peers(folder ? createClientKey(folder.uri.fsPath) : undefined);
 }
 
 /** C-37: the report of the folder that owns `uri`, never another folder's. */

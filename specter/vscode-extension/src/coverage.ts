@@ -2,6 +2,8 @@
 
 import type {
   ACDecoration,
+  AnnotationEvidence,
+  CoverageVerdict,
   SpecCoverageEntry,
   CoverageReport,
   CoverageStopReason,
@@ -282,34 +284,87 @@ export function findEntryBySpecFile(
 }
 
 // ---------------------------------------------------------------------------
+// C-38: the verdict a hover shows, read from the report
+// ---------------------------------------------------------------------------
+
+/**
+ * The entry for `specID` in a measured report. A folder with no report, a
+ * refusal (C-33) and a report that does not list the spec have none.
+ */
+export function measuredEntry(
+  report: CoverageReport | null | undefined,
+  specID: string,
+): SpecCoverageEntry | undefined {
+  if (!report || report.stopReason) return undefined;
+  return (report.entries ?? []).find(e => e.specID === specID);
+}
+
+/**
+ * The verdict for one criterion from a report entry's two lists. A criterion
+ * in neither list is not measured: nothing here says covered or uncovered
+ * without the report saying so.
+ */
+export function verdictFromLists(
+  coveredACs: readonly string[],
+  uncoveredACs: readonly string[],
+  acID: string,
+): CoverageVerdict {
+  if (coveredACs.includes(acID)) return 'covered';
+  if (uncoveredACs.includes(acID)) return 'uncovered';
+  return 'not measured';
+}
+
+/** The verdict for (specID, acID) in `report`, by the two functions above. */
+export function criterionVerdict(
+  report: CoverageReport | null | undefined,
+  specID: string,
+  acID: string,
+): CoverageVerdict {
+  const entry = measuredEntry(report, specID);
+  return verdictFromLists(entry?.coveredACs ?? [], entry?.uncoveredACs ?? [], acID);
+}
+
+// ---------------------------------------------------------------------------
 // AC-32: covering-files lookup for @ac hovers
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the list of test files covering (specID, acID), derived from the
- * live CoverageReport, excluding `currentFile`. Used by the hover provider
- * in extension.ts so a hover on `// @ac AC-01` shows the actual peer test
- * files instead of always rendering as "uncovered" (the v0.8.x bug).
+ * Returns the peer files an `@ac` hover cites for (specID, acID): the test
+ * files of the spec's report entry, in that order, other than `currentFile`,
+ * for which `evidence` holds a record naming the file, the spec and the
+ * criterion (C-38). The report lists test files per spec, not per criterion,
+ * so a listed file with no such record is left out. There is no unfiltered
+ * result: with no evidence the list is empty.
  *
- * Pure so it's testable without the VS Code runtime. Per-AC file mapping
- * isn't yet emitted by the CLI; entry.testFiles is a per-spec proxy and
- * coveredACs membership gates covered-vs-uncovered.
+ * It does not decide the verdict and does not read the entry's covered
+ * list. `report` is the report published with `evidence`, which can be older
+ * than the folder's current one, so its verdict can differ from the one the
+ * hover shows. The hover cites the list only when the current report reads
+ * the criterion covered (buildAnnotationHover). A criterion tested only in
+ * the hovered file is covered and has no peer.
+ *
+ * Pure so it's testable without the VS Code runtime.
  */
 export function resolveCoveringFiles(
   report: CoverageReport | null,
+  evidence: readonly AnnotationEvidence[],
   specID: string,
   acID: string,
   currentFile: string,
   normalize: (p: string) => string = (p) => p,
 ): string[] {
-  if (!report) return [];
-  const entry = (report.entries ?? []).find(e => e.specID === specID);
+  const entry = measuredEntry(report, specID);
   if (!entry) return [];
-  const covered = entry.coveredACs ?? [];
-  if (!covered.includes(acID)) return [];
   const current = normalize(currentFile);
-  const files = entry.testFiles ?? [];
-  return files.filter(f => normalize(f) !== current);
+  const verified = new Set(
+    evidence
+      .filter(e => e.specID === specID && e.acIDs.includes(acID))
+      .map(e => normalize(e.file)),
+  );
+  return (entry.testFiles ?? []).filter(f => {
+    const file = normalize(f);
+    return file !== current && verified.has(file);
+  });
 }
 
 // ---------------------------------------------------------------------------
