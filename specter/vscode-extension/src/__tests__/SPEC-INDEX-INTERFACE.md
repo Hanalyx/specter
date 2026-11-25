@@ -112,10 +112,12 @@ started. It is the one answer the real CLI could not give.
 ## The file seam
 
 An in-memory tree is laid over `fs`. Paths under `/work`, `/A`, `/B`,
-`/anchor` and `/elsewhere` are served from it by `accessSync`, `existsSync`, `statSync` and
-`readFileSync`. Every other `fs` function sees the real disk, where those
-paths do not exist. Read spec content through `parse --json`, as C-37
-requires.
+`/anchor` and `/elsewhere` are served from it by `accessSync`, `existsSync`,
+`statSync`, `readFileSync`, `readFile` and `promises.readFile`. Every other
+`fs` function sees the real disk, where those paths do not exist. Read spec
+content through `parse --json`, as C-37 requires. `HOVER-INTERFACE.md` lists
+the read entry points in full, with the read counter and the unreadable file
+that the C-38 tests use.
 
 ## The host seam
 

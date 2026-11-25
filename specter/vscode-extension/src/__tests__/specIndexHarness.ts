@@ -7,10 +7,14 @@
 // Three stand-ins, one shared `world`:
 //
 //   files  An in-memory file tree laid over `fs`. It answers accessSync,
-//          existsSync, statSync and readFileSync for any path whose first
-//          segment it holds, and passes every other path to the real `fs`.
+//          existsSync, statSync, readFileSync, readFile and promises.readFile
+//          for any path whose first segment it holds, and passes every other
+//          path to the real `fs`.
 //          The product finds a manifest by walking up with accessSync and
 //          statSync, so this is what makes /A/specter.yaml discoverable.
+//          The hover verdict tests (C-38, HOVER-INTERFACE.md) also use it to
+//          count the reads the product attempts, to make one file fail on
+//          read and to hold one asynchronous read.
 //
 //   cli    Replaces child_process.execFile, the one call SpecterClient makes.
 //          The real client runs above it: argument building, the queue, the
@@ -33,8 +37,48 @@ import * as path from 'path';
 // Files
 // ---------------------------------------------------------------------------
 
+/**
+ * One read of a file that the test asked the file stand-in to hold. The
+ * outcome of the read is fixed when the product asks: the text the file held
+ * then, or the failure. It reaches the product only on release().
+ */
+export class HeldRead {
+  private waiting: (() => void) | null = null;
+  private arrived = false;
+
+  constructor(readonly file: string) {}
+
+  /** Called by the stand-in when the matching read arrives. */
+  attach(): Promise<void> {
+    this.arrived = true;
+    return new Promise<void>(resolve => {
+      this.waiting = resolve;
+    });
+  }
+
+  hasArrived(): boolean {
+    return this.arrived;
+  }
+
+  release(): void {
+    if (!this.waiting) throw new Error(`file stand-in: nothing to release, no read arrived for ${this.file}`);
+    const waiting = this.waiting;
+    this.waiting = null;
+    waiting();
+  }
+}
+
 export class VirtualFiles {
   private readonly contents = new Map<string, string>();
+  private readHolds: HeldRead[] = [];
+  private readonly unreadable = new Set<string>();
+  /**
+   * Every read the product attempted through an `fs` entry point of the
+   * overlay or through `vscode.workspace.fs.readFile`, in order, by path.
+   * A failed read is listed too. The test's own reads, through read() and
+   * the host's openDocument(), are not listed.
+   */
+  readonly readAttempts: string[] = [];
 
   write(file: string, text: string): void {
     if (!path.isAbsolute(file)) throw new Error(`file stand-in: ${file} is not absolute`);
@@ -43,6 +87,72 @@ export class VirtualFiles {
 
   remove(file: string): void {
     this.contents.delete(file);
+    this.unreadable.delete(file);
+  }
+
+  /** Move a file, as a rename on disk does. The old path no longer exists. */
+  rename(from: string, to: string): void {
+    const text = this.contents.get(from);
+    if (text === undefined) throw new Error(`file stand-in: no such file ${from}`);
+    if (!path.isAbsolute(to)) throw new Error(`file stand-in: ${to} is not absolute`);
+    this.contents.delete(from);
+    this.contents.set(to, text);
+  }
+
+  /**
+   * The file stays on disk, but every read of it by the product fails with
+   * EACCES, as for a file whose read permission was removed. It still
+   * exists for existsSync, statSync and an accessSync that does not ask for
+   * read access.
+   */
+  makeUnreadable(file: string): void {
+    if (!this.contents.has(file)) throw new Error(`file stand-in: no such file ${file}`);
+    this.unreadable.add(file);
+  }
+
+  isUnreadable(file: string): boolean {
+    return this.unreadable.has(file);
+  }
+
+  /**
+   * Hold the next read of this file that the product makes through an
+   * asynchronous entry point: fs.readFile, fs.promises.readFile or
+   * vscode.workspace.fs.readFile. One read only. fs.readFileSync returns at
+   * once and cannot be held: it does not use up the hold.
+   */
+  holdNextRead(file: string): HeldRead {
+    const handle = new HeldRead(file);
+    this.readHolds.push(handle);
+    return handle;
+  }
+
+  /**
+   * Stop waiting for a read that never came, so a later read of the file is
+   * answered normally. A hold whose read has arrived is not affected.
+   */
+  dropReadHold(handle: HeldRead): void {
+    this.readHolds = this.readHolds.filter(h => h !== handle);
+  }
+
+  /**
+   * Called by the asynchronous read entry points once the outcome of a read
+   * is fixed. Resolves when that outcome may be delivered.
+   */
+  gate(file: string): Promise<void> {
+    const at = this.readHolds.findIndex(h => h.file === file);
+    if (at < 0) return Promise.resolve();
+    const [handle] = this.readHolds.splice(at, 1);
+    return handle.attach();
+  }
+
+  /** Called by the stand-ins for each read the product attempts. */
+  noteRead(file: string): void {
+    this.readAttempts.push(file);
+  }
+
+  /** How many reads of this file the product has attempted so far. */
+  readsOf(file: string): number {
+    return this.readAttempts.filter(f => f === file).length;
   }
 
   read(file: string): string | undefined {
@@ -78,7 +188,18 @@ export class VirtualFiles {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** The `fs` module with the virtual tree laid over four read-only calls. */
+/**
+ * The `fs` module with the virtual tree laid over its read-only calls.
+ *
+ * Served from the tree: accessSync, existsSync, statSync, readFileSync,
+ * readFile and promises.readFile. Each of the three read calls is counted in
+ * `world.files.readAttempts` and fails with EACCES for a file made
+ * unreadable.
+ *
+ * Counted and then passed to the real `fs`, where a path of the tree does
+ * not exist: openSync, open, promises.open and createReadStream. They are
+ * counted so that a product reading a file that way is seen to try.
+ */
 export function createFsOverlay(actual: any): any {
   const missing = (syscall: string, p: string): Error =>
     Object.assign(new Error(`ENOENT: no such file or directory, ${syscall} '${p}'`), {
@@ -87,14 +208,35 @@ export function createFsOverlay(actual: any): any {
       syscall,
       path: p,
     });
+  const denied = (syscall: string, p: string): Error =>
+    Object.assign(new Error(`EACCES: permission denied, ${syscall} '${p}'`), {
+      code: 'EACCES',
+      errno: -13,
+      syscall,
+      path: p,
+    });
   const virtual = (p: unknown): p is string => typeof p === 'string' && world.files.owns(p);
   const present = (p: string): boolean => world.files.isFile(p) || world.files.isDirectory(p);
+  // One counted read of a file of the tree, in the encoding the caller asked for.
+  const readCounted = (p: string, options: unknown): unknown => {
+    world.files.noteRead(p);
+    if (world.files.isUnreadable(p)) throw denied('open', p);
+    const text = world.files.read(p);
+    if (text === undefined) throw missing('open', p);
+    const encoding = typeof options === 'string' ? options : (options as { encoding?: string } | undefined)?.encoding;
+    return encoding ? text : Buffer.from(text, 'utf8');
+  };
+  const countedOnly = (name: string, from: any) => (p: unknown, ...rest: unknown[]): unknown => {
+    if (virtual(p)) world.files.noteRead(p);
+    return from[name](p, ...rest);
+  };
 
   return {
     ...actual,
     accessSync(p: unknown, mode?: number): void {
       if (!virtual(p)) return actual.accessSync(p, mode);
       if (!present(p)) throw missing('access', p);
+      if (world.files.isUnreadable(p) && ((mode ?? 0) & actual.constants.R_OK) !== 0) throw denied('access', p);
     },
     existsSync(p: unknown): boolean {
       if (!virtual(p)) return actual.existsSync(p);
@@ -113,10 +255,41 @@ export function createFsOverlay(actual: any): any {
     },
     readFileSync(p: unknown, options?: unknown): unknown {
       if (!virtual(p)) return actual.readFileSync(p, options);
-      const text = world.files.read(p);
-      if (text === undefined) throw missing('open', p);
-      const encoding = typeof options === 'string' ? options : (options as { encoding?: string } | undefined)?.encoding;
-      return encoding ? text : Buffer.from(text, 'utf8');
+      return readCounted(p, options);
+    },
+    readFile(p: unknown, ...rest: unknown[]): void {
+      if (!virtual(p)) return actual.readFile(p, ...rest);
+      const callback = rest[rest.length - 1] as (err: unknown, data?: unknown) => void;
+      const options = rest.length > 1 ? rest[0] : undefined;
+      // The attempt is counted now. The answer comes on a later turn.
+      let outcome: { err: unknown } | { data: unknown };
+      try {
+        outcome = { data: readCounted(p, options) };
+      } catch (err) {
+        outcome = { err };
+      }
+      void world.files
+        .gate(p)
+        .then(() => setImmediate(() => ('err' in outcome ? callback(outcome.err) : callback(null, outcome.data))));
+    },
+    openSync: countedOnly('openSync', actual),
+    open: countedOnly('open', actual),
+    createReadStream: countedOnly('createReadStream', actual),
+    promises: {
+      ...actual.promises,
+      readFile: async (p: unknown, options?: unknown): Promise<unknown> => {
+        if (!virtual(p)) return actual.promises.readFile(p, options);
+        let outcome: { err: unknown } | { data: unknown };
+        try {
+          outcome = { data: readCounted(p, options) };
+        } catch (err) {
+          outcome = { err };
+        }
+        await world.files.gate(p);
+        if ('err' in outcome) throw outcome.err;
+        return outcome.data;
+      },
+      open: countedOnly('open', actual.promises),
     },
   };
 }
@@ -272,6 +445,28 @@ export class CliStandIn {
   holdNextParse(file: string): HeldRequest {
     const handle = new HeldRequest(`parse --json ${file}`);
     this.holds.push({ matches: r => r.command === 'parse' && r.file === file, handle });
+    return handle;
+  }
+
+  /**
+   * Hold the first `parse --json` request for this file that starts after a
+   * `coverage --json` answer has been delivered in the same directory, where
+   * that coverage request itself started after this call. A parse that
+   * starts before then, such as the one a save runs for its own diagnostics,
+   * is answered as usual. One request only.
+   */
+  holdNextParseAfterCoverage(file: string): HeldRequest {
+    const armedAt = this.seq;
+    const handle = new HeldRequest(`parse --json ${file}, after the next coverage answer`);
+    this.holds.push({
+      matches: r =>
+        r.command === 'parse' &&
+        r.file === file &&
+        this.requests.some(
+          c => c.command === 'coverage' && c.cwd === r.cwd && c.seq > armedAt && c.state === 'answered',
+        ),
+      handle,
+    });
     return handle;
   }
 
@@ -1176,7 +1371,12 @@ export class HostStandIn {
         getConfiguration: () => ({ get: (_key: string, fallback?: unknown) => fallback }),
         fs: {
           readFile: async (uri: Uri) => {
+            world.files.noteRead(uri.fsPath);
+            const denied = world.files.isUnreadable(uri.fsPath);
             const text = world.files.read(uri.fsPath);
+            // The outcome is fixed now. A held read delivers it later.
+            await world.files.gate(uri.fsPath);
+            if (denied) throw new Error(`NoPermissions (FileSystemError): ${uri.fsPath}`);
             if (text === undefined) throw new Error(`EntryNotFound (FileSystemError): ${uri.fsPath}`);
             return Buffer.from(text, 'utf8');
           },

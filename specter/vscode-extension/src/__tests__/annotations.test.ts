@@ -12,7 +12,7 @@ import {
   findNearestSpecAnnotation,
 } from '../annotations';
 
-import type { SpecIndex, SpecSummary } from '../types';
+import type { HoverResult, SpecIndex, SpecSummary } from '../types';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -113,35 +113,46 @@ function testCreateIntent() {}
 // @spec spec-vscode
 // @ac AC-09
 describe('[spec-vscode/AC-09] buildAnnotationHover', () => {
+  // The inputs of spec-vscode 10.0.0 (C-38): the measured verdict is supplied
+  // on its own, beside the peer files. HOVER-INTERFACE.md states the shape.
+  // The cast keeps the other criteria of this file compiling whatever the
+  // helper declares, so a helper that does not take these inputs fails the
+  // assertions below and not the type check.
+  const annotationHover = buildAnnotationHover as unknown as (
+    index: SpecIndex,
+    specID: string,
+    acID: string,
+    ctx: { verdict: 'covered' | 'uncovered' | 'not measured'; coveredByFiles: string[] },
+  ) => HoverResult;
+  // AC-01 is measured covered. Each of the two files references it.
+  const ac01 = {
+    verdict: 'covered' as const,
+    coveredByFiles: ['src/payments/create_test.go', 'src/integration/payment_test.go'],
+  };
+  // AC-02 is measured uncovered.
+  const ac02 = { verdict: 'uncovered' as const, coveredByFiles: [] };
+
   it('shows the full AC description on hover over @ac AC-01', () => {
-    const hover = buildAnnotationHover(specIndex, 'payment-create-intent', 'AC-01', {
-      coveredByFiles: ['src/payments/create_test.go'],
-    });
+    const hover = annotationHover(specIndex, 'payment-create-intent', 'AC-01', ac01);
     expect(hover.contents).toContain('Valid currency creates intent successfully');
   });
 
   it('shows coverage status — covered or uncovered', () => {
-    const covered = buildAnnotationHover(specIndex, 'payment-create-intent', 'AC-01', {
-      coveredByFiles: ['src/test.ts'],
-    });
-    expect(covered.contents.toLowerCase()).toContain('covered');
+    const covered = annotationHover(specIndex, 'payment-create-intent', 'AC-01', ac01);
+    expect(covered.contents.split('\n')).toContain('Status: **covered**');
 
-    const uncovered = buildAnnotationHover(specIndex, 'payment-create-intent', 'AC-02', {
-      coveredByFiles: [],
-    });
-    expect(uncovered.contents.toLowerCase()).toContain('uncovered');
+    const uncovered = annotationHover(specIndex, 'payment-create-intent', 'AC-02', ac02);
+    expect(uncovered.contents.split('\n')).toContain('Status: **uncovered**');
   });
 
   it('lists other test files that cover the same AC', () => {
-    const hover = buildAnnotationHover(specIndex, 'payment-create-intent', 'AC-01', {
-      coveredByFiles: ['src/payments/create_test.go', 'src/integration/payment_test.go'],
-    });
-    expect(hover.contents).toContain('create_test.go');
-    expect(hover.contents).toContain('integration/payment_test.go');
+    const hover = annotationHover(specIndex, 'payment-create-intent', 'AC-01', ac01);
+    expect(hover.contents).toContain('src/payments/create_test.go');
+    expect(hover.contents).toContain('src/integration/payment_test.go');
   });
 
   it('returns empty hover for unknown spec or AC ID', () => {
-    const hover = buildAnnotationHover(specIndex, 'nonexistent', 'AC-01', { coveredByFiles: [] });
+    const hover = annotationHover(specIndex, 'nonexistent', 'AC-01', ac02);
     expect(hover.contents).toBe('');
   });
 });
