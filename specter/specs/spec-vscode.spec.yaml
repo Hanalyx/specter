@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "10.0.0"
+  version: "10.0.1"
   status: draft
   tier: 2
 
@@ -3192,6 +3192,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "10.0.1"
+      date: "2026-11-24"
+      author: specter-team
+      type: patch
+      description: "Remove references to internal tracker items from the rationale of C-37 and C-38 and from this spec's recent changelog entries. Those items are not reachable from this repository, so the text now describes each defect by its effect alone. Patch: wording only; no requirement, input or expected output changes."
     - version: "10.0.0"
       date: "2026-11-24"
       author: specter-team
@@ -3227,7 +3232,7 @@ spec:
       author: specter-team
       type: major
       description: >-
-        add `inputs` and `expected_output` to the 44 criteria that had
+        Add `inputs` and `expected_output` to the 44 criteria that had
         neither: AC-01 through AC-34, AC-36 through AC-39, AC-41, AC-42, AC-44,
         AC-48, AC-49 and AC-50. The release gate requires both fields on every
         criterion. No priority or id changes and no behavior changes. Four

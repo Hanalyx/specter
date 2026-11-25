@@ -1,4 +1,4 @@
-# spec index test interface
+# Spec index test interface
 
 This note is for whoever implements spec-vscode C-37. You will not see the
 test source. This note says what the tests stub, what they send, and how they
