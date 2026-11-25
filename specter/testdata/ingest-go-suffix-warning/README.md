@@ -29,6 +29,9 @@ spec-ingest 7.0.0. Coverage observations use `specter.yaml`,
 `specs/user-create.spec.yaml`, and `dup_test.go` in the working directory.
 They include relative source paths and are compared byte for byte.
 
+For the corresponding published commit on the public history, see
+[docs/MEASUREMENT_COMMITS.md](../../docs/MEASUREMENT_COMMITS.md).
+
 `commands.txt` records portable CLI commands in run order. Run them in a
 fresh directory containing the source, config, spec, and two exports.
 Use a freshly built baseline `specter` on PATH. Before each coverage command,

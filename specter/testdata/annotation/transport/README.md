@@ -1,7 +1,9 @@
 # Runner transport evidence
 
 These Linux runs used Specter `871f494`. They are new measurements, not a
-replay of an unknown reviewer setup. Spec-check AC-64 through AC-67 set the
+replay of an unknown reviewer setup. For the corresponding published commit in the public
+history, see [docs/MEASUREMENT_COMMITS.md](../../../docs/MEASUREMENT_COMMITS.md).
+Spec-check AC-64 through AC-67 set the
 contract. Go tests read the saved reports and manifest. They need no Node or
 pytest install.
 
