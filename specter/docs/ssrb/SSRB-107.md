@@ -242,9 +242,70 @@ Three example shapes affect what a comparison can reach:
 - **Values inside strings.** An example that writes `config: "pass_mark: 50"` holds the value inside a string. A target key cannot reach it until the value becomes its own key.
 - **Several cases in one example.** An example may hold cases under prefixed keys, such as `case_a_score` and `case_b_score`. A comparison can target `case_a_score` directly. Applying the same rule to both cases requires separate targets or a shared example structure.
 
+**Exact equality for scalar values.** Exact equality is useful when a scalar value is part of the contract. The schema already allows strings and nulls under `expected_output`. The candidate adds `const`, with JSON Schema `const` semantics, as an alternative to `type` with bounds. A separate export spec shows it:
+
+```yaml
+constraints:
+  - id: C-01
+    description: "A successful export MUST write nothing to stderr."
+    comparison:
+      applies_to: success
+      target: { source: expected_output, key: stderr }
+      const: ""
+  - id: C-02
+    description: "A title with no reviews must have a null rating. A title with reviews must have a numeric rating, including zero."
+
+acceptance_criteria:
+  - id: AC-01
+    description: "Exporting a valid catalog writes the file and no diagnostics."
+    outcome: success
+    expected_output: { exit_code: 0, stderr: "" }
+    references_constraints: [C-01]
+```
+
+| AC-01 declares | Expected checker result |
+|---|---|
+| `stderr: ""` | C-01 passes. |
+| `stderr: " "` or `stderr: warning` | C-01 is violated. The diagnostic names AC-01, C-01, `expected_output.stderr`, the observed value, and the required empty string. |
+| `stderr: null` or `stderr: "null"` | C-01 is violated. Neither value is the empty string. |
+| `stderr:` with no value | YAML decodes the value as null, so C-01 is violated. The diagnostic shows the decoded null, so the author can see the cause. |
+| `stderr` removed | C-01 cannot evaluate AC-01, and the diagnostic names `expected_output.stderr`. |
+
+The comparison does not coerce values. `""`, `null`, `"null"`, `0`, and `false` are distinct. `0` equals `0.0`, matching the integer rule above. Python `jsonschema` and the Go library the parser uses gave the same result for each pair. A presence check runs before equality, because `const: null` alone cannot tell an explicit null from a missing key.
+
+Exact equality does not fit free-form prose. Suppose an example expects `summary: "Returns the two active titles"`. A `const` on that string rejects a wrong count, but it also rejects "Returns only the two active titles," a valid paraphrase. That feedback would mislead the author. Use exact equality on keys whose literal content is the contract, and keep descriptions for behavior that needs a human reader. `evidence_required` stays independent of value type. An example can satisfy C-01 while the implementation still prints a warning, and only a runtime observation shows that.
+
+**Open question: two successes that require different values.** C-02 shows a case that `outcome: success` alone may not decide.
+
+```yaml
+acceptance_criteria:
+  - id: AC-02
+    description: "A title with no reviews has no rating."
+    outcome: success
+    inputs: { review_count: 0 }
+    expected_output: { rating: null }
+    references_constraints: [C-02]
+  - id: AC-03
+    description: "A title whose every review gave zero stars has a rating of 0."
+    outcome: success
+    inputs: { review_count: 4, total_stars: 0 }
+    expected_output: { rating: 0 }
+    references_constraints: [C-02]
+```
+
+Both criteria are successes, and both cite C-02. A success-scoped `const: null` on C-02 would reject AC-03, a valid example. Another value in the example, `review_count`, decides which result applies. The brief does not choose syntax for that condition. Any candidate should handle these cases:
+
+1. AC-02 and AC-03 as written are both satisfied.
+2. AC-02 with `rating: 0` is violated. The diagnostic explains that a title with no reviews must have a null rating.
+3. AC-03 with `rating: null` is violated. The diagnostic explains that a title with reviews must have a numeric rating, including zero.
+4. AC-02 with `rating` removed cannot be evaluated, and the diagnostic names `expected_output.rating`.
+5. AC-02 with `rating: "null"` or `rating: false` is violated.
+
+A condition must not hide a violation, which is why the field comparison above is stated as an equality. The deciding value may also sit inside a nested map, while the contract table limits a target to a top-level key. A condition would then either read a nested path or require the author to add a top-level key.
+
 ## 7. Decision
 
-NEEDS-DESIGN. Ship the policy with or after the per-constraint evidence report, which displays each constraint's policy using the rows in section 6. The release test starts with an existing constraint, shows “No policy declared,” adds a waiver and checks its displayed reason, then switches to required evidence and removes the reason. With no linked result or dated approval, the final report must identify the missing evidence. Section 3 leaves demand for typed comparisons open, and section 5 describes the limits of evidence links. Before adopting a schema change, settle the default for new specs, test the migration cases in section 4, and review the typed comparison, including the outcome-scoped worked example in section 6, before choosing the fate of `validation`.
+NEEDS-DESIGN. Ship the policy with or after the per-constraint evidence report, which displays each constraint's policy using the rows in section 6. The release test starts with an existing constraint, shows “No policy declared,” adds a waiver and checks its displayed reason, then switches to required evidence and removes the reason. With no linked result or dated approval, the final report must identify the missing evidence. Section 3 leaves demand for typed comparisons open, and section 5 describes the limits of evidence links. Before adopting a schema change, settle the default for new specs, test the migration cases in section 4, and review the typed comparison, including the outcome-scoped worked example and the open question on two successes in section 6, before choosing the fate of `validation`.
 
 ## 8. Reconsideration triggers
 
