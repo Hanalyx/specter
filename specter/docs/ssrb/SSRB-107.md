@@ -305,7 +305,40 @@ A condition must not hide a violation, which is why the field comparison above i
 
 ## 7. Decision
 
-NEEDS-DESIGN. Ship the policy with or after the per-constraint evidence report, which displays each constraint's policy using the rows in section 6. The release test starts with an existing constraint, shows “No policy declared,” adds a waiver and checks its displayed reason, then switches to required evidence and removes the reason. With no linked result or dated approval, the final report must identify the missing evidence. Section 3 leaves demand for typed comparisons open, and section 5 describes the limits of evidence links. Before adopting a schema change, settle the default for new specs, test the migration cases in section 4, and review the typed comparison, including the outcome-scoped worked example and the open question on two successes in section 6, before choosing the fate of `validation`.
+NEEDS-DESIGN. Ship the policy with or after the per-constraint evidence report, which displays each constraint's policy using the rows in section 6. The release test starts with an existing constraint, shows “No policy declared,” adds a waiver and checks its displayed reason, then switches to required evidence and removes the reason. With no linked result or dated approval, the final report must identify the missing evidence. Section 3 leaves demand for typed comparisons open, and section 5 describes the limits of evidence links. Before adopting a schema change for the evidence policy or the typed comparison, settle the default for new specs, test the migration cases in section 4, and review the typed comparison, including the outcome-scoped worked example and the open question on two successes in section 6. Section 7.1 recommends retiring `validation`. That recommendation does not depend on either proposal.
+
+### 7.1 Recommendation: retire `constraint.validation`
+
+This is a recommendation for the maintainer's decision. It does not change the status above.
+
+**The deciding question.** What can a reader reliably learn from `constraint.validation` that the constraint and its linked criteria do not already say? The object can preserve source details, but a reader cannot consistently interpret them without the original context. Running `specter reverse` on small synthetic Go, TypeScript, and Python sources shows why.
+
+- **`field` has no defined referent.** The schema says only "The field this validation applies to." Reverse writes the source-language name, so one input appears as `Password` from a Go struct and as `password` from a Zod schema. The reference examples use an input name, `password`, and a spec concept, `yaml_features`. A reader cannot tell whether `field` names an input, an implementation field, or an example key.
+- **`value` is not tied to `rule`.** Reverse writes numeric bounds as strings, such as `"8"`. It writes an enum as one string, such as `"admin member"`, even though the schema allows a list.
+- **Normalization can change the meaning.** Reverse maps both Go `gt=17` and `gte=17` to `rule: min` with `value: "17"`, although they disagree about whether 17 is valid. A reader cannot tell which one the source meant. The schema cannot state a strict bound.
+- **No command evaluates it.** The parser validates the object's required fields and allowed types. It does not check that the operand makes sense for the rule, so `rule: min` with `value: "seventeen"` parses. No command evaluates the rule against application data.
+- **Where it is reliable, it repeats the description.** "password MUST have minimum value/length of 8" already says what `password / min / 8` says.
+
+Authors can lose detail the object holds alone. Python `Field(min_length=8)` produces "password MUST satisfy min_length constraint", with the 8 only in the object. Go `gt=17` produces "Age MUST satisfy gt constraint", with the 17 only in the object. That is a gap in how reverse builds descriptions, and closing it is part of the retirement.
+
+**Why not keep it as metadata.** Locking the object at v1.0.0 would freeze an undefined `field` and an untyped `value`. Every later reader would have to accept every current reading, including the wrong strictness above. Correcting the schema description is still useful while the object exists, but it does not give the object a meaning.
+
+**Why not replace it.** The typed comparison in section 6 targets a key in a citing criterion's example. `validation.field` does not name an example key, so no validation object converts mechanically into a comparison. The comparison answers a different question: is an example consistent with a declared rule? `evidence_required` answers another: is evidence required or waived? Neither establishes that the implementation obeys the constraint. Neither depends on retiring `validation`, so each should be decided on its own merits, not as a successor.
+
+**Effect on existing specs.** Following SSRB-105, retire the object in two steps.
+
+1. **Deprecation release, to be selected by the maintainer: accept and warn.**
+   - The parser still accepts the object and returns a warning for each affected constraint. The parser performs no I/O, so the CLI displays the warning, once per affected constraint. The warning gives the spec ID, the constraint ID, the field, the rule, the value, and the migration action, and says the object leaves the schema at v1.0.0.
+   - An otherwise valid spec still exits 0. `specter parse --json` keeps the legacy object in its output and emits valid JSON.
+   - The schema description and the reference call the object deprecated and stop claiming that `spec-check` evaluates it. The `spec-check` assumption that validation rules enable deterministic checking is removed.
+   - `specter reverse` stops writing the object. Each newly generated description preserves the field, the operand, and the exact operation, for example "Age MUST be greater than 17" for `gt=17` and "Age MUST be at least 17" for `gte=17`. Reverse still extracts the field, rule, and value, because gap detection matches on the field name.
+2. **v1.0.0: remove.** The object leaves the canonical schema and the Go model. A spec that still carries it fails to parse with a message that names `validation`, the constraint, and the fix, rather than a generic unknown-property error.
+
+- **Authored specs.** The author moves anything the object adds into the description, or into a criterion's example if a checker should read it. The warning shows the object's content, so nothing is lost silently. No automatic conversion is proposed, because `field` has no defined target.
+- **Generated specs.** A draft generated before the change becomes an authored spec once committed and follows the same path. Where its object leaves strictness or units ambiguous, such as `min: "17"`, the author consults the original source before rewriting the description. A draft generated after the change carries no object.
+- **Code and tests.** The change reaches the writer in `internal/reverse/reverse.go`, the enum check in `internal/schema/validate.go`, the parse hint in `internal/parser/humanize.go`, and the Go model. No parser fixture or reverse test asserts the emitted object today. New tests cover the warning, the description wording, and the removal message.
+
+**What the maintainer decides.** Whether to accept the retirement, and which release carries the warning. Accepting it does not decide the evidence policy or the typed comparison.
 
 ## 8. Reconsideration triggers
 
