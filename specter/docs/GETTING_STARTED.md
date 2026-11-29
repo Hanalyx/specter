@@ -505,6 +505,8 @@ Open the Command Palette (`Ctrl+Shift+P`), type **Specter: Run Sync**. This runs
 
 When a spec changes (you edit a constraint or AC description), the extension highlights test files that reference that spec. This is the **intent drift** warning: your tests may no longer match the updated specification.
 
+The warning covers spec edits that are not committed yet. It does not appear for a change that is already committed. It can mark a criterion whose wording did not change, and its hover does not describe the change. To list the changes Specter detects in a spec since a commit, run `specter diff <spec>@<ref> <spec>`, for example `specter diff specs/user-create.spec.yaml@HEAD~1 specs/user-create.spec.yaml`.
+
 ---
 
 ## Phase 6: Lock It Into CI

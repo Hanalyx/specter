@@ -74,3 +74,5 @@ All checks passed.
 ```
 
 > **You're done.** The Coverage panel in the sidebar shows real-time status. Gutter icons turn green as you annotate. The status bar shows aggregate coverage at all times.
+
+> **When a spec changes later:** the editor can mark annotated tests with `spec changed` while the saved spec differs from its last committed version. It can mark a criterion whose wording did not change, and it does not report a change that is already committed. To list the changes Specter detects, run `specter diff <spec>@<ref> <spec>`, for example `specter diff specs/user-create.spec.yaml@HEAD~1 specs/user-create.spec.yaml`.

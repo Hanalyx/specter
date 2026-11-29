@@ -39,6 +39,10 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 - `specter coverage` now accepts only whole, valid spec and AC IDs in source annotations. For example, `AC-01x` no longer counts as `AC-01`. A recognized `@spec` marker with an invalid or empty ID clears the current spec, so later ACs do not count toward the previous spec. The `//`, `#` and `*` markers and multiple valid AC IDs on one line remain supported. **Action:** Check annotations for invalid IDs and add a valid `@spec` before any ACs that need one.
 - `specter resolve` prints its resolution order, its diagnostics and its "did you mean" suggestions in the same order on every run. Before, the same workspace produced a different order each run, in text and in `--json`. So byte comparison of `resolve --json` churned on unchanged input, and a reader comparing two runs could suspect the workspace had changed. Dependencies still come before dependents. Among specs that are ready at the same step, the smallest spec id goes first. Tied suggestions are ordered by spec id. Upgrade Specter; nothing in your specs or manifest changes. spec-resolve C-07, C-10, AC-16, AC-17 and AC-18.
 
+### Documentation
+
+- The VS Code extension README, the Getting Started walkthrough and `docs/GETTING_STARTED.md` now state two limits of the drift warning. The editor compares a saved spec file with its last committed version, so it does not report a spec change that is already committed. For an uncommitted change it can mark a criterion whose wording did not change, and its hover supplies neither the wording nor a change class. The README no longer says the hover shows the old and new wording with a change class. To list the changes Specter detects in a spec, run `specter diff <spec>@<ref> <spec>`.
+
 ---
 
 ## v0.15.3 - 2026-10-27
