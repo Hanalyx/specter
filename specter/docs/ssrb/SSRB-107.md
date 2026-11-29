@@ -18,6 +18,8 @@ The reference gives `password / min / 8` and `yaml_features / enum / [anchors, a
 
 Verdict: UNCLEAR for a new schema shape. Any project with mandatory constraints needs a way to review them. Specter supplies a real case for reviewing evidence. The integer example below illustrates a separate need for checking examples. Evidence of demand for that check across independent projects is still missing.
 
+**Adopter trial: Specter's own specs.** Specter adopts its own schema, so its specs are the first trial. Of 474 criteria, 383 carry `inputs` or `expected_output`. The trial asks one question of each candidate: using the example exactly as the author wrote it, what specific wrong value could Specter catch, and what would the author have to rewrite first? spec-coverage C-04 gives one concrete use for comparing two fields of the same example, described in section 6. No Specter criterion sets `approval_gate`, so the maintainer acts on such a diagnostic during pull request review. The trial covers one project, and that project is the tool itself. How often other projects need the capability remains open.
+
 ## 4. Cost of acceptance
 
 The current schema accepts an optional object with three required members. The Go model preserves the operand as an open value. The reverse compiler emits the object, including numeric bounds captured as strings by the TypeScript adapter. A tighter rule would affect existing drafts, the parser, reverse output, serialized specs, editor tooling, the reference, AI templates, and fixtures. Adopter usage remains unknown.
@@ -129,6 +131,8 @@ constraints:
 | 3, omitted | Accepted | No policy declared. The constraint counts as neither verified nor waived. Linked criteria and their results still appear. |
 | Rejected, `false` without a reason | Rejected with a required error naming `evidence_waiver_reason` | None. The spec fails schema validation. |
 
+**Report display.** When a record supplies a test name and path, the report shows them, so the reviewer has something to open. A source annotation and an ingested run result carry separate labels, so the display shows what was actually observed. A constraint that no criterion cites still appears, with "Cited by: none" and its declared policy, so the constraint most in need of attention stays in the reviewer's inventory. Under `true`, a missing run result is listed as missing. A criterion without `approval_gate` shows "Approval: not gated" as context. The absence of a dated approval counts as missing only when the criterion sets `approval_gate`.
+
 A reason with `true` or with no policy is also rejected, but the Go library reports only `'not' failed` at the constraint. The parser classifies that message as a generic `validation` error, so the author would not learn which field to remove. The parser needs its own message naming `evidence_waiver_reason` and the policy. This is part of the diagnostic cost in section 4.
 
 `specter parse --json` must keep each policy as the author wrote it. An explicit `true` is printed. An explicit `false` is printed with its reason, unchanged. An omitted policy prints neither key, not `false` and not `null`. A plain boolean cannot hold all three states, so the Go model needs a nullable value. Each printed constraint must validate against the schema again.
@@ -217,6 +221,28 @@ The candidate rules behind those results:
 - **No applicable examples.** If every criterion citing C-02 is a rejection, the report shows that C-02's comparison has zero applicable examples. That is a gap even with no failed comparison.
 
 The feature checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
+
+**Compare two fields of one example.** The adopter trial in section 3 found this use in spec-coverage C-04: "MUST flag specs below their tier threshold as failing." The implementation computes the verdict as `totalACs == 0 || coveragePct >= float64(threshold)`. The two criteria that cite C-04 already hold the values a checker needs, as written.
+
+| Criterion | `coverage_pct` | `required_threshold` | `passes_threshold` |
+|---|---|---|---|
+| AC-03 | 80 | 100 | false |
+| AC-04 | 60 | 50 | true |
+
+The candidate rule is an equality. For a spec with at least one criterion, `passes_threshold` must equal the result of `coverage_pct >= required_threshold`. The rule catches a contradictory verdict in either direction:
+
+- `coverage_pct: 60`, `required_threshold: 80`, `passes_threshold: true` contradicts C-04, because 60 >= 80 is false.
+- `coverage_pct: 60`, `required_threshold: 50`, `passes_threshold: false` contradicts C-04, because 60 >= 50 is true.
+
+A spec with no criteria passes at any percentage, and the implementation handles that case explicitly. The rule must state that exception. The citing examples give criterion counts in prose, so a checker cannot read the exception from them yet. The constant bounds in the typed comparison above cannot express this rule, because the limit is another field of the same example. The syntax should state the rule as an equality. A form that reads as a condition, such as `when`, could be read as skipping the check when the comparison is false. That would skip the case that motivates the rule.
+
+The rule checks the verdict, not the percentage. In AC-50, `66.67` and `66.7` are both below 100, so either is consistent with `passes_threshold: false`. Checking how the percentage was computed or rounded needs a separate rule.
+
+The trial also recorded three findings that do not block the rule:
+
+- **Naming.** AC-03 and AC-04 use `required_threshold`. `specter coverage --json` emits `threshold`, and the criteria citing spec-coverage C-36 use `threshold`. A comparison can use the spelling each example already has.
+- **Values inside strings.** spec-manifest C-03 limits tiers to 1, 2, or 3. Its rejection example, AC-03, holds the value inside a YAML string, `system.tier: 4`. A target key cannot reach it until the input becomes a key.
+- **Several cases in one example.** Some criteria use prefixed keys, such as `case_a_pct` in spec-coverage AC-46 and `complete_pct` in AC-47. A single-key target cannot reach them without splitting the cases.
 
 ## 7. Decision
 
