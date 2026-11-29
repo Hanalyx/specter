@@ -222,17 +222,17 @@ The candidate rules behind those results:
 
 The feature checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
 
-**Compare two fields of one example.** The adopter trial in section 3 found this use in spec-coverage C-04: "MUST flag specs below their tier threshold as failing." The implementation computes the verdict as `totalACs == 0 || coveragePct >= float64(threshold)`. The two criteria that cite C-04 already hold the values a checker needs, as written.
+**Compare two fields of one example.** The adopter trial in section 3 found this use in spec-coverage C-04: "MUST flag specs below their tier threshold as failing." The implementation computes the verdict as `totalACs == 0 || coveragePct >= float64(threshold)`. The two criteria that cite C-04, as written, both contain the operands and the expected verdict. Checking the full rule also requires a machine-readable criterion count or an explicit nonempty precondition.
 
 | Criterion | `coverage_pct` | `required_threshold` | `passes_threshold` |
 |---|---|---|---|
 | AC-03 | 80 | 100 | false |
 | AC-04 | 60 | 50 | true |
 
-The candidate rule is an equality. For a spec with at least one criterion, `passes_threshold` must equal the result of `coverage_pct >= required_threshold`. The rule catches a contradictory verdict in either direction:
+The candidate rule is an equality. For a spec with at least one criterion, `passes_threshold` must equal the result of `coverage_pct >= required_threshold`. The rule catches a contradictory verdict in either direction, with one difference:
 
-- `coverage_pct: 60`, `required_threshold: 80`, `passes_threshold: true` contradicts C-04, because 60 >= 80 is false.
-- `coverage_pct: 60`, `required_threshold: 50`, `passes_threshold: false` contradicts C-04, because 60 >= 50 is true.
+- `coverage_pct: 60`, `required_threshold: 50`, `passes_threshold: false` always contradicts C-04. 60 >= 50 is true, and the zero-criteria exception only ever turns a verdict into a pass.
+- `coverage_pct: 60`, `required_threshold: 80`, `passes_threshold: true` contradicts C-04 only once the checker establishes that the spec has criteria. 60 >= 80 is false, but a spec with no criteria passes at 0%.
 
 A spec with no criteria passes at any percentage, and the implementation handles that case explicitly. The rule must state that exception. The citing examples give criterion counts in prose, so a checker cannot read the exception from them yet. The constant bounds in the typed comparison above cannot express this rule, because the limit is another field of the same example. The syntax should state the rule as an equality. A form that reads as a condition, such as `when`, could be read as skipping the check when the comparison is false. That would skip the case that motivates the rule.
 
@@ -242,7 +242,7 @@ The trial also recorded three findings that do not block the rule:
 
 - **Naming.** AC-03 and AC-04 use `required_threshold`. `specter coverage --json` emits `threshold`, and the criteria citing spec-coverage C-36 use `threshold`. A comparison can use the spelling each example already has.
 - **Values inside strings.** spec-manifest C-03 limits tiers to 1, 2, or 3. Its rejection example, AC-03, holds the value inside a YAML string, `system.tier: 4`. A target key cannot reach it until the input becomes a key.
-- **Several cases in one example.** Some criteria use prefixed keys, such as `case_a_pct` in spec-coverage AC-46 and `complete_pct` in AC-47. A single-key target cannot reach them without splitting the cases.
+- **Several cases in one example.** Some criteria use prefixed keys, such as `case_a_pct` and `case_b_pct` in spec-coverage AC-46 and `complete_pct` in AC-47. A comparison can target `case_a_pct` directly. Applying the same rule to both `case_a_pct` and `case_b_pct` requires separate targets or a shared example structure.
 
 ## 7. Decision
 
