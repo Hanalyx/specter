@@ -18,8 +18,6 @@ The reference gives `password / min / 8` and `yaml_features / enum / [anchors, a
 
 Verdict: UNCLEAR for a new schema shape. Any project with mandatory constraints needs a way to review them. Specter supplies a real case for reviewing evidence. The integer example below illustrates a separate need for checking examples. Evidence of demand for that check across independent projects is still missing.
 
-**Adopter trial: Specter's own specs.** Specter adopts its own schema, so its specs are the first trial. Of 474 criteria, 383 carry `inputs` or `expected_output`. The trial asks one question of each candidate: using the example exactly as the author wrote it, what specific wrong value could Specter catch, and what would the author have to rewrite first? spec-coverage C-04 gives one concrete use for comparing two fields of the same example, described in section 6. No Specter criterion sets `approval_gate`, so the maintainer acts on such a diagnostic during pull request review. The trial covers one project, and that project is the tool itself. How often other projects need the capability remains open.
-
 ## 4. Cost of acceptance
 
 The current schema accepts an optional object with three required members. The Go model preserves the operand as an open value. The reverse compiler emits the object, including numeric bounds captured as strings by the TypeScript adapter. A tighter rule would affect existing drafts, the parser, reverse output, serialized specs, editor tooling, the reference, AI templates, and fixtures. Adopter usage remains unknown.
@@ -222,27 +220,27 @@ The candidate rules behind those results:
 
 The feature checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
 
-**Compare two fields of one example.** The adopter trial in section 3 found this use in spec-coverage C-04: "MUST flag specs below their tier threshold as failing." The implementation computes the verdict as `totalACs == 0 || coveragePct >= float64(threshold)`. For valid parsed specs, AC-03 and AC-04 already contain all three values needed to check the threshold verdict. The coverage function also guards against an empty internal input.
+**Compare two fields of one example.** Some constraints relate two values in the same example, so a constant bound cannot express them. Consider a separate grading spec whose C-01 reads "MUST mark a submission as passed when its score meets the pass mark." The pass mark varies by course, so each example supplies it.
 
-| Criterion | `coverage_pct` | `required_threshold` | `passes_threshold` |
+| Criterion | `score` | `pass_mark` | `passed` |
 |---|---|---|---|
-| AC-03 | 80 | 100 | false |
-| AC-04 | 60 | 50 | true |
+| AC-01 | 80 | 100 | false |
+| AC-02 | 60 | 50 | true |
 
-The candidate rule is an equality: `passes_threshold` must equal the result of `coverage_pct >= required_threshold`. The rule catches a contradictory verdict in either direction:
+The candidate rule is an equality: `passed` must equal the result of `score >= pass_mark`. The rule catches a contradictory verdict in either direction:
 
-- `coverage_pct: 60`, `required_threshold: 50`, `passes_threshold: false` contradicts C-04, because 60 >= 50 is true.
-- `coverage_pct: 60`, `required_threshold: 80`, `passes_threshold: true` contradicts C-04, because 60 >= 80 is false.
+- `score: 60`, `pass_mark: 50`, `passed: false` contradicts C-01, because 60 >= 50 is true.
+- `score: 60`, `pass_mark: 80`, `passed: true` contradicts C-01, because 60 >= 80 is false.
 
-The `totalACs == 0` branch is not an exception the rule must state. The schema requires at least one acceptance criterion, and the parser rejects an empty list with `minItems: got 0, want 1`. The comment above the branch calls it a defensive guard, not a supported path. The constant bounds in the typed comparison above cannot express this rule, because the limit is another field of the same example. The syntax should state the rule as an equality. A form that reads as a condition, such as `when`, could be read as skipping the check when the comparison is false. That would skip the case that motivates the rule.
+Each value has a valid type, so a type check alone accepts both contradictions. The syntax should state the rule as an equality. A form that reads as a condition, such as `when`, could be read as skipping the check when the comparison is false. That would skip the case that motivates the rule. A rule also need not state an exception for an input the schema already rejects. An implementation may guard such an input defensively without authors having to represent it.
 
-The rule checks the verdict, not the percentage. In AC-50, `66.67` and `66.7` are both below 100, so either is consistent with `passes_threshold: false`. Checking how the percentage was computed or rounded needs a separate rule.
+The rule checks the verdict, not how the score was computed. With a pass mark of 70, `66.67` and `66.7` are both below it, so either is consistent with `passed: false`. Checking how a value was computed or rounded needs a separate rule.
 
-The trial also recorded three findings that do not block the rule:
+Three example shapes affect what a comparison can reach:
 
-- **Naming.** AC-03 and AC-04 use `required_threshold`. `specter coverage --json` emits `threshold`, and the criteria citing spec-coverage C-36 use `threshold`. A comparison can use the spelling each example already has.
-- **Values inside strings.** spec-manifest C-03 limits tiers to 1, 2, or 3. Its rejection example, AC-03, holds the value inside a YAML string, `system.tier: 4`. A target key cannot reach it until the input becomes a key.
-- **Several cases in one example.** Some criteria use prefixed keys, such as `case_a_pct` and `case_b_pct` in spec-coverage AC-46 and `complete_pct` in AC-47. A comparison can target `case_a_pct` directly. Applying the same rule to both `case_a_pct` and `case_b_pct` requires separate targets or a shared example structure.
+- **Key names.** A comparison names the keys its examples use. If two specs spell the same value differently, such as `pass_mark` and `threshold`, each comparison uses its own spelling.
+- **Values inside strings.** An example that writes `config: "pass_mark: 50"` holds the value inside a string. A target key cannot reach it until the value becomes its own key.
+- **Several cases in one example.** An example may hold cases under prefixed keys, such as `case_a_score` and `case_b_score`. A comparison can target `case_a_score` directly. Applying the same rule to both cases requires separate targets or a shared example structure.
 
 ## 7. Decision
 
