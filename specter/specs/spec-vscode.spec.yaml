@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "10.0.2"
+  version: "10.1.0"
   status: draft
   tier: 2
 
@@ -743,6 +743,105 @@ spec:
         the extension verifies each listed file itself. A report format with
         files per criterion, if one is specified later, would replace that
         reading; it is not part of this contract.
+      type: technical
+      enforcement: error
+
+    - id: C-39
+      description: >-
+        Saving a test file MUST refresh the coverage of the folder that owns
+        it, so that the sidebar, the status bar, the hovers and the threshold
+        message reflect the saved file and not the measurement taken before
+        it.
+
+        Which saves qualify. A saved document qualifies when an activated
+        workspace folder owns it, it is neither a spec file nor the manifest
+        `specter.yaml`, and one of three things holds.
+
+        First, the folder's last completed measurement lists the file among
+        the test files of any entry. A completed measurement is a coverage
+        report with no `stop_reason`, as in C-37. A later refusal or failed
+        call does not erase that membership: the refusal governs the verdicts
+        (C-38), and the last completed measurement still says which files
+        reached a report. This covers a file that just lost its last
+        annotation.
+
+        Second, the saved text selects a spec: it holds a recognized `@spec`
+        line with a valid ID, read by the association rules C-38 names for
+        peer evidence. No `@ac` line is needed. This covers a file that just
+        gained its first annotation, wherever the project keeps its tests.
+
+        Third, a coverage run for the folder is outstanding, whatever
+        requested it: a save, Run Sync or the load at activation. A run is
+        outstanding from its request until its report is taken in or it fails
+        or is canceled. The index build that follows an intake does not
+        extend that time. An outstanding run may have read the file as it
+        stood before this save, so its answer cannot be the last one.
+
+        The path and the name of the file are otherwise not part of the rule.
+        A save that meets none of the three MUST NOT start a coverage run. A
+        results file that a test runner writes is not an editor save and
+        starts nothing.
+
+        The refresh. A qualifying save in a folder that is still active MUST
+        be followed by one attempt: a `coverage --json` run for the owning
+        folder that starts after the save, through that folder's serial queue
+        (C-04). A save that qualifies while no run is outstanding requests
+        exactly one run. Saves that qualify while a run is outstanding may
+        share one later run. When the attempt yields a report, the report
+        goes through the intake a spec save uses (AC-55), a refusal included:
+        the stored report is replaced whole, a refusal is handled as C-33
+        states, and the index and the peer evidence are published as C-37 and
+        C-38 state. When the attempt fails or is canceled, the stored report
+        stays as it was and no further run is owed for that save. When the
+        folder is removed, its state is discarded. The saved file is not parsed or checked as a spec (AC-40);
+        the parse calls that build the index read spec files only. The drift
+        scan of AC-14 still runs for the saved file. No other folder's
+        report, index or evidence changes. The run measures annotations and
+        any recorded test results. It does not run the project's tests.
+
+        Threshold message. The comparison is between two measured entries
+        for the same spec in the owning folder: the entry in the report the
+        run's answer replaces, and the entry in the report it stores. A spec
+        dropped when the earlier entry has `passes_threshold` true, the
+        later one has it false, and either entry lists the saved file among
+        its test files. A run that answers several saves is compared for each
+        of them. For each spec that dropped, the tier and rate rules of AC-18
+        apply. No other spec gets a message from this save: not one that was
+        already below, not one with no passing entry in the replaced report,
+        and not one whose entries do not list the saved file. A refusal holds
+        no entries and so supplies no baseline. A call that fails or is
+        canceled supplies no new measurement. In each of those cases the
+        save establishes no drop and shows no message. The inputs of AC-18
+        that leave a spec below its threshold again after a test save
+        describe a spec that recovered in between, as AC-109 shows. A spec
+        save keeps the rule of AC-55.
+
+        Verification. Criteria under this constraint MUST save through the
+        save handlers the extension registers during real activation, with
+        reports as the client returns them, and MUST observe the CLI calls,
+        the stored report through a registered hover, and the messages.
+
+        Rationale: the save hook ran coverage for spec files only. After a
+        test save the sidebar, the status bar and the hovers kept the previous
+        measurement until a spec was saved or Run Sync was used, and the
+        message AC-18 promises after a test file save could not appear. The
+        rule reads evidence and not paths because the extension does not read
+        the manifest. Which files the CLI reads depends on
+        `settings.tests_glob`, `settings.exclude` and the CLI's own walk, and
+        a second copy of those rules here could disagree with the CLI and
+        miss a save with no sign of it. A file reaches a report only through
+        the specs it selects. So a file the last completed measurement lists,
+        or one whose saved text selects a spec, accounts for every save that
+        can change what a settled report says about that file. The third condition
+        covers the time before a report settles: a run that read a first
+        annotation can return after the annotation is gone, and without a
+        later run its answer would stand. The cost is a run that changes
+        nothing when an annotated file lies outside the project's test
+        discovery, or when an unrelated file is saved during a run. The
+        message is tied to a drop because any save of an annotated test file
+        qualifies: a rule of "below after the save" would repeat every minute
+        while a developer works on a spec that is already below, and would
+        fire on a save that raised its coverage.
       type: technical
       enforcement: error
 
@@ -3171,6 +3270,346 @@ spec:
       references_constraints: [C-38]
       priority: high
 
+    - id: AC-104
+      description: >-
+        A save that removes a test file's last annotation runs coverage once
+        for the owning folder, replaces the stored report, and shows the
+        threshold message for the spec that dropped. The saved file is not
+        parsed or checked, the index build parses the spec file, and the
+        drift scan still runs for the saved file.
+      inputs:
+        start: >-
+          One activated folder with default test discovery. Spec payments is
+          tier 2 with C-01 referenced by AC-01 and AC-02. a.test.ts holds
+          `// @spec payments`, `// @ac AC-01` and `// @ac AC-02`. Stored
+          report: payments at 100 percent, threshold 80, passing, covered_acs
+          [AC-01, AC-02], uncovered_acs [], test_files [a.test.ts]. No
+          coverage run is outstanding. a.test.ts is open in a visible editor.
+        save: >-
+          a.test.ts is saved with its three annotation lines removed. The
+          report the save takes in lists payments at 0 percent, below its
+          threshold, with covered_acs [], uncovered_acs [AC-01, AC-02] and
+          test_files [].
+        observe: >-
+          Hover C-01 in the spec file before the save and after the refresh
+          is published.
+      expected_output:
+        before_constraint_hover_ac_01_line: "  - AC-01 (covered)"
+        coverage_calls_for_the_save: 1
+        parse_calls_for_the_saved_file: 0
+        index_parse_calls_for_the_spec_file: 1
+        check_calls_for_the_save: 0
+        after_constraint_hover_ac_01_line: "  - AC-01 (uncovered)"
+        after_constraint_hover_ac_02_line: "  - AC-02 (uncovered)"
+        notification: showInformationMessage
+        message: "Specter: payments dropped below threshold (T2)."
+        message_count: 1
+        drift_decorations_set_for_the_saved_editor: true
+      references_constraints: [C-39, C-04, C-37]
+      priority: high
+
+    - id: AC-105
+      description: >-
+        A save that gives a file its first annotation runs coverage once,
+        under default discovery and under a configured test glob alike. The
+        file was in no report and its path matches no rule the extension
+        holds. A save that raises coverage shows no message. A file the CLI
+        does not read still starts one run, and the report stays as it was.
+      inputs:
+        case_a: >-
+          Default discovery. Spec payments as in AC-104. a.test.ts holds
+          `// @spec payments` and `// @ac AC-01`. b.test.ts holds no
+          annotation. Stored report: payments at 50 percent, below its
+          threshold, covered_acs [AC-01], uncovered_acs [AC-02], test_files
+          [a.test.ts]. b.test.ts is saved with `// @spec payments` and
+          `// @ac AC-02` added. The report the save takes in lists payments
+          at 100 percent, passing, covered_acs [AC-01, AC-02], test_files
+          [a.test.ts, b.test.ts].
+        case_b: >-
+          The manifest sets settings.tests_glob to "checks/**/*.py". Spec
+          payments as in AC-104. checks/pay_check.py holds no annotation.
+          Stored report: payments at 0 percent, covered_acs [], uncovered_acs
+          [AC-01, AC-02], test_files []. checks/pay_check.py is saved with
+          `# @spec payments`, `# @ac AC-01` and `# @ac AC-02` added. The
+          report the save takes in lists payments at 100 percent, passing,
+          covered_acs [AC-01, AC-02], test_files [checks/pay_check.py].
+        case_c: >-
+          As case_a at its start, but b.test.ts is saved with the single line
+          `// @spec payments` added and no `@ac` line. The report the save
+          takes in lists payments at 50 percent, covered_acs [AC-01],
+          uncovered_acs [AC-02], test_files [a.test.ts, b.test.ts].
+        case_d: >-
+          As case_a at its start, with no configured glob. helper.ts is saved
+          with the comment lines `// @spec payments` and `// @ac AC-02`
+          added. Default discovery does not read helper.ts, so the report the
+          save takes in equals the stored one: payments at 50 percent,
+          covered_acs [AC-01], uncovered_acs [AC-02], test_files [a.test.ts].
+        observe: Hover C-01 in the spec file after each refresh is published.
+      expected_output:
+        case_a_coverage_calls: 1
+        case_a_constraint_hover_ac_02_line: "  - AC-02 (covered)"
+        case_a_notification: none
+        case_b_coverage_calls: 1
+        case_b_constraint_hover_ac_01_line: "  - AC-01 (covered)"
+        case_b_notification: none
+        case_c_coverage_calls: 1
+        case_c_notification: none
+        case_d_coverage_calls: 1
+        case_d_constraint_hover_ac_02_line: "  - AC-02 (uncovered)"
+        case_d_notification: none
+      references_constraints: [C-39]
+      priority: high
+
+    - id: AC-106
+      description: >-
+        With no run outstanding, a save of a file that the last completed
+        measurement does not list and whose text selects no spec starts no
+        coverage run. Annotation text inside a string does not select a spec.
+        The manifest does not qualify whatever its comments say. A file that
+        no activated folder owns starts no run either.
+      inputs:
+        start: >-
+          The folder and stored report of AC-104, in a workspace that also
+          has a second folder with no manifest, which is not activated. No
+          coverage run is outstanding before any of the saves.
+        case_a: >-
+          notes.md is saved in the activated folder. No report lists it and
+          it holds no annotation.
+        case_b: >-
+          helper.ts is saved in the activated folder. No report lists it. The
+          text `// @spec payments` appears in it twice: inside a one-line
+          string, and at the start of a line inside a multi-line template
+          literal. It holds no comment line with an annotation.
+        case_c: >-
+          c.test.ts is saved in the folder that is not activated. It holds
+          `// @spec payments` and `// @ac AC-01`.
+        case_d: >-
+          specter.yaml of the activated folder is saved with the comment line
+          `# @spec payments` added at its top. It stays a valid manifest.
+      expected_output:
+        case_a_coverage_calls: 0
+        case_b_coverage_calls: 0
+        case_c_coverage_calls: 0
+        case_d_coverage_calls: 0
+        notifications: none
+        constraint_hover_ac_01_line_after_each_save: "  - AC-01 (covered)"
+      references_constraints: [C-39]
+      priority: high
+
+    - id: AC-107
+      description: >-
+        A test save refreshes only the folder that owns the file, and the
+        saved file is compared with that folder's report alone.
+      inputs:
+        start: >-
+          Two activated folders, A and B. Each holds spec payments as in
+          AC-104 and its own a.test.ts with `// @spec payments`,
+          `// @ac AC-01` and `// @ac AC-02`. B also holds b.test.ts with the
+          same three lines. A holds a b.test.ts with no annotation. Stored
+          reports: A lists payments passing with test_files [a.test.ts]; B
+          lists payments passing with test_files [a.test.ts, b.test.ts]. No
+          coverage run is outstanding in either folder.
+        save_1: >-
+          A's b.test.ts is saved with an unrelated edit and still no
+          annotation.
+        save_2: >-
+          A's a.test.ts is saved with its three annotation lines removed. The
+          report A takes in lists payments at 0 percent with test_files [].
+        observe: Hover C-01 in each folder's spec file after save_2.
+      expected_output:
+        save_1_coverage_calls_in_a: 0
+        save_1_coverage_calls_in_b: 0
+        save_2_coverage_calls_in_a: 1
+        save_2_coverage_calls_in_b: 0
+        a_constraint_hover_ac_01_line: "  - AC-01 (uncovered)"
+        b_constraint_hover_ac_01_line: "  - AC-01 (covered)"
+        message: "Specter: payments dropped below threshold (T2)."
+        message_count: 1
+      references_constraints: [C-39, C-37]
+      priority: high
+
+    - id: AC-108
+      description: >-
+        A run that does not complete establishes no drop. A failed run leaves
+        the stored report in place, so the next completed run still reports
+        the drop. A refusal replaces the stored report, so the run after it
+        has no passing entry to compare with and reports none. The file
+        still qualifies after the refusal, because the last completed
+        measurement lists it.
+      inputs:
+        start: The folder and stored report of AC-104.
+        case_a: >-
+          a.test.ts is saved with its annotation lines removed and the
+          coverage call returns no parseable document. The file is then saved
+          again unchanged and the call returns the report of AC-104's save,
+          payments at 0 percent.
+        case_b: >-
+          From the same start, the manifest is made invalid on disk without
+          an editor save. a.test.ts is saved with an unrelated edit and the
+          coverage call returns a refusal: stop_reason of kind manifest_error
+          and entries []. The manifest is then repaired on disk, a.test.ts is
+          saved with its three annotation lines removed, and the call returns
+          payments at 0 percent with covered_acs [], uncovered_acs [AC-01,
+          AC-02] and test_files []. At that save the stored report is the
+          refusal and the saved text selects no spec.
+        case_c: >-
+          From the same start, a.test.ts is saved with its annotation lines
+          removed, the coverage call is held, and the folder is removed from
+          the workspace, which cancels the call.
+      expected_output:
+        case_a_first_save_notification: none
+        case_a_first_save_constraint_hover_ac_01_line: "  - AC-01 (covered)"
+        case_a_first_save_output_channel_line: true
+        case_a_second_save_coverage_calls: 1
+        case_a_second_save_message: "Specter: payments dropped below threshold (T2)."
+        case_b_first_save_coverage_calls: 1
+        case_b_first_save_notification: none
+        case_b_first_save_constraint_hover_ac_01_line: "  - AC-01 (not measured)"
+        case_b_second_save_coverage_calls: 1
+        case_b_second_save_notification: none
+        case_b_second_save_constraint_hover_ac_01_line: "  - AC-01 (uncovered)"
+        case_c_notification: none
+        case_c_output_channel_failure_line: false
+      references_constraints: [C-39, C-33, C-30]
+      priority: high
+
+    - id: AC-109
+      description: >-
+        The tier and rate rules of AC-18 apply to drops after a test save. A
+        tier 1 or tier 2 drop shows the information message, at most once per
+        spec in 60 seconds. A tier 3 drop shows no message and updates the
+        status bar.
+      inputs:
+        start: >-
+          One activated folder. Spec auth is tier 1 with AC-01, annotated in
+          auth.test.ts by `// @spec auth` and `// @ac AC-01`. Spec notes is
+          tier 3 with AC-01, annotated in notes.test.ts the same way. Stored
+          report: both at 100 percent and passing, each listing its own test
+          file.
+        save_1: >-
+          At 0 seconds auth.test.ts is saved with its annotation lines
+          removed. The report lists auth at 0 percent, below its threshold of
+          100, with test_files [].
+        save_2: >-
+          At 10 seconds auth.test.ts is saved with both lines restored. The
+          report lists auth at 100 percent, passing.
+        save_3: At 30 seconds the lines are removed again, as in save_1.
+        save_4: At 40 seconds the lines are restored again, as in save_2.
+        save_5: At 61 seconds the lines are removed again, as in save_1.
+        save_6: >-
+          notes.test.ts is saved with its annotation lines removed. The
+          report lists notes at 0 percent, below its threshold of 50.
+      expected_output:
+        save_1_notification: showInformationMessage
+        save_1_message: "Specter: auth dropped below threshold (T1)."
+        save_1_modal: false
+        save_2_notification: none
+        save_3_notification: none
+        save_4_notification: none
+        save_5_notification: showInformationMessage
+        save_5_message: "Specter: auth dropped below threshold (T1)."
+        save_6_notification: none
+        save_6_status_bar_updated: true
+        coverage_calls_per_save: 1
+      references_constraints: [C-39, C-19]
+      priority: high
+
+    - id: AC-110
+      description: >-
+        Only a spec that passed before and is below after gets the message,
+        and only when its entries list the saved file. A save that leaves a
+        spec below, or raises it while it stays below, shows nothing. A drop
+        in a spec the saved file never touched shows nothing from this save.
+      inputs:
+        start: >-
+          One activated folder. Spec payments as in AC-104, annotated in
+          a.test.ts for AC-01 and AC-02. Spec auth is tier 1 with C-01
+          referenced by AC-01, annotated in auth.test.ts. Stored report: both
+          passing, each listing its own test file.
+        save_1: >-
+          a.test.ts is saved with its annotation lines removed. The report
+          lists payments at 0 percent with test_files [], and auth unchanged.
+        save_2: >-
+          More than 60 seconds later a.test.ts is saved with
+          `// @spec payments` and `// @ac AC-01` added. The report lists
+          payments at 50 percent, still below, with test_files [a.test.ts].
+        save_3: >-
+          More than 60 seconds later a.test.ts is saved with an unrelated
+          edit. The report is the same as after save_2.
+        outside_change: >-
+          The annotation lines of auth.test.ts are then removed on disk
+          without a save in the editor, so no run follows and the stored
+          report still lists auth as passing.
+        save_4: >-
+          a.test.ts is saved with an unrelated edit. The report lists
+          payments as after save_2 and auth at 0 percent, below its
+          threshold, with test_files [].
+        observe: Hover C-01 in the auth spec file after save_4.
+      expected_output:
+        save_1_message: "Specter: payments dropped below threshold (T2)."
+        save_2_coverage_calls: 1
+        save_2_notification: none
+        save_3_coverage_calls: 1
+        save_3_notification: none
+        save_4_coverage_calls: 1
+        save_4_notification: none
+        save_4_constraint_hover_auth_ac_01_line: "  - AC-01 (uncovered)"
+      references_constraints: [C-39, C-19]
+      priority: high
+
+    - id: AC-111
+      description: >-
+        An answer measured before the last save is not the last answer. When
+        a file's last annotation is removed while a run that read its
+        annotations is still outstanding, the older answer may arrive and be
+        stored, and a run that starts after the save then replaces it. This
+        holds whether the outstanding run came from a save of the same file
+        or from Run Sync. Once the folder's runs have settled, the constraint
+        hover and the Coverage tree show the file as it was last saved. The
+        number of queued runs is not fixed. A message follows the older
+        answer only when the reports actually stored show a drop under C-39,
+        and then under the tier and rate rules of AC-18.
+      inputs:
+        start: >-
+          One activated folder with default test discovery. Spec payments as
+          in AC-104. a.test.ts holds no annotation. Stored report: payments
+          at 0 percent, covered_acs [], uncovered_acs [AC-01, AC-02],
+          test_files []. No coverage run is outstanding.
+        schedule_a: >-
+          a.test.ts is saved with `// @spec payments`, `// @ac AC-01` and
+          `// @ac AC-02` added. The coverage call this save requests is held.
+          Its answer is what the CLI measured from those lines: payments at
+          100 percent, passing, covered_acs [AC-01, AC-02], test_files
+          [a.test.ts]. While that call is held, a.test.ts is saved with the
+          three lines removed. At this save the last completed measurement
+          does not list the file and the saved text selects no spec.
+        schedule_b: >-
+          From the same start, the three lines are added to a.test.ts on disk
+          without an editor save. Run Sync is invoked and its coverage call
+          is held, with the same 100 percent answer. While that call is held,
+          a.test.ts is saved in the editor with the three lines removed. No
+          earlier save of the file is pending.
+        after_the_last_save: >-
+          In both schedules, every coverage call that starts after the last
+          save returns payments at 0 percent with covered_acs [],
+          uncovered_acs [AC-01, AC-02] and test_files []. The held call is
+          then released with its answer, and all queued work is allowed to
+          finish.
+        observe: >-
+          Once the folder's runs have settled, hover C-01 in the spec file
+          and read the registered Coverage tree.
+      expected_output:
+        schedule_a_coverage_calls_started_after_the_last_save: at least 1
+        schedule_a_settled_constraint_hover_ac_01_line: "  - AC-01 (uncovered)"
+        schedule_a_settled_constraint_hover_ac_02_line: "  - AC-02 (uncovered)"
+        schedule_a_settled_coverage_tree_lists_a_test_ts: false
+        schedule_b_coverage_calls_started_after_the_last_save: at least 1
+        schedule_b_settled_constraint_hover_ac_01_line: "  - AC-01 (uncovered)"
+        schedule_b_settled_constraint_hover_ac_02_line: "  - AC-02 (uncovered)"
+        schedule_b_settled_coverage_tree_lists_a_test_ts: false
+      references_constraints: [C-39, C-37, C-04]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -3192,6 +3631,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "10.1.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Add C-39 and AC-104 through AC-111: saving a test file refreshes the coverage of the folder that owns it. A save of a file that is neither a spec nor the manifest qualifies when the folder's last completed measurement lists the file among any entry's test files, when the saved text selects a spec with a recognized `@spec` line, or while a coverage run for the folder is outstanding; the path is otherwise not part of the rule, so a configured test glob needs no copy of the CLI's discovery in the extension. A qualifying save in an active folder is followed by a `coverage --json` run that starts after it, through the folder's queue; a report it yields goes through the intake a spec save uses, and a failed or canceled run leaves the stored report in place. The threshold message of AC-18 is shown for a spec whose entries list the saved file and whose `passes_threshold` went from true to false, under AC-18's tier and rate rules; a refusal supplies no baseline and a failed or canceled call no new measurement. Before this, the save hook ran coverage for spec files only, so a test save left the sidebar, status bar and hovers on the previous measurement and the message AC-18 promises could not appear. Minor: `specter diff` classifies the change as additive. AC-18, AC-40, AC-55 and every other criterion are unchanged."
     - version: "10.0.2"
       date: "2026-11-28"
       author: specter-team
