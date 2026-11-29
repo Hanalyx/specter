@@ -220,7 +220,7 @@ The candidate rules behind those results:
 
 The feature checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
 
-**Compare two fields of one example.** Some constraints relate two values in the same example, so a constant bound cannot express them. Consider a separate grading spec whose C-01 reads "MUST mark a submission as passed when its score meets the pass mark." The pass mark varies by course, so each example supplies it.
+**Compare two fields of one example.** Some constraints relate two values in the same example, so a constant bound cannot express them. Consider a separate grading spec whose C-01 reads "A submission passes if and only if its score meets or exceeds the pass mark." The pass mark varies by course, so each example supplies it.
 
 | Criterion | `score` | `pass_mark` | `passed` |
 |---|---|---|---|
