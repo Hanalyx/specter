@@ -317,7 +317,7 @@ This is a recommendation for the maintainer's decision. It does not change the s
 - **`value` is not tied to `rule`.** Reverse writes numeric bounds as strings, such as `"8"`. It writes an enum as one string, such as `"admin member"`, even though the schema allows a list.
 - **Normalization can change the meaning.** Reverse maps both Go `gt=17` and `gte=17` to `rule: min` with `value: "17"`, although they disagree about whether 17 is valid. A reader cannot tell which one the source meant. The schema cannot state a strict bound.
 - **No command evaluates it.** The parser validates the object's required fields and allowed types. It does not check that the operand makes sense for the rule, so `rule: min` with `value: "seventeen"` parses. No command evaluates the rule against application data.
-- **Where it is reliable, it repeats the description.** "password MUST have minimum value/length of 8" already says what `password / min / 8` says.
+- **In some generated specs, the object repeats the description.** "password MUST have minimum value/length of 8" already says what `password / min / 8` says.
 
 Authors can lose detail the object holds alone. Python `Field(min_length=8)` produces "password MUST satisfy min_length constraint", with the 8 only in the object. Go `gt=17` produces "Age MUST satisfy gt constraint", with the 17 only in the object. That is a gap in how reverse builds descriptions, and closing it is part of the retirement.
 
