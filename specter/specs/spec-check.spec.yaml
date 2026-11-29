@@ -2243,7 +2243,7 @@ spec:
         its old space separator to underscore, invalidating the complete AC token.
         Major because this changes an existing criterion input and replaces the
         old unrestricted runtime-token promise with an explicit static boundary.
-        runtime reachability and annotation grammar; sync wiring and sibling TS lexing work are excluded.
+        Sync wiring and sibling TS lexing work are excluded.
 
     - version: "5.0.0"
       date: "2026-09-01"

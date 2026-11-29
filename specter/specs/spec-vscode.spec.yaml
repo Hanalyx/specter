@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "10.0.1"
+  version: "10.0.2"
   status: draft
   tier: 2
 
@@ -3192,6 +3192,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "10.0.2"
+      date: "2026-11-28"
+      author: specter-team
+      type: patch
+      description: "Remove a reference to an internal tracker item from the rationale of C-36, and remove such references from three earlier changelog entries. Those items are not reachable from this repository. Patch: wording only; no requirement, input or expected output changes."
     - version: "10.0.1"
       date: "2026-11-24"
       author: specter-team
@@ -3266,7 +3271,7 @@ spec:
       author: specter-team
       type: minor
       description: >-
-        add C-36 and AC-88 through AC-90 for annotation hover's own-entry
+        Add C-36 and AC-88 through AC-90 for annotation hover's own-entry
         boundary. Bind exact empty results for absent or inherited entries,
         preserve valid constructor entries and missing-AC behavior, and exercise
         the real document and covering-files helper composition. Keep completion
@@ -3282,7 +3287,7 @@ spec:
       author: specter-team
       type: patch
       description: >-
-        Require spec-check 7.0.0 after Go runner-name context adds a Go runner-name context
+        Require spec-check 7.0.0, which adds a Go runner-name context
         for duplicate subtest suffixes. This dependency update keeps spec
         resolution compatible; no local constraint or criterion changes.
     - version: "7.4.0"
@@ -3290,7 +3295,7 @@ spec:
       author: specter-team
       type: minor
       description: >-
-        annotation grammar: add C-35 and AC-84 through AC-87 for nearest-spec Source
+        Add C-35 and AC-84 through AC-87 for nearest-spec Source
         recognition and its AC completion consumer. Bind all three markers,
         whole-token IDs, empty/invalid scope clearing, inclusive lookup versus
         exclusive cursor bounds, and missing-index refusal. The Jest oracle

@@ -1,4 +1,4 @@
-# Annotation grammar baseline (annotation grammar)
+# Annotation grammar baseline
 
 This run measures a working-tree snapshot. HEAD is
 `3c5a41db59253f741c7d6b545ac0590a52a06071`. That commit names the history;
@@ -26,7 +26,7 @@ The testdata directory keeps it out of normal package discovery.
 output body, and body code for each language. A pair in a test name has a
 separate meaning from the same pair in body output. Cases cover all markers,
 ID edges, several ACs, tabs, prose, strings, blocks, missing markers, both title
-separators, and the runtime reachability false negatives. This is a measured sample. It does
+separators, and the reachability false negatives. This is a measured sample. It does
 not define a complete grammar.
 
 `baseline.json` records six sites:
@@ -78,7 +78,7 @@ locations. The current manifest has no custom exclude or tests glob. It uses
 `discoverTestFiles("")` suffixes and directory skips. It keeps the 4 MiB cap and
 `@reachable manual` override.
 
-The count models **runtime reachability reachability tightening only**. Both marker substrings
+The count models **reachability tightening only**. Both marker substrings
 must occur among literal arguments that the scanner reads in print-family
 calls. Go's broad pair match in the first or second argument of any call is
 removed. Go `.Run` titles stay. A temporary Go source overlay applies this
@@ -90,7 +90,7 @@ not add future ID checks or choose how to handle several ACs. The removed broad
 call branch also covers names passed to helpers. How to resolve those helpers
 remains a later choice.
 
-| Measurement | Current | runtime reachability model | Added |
+| Measurement | Current | Tightened model | Added |
 |---|---:|---:|---:|
 | Diagnostics | 76 | 76 | 0 |
 | Unique source annotations flagged | 76 | 76 | 0 |

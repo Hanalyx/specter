@@ -1477,7 +1477,7 @@ spec:
       author: "specter-team"
       type: minor
       description: >
-        extend C-38 discovery to all project Markdown outside explicit
+        Extend C-38 discovery to all project Markdown outside explicit
         exclusions. Bad Go names added to the extension README, an unknown
         nested directory and .github each passed the prior guard with exit 0.
         The same bad name in docs/ failed with its exact path and name.
@@ -1491,7 +1491,7 @@ spec:
       author: "specter-team"
       type: minor
       description: >
-        Extend documentation examples to current public guides, walkthroughs, embedded reference
+        Extend C-38 to current public guides, walkthroughs, embedded reference
         Markdown and instruction templates. C-38 and AC-81 require recursive
         discovery and controls for new files, schematic IDs and escaped strings.
         Four missed documentation names yielded zero ingest results for both
@@ -1519,7 +1519,7 @@ spec:
       author: "specter-team"
       type: minor
       description: >
-        annotation grammar: C-42 binds pre-push annotation deltas to the shared Source
+        C-42 binds pre-push annotation deltas to the shared Source
         grammar, including invalid and empty recognized records and both added
         and removed lines. C-22 delegates recognition to C-42 without changing
         the block rule; C-37 remains unchanged. AC-78 projects the shared corpus

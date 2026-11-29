@@ -64,7 +64,7 @@ payload = json.dumps({'Cases': cases, 'Files': files})
 base = json.loads(run(['go', 'run', './testdata/annotation/measure.go'], input=payload))
 
 # Apply a counterfactual through Go's overlay: production files remain untouched.
-# Restrict the change to runtime reachability: drop bare body-pair reachability; require both
+# Restrict the change to reachability: drop bare body-pair reachability; require both
 # marker substrings among statically recognized print-family literals.
 with tempfile.TemporaryDirectory(prefix='specter-s0-') as scratch:
     replacements = {}

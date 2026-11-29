@@ -1065,7 +1065,7 @@ spec:
       author: specter-team
       type: major
       description: >-
-        annotation grammar consumes spec-annotation 1.0.0 for canonical runner names and
+        Consume spec-annotation 1.0.0 for canonical runner names and
         bodies. Select first valid name, classname or body evidence; fan out
         all valid AC siblings from the selected body record. Preserve parser
         duplicates until merge and existing deduplicated CLI/stream counts.
