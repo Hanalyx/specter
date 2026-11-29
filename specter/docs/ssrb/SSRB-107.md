@@ -129,6 +129,8 @@ constraints:
 | 3, omitted | Accepted | No policy declared. The constraint counts as neither verified nor waived. Linked criteria and their results still appear. |
 | Rejected, `false` without a reason | Rejected with a required error naming `evidence_waiver_reason` | None. The spec fails schema validation. |
 
+**Report display.** When a record supplies a test name and path, the report shows them, so the reviewer has something to open. A source annotation and an ingested run result carry separate labels, so the display shows what was actually observed. A constraint that no criterion cites still appears, with "Cited by: none" and its declared policy, so the constraint most in need of attention stays in the reviewer's inventory. Under `true`, a missing run result is listed as missing. A criterion without `approval_gate` shows "Approval: not gated" as context. The absence of a dated approval counts as missing only when the criterion sets `approval_gate`.
+
 A reason with `true` or with no policy is also rejected, but the Go library reports only `'not' failed` at the constraint. The parser classifies that message as a generic `validation` error, so the author would not learn which field to remove. The parser needs its own message naming `evidence_waiver_reason` and the policy. This is part of the diagnostic cost in section 4.
 
 `specter parse --json` must keep each policy as the author wrote it. An explicit `true` is printed. An explicit `false` is printed with its reason, unchanged. An omitted policy prints neither key, not `false` and not `null`. A plain boolean cannot hold all three states, so the Go model needs a nullable value. Each printed constraint must validate against the schema again.
@@ -217,6 +219,28 @@ The candidate rules behind those results:
 - **No applicable examples.** If every criterion citing C-02 is a rejection, the report shows that C-02's comparison has zero applicable examples. That is a gap even with no failed comparison.
 
 The feature checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
+
+**Compare two fields of one example.** Some constraints relate two values in the same example, so a constant bound cannot express them. Consider a separate grading spec whose C-01 reads "A submission passes if and only if its score meets or exceeds the pass mark." The pass mark varies by course, so each example supplies it.
+
+| Criterion | `score` | `pass_mark` | `passed` |
+|---|---|---|---|
+| AC-01 | 80 | 100 | false |
+| AC-02 | 60 | 50 | true |
+
+The candidate rule is an equality: `passed` must equal the result of `score >= pass_mark`. The rule catches a contradictory verdict in either direction:
+
+- `score: 60`, `pass_mark: 50`, `passed: false` contradicts C-01, because 60 >= 50 is true.
+- `score: 60`, `pass_mark: 80`, `passed: true` contradicts C-01, because 60 >= 80 is false.
+
+Each value has a valid type, so a type check alone accepts both contradictions. The syntax should state the rule as an equality. A form that reads as a condition, such as `when`, could be read as skipping the check when the comparison is false. That would skip the case that motivates the rule. A rule also need not state an exception for an input the schema already rejects. An implementation may guard such an input defensively without authors having to represent it.
+
+The rule checks the verdict, not how the score was computed. With a pass mark of 70, `66.67` and `66.7` are both below it, so either is consistent with `passed: false`. Checking how a value was computed or rounded needs a separate rule.
+
+Three example shapes affect what a comparison can reach:
+
+- **Key names.** A comparison names the keys its examples use. If two specs spell the same value differently, such as `pass_mark` and `threshold`, each comparison uses its own spelling.
+- **Values inside strings.** An example that writes `config: "pass_mark: 50"` holds the value inside a string. A target key cannot reach it until the value becomes its own key.
+- **Several cases in one example.** An example may hold cases under prefixed keys, such as `case_a_score` and `case_b_score`. A comparison can target `case_a_score` directly. Applying the same rule to both cases requires separate targets or a shared example structure.
 
 ## 7. Decision
 
