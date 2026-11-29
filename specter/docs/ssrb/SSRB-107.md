@@ -222,19 +222,19 @@ The candidate rules behind those results:
 
 The feature checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
 
-**Compare two fields of one example.** The adopter trial in section 3 found this use in spec-coverage C-04: "MUST flag specs below their tier threshold as failing." The implementation computes the verdict as `totalACs == 0 || coveragePct >= float64(threshold)`. The two criteria that cite C-04, as written, both contain the operands and the expected verdict. Checking the full rule also requires a machine-readable criterion count or an explicit nonempty precondition.
+**Compare two fields of one example.** The adopter trial in section 3 found this use in spec-coverage C-04: "MUST flag specs below their tier threshold as failing." The implementation computes the verdict as `totalACs == 0 || coveragePct >= float64(threshold)`. For valid parsed specs, AC-03 and AC-04 already contain all three values needed to check the threshold verdict. The coverage function also guards against an empty internal input.
 
 | Criterion | `coverage_pct` | `required_threshold` | `passes_threshold` |
 |---|---|---|---|
 | AC-03 | 80 | 100 | false |
 | AC-04 | 60 | 50 | true |
 
-The candidate rule is an equality. For a spec with at least one criterion, `passes_threshold` must equal the result of `coverage_pct >= required_threshold`. The rule catches a contradictory verdict in either direction, with one difference:
+The candidate rule is an equality: `passes_threshold` must equal the result of `coverage_pct >= required_threshold`. The rule catches a contradictory verdict in either direction:
 
-- `coverage_pct: 60`, `required_threshold: 50`, `passes_threshold: false` always contradicts C-04. 60 >= 50 is true, and the zero-criteria exception only ever turns a verdict into a pass.
-- `coverage_pct: 60`, `required_threshold: 80`, `passes_threshold: true` contradicts C-04 only once the checker establishes that the spec has criteria. 60 >= 80 is false, but a spec with no criteria passes at 0%.
+- `coverage_pct: 60`, `required_threshold: 50`, `passes_threshold: false` contradicts C-04, because 60 >= 50 is true.
+- `coverage_pct: 60`, `required_threshold: 80`, `passes_threshold: true` contradicts C-04, because 60 >= 80 is false.
 
-A spec with no criteria passes at any percentage, and the implementation handles that case explicitly. The rule must state that exception. The citing examples give criterion counts in prose, so a checker cannot read the exception from them yet. The constant bounds in the typed comparison above cannot express this rule, because the limit is another field of the same example. The syntax should state the rule as an equality. A form that reads as a condition, such as `when`, could be read as skipping the check when the comparison is false. That would skip the case that motivates the rule.
+The `totalACs == 0` branch is not an exception the rule must state. The schema requires at least one acceptance criterion, and the parser rejects an empty list with `minItems: got 0, want 1`. The comment above the branch calls it a defensive guard, not a supported path. The constant bounds in the typed comparison above cannot express this rule, because the limit is another field of the same example. The syntax should state the rule as an equality. A form that reads as a condition, such as `when`, could be read as skipping the check when the comparison is false. That would skip the case that motivates the rule.
 
 The rule checks the verdict, not the percentage. In AC-50, `66.67` and `66.7` are both below 100, so either is consistent with `passes_threshold: false`. Checking how the percentage was computed or rounded needs a separate rule.
 
