@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "10.1.0"
+  version: "10.2.0"
   status: draft
   tier: 2
 
@@ -842,6 +842,79 @@ spec:
         qualifies: a rule of "below after the save" would repeat every minute
         while a developer works on a spec that is already below, and would
         fire on a save that raised its coverage.
+      type: technical
+      enforcement: error
+
+    - id: C-40
+      description: >-
+        After a spec file is saved, the extension MUST learn whether the
+        saved file is a breaking change against its last committed version
+        from the exit code of `specter diff --exit-code`, and MUST warn only
+        on a breaking verdict.
+
+        The comparison. For a saved spec file in an activated folder the
+        extension runs `specter diff --exit-code <file>@HEAD <file>` through
+        the owning folder's serial queue (C-04). The call reads the exit code
+        as its verdict (spec-diff C-14). It is therefore outside C-30, which
+        governs the calls that read a `--json` document.
+
+        The verdict. The client MUST hand the save handler a typed result
+        with exactly three outcomes. This declaration fixes them; an
+        equivalent TypeScript declaration satisfies it:
+
+        ```ts
+        type DiffVerdict =
+          | { kind: 'breaking' }
+          | { kind: 'not-breaking' }
+          | { kind: 'no-verdict'; exitCode: number | null; reason: string };
+        ```
+
+        Exit code 10, the code docs/EXIT_CODES.md allocates to a breaking
+        diff, is `breaking`. Exit code 0 is `not-breaking`: the comparison
+        completed and found the spec unchanged or the change patch or
+        additive. Every other exit code is `no-verdict` with that code,
+        including the rest of the 10 to 19 band, which spec-diff reserves and
+        does not assign to a breaking diff. A
+        process that could not be started, or that ended with no exit code,
+        is `no-verdict` with `exitCode` null and the failure as the reason. A
+        canceled call produces none of the three and is rejected as every
+        other canceled call is. The save handler MUST decide from `kind`. It
+        MUST NOT read a field off an untyped value, and no cast to `any` or
+        `unknown` may stand between the client's result and that decision.
+
+        What each outcome shows. `breaking` shows the non-modal warning of
+        AC-19, `Breaking change detected in <file name>`, with the actions
+        View Diff and Dismiss. View Diff opens a terminal that runs the
+        readable comparison, `specter diff <file>@HEAD <file>`, with no
+        `--exit-code`. It MUST run in the directory the owning folder's CLI
+        runs in, so that Git resolves the file in the repository that holds
+        it. Both file arguments MUST reach the CLI unchanged, by safe quoting
+        or by passing them as arguments directly, so a path with spaces
+        works. Dismiss starts nothing. `not-breaking` shows nothing and
+        writes nothing.
+        `no-verdict` writes exactly one timestamped line to the Specter
+        Output channel that names the diff command, the file, the ref and the
+        exit code or the failure reason. It shows no notification, does not
+        put the status bar in its error state, and does not change the
+        folder's diagnostics. A spec file with no version at HEAD takes this
+        path like any other: a new spec is a normal state, and one log line
+        per save is the whole cost. A canceled call shows nothing and writes
+        no line.
+
+        Verification. The behavioral criteria under this constraint, AC-112
+        through AC-114, MUST save through the save handler the extension
+        registers during real activation. At least one MUST run the real CLI
+        in a real Git repository, so that the exit codes are the CLI's own.
+        AC-115 is a static check and saves nothing.
+
+        Rationale: the warning of AC-19 never appeared. The save hook awaited
+        a diff call that resolves text, then read a class field off that text
+        through a cast to `any`. Text has no such field, so the branch could
+        not run, and the cast kept the compiler from reporting it. The test
+        bound to AC-19 called a classifier with a literal and passed.
+        `specter diff` writes readable text and no machine-readable document.
+        Its opt-in exit code already answers the one question the warning
+        asks, so no output format is added.
       type: technical
       enforcement: error
 
@@ -3610,6 +3683,158 @@ spec:
       references_constraints: [C-39, C-37, C-04]
       priority: high
 
+    - id: AC-112
+      description: >-
+        With the real CLI in a real Git repository, saving a spec file that
+        removes a criterion shows the breaking-change warning with View Diff
+        and Dismiss. View Diff runs the readable comparison in the project
+        directory with both file arguments intact, in a project nested in
+        its repository under a path with spaces. A save that rewords a
+        description, adds a criterion or changes nothing shows no warning and
+        writes no line.
+      inputs:
+        repository: >-
+          A Git repository at a path that contains a space, such as
+          "my repo", with one commit. The project is nested in it: the
+          directory "my repo/app one" holds specter.yaml and
+          specs/payments.spec.yaml. Spec payments is tier 2 with C-01
+          referenced by AC-01 and AC-02. The workspace folder is "app one",
+          activated with the real CLI. A second Git repository beside the
+          first holds no copy of the spec.
+        save_a: >-
+          The spec file is saved with AC-02 removed. The user chooses View
+          Diff. The comparison View Diff starts is then run as it was
+          started: same program, same arguments, same working directory.
+        save_b: >-
+          The same save as save_a in a fresh activation. The user chooses
+          Dismiss.
+        save_c: >-
+          From the committed text, the description of AC-02 is reworded and
+          the file is saved.
+        save_d: >-
+          From the committed text, a criterion AC-03 that references C-01 is
+          added and the file is saved.
+        save_e: The committed text is saved unchanged.
+      expected_output:
+        save_a_diff_exit_code: 10
+        save_a_call: showWarningMessage
+        save_a_modal: false
+        save_a_message: Breaking change detected in payments.spec.yaml
+        save_a_actions: [View Diff, Dismiss]
+        save_a_view_diff_working_directory: "the project directory, my repo/app one"
+        save_a_view_diff_arguments_received_by_the_cli: ["diff", "<saved file path>@HEAD", "<saved file path>"]
+        save_a_view_diff_has_exit_code_flag: false
+        save_a_view_diff_first_output_line: "spec payments 1.0.0 → 1.0.0 [breaking]"
+        save_a_view_diff_exit_code: 0
+        same_arguments_run_from_the_second_repository_exit_code: 1
+        save_b_terminals_created: 0
+        save_c_diff_exit_code: 0
+        save_c_warning: none
+        save_d_diff_exit_code: 0
+        save_d_warning: none
+        save_e_diff_exit_code: 0
+        save_e_warning: none
+        output_channel_lines_from_the_comparison_in_save_c_d_e: 0
+      references_constraints: [C-40, C-19]
+      priority: high
+
+    - id: AC-113
+      description: >-
+        A comparison that gives no verdict shows no warning and is never read
+        as a clean result. It writes one timestamped Output line that names
+        the command, the file, the ref and the exit code or failure reason.
+        The comparison itself does not put the status bar in its error state
+        and does not change the diagnostics. A process that ends with no exit
+        code while the folder stays active is this case, not a cancellation.
+      inputs:
+        case_a: >-
+          In the repository of AC-112, with the real CLI, a new file
+          specs/fresh.spec.yaml holding a valid spec fresh is saved. It has
+          no version at HEAD.
+        case_b: >-
+          A folder that is not a Git repository holds specter.yaml and
+          specs/payments.spec.yaml. With the real CLI, the spec file is
+          saved.
+        case_c: >-
+          In the repository of AC-112, with the real CLI, the spec file is
+          saved with text that is not valid YAML.
+        case_d: >-
+          With a stand-in for the CLI, the spec file is saved and the diff
+          process cannot be started.
+        case_e: >-
+          With a stand-in for the CLI, the spec file is saved and the diff
+          call exits 2.
+        case_f: >-
+          With a stand-in for the CLI, the spec file is saved and the diff
+          process is ended by a signal, so it has no exit code. The folder
+          stays active and nothing is disposed.
+        observe: >-
+          In cases d, e and f the diff call is held after the save's parse,
+          check and coverage calls are answered. The status bar and the
+          folder's diagnostics are read while it is held and again after it
+          ends.
+      expected_output:
+        case_a_diff_exit_code: 1
+        case_b_diff_exit_code: 1
+        case_c_diff_exit_code: 1
+        warning_in_every_case: none
+        output_channel_lines_from_the_comparison_per_case: 1
+        line_has_timestamp: true
+        line_names_the_saved_file: true
+        line_names_ref: HEAD
+        case_a_b_c_line_names_exit_code: 1
+        case_d_line_carries_failure_reason: true
+        case_e_line_names_exit_code: 2
+        case_f_line_carries_failure_reason: true
+        case_d_e_f_status_bar_same_while_held_and_after: true
+        case_d_e_f_diagnostics_same_while_held_and_after: true
+      references_constraints: [C-40, C-19]
+      priority: high
+
+    - id: AC-114
+      description: >-
+        A comparison that is canceled is quiet. When the folder is removed
+        while the diff call is held, no warning is shown and no Output line
+        is written for the comparison.
+      inputs:
+        start: >-
+          One activated folder with a stand-in for the CLI. The spec file of
+          AC-112 is saved with AC-02 removed. The save's parse, check and
+          coverage calls are answered. The diff call is held.
+        removal: >-
+          The folder is removed from the workspace while the diff call is
+          held, which cancels the call.
+      expected_output:
+        warning: none
+        output_channel_lines_from_the_comparison: 0
+      references_constraints: [C-40, C-04]
+      priority: high
+
+    - id: AC-115
+      description: >-
+        The compiler sees the verdict. A type check of a probe that reads an
+        undeclared field, `changeClass`, off the result the client's
+        comparison method actually returns fails. The spec save handler does
+        not erase that type: no cast to `any` or `unknown` stands between the
+        client's result and the decision to warn. The check is static. It
+        saves nothing, and it rewrites no product source.
+      inputs:
+        probe: >-
+          A TypeScript expression, type-checked with the project's compiler
+          settings, that takes the resolved result type of the client's
+          comparison method and reads `.changeClass` from it.
+        control: >-
+          The same probe reading `.kind`, and narrowing on `no-verdict` to
+          read `.exitCode` and `.reason`.
+        scan: "the spec save handler in vscode-extension/src/extension.ts"
+      expected_output:
+        probe_type_checks: false
+        control_type_checks: true
+        result_kinds: [breaking, not-breaking, no-verdict]
+        casts_to_any_or_unknown_on_the_comparison_result_in_the_handler: 0
+      references_constraints: [C-40]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -3624,13 +3849,18 @@ spec:
       version_range: "^2.0.0"
       relationship: requires
     - spec_id: spec-diff
-      version_range: ">=1.0.0 <4.0.0"
+      version_range: ">=2.3.0 <4.0.0"
       relationship: requires
     - spec_id: spec-explain
       version_range: "^2.0.0"
       relationship: requires
 
   changelog:
+    - version: "10.2.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Add C-40 and AC-112 through AC-115: the breaking-change warning of AC-19 takes its verdict from the exit code of `specter diff --exit-code <file>@HEAD <file>`. The client returns a typed `DiffVerdict`: exit 10 is breaking and shows the warning with View Diff and Dismiss, exit 0 is a completed comparison that shows nothing, and any other exit or a process failure is no verdict, which writes one timestamped Output line and shows no notification, no status bar error and no diagnostics change. A canceled call is quiet. The warning never appeared before: the save hook read a class field off the diff command's text through a cast to `any`. Minor: `specter diff` classifies the change as additive. The dependency on spec-diff now starts at 2.3.0, the version that introduced `--exit-code`; the old floor of 1.0.0 resolved against a spec-diff with no such flag. View Diff runs the readable comparison in the directory the folder's CLI runs in, with both file arguments intact. AC-19 and every other criterion are unchanged, and no output format is added to the CLI."
     - version: "10.1.0"
       date: "2026-11-29"
       author: specter-team
