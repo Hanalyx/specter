@@ -1543,6 +1543,13 @@ export interface EntryFixture {
   /** Relative to the CLI's directory, as the CLI writes it. Omit for an entry with no file. */
   specFile?: string;
   testFiles?: string[];
+  /**
+   * The criteria no test file annotates. Omit it when every uncovered
+   * criterion is one of them, which is the tier 2 and tier 3 case. A tier 1
+   * criterion with an annotation and a failing recorded result is uncovered
+   * and is not in this list.
+   */
+  noTest?: string[];
 }
 
 const THRESHOLD_BY_TIER: Record<number, number> = { 1: 100, 2: 80, 3: 50 };
@@ -1558,7 +1565,7 @@ export function coverageEntry(e: EntryFixture): Record<string, unknown> {
     total_acs: total,
     covered_acs: e.covered,
     uncovered_acs: e.uncovered,
-    no_test_acs: e.uncovered,
+    no_test_acs: e.noTest ?? e.uncovered,
     coverage_pct: pct,
     threshold,
     passes_threshold: pct >= threshold,

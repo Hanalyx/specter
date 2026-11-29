@@ -18,7 +18,7 @@
 
 import * as path from 'path';
 import { coverageDocument, parseDocument, refusalDocument, SERVICE_CONSUMER as SERVICE_CONSUMER_SPEC } from './specIndexHarness';
-import type { HeldRequest, World } from './specIndexHarness';
+import type { CliRequest, HeldRead, HeldRequest, World } from './specIndexHarness';
 import {
   ac100Folder,
   allFiles,
@@ -32,7 +32,11 @@ import {
   AC103_CHANGED,
   AC103_START,
   DESCRIPTIONS,
+  emptyMeasurementDocument,
+  NO_SPECS_MANIFEST_TEXT,
   REFUND_ISSUED,
+  RESULT_FAILING,
+  RESULT_PASSING,
   serviceFolder,
   SERVICE_DRAFT,
   SHARED_HOVERED,
@@ -716,6 +720,58 @@ describe('[spec-vscode/AC-103] while a refresh is unpublished, verdicts are new 
     expect(lines).toContain(line('AC-02', 'covered'));
     expect(lines.filter(l => /(?<![A-Za-z0-9-])AC-01(?![0-9])/.test(l))).toEqual([]);
   });
+
+  // The verdict of AC-01 turns from uncovered to covered between two
+  // measurements, and both list the same two test files. The evidence
+  // published with the first one already holds b.test.ts as a listed file
+  // that references payments AC-01. So the peer is cited as soon as the
+  // current report says covered, before the second build is published.
+  it('a criterion that turns from uncovered to covered cites b.test.ts while the refresh is held, and after it', async () => {
+    // First measurement. The spec is tier 1 and the recorded result of AC-01
+    // is failing, so the CLI reports the criterion uncovered and still lists
+    // both annotated files.
+    const w = await activateProject(RESULT_FAILING);
+    const hoverA = (): Promise<AnnotationHover> => acHover(w, ROOT, A_TEST, 'AC-01');
+
+    const initial = await hoverA();
+    expect(initial.text).toContain(DESCRIPTIONS['AC-01']);
+    expect(initial.status).toBe(UNCOVERED);
+    expect(initial.text).not.toContain(PEER_HEADING);
+
+    // Second measurement. Only the recorded result changes, to passing. The
+    // spec file and both test files keep their bytes.
+    const unchanged = [SPEC_FILE, A_TEST, B_TEST];
+    const before = unchanged.map(f => w.files.read(f));
+    materialize(w, ROOT, RESULT_PASSING);
+    expect(unchanged.map(f => w.files.read(f))).toEqual(before);
+
+    // Run Sync takes in the new report. The parse that builds the index is
+    // held, so the new index and the new evidence are not published.
+    const held = w.cli.holdNextParseAfterCoverage(SPEC_FILE);
+    const refresh = w.host.executeCommand('specter.runSync');
+    await w.settle(() => held.hasArrived());
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(2);
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })[1].state).toBe('answered');
+    expect(held.hasArrived()).toBe(true);
+    expect(w.cli.requests.filter(r => r.state !== 'answered')).toHaveLength(1);
+
+    // Held: the verdict is the current report's, and the peer is the one the
+    // published evidence holds.
+    const whileHeld = await hoverA();
+    expect(whileHeld.text).toContain(DESCRIPTIONS['AC-01']);
+    expect(whileHeld.status).toBe(COVERED);
+    expect(whileHeld.peers).toEqual(['b.test.ts']);
+
+    held.release();
+    await refresh;
+    await w.settle();
+
+    // Published: the same verdict and the same peer.
+    const published = await hoverA();
+    expect(published.text).toContain(DESCRIPTIONS['AC-01']);
+    expect(published.status).toBe(COVERED);
+    expect(published.peers).toEqual(['b.test.ts']);
+  });
 });
 
 // C-38, Timing: peer evidence is published with the index under the rules of
@@ -899,5 +955,158 @@ describe('[spec-vscode/AC-103] peer evidence of an older measurement or a remove
     await w.settle();
 
     await expectNewPeerOnly(w);
+  });
+
+  // Two Run Sync commands, the newer one started before the older one has
+  // ended. A product may run them overlapped or one after the other. Where
+  // they overlap, each schedule lets the older build end after the newer
+  // measurement was taken in. The newer measurement is empty. Once both runs
+  // have ended there is no hover, and anything the older build publishes
+  // over it shows as a hover that comes back.
+  interface Superseded {
+    /** The older Run Sync, then the newer one. */
+    runs: Array<Promise<unknown>>;
+    /** The older build's read of b.test.ts, when it is still held. */
+    read?: HeldRead;
+    /** The older build's parse of the spec file, when it starts after the newer coverage answer. */
+    parse: HeldRequest;
+  }
+
+  const PEER = at('b.test.ts');
+  const startSync = (w: Loaded): Promise<unknown> => w.host.executeCommand('specter.runSync');
+  const coverageRuns = (w: Loaded): CliRequest[] => w.cli.requestsFor('coverage', { cwd: ROOT });
+
+  // What the newer measurement finds: the manifest names a directory with no
+  // spec file, so the report is complete and has no entry. The spec file and
+  // the test files stay on disk, and a parse of the spec file still succeeds.
+  function scriptEmptyMeasurement(w: Loaded): void {
+    w.files.write(at('specter.yaml'), NO_SPECS_MANIFEST_TEXT);
+    w.cli.coverageReturns(ROOT, emptyMeasurementDocument());
+  }
+
+  // The older build waits on its read of a peer file. Where the commands
+  // overlap, the newer coverage call runs and is answered meanwhile. The
+  // read is released by the test body.
+  async function readHeldAcross(w: Loaded): Promise<Superseded> {
+    const read = w.files.holdNextRead(PEER);
+    const older = startSync(w);
+    await w.settle(() => read.hasArrived());
+    expect(coverageRuns(w)).toHaveLength(2);
+    expect(coverageRuns(w)[1].state).toBe('answered');
+
+    const parse = w.cli.holdNextParseAfterCoverage(SPEC_FILE);
+    scriptEmptyMeasurement(w);
+    const newer = startSync(w);
+    await w.settle();
+    return { runs: [older, newer], read, parse };
+  }
+
+  // The older build waits on its read of a peer file, outside the CLI queue.
+  // Where the commands overlap, the newer coverage call starts and is held.
+  // The read is then released, so the older build's next CLI call waits
+  // behind the newer coverage call. A product that runs one Run Sync at a
+  // time starts no newer coverage call while the read is held. The read is
+  // then released with no coverage call held, and the two runs end in turn.
+  async function parseQueuedBehind(w: Loaded): Promise<Superseded> {
+    const read = w.files.holdNextRead(PEER);
+    const older = startSync(w);
+    await w.settle(() => read.hasArrived());
+    expect(coverageRuns(w)).toHaveLength(2);
+    expect(coverageRuns(w)[1].state).toBe('answered');
+
+    const parse = w.cli.holdNextParseAfterCoverage(SPEC_FILE);
+    const newerCoverage = w.cli.holdNextCoverage(ROOT);
+    scriptEmptyMeasurement(w);
+    const newer = startSync(w);
+    await w.settle(() => newerCoverage.hasArrived());
+    const newerCoverageHeld = newerCoverage.hasArrived();
+    if (!newerCoverageHeld) w.cli.dropHold(newerCoverage);
+
+    if (read.hasArrived()) read.release();
+    else w.files.dropReadHold(read);
+    await w.settle();
+    if (newerCoverageHeld) {
+      // CLI calls of one folder stay serialized (C-04): the held coverage
+      // call is the only one not answered, and the older parse has not
+      // started.
+      expect(parse.hasArrived()).toBe(false);
+      expect(w.cli.requests.filter(r => r.state !== 'answered')).toHaveLength(1);
+
+      newerCoverage.release();
+      await w.settle();
+    }
+    return { runs: [older, newer], parse };
+  }
+
+  // The older coverage answer is held and the newer Run Sync waits behind
+  // it. Where the commands overlap, the newer coverage call is already in
+  // the client's queue when the older build asks for its parse. No read is
+  // held, so this order does not depend on how the product reads test files.
+  async function syncQueuedBehind(w: Loaded): Promise<Superseded> {
+    const olderCoverage = w.cli.holdNextCoverage(ROOT);
+    const older = startSync(w);
+    await w.settle(() => olderCoverage.hasArrived());
+    expect(olderCoverage.hasArrived()).toBe(true);
+
+    const parse = w.cli.holdNextParseAfterCoverage(SPEC_FILE);
+    scriptEmptyMeasurement(w);
+    const newer = startSync(w);
+    await w.settle();
+    expect(coverageRuns(w)).toHaveLength(2);
+
+    olderCoverage.release();
+    await w.settle();
+    return { runs: [older, newer], parse };
+  }
+
+  it.each<[string, (w: Loaded) => Promise<Superseded>]>([
+    ['the older build`s peer read is released after the newer measurement', readHeldAcross],
+    ['the older build`s parse waits behind the newer coverage call', parseQueuedBehind],
+    ['the newer Run Sync waits behind the older coverage call', syncQueuedBehind],
+  ])('superseded by an empty measurement, %s: the older build brings no hover back', async (_schedule, stage) => {
+    const A_TEST = at('a.test.ts');
+    const w = await activateProject(AC101);
+    const hoverA = (): Promise<AnnotationHover> => acHover(w, ROOT, A_TEST, 'AC-01');
+    const expectStartState = async (): Promise<void> => {
+      const hover = await hoverA();
+      expect(hover.text).toContain(DESCRIPTIONS['AC-01']);
+      expect(hover.status).toBe(COVERED);
+      expect(hover.peers).toEqual(['b.test.ts']);
+    };
+    // The start state has a hover with content, so its absence below is a
+    // change.
+    await expectStartState();
+
+    // The older measurement is the start report again. The newer one is
+    // empty. It is taken in before the older build ends, or after it when
+    // the product runs the commands one after the other.
+    const { runs, read, parse } = await stage(w);
+
+    // Whatever the older build still waits for arrives now.
+    if (read) {
+      if (read.hasArrived()) read.release();
+      else w.files.dropReadHold(read);
+      await w.settle();
+    }
+    if (parse.hasArrived()) parse.release();
+    else w.cli.dropHold(parse);
+    await Promise.all(runs);
+    await w.settle();
+    // Both commands ran their coverage call, in either order of work.
+    expect(coverageRuns(w)).toHaveLength(3);
+    expect(coverageRuns(w)[2].state).toBe('answered');
+
+    // Both runs have ended and the empty measurement is the newest one, so
+    // the index is empty: no hover at all, not even the old description
+    // under a `not measured` status.
+    expect((await hoverA()).text).toBeUndefined();
+
+    // The folder still answers: the next completed measurement brings the
+    // hover back, so the check above saw an emptied index.
+    writeFiles(w, ROOT, AC101);
+    w.cli.coverageReturns(ROOT, coverageDocument(AC101.report));
+    await runSync(w);
+    expect(coverageRuns(w)).toHaveLength(4);
+    await expectStartState();
   });
 });

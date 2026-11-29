@@ -389,3 +389,90 @@ export const SUPERSEDED_NEWER: HoverWorkspace = {
     },
   ],
 };
+
+// ---------------------------------------------------------------------------
+// AC-103, a criterion that turns covered while the refresh is unpublished
+// ---------------------------------------------------------------------------
+
+/** Spec `payments` at tier 1: C-01, referenced by AC-01. */
+const PAYMENTS_TIER_1: SpecFixture = { ...payments(['AC-01']), tier: 1 };
+
+/** The file the CLI reads recorded test results from, in its own directory. */
+export const RESULTS_FILE = '.specter-results.json';
+
+/** A results file with one recorded result, for payments AC-01. */
+function recordedResult(status: 'failed' | 'passed'): string {
+  return JSON.stringify({ results: [{ spec_id: 'payments', ac_id: 'AC-01', status }] }) + '\n';
+}
+
+/**
+ * Tier 1, and the recorded result of AC-01 is failing. Both test files
+ * annotate payments AC-01, so the CLI lists both, and it reports the
+ * criterion uncovered. No criterion is without a test.
+ */
+export const RESULT_FAILING: HoverWorkspace = {
+  specs: { [PAYMENTS_FILE]: PAYMENTS_TIER_1 },
+  files: {
+    'specter.yaml': MANIFEST_TEXT,
+    'a.test.ts': source('// @spec payments', '// @ac AC-01'),
+    'b.test.ts': source('// @spec payments', '// @ac AC-01'),
+    [RESULTS_FILE]: recordedResult('failed'),
+  },
+  report: [
+    {
+      specId: 'payments',
+      tier: 1,
+      covered: [],
+      uncovered: ['AC-01'],
+      noTest: [],
+      specFile: PAYMENTS_FILE,
+      testFiles: ['a.test.ts', 'b.test.ts'],
+    },
+  ],
+};
+
+/** The same files after the recorded result of AC-01 turns passing. */
+export const RESULT_PASSING: HoverWorkspace = {
+  specs: RESULT_FAILING.specs,
+  files: { ...RESULT_FAILING.files, [RESULTS_FILE]: recordedResult('passed') },
+  report: [
+    {
+      specId: 'payments',
+      tier: 1,
+      covered: ['AC-01'],
+      uncovered: [],
+      specFile: PAYMENTS_FILE,
+      testFiles: ['a.test.ts', 'b.test.ts'],
+    },
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// AC-103, superseded by an empty measurement
+// ---------------------------------------------------------------------------
+
+/**
+ * The one-folder manifest after `specs_dir` is pointed at a directory that
+ * holds no spec file. The spec file under specs/ and the test files stay
+ * where they are, so a `parse` of the spec file still succeeds.
+ */
+export const NO_SPECS_MANIFEST_TEXT = 'schema_version: 1\nsystem:\n  name: fixture\nsettings:\n  specs_dir: moved\n';
+
+/**
+ * The completed report the real CLI writes when it finds no spec file: no
+ * stop_reason, and `entries` is null, not an empty list.
+ */
+export function emptyMeasurementDocument(): Record<string, unknown> {
+  return {
+    entries: null,
+    summary: {
+      total_specs: 0,
+      fully_covered: 0,
+      partially_covered: 0,
+      uncovered: 0,
+      passing: 0,
+      failing: 0,
+    },
+    spec_candidates_count: 0,
+  };
+}

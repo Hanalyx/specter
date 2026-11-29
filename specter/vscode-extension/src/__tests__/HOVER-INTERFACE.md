@@ -19,7 +19,7 @@ The contract tests use the stand-ins of `specIndexHarness.ts`.
 repeats the rules C-38 depends on and lists what was added. The workspaces
 and reports are in `hoverFixtures.ts`.
 
-The contract is spec-vscode 10.0.0. The 46 tests of
+The contract is spec-vscode 10.0.2. The 46 tests of
 `specIndexContract.test.ts` are unchanged and must still pass.
 
 ## Terms
@@ -106,10 +106,37 @@ coverage would attribute to `specID`, with the criterion IDs in `acIDs`. A
 file that selects a spec and annotates no criterion has a record with an
 empty `acIDs`. A file has one record per spec it selects.
 
-The tests expect the files of the report entry's `testFiles`, in that order,
-that meet all of these: the criterion is in the entry's `coveredACs`; the
-file is not `currentFile`; and a record names the file, `specID` and `acID`.
-There is no unfiltered result. With an empty `evidence` the result is `[]`.
+The helper tests expect the files of the report entry's `testFiles`, in that
+order, that meet both of these: the file is not `currentFile`; and a record
+names the file, `specID` and `acID`. There is no unfiltered result. With an
+empty `evidence` the result is `[]`. With a null report, or a report that
+has no entry for the spec, the result is `[]`.
+
+The helper tests do not fix what the helper returns for a criterion that
+the entry does not list in `coveredACs` and that a record does name. No
+helper test makes that call. Wherever a helper test expects a file, the
+criterion is in `coveredACs`. The one call for an uncovered criterion is
+hover_b of AC-32, and no record names that criterion. No helper test passes
+`uncovered` or `not measured` to `buildAnnotationHover` with a file in
+`coveredByFiles`.
+
+The rule for that case is fixed at the hover, by the contract tests:
+
+- The hover shows no peer list unless the owning folder's current report
+  reads the criterion covered. C-38 says: "An uncovered or unmeasured
+  criterion shows no peer list." The refusal step of AC-101 and the first
+  hover of "AC-103, a verdict that turns covered" check this while the
+  published evidence holds a peer.
+- While a refresh is unpublished, the listed files and their references
+  come from the published evidence. That holds even when the report
+  published with that evidence read the criterion uncovered. The held hover
+  of "AC-103, a verdict that turns covered" checks this. It must read
+  covered and cite `b.test.ts`.
+
+So a peer list that is left out because an earlier report read the
+criterion uncovered fails the contract tests. The tests do not fix which
+report the provider hands the helper, or whether the covered check sits in
+the helper or in the provider. They fix the hover.
 
 The helper does not decide the verdict. The tests read the verdict from the
 report entry and pass it to `buildAnnotationHover` on its own.
@@ -151,6 +178,9 @@ criteria.
 | hover_b | AC-02, `create_test.ts` | `[]` | `Status: **uncovered**`. No `Also covered by:` line. |
 | hover_c | AC-03, `refund_test.ts` | `[]` | `Status: **covered**`. No `Also covered by:` line. |
 | Empty evidence | AC-01, `create_test.ts`, evidence `[]` | `[]` | `Status: **covered**`. No `Also covered by:` line. |
+
+No evidence record names AC-02. So the empty list of hover_b follows from
+the evidence, whatever the helper does with `coveredACs`.
 
 Two controls remain. With a null report the result is `[]`, while the same
 call with the report and `currentFile` `anything` gives both AC-01 files, in
@@ -210,7 +240,8 @@ turn of the event loop.
 A report with a failing threshold, and a refusal, exit 1 with the document on
 stdout, as the real CLI does. That applies to AC-98, to the start of AC-101
 and AC-102, to each uncovered report of AC-100, and to every report that
-lists `other` or `extra`.
+lists `other` or `extra`. It also applies to the first report of "AC-103, a
+verdict that turns covered".
 
 ### Unrecognized requests
 
@@ -253,6 +284,17 @@ A scripted report has the shape the real CLI writes for
 `test_files` and `spec_file` are relative to the manifest directory. The document
 also holds `summary` and `spec_candidates_count`, and no `stop_reason`.
 
+Two reports differ from these rules, as the real CLI does:
+
+- The two reports of "AC-103, a verdict that turns covered" are for a tier 1
+  spec. `threshold` is 100. In the first one AC-01 is in `uncovered_acs` and
+  `no_test_acs` is `[]`, because the criterion has annotations and a failing
+  recorded result.
+- The empty report of "Superseded by an empty measurement" has
+  `entries: null`, not `entries: []`. Its `summary` is all zeros and
+  `spec_candidates_count` is 0. It has no `stop_reason`, so it is a completed
+  measurement.
+
 The refusal of AC-101 is `entries: []`, a zero `summary`, and `stop_reason`
 with `kind` `manifest_error`. The failed run of AC-101 is a spawn failure
 with `EACCES`, so the client rejects.
@@ -276,11 +318,20 @@ compared with the output as JSON text.
 | AC-103, start and after the change | 0 | Identical. |
 | Superseded build, older and newer | 1, 0 | Identical. |
 | Replaced folder B, old and new, with and without `extra` | 1 with `extra`, 0 without | Identical. |
+| A verdict that turns covered, recorded result failing | 1 | Identical. |
+| A verdict that turns covered, recorded result passing | 0 | Identical. |
+| Superseded by an empty measurement, `specs_dir: moved` | 0 | Identical. `entries` is `null`. |
 
 Exit 1 is the threshold miss. The report is on stdout and has no
 `stop_reason`.
 
 The `parse --json` documents were compared the same way and were identical.
+That includes the tier 1 spec file, and the `payments` spec file of AC-101
+parsed by its absolute path while the manifest names `moved`.
+
+`coverageDocument([])` writes `entries: []`. For the workspace with
+`specs_dir: moved` that text is not what the CLI writes, so the tests here
+do not use it for the empty measurement.
 
 The AC-99 files were also measured one test file at a time. The CLI
 attributed them as the expected peer lists assume:
@@ -353,7 +404,8 @@ A test can hold the next read of one file. The rule:
 - A held read is counted when it arrives. "Wait for quiet" looks at CLI
   requests only, so a held read does not delay it.
 
-In both tests the held file is `/B/service/checks/old-peer.test.ts`. The new
+In the two folder tests the held file is
+`/B/service/checks/old-peer.test.ts`. The new
 B's reports do not list that file, and the hold is dropped before the new B's
 measurement completes if no read arrived. So a new instance that reads only
 the files its report lists never meets the hold. A new instance that reads
@@ -364,7 +416,9 @@ A callback `fs.readFile` answers one turn of the event loop after the read
 is let through. A missing file gives `ENOENT` from `fs` and a plain error
 that starts with `EntryNotFound` from `vscode.workspace.fs.readFile`.
 
-Two stale evidence tests use this. See "AC-103, stale evidence".
+Two stale evidence tests use this. See "AC-103, stale evidence". Two of the
+"Superseded by an empty measurement" tests hold a read of
+`/work/project/b.test.ts` the same way.
 
 ### Counting
 
@@ -712,9 +766,68 @@ cites it. A read of it at that point fails with `ENOENT`.
 The spec file on disk has no AC-01 line in the held state. The index still
 holds AC-01, and the constraint hover must still name it.
 
+## AC-103, a verdict that turns covered
+
+One more test of the held state. The verdict of a criterion changes between
+two measurements and the listed files do not. The peer list while the
+refresh is held comes from the published evidence, which already holds the
+peer.
+
+`payments` is tier 1 here and declares AC-01 only. The files are in the
+folder root.
+
+| File | Content |
+| --- | --- |
+| `a.test.ts` | `// @spec payments`, `// @ac AC-01` |
+| `b.test.ts` | `// @spec payments`, `// @ac AC-01` |
+| `.specter-results.json` | One recorded result for `payments` AC-01. Its `status` is `failed`, then `passed`. |
+
+The results file is one line: `{"results":[{"spec_id":"payments","ac_id":"AC-01","status":"failed"}]}`
+and a newline. The stand-in never reads it. It is on the in-memory disk
+because it is what makes the real CLI write the two reports.
+
+| Recorded result | Report |
+| --- | --- |
+| `failed` | Covered `[]`, uncovered `[AC-01]`, `no_test_acs` `[]`, test files `[a.test.ts, b.test.ts]`. Exit 1. |
+| `passed` | Covered `[AC-01]`, uncovered `[]`, test files `[a.test.ts, b.test.ts]`. Exit 0. |
+
+Under tier 1 the CLI counts an annotated criterion as covered only when its
+recorded result passes. It lists both annotated files either way.
+
+Steps:
+
+1. Activate with the `failed` state.
+2. Write the `passed` results file to the in-memory disk and script the
+   second report. The spec file, `a.test.ts` and `b.test.ts` keep their
+   bytes, and the test checks that.
+3. Set the hold of "The held request". Here it is set before Run Sync, and
+   Run Sync starts no `parse` of its own, so the held request is the first
+   `parse --json` of the spec file after the `coverage` answer. Run Sync
+   without waiting.
+4. Wait until the held request has arrived. The test then requires: two
+   `coverage` requests in the directory, the second one answered; the held
+   request arrived; and exactly one CLI request not answered.
+5. Make the held hover.
+6. Release the request. Await Run Sync. Wait for quiet.
+7. Make the published hover.
+
+The hover is `// @ac AC-01` in `a.test.ts`.
+
+| State | Expected |
+| --- | --- |
+| After activation | Holds the description. Status uncovered. No peer list. |
+| Held | Holds the description. Status covered. Peers exactly `b.test.ts`. |
+| Published | Holds the description. Status covered. Peers exactly `b.test.ts`. |
+
+In the held state the verdict is the second report's. The evidence is still
+the first measurement's: its listed files are `a.test.ts` and `b.test.ts`,
+and it records that `b.test.ts` references `payments` AC-01. The first
+report read uncovered, and that does not remove the peer. A hover that reads
+covered and shows no peer list in the held state fails.
+
 ## AC-103, stale evidence
 
-Three more tests are bound to AC-103. They cover the Timing paragraph of
+Six more tests are bound to AC-103. They cover the Timing paragraph of
 C-38: peer evidence is published with the index, never from an older
 measurement over a newer one, and never into a folder added again at the
 same path. The sequences are those of three AC-97 tests in
@@ -830,3 +943,166 @@ B's hover must be as in step 7, and no listed path may contain `old-peer`.
 
 Folder changes in these tests go to the handlers registered with
 `onDidChangeWorkspaceFolders`. The first folder never changes.
+
+### Superseded by an empty measurement
+
+Three tests, one per schedule. Each starts two Run Sync commands, the newer
+one before the older one has ended. A product may run the two commands
+overlapped, or one after the other. Both orders are allowed. Where the
+commands overlap, each schedule lets an older build end after a newer
+measurement of the same folder was taken in. The newer measurement is
+empty. Once both runs have ended the folder has no hover. Anything the
+older build publishes over the newer measurement shows as a hover that
+comes back.
+
+The contract is the stale-build rule of C-37, which C-38 applies to peer
+evidence:
+
+- C-37, Refresh: "A build that started from an older report MUST NOT
+  replace or add to the result of a newer one". The same paragraph says
+  that "a completed report with no entries empties the folder's index".
+- C-38, Timing: peer evidence is "published together with that
+  measurement's index under the rules of C-37: whole, never from an older
+  measurement over a newer one".
+
+C-04 keeps the CLI calls of one workspace serial. No constraint says that a
+newer Run Sync must start before an older one has ended.
+
+One folder, `/work/project`, with the workspace and the report of AC-101.
+The hover is `// @ac AC-01` in `a.test.ts`. The peer file is `b.test.ts`.
+
+| Measurement | Manifest | Report |
+| --- | --- | --- |
+| Older | `specs_dir: specs` | The start report of AC-101. |
+| Newer | `specs_dir: moved` | The empty report: `entries: null`, no `stop_reason`. |
+
+For the newer measurement the test rewrites `/work/project/specter.yaml` on
+the in-memory disk with `specs_dir: moved`. No directory `moved` exists. The
+spec file stays at `specs/payments.spec.yaml`, the test files stay, and the
+`parse` answer of the spec file stays scripted. So the older build's `parse`
+of the spec file still returns the document with AC-01, as the real CLI
+would.
+
+Every test starts and ends the same way:
+
+1. Activate. The hover must hold the description, read covered and cite
+   exactly `b.test.ts`.
+2. Run the schedule. It starts the older Run Sync, then the newer one
+   without waiting for the older one, and returns when the CLI is quiet.
+3. Release what the older build still waits for: the held read if the
+   schedule left one, then the held `parse` if one arrived. Drop a hold
+   that nothing arrived for. Await both Run Sync commands. Wait for quiet.
+4. Three `coverage` requests have run in all, and the third is answered.
+   This holds for either order of the two commands.
+5. The hover must be no hover at all. The old description under
+   `Status: **not measured**` fails here.
+6. Write the start state again, script the start report and Run Sync. Four
+   `coverage` requests have run. The hover must be as in step 1.
+
+The test makes no hover between step 2 and the end of step 3, and requires
+nothing of the hover in that time. Until the newer report arrives, the
+hover is the one of step 1. From the point the newer report arrives it is
+the current report, and its build may be published or not:
+
+- Published: the index is empty and there is no hover.
+- Not yet published: the previous index stays whole (C-37). The hover then
+  holds the old description, reads `not measured` from the current report,
+  and shows no peer list (C-38).
+
+Both are allowed. So a product may publish the newer build at once, or make
+it wait until the older build has ended. What is required comes after both
+Run Sync commands have ended: no hover at all.
+
+Step 6 shows that the folder still answers, so step 5 saw an emptied index
+and not a hover that failed.
+
+Each schedule sets the hold of "The held request" on the spec file before
+the newer `coverage` request starts. So the first `parse --json` of the spec
+file that starts after the newer `coverage` answer is held. The newer build
+needs no `parse`, so a held `parse` belongs to the older build.
+
+Schedule 1, the peer read is released after the newer measurement:
+
+1. Hold the next asynchronous read of `/work/project/b.test.ts`. Run Sync
+   without waiting. Wait until the read is held, or for quiet. Two
+   `coverage` requests have run and the second is answered.
+2. Set the `parse` hold. Write the newer state. Run Sync again without
+   waiting. Wait for quiet.
+
+Where the commands overlap, the newer `coverage` request has run and is
+answered by then, with the read still held. Where they run one after the
+other, it has not started. In both cases the read is released in step 3
+above.
+
+Schedule 2, the older parse waits behind the newer coverage call:
+
+1. As step 1 of schedule 1.
+2. Set the `parse` hold. Hold the next `coverage` answer. Write the newer
+   state. Run Sync again without waiting. Wait until the `coverage` request
+   is held, or for quiet.
+3. If the `coverage` request is held, the commands overlap. Release the
+   read if it arrived, or drop the hold. Wait for quiet. The test then
+   requires: the `parse` hold has no request, and exactly one CLI request
+   is not answered. A `parse` the older build asks for now waits in the
+   client's queue behind the held `coverage` call. Release the `coverage`
+   answer. Wait for quiet.
+4. If no `coverage` request is held, the product has not started the newer
+   command. Drop the `coverage` hold. Release the read if it arrived, or
+   drop the hold. Wait for quiet. The older command ends, and the newer one
+   then runs with nothing held. The test requires nothing in this step.
+
+Schedule 3, the newer Run Sync waits behind the older coverage call:
+
+1. Hold the next `coverage` answer. Run Sync without waiting. Wait until
+   the request is held. The test requires that it is. Its answer is the
+   start report.
+2. Set the `parse` hold. Write the newer state. Run Sync again without
+   waiting. Wait for quiet. Two `coverage` requests have started in all:
+   the newer command waits, in the client's queue or before it.
+3. Release the held answer. Wait for quiet.
+
+No read is held in schedule 3. Where the commands overlap, a `parse` the
+older build asks for after its `coverage` answer is queued behind the newer
+`coverage` call. Where they run one after the other, the older build ends
+first. Schedule 3 requires nothing between the release and the end of both
+runs, so it is the same for both orders.
+
+The tests cannot require the overlap, because a product that runs one
+command at a time never has it. These facts show that it was staged, on a
+product that overlaps the commands and reads test files asynchronously:
+
+- Schedule 1: when the schedule returns, three `coverage` requests have run
+  and the read hold still has its read.
+- Schedule 2: at step 2 the read hold has a read and the `coverage` hold
+  has a request, both at once.
+- Schedule 3: when the schedule returns, the `parse` hold has a request.
+
+The first build of the table below showed all three. The committed tests do
+not check them.
+
+Which schedule lets the older build end last depends on how and when the
+product reads test files. That is not part of the contract, so no test
+requires a read hold or a `parse` hold to have a request. The expected
+hovers are the same in every case.
+
+The schedules were run against three builds of a product. This is what each
+schedule held:
+
+| The build | Schedule 1 | Schedule 2 | Schedule 3 |
+| --- | --- | --- | --- |
+| Reads each listed file with `fs.promises.readFile`, before its `parse` calls | The read, past the newer answer. | The read, then the `parse` past the newer answer. | The `parse`, past the newer answer. |
+| Reads the same way, after its `parse` calls | The read, past the newer answer. | The read. The older build ended before the newer answer. | The `parse`, past the newer answer. |
+| Reads with `fs.readFileSync`, or reads no test file | Nothing. The older build ended first. | Nothing. The older build ended first. | The `parse`, past the newer answer. |
+
+Where the older build ended first, the test is a refresh to an empty
+measurement and back.
+
+A fourth build read like the first and published a build only after the
+build before it had ended. It passed the three schedules. Until both runs
+ended, its hover held the old description under `Status: **not measured**`.
+
+A fifth build read like the first and started a Run Sync command only after
+the one before it had ended. It passed the three schedules. In schedules 1
+and 2 the read was held, and no newer `coverage` request started until it
+was released. In schedule 2 the `coverage` hold had no request. In schedule
+3 the `parse` hold had no request.
