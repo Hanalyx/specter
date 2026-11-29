@@ -15,6 +15,10 @@
 //          The hover verdict tests (C-38, HOVER-INTERFACE.md) also use it to
 //          count the reads the product attempts, to make one file fail on
 //          read and to hold one asynchronous read.
+//          The test save tests (C-39, TEST-SAVE-INTERFACE.md) use what the
+//          host records: every notification with its arguments, the status
+//          bar items, the registered tree views with their change events,
+//          and the decorations set on a visible editor.
 //
 //   cli    Replaces child_process.execFile, the one call SpecterClient makes.
 //          The real client runs above it: argument building, the queue, the
@@ -32,6 +36,7 @@
 // be imported normally.
 
 import * as path from 'path';
+import { promisify } from 'util';
 
 // ---------------------------------------------------------------------------
 // Files
@@ -404,6 +409,20 @@ export class CliStandIn {
   }
 
   /**
+   * `coverage --json` run in `cwd` writes no document: stdout is empty, one
+   * line goes to stderr and the exit code is 2. The client rejects, because
+   * there is nothing to read (C-30).
+   */
+  coverageWritesNoDocument(cwd: string): void {
+    this.coverageScripts.set(cwd, {
+      kind: 'exit',
+      stdout: '',
+      stderr: 'specter: internal error\n',
+      exitCode: 2,
+    });
+  }
+
+  /**
    * `coverage --json` run in `cwd` ends the way a run the client canceled
    * ends: the client rejects with the error whose message is `aborted`.
    *
@@ -514,6 +533,7 @@ export class CliStandIn {
     const args = (Array.isArray(rest[0]) ? rest[0] : []) as string[];
     const options = (rest.find(a => a !== null && typeof a === 'object' && !Array.isArray(a)) ?? {}) as {
       cwd?: string;
+      signal?: AbortSignal;
     };
 
     const request: CliRequest = {
@@ -545,11 +565,31 @@ export class CliStandIn {
       },
     };
 
+    // The caller can also cancel through the `signal` option of execFile.
+    // The process then counts as killed, and it ends the way Node ends such
+    // a child: the callback gets an AbortError.
+    let aborted = false;
+    const abort = (): void => {
+      aborted = true;
+      request.killed = true;
+      proc.killed = true;
+    };
+    if (options.signal?.aborted) abort();
+    else options.signal?.addEventListener('abort', abort, { once: true });
+
     const deliver = (): void => {
       request.state = 'answered';
       if (!callback) return;
       if (answer.kind === 'spawn-error') {
         callback(Object.assign(new Error(answer.message), { code: answer.code }), '', '');
+        return;
+      }
+      if (aborted) {
+        callback(
+          Object.assign(new Error('The operation was aborted'), { name: 'AbortError', code: 'ABORT_ERR' }),
+          answer.stdout,
+          answer.stderr,
+        );
         return;
       }
       if (request.killed) {
@@ -645,6 +685,74 @@ export function createChildProcessStandIn(actual: any): any {
       const text = `execFileSync ${binary} ${args.join(' ')}`;
       world.cli.unexpected.push(text);
       throw new Error(`CLI stand-in: ${text} is not scripted`);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Timers
+// ---------------------------------------------------------------------------
+
+/**
+ * The `timers` module with its timer functions sent to the global ones.
+ *
+ * Jest fake timers replace the global setTimeout and setInterval, and leave
+ * the functions a module gets from `require('timers')` on the wall clock. A
+ * test that mocks `timers` with this stand-in puts both on one clock: each
+ * call goes to whatever the global function is when the call is made.
+ * `util.promisify` of its setTimeout gives the promise form of the global
+ * one, and its `promises` member is the stand-in below. setImmediate and
+ * clearImmediate are passed through unchanged.
+ */
+export function createTimersStandIn(actual: any): any {
+  const setTimeoutStandIn = (...args: unknown[]): unknown => (globalThis.setTimeout as any)(...args);
+  Object.defineProperty(setTimeoutStandIn, promisify.custom, {
+    get: () => (globalThis.setTimeout as any)[promisify.custom],
+  });
+  return {
+    ...actual,
+    setTimeout: setTimeoutStandIn,
+    clearTimeout: (timer: unknown) => (globalThis.clearTimeout as any)(timer),
+    setInterval: (...args: unknown[]) => (globalThis.setInterval as any)(...args),
+    clearInterval: (timer: unknown) => (globalThis.clearInterval as any)(timer),
+    promises: createTimersPromisesStandIn(actual.promises),
+  };
+}
+
+/**
+ * The `timers/promises` module with setTimeout and scheduler.wait built on
+ * the global setTimeout, for the same reason. Both honor the `signal`
+ * option. setImmediate, setInterval and scheduler.yield of this module are
+ * passed through unchanged, so its setInterval stays on the wall clock.
+ */
+export function createTimersPromisesStandIn(actual: any): any {
+  const aborted = (signal: AbortSignal): Error =>
+    Object.assign(new Error('The operation was aborted'), { name: 'AbortError', code: 'ABORT_ERR', cause: signal.reason });
+  const wait = <T>(delay?: number, value?: T, options?: { signal?: AbortSignal }): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const signal = options?.signal;
+      if (signal?.aborted) {
+        reject(aborted(signal));
+        return;
+      }
+      const onAbort = (): void => {
+        globalThis.clearTimeout(timer);
+        reject(aborted(signal as AbortSignal));
+      };
+      const timer = globalThis.setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve(value as T);
+      }, delay);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  return {
+    ...actual,
+    setTimeout: wait,
+    scheduler: {
+      ...actual.scheduler,
+      wait: (delay?: number, options?: { signal?: AbortSignal }) => wait(delay, undefined, options),
+      // yield is defined on the prototype, so the spread above drops it.
+      yield: actual.scheduler.yield.bind(actual.scheduler),
     },
   };
 }
@@ -962,6 +1070,186 @@ interface Registration {
 
 type ProviderKind = 'completion' | 'hover' | 'definition' | 'codeLens' | 'codeAction';
 
+/** One showInformationMessage, showWarningMessage or showErrorMessage call. */
+export interface NotificationRecord {
+  kind: 'information' | 'warning' | 'error';
+  message: string;
+  /** The arguments after the text: an options object, action items, or none. */
+  rest: unknown[];
+  /** `Date.now()` when the call was made. A test with a simulated clock reads it. */
+  at: number;
+}
+
+/** The status bar item the product holds. The product writes these fields. */
+export interface StatusBarRecord {
+  text: string;
+  tooltip: unknown;
+  command: unknown;
+  backgroundColor: unknown;
+  show(): void;
+  hide(): void;
+  dispose(): void;
+}
+
+/** One editor of `window.visibleTextEditors`. */
+export interface VisibleEditor {
+  document: TextDocument;
+  /** Every setDecorations call on this editor, in order. */
+  decorations: Array<{ type: unknown; options: unknown[] }>;
+  setDecorations(type: unknown, options: unknown[]): void;
+}
+
+/** One row of a registered tree, as treeRows() reads it. */
+export interface TreeRow {
+  label: string;
+  /** The labels from the root row down to this row. */
+  trail: string[];
+  description: string | undefined;
+  tooltip: string | undefined;
+  /** The file of the row's resourceUri, when it has one. */
+  resourcePath: string | undefined;
+}
+
+/** One row of a tree with the element the provider gave for it. */
+interface ShownNode {
+  element: unknown;
+  row: Omit<TreeRow, 'trail'>;
+  children: ShownNode[];
+}
+
+/**
+ * One registered tree, and a model of the view the editor draws from it.
+ *
+ * The editor reads a tree when its view becomes visible. After that it reads
+ * again only what the provider invalidates through onDidChangeTreeData, and
+ * it reads when the event arrives, not when someone looks. The event names
+ * nothing for the whole tree, one element, or an array of elements. For an
+ * element the view reads that element's item and its children again.
+ *
+ * show() is the first read. From then on each event starts a read of what it
+ * names, with the data the provider has at that moment. The reads run one
+ * after another. shownRows() waits for the reads already started and returns
+ * what the view shows. A provider that fires no event keeps the view as it
+ * was last read, whatever the provider would answer now.
+ */
+export class TreeViewRecord {
+  /**
+   * Every onDidChangeTreeData event of the provider, in order, as it was
+   * fired: undefined for the whole tree, an element, or an array of elements.
+   */
+  readonly invalidations: unknown[] = [];
+  private shown: ShownNode[] | null = null;
+  private reads: Promise<void> = Promise.resolve();
+  private failure: unknown = undefined;
+
+  constructor(readonly id: string, readonly provider: any) {
+    if (typeof provider?.onDidChangeTreeData === 'function') {
+      provider.onDidChangeTreeData((payload: unknown) => {
+        const fired = payload ?? undefined;
+        this.invalidations.push(fired);
+        // A view that was never shown has nothing to read again.
+        if (this.shown === null) return;
+        this.enqueue(() => this.answer(fired));
+      });
+    }
+  }
+
+  /** The first read of the whole tree, as when the view becomes visible. */
+  async show(): Promise<void> {
+    this.enqueue(async () => {
+      this.shown = await this.read(undefined);
+    });
+    await this.settled();
+  }
+
+  /**
+   * The rows the view shows now. Every read that an event has started is
+   * finished first. No new read is made here.
+   */
+  async shownRows(): Promise<TreeRow[]> {
+    await this.settled();
+    if (this.shown === null) throw new Error(`host stand-in: the view ${this.id} was never shown`);
+    const rows: TreeRow[] = [];
+    const flatten = (nodes: ShownNode[], trail: string[]): void => {
+      for (const node of nodes) {
+        const here = [...trail, node.row.label];
+        rows.push({ ...node.row, trail: here });
+        flatten(node.children, here);
+      }
+    };
+    flatten(this.shown, []);
+    return rows;
+  }
+
+  private enqueue(read: () => Promise<void>): void {
+    this.reads = this.reads.then(read).catch(reason => {
+      this.failure = reason;
+    });
+  }
+
+  private async settled(): Promise<void> {
+    // A read can start another event, so wait until no read is left.
+    let seen: Promise<void> | null = null;
+    while (seen !== this.reads) {
+      seen = this.reads;
+      await seen;
+    }
+    if (this.failure !== undefined) {
+      const reason = this.failure;
+      this.failure = undefined;
+      throw reason;
+    }
+  }
+
+  /**
+   * Answer one event. An array names several elements, and each is answered
+   * in turn. An element the view does not show is ignored, as the editor
+   * ignores it: the element must be the same object the view got from
+   * getChildren in its last read.
+   */
+  private async answer(fired: unknown): Promise<void> {
+    for (const element of Array.isArray(fired) ? fired : [fired]) {
+      if (this.shown === null) return;
+      if (element === undefined || element === null) {
+        this.shown = await this.read(undefined);
+        continue;
+      }
+      const node = TreeViewRecord.find(this.shown, element);
+      if (!node) continue;
+      node.row = await this.row(element);
+      node.children = await this.read(element);
+    }
+  }
+
+  private async row(element: unknown): Promise<Omit<TreeRow, 'trail'>> {
+    const item = await this.provider.getTreeItem(element);
+    return {
+      label: typeof item.label === 'string' ? item.label : item.label?.label ?? '',
+      description: typeof item.description === 'string' ? item.description : undefined,
+      tooltip: typeof item.tooltip === 'string' ? item.tooltip : item.tooltip?.value,
+      resourcePath: item.resourceUri?.fsPath,
+    };
+  }
+
+  private async read(parent: unknown): Promise<ShownNode[]> {
+    const elements: unknown[] = (await this.provider.getChildren(parent)) ?? [];
+    const nodes: ShownNode[] = [];
+    for (const element of elements) {
+      nodes.push({ element, row: await this.row(element), children: await this.read(element) });
+    }
+    return nodes;
+  }
+
+  private static find(nodes: ShownNode[], element: unknown): ShownNode | undefined {
+    for (const node of nodes) {
+      if (node.element === element) return node;
+      const below = TreeViewRecord.find(node.children, element);
+      if (below) return below;
+    }
+    return undefined;
+  }
+}
+
 const NO_CANCELLATION = {
   isCancellationRequested: false,
   onCancellationRequested: () => ({ dispose: () => undefined }),
@@ -994,7 +1282,21 @@ export class HostStandIn {
   /** Every webview panel created, in order. Tests read `webview.html`. */
   readonly panels: Array<{ viewType: string; title: string; webview: { html: string } }> = [];
   readonly messages = { information: [] as string[], warning: [] as string[], error: [] as string[] };
+  /**
+   * Every showInformationMessage, showWarningMessage and showErrorMessage
+   * call, in order, with the arguments that followed the text. `messages`
+   * above holds the same texts by kind.
+   */
+  readonly notifications: NotificationRecord[] = [];
   readonly outputLines: string[] = [];
+  /** Every status bar item created, in order. Tests read `text`. */
+  readonly statusBarItems: StatusBarRecord[] = [];
+  /** Every tree view created or tree data provider registered, in order. */
+  readonly treeViews: TreeViewRecord[] = [];
+  /** Every decoration type created, in order. */
+  readonly decorationTypes: unknown[] = [];
+  /** The editors `window.visibleTextEditors` returns. See showEditor(). */
+  readonly visibleEditors: VisibleEditor[] = [];
 
   // -- What a test does to the host -----------------------------------------
 
@@ -1055,13 +1357,74 @@ export class HostStandIn {
     this.activeTextEditor = file === undefined ? undefined : { document: this.openDocument(file) };
   }
 
-  /** Call every handler registered with onDidSaveTextDocument for this file. */
+  /**
+   * Show the file in a visible editor, as a tab the user has open. The
+   * editor records every setDecorations call. No event is fired.
+   */
+  showEditor(file: string): VisibleEditor {
+    const editor: VisibleEditor = {
+      document: this.openDocument(file),
+      decorations: [],
+      setDecorations(type: unknown, options: unknown[]): void {
+        editor.decorations.push({ type, options });
+      },
+    };
+    this.visibleEditors.push(editor);
+    return editor;
+  }
+
+  /**
+   * Call every handler registered with onDidSaveTextDocument for this file.
+   * The document holds the text the file tree has now. A visible editor on
+   * the file gets that same document object before the handlers run, because
+   * in the editor a saved document and its editor's document are one object.
+   */
   async save(file: string): Promise<void> {
     if (this.listeners.save.length === 0) {
       throw new Error('host stand-in: activation registered no save handler');
     }
     const doc = this.openDocument(file);
+    for (const editor of this.visibleEditors) {
+      if (editor.document.uri.fsPath === file) editor.document = doc;
+    }
     await Promise.all(this.listeners.save.map(l => l(doc)));
+  }
+
+  /** The tree registered under this view ID. Throws when there is none. */
+  treeView(viewId: string): TreeViewRecord {
+    const view = this.treeViews.find(v => v.id === viewId);
+    if (!view) throw new Error(`host stand-in: no tree is registered for the view ${viewId}`);
+    return view;
+  }
+
+  /**
+   * Every row of a registered tree, from a new read of the whole tree:
+   * getChildren from the root down, and getTreeItem for each element. This
+   * read does not wait for the provider to invalidate anything. A test of
+   * what the sidebar shows after a change uses treeView().shownRows().
+   * Throws when no tree is registered under this view ID.
+   */
+  async treeRows(viewId: string): Promise<TreeRow[]> {
+    const view = this.treeView(viewId);
+    const rows: TreeRow[] = [];
+    const walk = async (element: unknown, trail: string[]): Promise<void> => {
+      const children: unknown[] = (await view.provider.getChildren(element)) ?? [];
+      for (const child of children) {
+        const item = await view.provider.getTreeItem(child);
+        const label: string = typeof item.label === 'string' ? item.label : item.label?.label ?? '';
+        const here = [...trail, label];
+        rows.push({
+          label,
+          trail: here,
+          description: typeof item.description === 'string' ? item.description : undefined,
+          tooltip: typeof item.tooltip === 'string' ? item.tooltip : item.tooltip?.value,
+          resourcePath: item.resourceUri?.fsPath,
+        });
+        await walk(child, here);
+      }
+    };
+    await walk(undefined, []);
+    return rows;
   }
 
   async executeCommand(id: string, ...args: unknown[]): Promise<unknown> {
@@ -1205,8 +1568,9 @@ export class HostStandIn {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const host = this;
     const disposable = (dispose: () => void = () => undefined) => ({ dispose });
-    const message = (sink: string[]) => (text: string) => {
-      sink.push(text);
+    const message = (kind: NotificationRecord['kind']) => (text: string, ...rest: unknown[]) => {
+      host.messages[kind].push(text);
+      host.notifications.push({ kind, message: text, rest, at: Date.now() });
       return Promise.resolve(undefined);
     };
     const register = (kind: ProviderKind) => (selector: unknown, provider: unknown) => {
@@ -1309,27 +1673,51 @@ export class HostStandIn {
         get activeTextEditor() {
           return host.activeTextEditor;
         },
-        // No editor is visible, so the drift scan has nothing to decorate.
-        visibleTextEditors: [] as unknown[],
+        // Empty unless a test called showEditor(). With no visible editor
+        // the drift scan has nothing to decorate.
+        get visibleTextEditors() {
+          return host.visibleEditors;
+        },
         createOutputChannel: () => ({
           appendLine: (line: string) => void host.outputLines.push(line),
           show: () => undefined,
           dispose: () => undefined,
         }),
-        showInformationMessage: message(host.messages.information),
-        showWarningMessage: message(host.messages.warning),
-        showErrorMessage: message(host.messages.error),
-        createStatusBarItem: () => ({
-          text: '',
-          tooltip: '',
-          command: undefined,
-          backgroundColor: undefined,
-          show: () => undefined,
-          hide: () => undefined,
-          dispose: () => undefined,
-        }),
-        createTreeView: () => ({ reveal: async () => undefined, dispose: () => undefined }),
-        createTextEditorDecorationType: () => disposable(),
+        showInformationMessage: message('information'),
+        showWarningMessage: message('warning'),
+        showErrorMessage: message('error'),
+        createStatusBarItem: () => {
+          const item: StatusBarRecord = {
+            text: '',
+            tooltip: '',
+            command: undefined,
+            backgroundColor: undefined,
+            show: () => undefined,
+            hide: () => undefined,
+            dispose: () => undefined,
+          };
+          host.statusBarItems.push(item);
+          return item;
+        },
+        createTreeView: (id: string, options?: { treeDataProvider?: unknown }) => {
+          host.treeViews.push(new TreeViewRecord(id, options?.treeDataProvider));
+          return {
+            // The view counts as visible from the start, and that never changes.
+            visible: true,
+            onDidChangeVisibility: quietEvent(),
+            reveal: async () => undefined,
+            dispose: () => undefined,
+          };
+        },
+        registerTreeDataProvider: (id: string, provider: unknown) => {
+          host.treeViews.push(new TreeViewRecord(id, provider));
+          return disposable();
+        },
+        createTextEditorDecorationType: (options?: unknown) => {
+          const type = { options, dispose: () => undefined };
+          host.decorationTypes.push(type);
+          return type;
+        },
         registerFileDecorationProvider: () => disposable(),
         createTerminal: () => ({ show: () => undefined, sendText: () => undefined, dispose: () => undefined }),
         createWebviewPanel: (viewType: string, title: string) => {
