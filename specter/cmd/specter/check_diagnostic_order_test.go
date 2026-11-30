@@ -47,6 +47,14 @@ var orderLocation = regexp.MustCompile(`(?:^| )([^ ]+_test\.go:[0-9]+) (?:refere
 func diagnosticRow(t *testing.T, kind, id, constraint, message string) string {
 	t.Helper()
 	row := strings.TrimSpace(kind + " " + id + " " + constraint)
+	if kind == "domain_tier_conflict" {
+		_, rest, found := strings.Cut(message, `domain "`)
+		domain, _, closed := strings.Cut(rest, `"`)
+		if !found || !closed {
+			t.Fatalf("missing domain name in %q", message)
+		}
+		row += " " + domain
+	}
 	if kind == "unknown_ac_ref" || kind == "unreachable_annotation_unknown" {
 		match := orderLocation.FindStringSubmatch(message)
 		if match == nil {
@@ -273,6 +281,35 @@ func TestCheckDiagnosticOrderForwarding(t *testing.T) {
 					messages = append(messages, duplicateRow(d.Message))
 				}
 				assertOrder(t, messages, want)
+			})
+		}
+	})
+}
+
+// @ac AC-80
+func TestCheckDomainWarningOrder(t *testing.T) {
+	t.Run("spec-check/AC-80", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, id := range []string{"alpha", "zulu"} {
+			writeSpec(t, dir, id+".spec.yaml", minimalValidSpec(id, 2, "AC-01"))
+		}
+		writeManifest(t, dir, `system: {name: sample}
+domains:
+  core: {tier: 1, specs: [zulu, alpha]}
+  extra: {tier: 3, specs: [alpha, zulu]}
+`)
+		want := []string{
+			"domain_tier_conflict alpha core", "domain_tier_conflict alpha extra",
+			"domain_tier_conflict zulu core", "domain_tier_conflict zulu extra",
+		}
+		for _, format := range []string{"text", "json"} {
+			t.Run(format, func(t *testing.T) {
+				out, stderr, code := runCLISplit(t, dir, checkOrderArgs(format)...)
+				if code != 0 {
+					t.Fatalf("exit %d, stderr %s", code, stderr)
+				}
+				rows, _ := readCheckOrder(t, format, out)
+				assertOrder(t, rowsOfKind(rows, "domain_tier_conflict"), want)
 			})
 		}
 	})
