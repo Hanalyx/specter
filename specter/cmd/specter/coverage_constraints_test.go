@@ -280,3 +280,23 @@ func TestCoverageConstraintsContract(t *testing.T) {
 		reportTextInOrder(t, text, orderedText...)
 	})
 }
+
+// A parse error suppresses the ordinary text table. Successfully parsed specs
+// still contribute their constraint rows when the operator requests them.
+func TestCoverageConstraintsTextWithParseError(t *testing.T) {
+	dir := parcelWorkspace(t, "")
+	writeSpec(t, dir, "broken.spec.yaml", "spec: [\n")
+	plain, diagnostics := evidenceOutput(t, dir, 1, "--strictness", "annotation")
+	sameEvidence(t, plain, "")
+	if !strings.Contains(diagnostics, "broken.spec.yaml") {
+		t.Fatalf("expected a parse diagnostic for broken.spec.yaml, got %q", diagnostics)
+	}
+
+	text, withDiagnostics := evidenceOutput(t, dir, 1, "--strictness", "annotation", "--constraints")
+	sameEvidence(t, withDiagnostics, diagnostics)
+	if strings.Contains(text, "Spec Coverage Report") {
+		t.Fatalf("unexpected coverage table after a parse error:\n%s", text)
+	}
+	reportTextInOrder(t, text, "Constraint evidence", "parcel-label", "C-01",
+		"A printed label MUST include the parcel number.", "Cited by: AC-01", "label_test.go:2")
+}

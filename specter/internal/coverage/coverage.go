@@ -86,18 +86,18 @@ type StopReason struct {
 }
 
 type CoverageReport struct {
-	// Nil omits the opt-in view. An explicitly requested empty view encodes as [].
-	Constraints []ConstraintEvidence `json:"constraints,omitzero"`
-	Entries     []SpecCoverageEntry  `json:"entries"`
-	Summary     CoverageSummary      `json:"summary"`
+	Entries []SpecCoverageEntry `json:"entries"`
+	Summary CoverageSummary     `json:"summary"`
 	// StopReason is present only when the run stopped before measuring, C-10.
 	//
 	// Entries and Summary stay required and are emitted as an empty list and a
 	// zeroed summary beside it. Those are uncomputed placeholders, and this
 	// field is the only thing that distinguishes them from a clean empty
 	// workspace, which is why a consumer must read it first.
-	StopReason  *StopReason       `json:"stop_reason,omitempty"`
-	ParseErrors []ParseErrorEntry `json:"parse_errors,omitempty"`
+	StopReason *StopReason `json:"stop_reason,omitempty"`
+	// Nil omits the opt-in view. An explicitly requested empty view encodes as [].
+	Constraints []ConstraintEvidence `json:"constraints,omitzero"`
+	ParseErrors []ParseErrorEntry    `json:"parse_errors,omitempty"`
 	// Verdicts carries the per-criterion classification every field above was
 	// derived from, in spec order and then declaration order. It is how a
 	// caller computes a guard over the same answers the report used, rather
