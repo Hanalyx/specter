@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "8.3.0"
+  version: "8.4.0"
   status: approved
   tier: 1
 
@@ -333,6 +333,32 @@ spec:
         preserve existing test attribution. Preserve lexical masking outside
         these record boundaries. Full TS lexing, additional test-file
         discovery and sync reachability wiring are outside this amendment.
+      type: technical
+      enforcement: error
+
+    - id: C-24
+      description: >
+        Every diagnostic check emits MUST have the same position on every run over
+        the same input. This lets reviewers compare findings across runs.
+        On a completed check, emit diagnostics in rule order: draft status, orphan
+        constraints, structural conflicts, duplicate criterion ids, concreteness,
+        manifest tier overrides, domain tiers, test annotation references, then
+        annotation reachability. Kinds emitted by the same rule share its position.
+        Within each spec-file rule, diagnostics MUST be emitted in ascending spec
+        id order, so their order does not depend on map iteration. Within one spec,
+        preserve declaration order, including repeated occurrences. For structural
+        conflicts use the downstream spec, then its dependency declaration order,
+        upstream constraint order and downstream criterion order. For multiple
+        domain warnings for one spec use domain name order, then the domain's spec
+        list order.
+        Within each test-file rule, emit findings in ascending workspace-relative
+        path order, then numeric source line and left-to-right token position,
+        including repeated occurrences. This order applies to every reported spec id.
+        On an early exit, check MUST forward diagnostics in the producing phase's
+        order (C-14 and AC-46). For resolver diagnostics use the order produced by
+        resolve under spec-resolve C-07. Both text and JSON MUST preserve the
+        diagnostic order, including after strict promotion.
+        The existing channels, JSON fields, severities, counts and exit rules apply.
       type: technical
       enforcement: error
 
@@ -2149,7 +2175,97 @@ spec:
       references_constraints: [C-07, C-09, C-10, C-11, C-14, C-23]
       priority: critical
 
+    - id: AC-76
+      description: "Text and JSON emit the complete expected sequence, even when filename, spec id and constraint id orders disagree."
+      inputs:
+        spec_ids_by_filename: {a.spec.yaml: zulu, b.spec.yaml: beta, c.spec.yaml: alpha}
+        specs: "All three are valid tier 2 drafts with no dependencies. In each, declare C-01, C-09 and C-02 in that order. AC-01 and AC-02 cite only C-01."
+        settings: {warn_on_draft: true, tier_overrides: {alpha: 1, beta: 1, zulu: 1}}
+        commands: ["check", "check --json"]
+      expected_output:
+        ordered_rows_in_both_formats:
+          - [draft_spec, alpha]
+          - [draft_spec, beta]
+          - [draft_spec, zulu]
+          - [orphan_constraint, alpha, C-09]
+          - [orphan_constraint, alpha, C-02]
+          - [orphan_constraint, beta, C-09]
+          - [orphan_constraint, beta, C-02]
+          - [orphan_constraint, zulu, C-09]
+          - [orphan_constraint, zulu, C-02]
+          - [tier_conflict, alpha]
+          - [tier_conflict, beta]
+          - [tier_conflict, zulu]
+        summary: {errors: 0, warnings: 12, info: 0}
+        exit_codes: [0, 0]
+      references_constraints: [C-24]
+      priority: high
+
+    - id: AC-77
+      description: "Repeated CLI runs and direct calls to the checker preserve the same sequence."
+      inputs:
+        cli: "Run each command from AC-76 in a fresh process 20 times on its unchanged workspace. Compare complete stdout bytes separately for each format."
+        checker: "In internal/checker run CheckSpecs 20 times over the same three specs, with WarnOnDraft enabled, no extra diagnostics and a graph built in zulu, beta, alpha insertion order."
+      expected_output:
+        distinct_text_outputs: 1
+        distinct_json_outputs: 1
+        checker_diagnostics_each_call: "Exactly the first nine ordered rows of AC-76, with all findings at warning severity."
+      references_constraints: [C-24]
+      priority: high
+
+    - id: AC-78
+      description: "Reference and reachability diagnostics each follow source order, even when the first file refers to the last spec id."
+      inputs:
+        workspace: "Use AC-76 with its existing criteria AC-01 and AC-02, threshold strictness and two additional Go files. Neither file has a test function."
+        a_test.go: "// @spec zulu\n// @ac AC-98 AC-97\npackage sample\n\n\n\n\n\n\n// @ac AC-96\n"
+        z_test.go: "// @spec alpha\n// @ac AC-98 AC-97\npackage sample\n"
+        commands: ["check --test", "check --test --json"]
+      expected_output:
+        prefix: "Exactly the twelve ordered rows in AC-76."
+        remaining_rows_in_both_formats:
+          - [unknown_ac_ref, zulu, a_test.go, 2, AC-98]
+          - [unknown_ac_ref, zulu, a_test.go, 2, AC-97]
+          - [unknown_ac_ref, zulu, a_test.go, 10, AC-96]
+          - [unknown_ac_ref, alpha, z_test.go, 2, AC-98]
+          - [unknown_ac_ref, alpha, z_test.go, 2, AC-97]
+          - [unreachable_annotation_unknown, "", a_test.go, 2, AC-98]
+          - [unreachable_annotation_unknown, "", a_test.go, 2, AC-97]
+          - [unreachable_annotation_unknown, "", a_test.go, 10, AC-96]
+          - [unreachable_annotation_unknown, "", z_test.go, 2, AC-98]
+          - [unreachable_annotation_unknown, "", z_test.go, 2, AC-97]
+        row_fields: "Kind, reported spec id, and the path, line and AC token identified by the existing message."
+        summary: {errors: 5, warnings: 17, info: 0}
+        exit_codes: [1, 1]
+      references_constraints: [C-24]
+      priority: high
+
+    - id: AC-79
+      description: "On an early resolver failure, both check formats report duplicate ids in the same sequence as resolve."
+      inputs:
+        spec_ids_by_filename: {a.spec.yaml: zulu, b.spec.yaml: alpha, c.spec.yaml: zulu, d.spec.yaml: alpha}
+        workspace: "Four individually valid specs with the given ids and no dependencies."
+        commands: ["resolve", "check", "check --json"]
+      expected_output:
+        duplicate_id_sequence:
+          - ["zulu", "a.spec.yaml", "c.spec.yaml"]
+          - ["alpha", "b.spec.yaml", "d.spec.yaml"]
+        comparison: >-
+          Read the duplicate_id diagnostics from stderr for all three commands and
+          from the diagnostics array on check --json stdout. Each sequence must
+          equal the two rows above in order. Each row identifies the duplicate id
+          in the message and the original and repeated filenames.
+        check_text_stdout: ""
+        check_json_summary: {errors: 2, warnings: 0, info: 0}
+        exit_codes: [1, 1, 1]
+      references_constraints: [C-14, C-24]
+      priority: high
+
   changelog:
+    - version: "8.4.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "C-24 orders spec-file findings by spec id and declaration within each rule, and test-file findings by source position within each rule. AC-76 through AC-79 cover exact and repeated output and forwarding early diagnostics in producer order."
     - version: "8.3.0"
       date: "2026-11-30"
       author: "specter-team"
