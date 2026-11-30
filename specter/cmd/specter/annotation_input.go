@@ -32,6 +32,9 @@ func readAnnotationFile(path string) ([]byte, bool) {
 func readBoundedAnnotationInput(path string) ([]byte, error) {
 	file, err := openAnnotationInput(path, os.O_RDONLY|annotationNonblock)
 	if err != nil {
+		if pathErr, ok := err.(*os.PathError); ok {
+			return nil, pathErr.Err
+		}
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
