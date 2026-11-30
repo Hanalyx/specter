@@ -1,7 +1,8 @@
 # SSRB-107: Keep, replace, or retire `constraint.validation`
 
-Status: NEEDS-DESIGN  
-Decided: Pending owner review  
+Status: ACCEPT (evidence policy). NEEDS-DESIGN (typed comparisons and validation retirement).
+
+Decided: 2026-11-29 for the evidence policy.
 Source: design review of `constraint.validation` before the schema lock
 
 ## 1. Request
@@ -305,7 +306,11 @@ A condition must not hide a violation, which is why the field comparison above i
 
 ## 7. Decision
 
-NEEDS-DESIGN. Ship the policy with or after the per-constraint evidence report, which displays each constraint's policy using the rows in section 6. The release test starts with an existing constraint, shows “No policy declared,” adds a waiver and checks its displayed reason, then switches to required evidence and removes the reason. With no linked result or dated approval, the final report must identify the missing evidence. Section 3 leaves demand for typed comparisons open, and section 5 describes the limits of evidence links. Before adopting a schema change for the evidence policy or the typed comparison, test the migration cases in section 4, and review the typed comparison, including the outcome-scoped worked example and the open question on two successes in section 6. Section 7.1 recommends retiring `validation`. That recommendation does not depend on either proposal.
+The maintainer accepts the evidence policy in section 6. Ship the fields with or after the per-constraint report. Sections 3 and 5 describe the reviewer's need and the limits of the available records. Apply the migration cases in section 4, including omission on existing specs and starter templates.
+
+Exercise one constraint through omission, a waiver with its reason, and required evidence. An undated gated criterion appears as a missing approval in all three states. A missing run appears as a gap only when evidence is required. Each edit preserves the ordinary coverage verdict and exit code. For a required constraint with no citing criterion, the report lists one missing item with `kind: citation` and omits its `ac_id`.
+
+The typed comparison remains open, including the two successful outcomes in section 6. Section 7.1 records the separate recommendation on retiring `validation`.
 
 ### 7.1 Recommendation: retire `constraint.validation`
 
