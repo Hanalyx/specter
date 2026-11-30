@@ -9,13 +9,34 @@ import (
 	"github.com/Hanalyx/specter/internal/schema"
 )
 
+type EvidencePolicy string
+
+const (
+	PolicyUndeclared EvidencePolicy = "undeclared"
+	PolicyWaived     EvidencePolicy = "waived"
+	PolicyRequired   EvidencePolicy = "required"
+)
+
+func evidencePolicy(required *bool) EvidencePolicy {
+	switch {
+	case required == nil:
+		return PolicyUndeclared
+	case *required:
+		return PolicyRequired
+	default:
+		return PolicyWaived
+	}
+}
+
 // ConstraintEvidence shows the records linked through criteria that cite a constraint.
 type ConstraintEvidence struct {
-	SpecID       string               `json:"spec_id"`
-	ConstraintID string               `json:"constraint_id"`
-	Description  string               `json:"description"`
-	CitedBy      []ConstraintCitation `json:"cited_by"`
-	Missing      []MissingEvidence    `json:"missing"`
+	SpecID               string               `json:"spec_id"`
+	ConstraintID         string               `json:"constraint_id"`
+	Description          string               `json:"description"`
+	Policy               EvidencePolicy       `json:"policy"`
+	EvidenceWaiverReason string               `json:"evidence_waiver_reason,omitempty"`
+	CitedBy              []ConstraintCitation `json:"cited_by"`
+	Missing              []MissingEvidence    `json:"missing"`
 }
 
 type ConstraintCitation struct {
@@ -108,19 +129,29 @@ func BuildConstraintEvidence(specs []schema.SpecAST, annotations []AnnotationMat
 				citations = []ConstraintCitation{}
 			}
 			slices.SortFunc(citations, func(a, b ConstraintCitation) int { return cmp.Compare(a.ACID, b.ACID) })
-			missing := []MissingEvidence{}
-			for _, citation := range citations {
-				if citation.Approval.State == "missing" {
-					missing = append(missing, MissingEvidence{ACID: citation.ACID, Kind: "dated_approval"})
-				}
-			}
-			rows = append(rows, ConstraintEvidence{
+			row := ConstraintEvidence{
 				SpecID:       spec.ID,
 				ConstraintID: constraint.ID,
 				Description:  constraint.Description,
+				Policy:       evidencePolicy(constraint.EvidenceRequired),
 				CitedBy:      citations,
-				Missing:      missing,
-			})
+				Missing:      []MissingEvidence{},
+			}
+			if row.Policy == PolicyWaived {
+				row.EvidenceWaiverReason = constraint.EvidenceWaiverReason
+			}
+			if row.Policy == PolicyRequired && len(citations) == 0 {
+				row.Missing = append(row.Missing, MissingEvidence{Kind: "citation"})
+			}
+			for _, citation := range citations {
+				if row.Policy == PolicyRequired && len(citation.RunResults) == 0 {
+					row.Missing = append(row.Missing, MissingEvidence{ACID: citation.ACID, Kind: "run_result"})
+				}
+				if citation.Approval.State == "missing" {
+					row.Missing = append(row.Missing, MissingEvidence{ACID: citation.ACID, Kind: "dated_approval"})
+				}
+			}
+			rows = append(rows, row)
 		}
 	}
 	slices.SortStableFunc(rows, func(a, b ConstraintEvidence) int {

@@ -60,11 +60,13 @@ type ConstraintValidation struct {
 }
 
 type Constraint struct {
-	ID          string                `yaml:"id" json:"id"`
-	Description string                `yaml:"description" json:"description"`
-	Type        string                `yaml:"type,omitempty" json:"type,omitempty"`
-	Enforcement string                `yaml:"enforcement,omitempty" json:"enforcement,omitempty"`
-	Validation  *ConstraintValidation `yaml:"validation,omitempty" json:"validation,omitempty"`
+	ID                   string                `yaml:"id" json:"id"`
+	Description          string                `yaml:"description" json:"description"`
+	Type                 string                `yaml:"type,omitempty" json:"type,omitempty"`
+	Enforcement          string                `yaml:"enforcement,omitempty" json:"enforcement,omitempty"`
+	Validation           *ConstraintValidation `yaml:"validation,omitempty" json:"validation,omitempty"`
+	EvidenceRequired     *bool                 `yaml:"evidence_required,omitempty" json:"evidence_required,omitempty"`
+	EvidenceWaiverReason string                `yaml:"evidence_waiver_reason,omitempty" json:"evidence_waiver_reason,omitempty"`
 }
 
 type ErrorCase struct {

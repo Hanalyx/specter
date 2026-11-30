@@ -27,6 +27,10 @@ Generate a complete `.spec.yaml` for this using Specter's schema.
 - status: draft
 - tier: [1 = security/money, 2 = business logic, 3 = utility]
 - Use MUST / MUST NOT language for constraints
+- Omit evidence_required and evidence_waiver_reason unless I declare a policy.
+  If I require evidence, set evidence_required to true. If I waive evidence,
+  set it to false and record my reason in evidence_waiver_reason. Ask for
+  the reason if I have not supplied one.
 - Generate ACs that cover each constraint, including error cases
 - Do not invent requirements I haven't mentioned
 ```
@@ -42,6 +46,8 @@ Review this Specter spec before I approve it.
 
 Check for:
 - Are all constraints actually testable?
+- Does each evidence waiver have my reason? For a required constraint,
+  which criterion cites it and what observation would reveal a violation?
 - Are there obvious missing edge cases in the ACs?
 - Does the objective accurately match the constraints?
 - Is the tier appropriate for this module's criticality?
@@ -120,6 +126,7 @@ Implement [module name] using this Specter spec as the contract.
 
 Rules:
 - Every C-NN constraint must be satisfied — do not skip or soften any
+- A waiver applies to evidence. The implementation must still satisfy the constraint.
 - Do not add behavior not described in the spec
 - If the spec is ambiguous on something, ask before assuming
 - The tests already exist — your implementation must make them pass
@@ -140,6 +147,7 @@ existing code. Improve them:
 - Replace `gap: true` ACs with real descriptions based on the constraints
 - Improve the objective summary to describe intent, not just structure
 - Make constraint descriptions precise using MUST / MUST NOT language
+- Preserve any declared evidence policy and leave undeclared policies omitted.
 - Suggest the correct tier (1/2/3) based on what the module does
 - Remove placeholder text like "auto-generated placeholder"
 - Keep status: draft — I will promote to approved after review
@@ -161,7 +169,8 @@ I want to build [feature]. My intent:
 [non-obvious decisions]
 
 Do the following in order:
-1. Write a complete `.spec.yaml` (status: draft).
+1. Write a complete `.spec.yaml` (status: draft). Use the evidence policy
+   instructions in section 1. Leave both fields out unless I declare a policy.
 2. Write [language] tests for every AC. One test per AC. Test title carries
    `[spec-id/AC-NN]`. Add `// @spec` and `// @ac` comments above the test.
    See section 3 for the exact form.

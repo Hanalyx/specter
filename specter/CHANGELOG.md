@@ -10,6 +10,7 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Added
 
+- Authors can set `evidence_required` on a constraint. A waiver requires an `evidence_waiver_reason`. Omission leaves the policy undeclared. The constraint report shows each policy, its waiver reason when present, and any missing citations, run results or dated approvals.
 - `specter coverage --constraints` shows which criteria cite each constraint, where their annotations occur, and which run results and approvals are recorded. With `--json`, these rows appear in a `constraints` array.
 
 ### Fixed
