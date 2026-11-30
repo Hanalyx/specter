@@ -5,6 +5,7 @@ package manifest
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/Hanalyx/specter/internal/schema"
 )
@@ -54,5 +55,8 @@ func CheckTierConflicts(specs []schema.SpecAST, m *Manifest) []TierConflictWarni
 			),
 		})
 	}
+	sort.SliceStable(warnings, func(i, j int) bool {
+		return warnings[i].SpecID < warnings[j].SpecID
+	})
 	return warnings
 }

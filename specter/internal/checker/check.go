@@ -158,9 +158,17 @@ func CheckSpecs(graph *resolver.SpecGraph, opts *CheckOptions) *CheckResult {
 
 	var diagnostics []CheckDiagnostic
 
+	// C-24: visit specs in the same order within each spec-file rule.
+	specIDs := make([]string, 0, len(graph.Nodes))
+	for id := range graph.Nodes {
+		specIDs = append(specIDs, id)
+	}
+	sort.Strings(specIDs)
+
 	// Rule 0: Draft spec warning (AC-08)
 	if opts.WarnOnDraft {
-		for _, node := range graph.Nodes {
+		for _, id := range specIDs {
+			node := graph.Nodes[id]
 			if node.Spec.Status == "draft" {
 				diagnostics = append(diagnostics, CheckDiagnostic{
 					Kind:     "draft_spec",
@@ -173,8 +181,8 @@ func CheckSpecs(graph *resolver.SpecGraph, opts *CheckOptions) *CheckResult {
 	}
 
 	// Rule 1: Orphan constraints (AC-01, AC-02, AC-06)
-	for _, node := range graph.Nodes {
-		spec := node.Spec
+	for _, id := range specIDs {
+		spec := graph.Nodes[id].Spec
 		if opts.TierOverride > 0 {
 			spec.Tier = opts.TierOverride
 		}
@@ -196,11 +204,6 @@ func CheckSpecs(graph *resolver.SpecGraph, opts *CheckOptions) *CheckResult {
 	// ignores opts.TierOverride. Spec ids are visited in sorted order, because
 	// graph.Nodes is a map and a human diffing two runs should see the same
 	// list twice.
-	specIDs := make([]string, 0, len(graph.Nodes))
-	for id := range graph.Nodes {
-		specIDs = append(specIDs, id)
-	}
-	sort.Strings(specIDs)
 	for _, id := range specIDs {
 		diagnostics = append(diagnostics, checkDuplicateACIDs(&graph.Nodes[id].Spec)...)
 	}

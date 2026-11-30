@@ -68,6 +68,10 @@ func CheckDomainTierConflicts(specs []schema.SpecAST, m *Manifest) []DomainTierC
 			})
 		}
 	}
+	// Preserve domain name and list order within each spec (spec-check C-24).
+	sort.SliceStable(warnings, func(i, j int) bool {
+		return warnings[i].SpecID < warnings[j].SpecID
+	})
 	return warnings
 }
 

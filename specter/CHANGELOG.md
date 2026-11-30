@@ -15,6 +15,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `specter check` lists diagnostics in a fixed order in text and JSON. Within each rule, spec findings follow spec ID and declaration order, and test findings follow file path, line and token order. Existing snapshots with `tier_conflict` rows may change because these rows move from file order to spec ID order. Domain tier warnings are grouped by spec ID, then by domain name. See spec-check C-24 and AC-76 through AC-79.
+
 - All CLI annotation scans, including doctor and watch, skip nonregular files and files over 4 MiB. Each skip warns on stderr with the path and reason. A file that grows beyond the limit during a read contributes no annotations. See spec-security C-01 and spec-check C-12.
 
 - `specter resolve --json` writes the complete graph and exits 1 when it contains resolver diagnostics, matching text mode. See spec-resolve C-14 and AC-19 through AC-24.

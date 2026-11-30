@@ -3,9 +3,12 @@
 package checker
 
 import (
-	"github.com/Hanalyx/specter/internal/annotation"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/annotation"
 )
 
 // MaxTestFileBytes caps the on-disk size of any test file the CLI
@@ -40,7 +43,8 @@ const MaxTestFileBytes = 4 << 20 // 4 MiB
 func CheckUnreachableAnnotations(testFiles map[string]string, strictness string) []CheckDiagnostic {
 	var diags []CheckDiagnostic
 
-	for path, content := range testFiles {
+	for _, path := range slices.Sorted(maps.Keys(testFiles)) {
+		content := testFiles[path]
 		// spec-check C-11: file-level off-switch.
 		if hasReachableManualMarker(content) {
 			continue
