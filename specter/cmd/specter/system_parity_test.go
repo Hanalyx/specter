@@ -72,7 +72,7 @@ func systemInvocation(t *testing.T, dir, command, mode string) (args []string, w
 		witness = "sample.spec.yaml"
 	case "schema violation":
 		sample = strings.Replace(sample, "objective:", "invalid_objective:", 1)
-		witness = "objective"
+		witness = "Missing required field 'objective'. Add an objective block with a summary"
 	case "duplicate spec ID":
 		writeSpec(t, dir, "other.spec.yaml", sample)
 		witness = "duplicate_id"
@@ -90,7 +90,7 @@ func systemInvocation(t *testing.T, dir, command, mode string) (args []string, w
 	case "missing argument":
 		witness = "accepts 1 arg"
 	case "unknown requested spec":
-		witness = "missing-spec"
+		witness = `error: spec "missing-spec" not found in graph`
 	case "manifest rejected":
 		writeManifest(t, dir, strings.Replace(systemManifest, "specs_dir: specs", "specs_dir: ../outside", 1))
 		witness = "specs_dir"
@@ -133,7 +133,7 @@ func systemInvocation(t *testing.T, dir, command, mode string) (args []string, w
 		witness = "invalid.spec.yaml"
 	case "below tier threshold":
 		sample = systemSample("sample", "AC-01", "AC-02")
-		witness = "threshold"
+		witness = "1 spec(s) below coverage threshold"
 	case "mandatory annotation absent":
 		sample = strings.Replace(systemSample("sample", "AC-01", "AC-02"), "coverage_threshold: 100", "coverage_threshold: 0", 1)
 		writeManifest(t, dir, systemManifest+"  annotation: {permissive: false}\n")
