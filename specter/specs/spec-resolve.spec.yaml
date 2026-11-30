@@ -1,6 +1,6 @@
 spec:
   id: spec-resolve
-  version: "1.4.1"
+  version: "1.5.0"
   status: approved
   tier: 1
 
@@ -109,6 +109,17 @@ spec:
 
     - id: C-13
       description: "MUST implement DependentsOf as a pure function in internal/resolver — no I/O, no subprocess calls. Takes (graph, spec_id) and returns []string of direct dependents."
+      type: technical
+      enforcement: error
+
+    - id: C-14
+      description: >
+        For the same workspace, bare resolve and resolve --json MUST return the same exit code.
+        Once the input specs parse and the graph is built, either mode MUST exit 1 if the graph
+        has diagnostics and 0 otherwise. JSON mode MUST write the complete SpecGraph as one
+        JSON document on stdout, including its diagnostics, before returning that verdict.
+        This lets CI capture the graph and act on the same failure a person sees in text.
+        The dependents query retains its own verdict under C-12.
       type: technical
       enforcement: error
 
@@ -338,7 +349,120 @@ spec:
       references_constraints: ["C-07"]
       priority: high
 
+    - id: AC-19
+      description: "Duplicate IDs in two parseable files produce a failing graph in both modes."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"first.spec.yaml": "sample", "second.spec.yaml": "sample"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample"]
+        edge_pairs_unordered: []
+        diagnostic_count: 1
+        text_diagnostic_kind: "duplicate_id"
+        json_diagnostic_fields: {"kind": "duplicate_id", "spec_id": "sample", "severity": "error"}
+      references_constraints: ["C-14"]
+      priority: critical
+
+    - id: AC-20
+      description: "A parseable spec names a missing dependency. Resolution reaches the dangling-reference diagnostic in both modes."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on missing"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample"]
+        edge_pairs_unordered: []
+        diagnostic_count: 1
+        text_diagnostic_kind: "dangling_reference"
+        json_diagnostic_fields: {"kind": "dangling_reference", "spec_id": "sample", "missing_dep": "missing", "severity": "error"}
+      references_constraints: ["C-05", "C-14"]
+      priority: critical
+
+    - id: AC-21
+      description: "Both specs parse, but the target version is outside the required range."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on other@^2.0.0", "other.spec.yaml": "version 1.0.0"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample", "other"]
+        edge_pairs_unordered: [["sample", "other"]]
+        diagnostic_count: 1
+        text_diagnostic_kind: "version_mismatch"
+        json_diagnostic_fields: {"kind": "version_mismatch", "spec_id": "sample", "required_range": "^2.0.0", "actual_version": "1.0.0", "severity": "error"}
+      references_constraints: ["C-06", "C-14"]
+      priority: critical
+
+    - id: AC-22
+      description: "Both specs parse and each requires the other. Both modes report the cycle."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on other", "other.spec.yaml": "depends on sample"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample", "other"]
+        edge_pairs_unordered: [["sample", "other"], ["other", "sample"]]
+        diagnostic_count: 1
+        text_diagnostic_kind: "circular_dependency"
+        json_diagnostic_fields: {"kind": "circular_dependency", "cycle_path": ["other", "sample", "other"], "severity": "error"}
+      references_constraints: ["C-03", "C-14"]
+      priority: critical
+
+    - id: AC-23
+      description: "A valid dependency resolves successfully in both modes. The JSON graph includes the edge and dependency-first order."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on other", "other.spec.yaml": "no dependencies"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [0, 0]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample", "other"]
+        edge_pairs_unordered: [["sample", "other"]]
+        diagnostic_count: 0
+        topological_order: ["other", "sample"]
+      references_constraints: ["C-07", "C-14"]
+      priority: critical
+
+    - id: AC-24
+      description: >
+        A dependents query returns its own result even when a separate spec in the same
+        workspace has a dangling dependency. Query an ID with a dependent, one with
+        none, and an unknown ID. Run each query in text and JSON modes.
+      inputs:
+        spec_files: {"base.spec.yaml": "no dependencies", "client.spec.yaml": "depends on base", "broken.spec.yaml": "depends on absent"}
+        requested_ids: ["base", "client", "unknown"]
+      expected_output:
+        parse_exit: 0
+        bare_resolve_diagnostic: "dangling_reference"
+        text_exit_codes: [0, 0, 1]
+        json_exit_codes: [0, 0, 1]
+        text_stdout_lines: [["client"], [], []]
+        json_success_documents: [{"spec_id": "base", "dependents": ["client"]}, {"spec_id": "client", "dependents": []}]
+        unknown_stderr_line_both_modes: 'error: spec "unknown" not found in graph'
+      references_constraints: ["C-12", "C-14"]
+      priority: high
+
   changelog:
+    - version: "1.5.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Define the resolver exit verdict for text and JSON. Cover all four graph diagnostics, a clean graph and the separate dependents query."
     - version: "1.4.1"
       date: "2026-11-29"
       type: patch
