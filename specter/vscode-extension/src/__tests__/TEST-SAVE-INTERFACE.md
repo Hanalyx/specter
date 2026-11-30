@@ -8,7 +8,7 @@ they read results. It does not say how to build the change.
 
 | Tests | File | Criteria |
 | --- | --- | --- |
-| Contract tests, 32 | `testSaveCoverageContract.test.ts` | AC-104 to AC-111, and AC-18 |
+| Contract tests, 35 | `testSaveCoverageContract.test.ts` | AC-104 to AC-111, and AC-18 |
 
 The tests use the stand-ins of `specIndexHarness.ts`.
 `SPEC-INDEX-INTERFACE.md` and `HOVER-INTERFACE.md` describe those stand-ins.
@@ -19,7 +19,7 @@ The contract is spec-vscode 10.2.0. The tests call `activate` and
 `deactivate` and no other exported product symbol. Every other test file is
 unchanged and must still pass.
 
-Six of the 32 tests pass before the change. See "Tests that pass before the
+Eight of the 35 tests pass before the change. See "Tests that pass before the
 change".
 
 ## Terms
@@ -51,10 +51,10 @@ change".
 | Action | How the test does it |
 | --- | --- |
 | Save a file | Every handler registered with `onDidSaveTextDocument`. |
-| Run Sync | The registered `specter.runSync` command. AC-111 and the fifth AC-110 test. |
+| Run Sync | The registered `specter.runSync` command. The first three AC-111 tests, the fifth AC-110 test and the sixth AC-106 test. |
 | Remove a folder | Every handler registered with `onDidChangeWorkspaceFolders`. AC-108 case_c only. |
 | Read the stored report | The registered hover providers, on a spec file. |
-| Read the Coverage tree | The tree data provider registered for the view `specterCoverage`, and its `onDidChangeTreeData` event. AC-104 and AC-111. |
+| Read the Coverage tree | The tree data provider registered for the view `specterCoverage`, and its `onDidChangeTreeData` event. The sixth AC-104 test and the two schedule tests of AC-111. |
 
 No test fires `onDidChangeTextDocument`, `onDidChangeActiveTextEditor` or a
 file watcher event.
@@ -72,8 +72,9 @@ language is `typescript` for `.ts`, `python` for `.py`, `yaml` for `.yaml`
 and `plaintext` for `.md`.
 
 The test calls the handlers and does not wait for the promises they
-return. After a save made while the test holds no run, it then waits until
-the product is silent, as "Time and waiting" describes. A handler may do
+return. It then waits in one of the three ways of "Time and waiting".
+Unless the test holds a call, or has set a hold for a call of this save,
+it waits until the product is silent. A handler may do
 its work before it returns, or schedule it and return. A handler whose promise is rejected fails the test at the next
 wait, or at the end of the test.
 
@@ -84,7 +85,9 @@ Two kinds of call are awaited, with the clock standing still: a hover
 request to a registered hover provider, and the first read of the Coverage
 view, which calls `getChildren` and `getTreeItem` of the tree provider.
 Each must answer without a timer. A read that a tree event started runs
-while later waits move the clock.
+while later waits move the clock. In the sixth AC-106 test the hover is
+asked while a `parse` call of the folder is held, so it must also answer
+without the CLI.
 
 ### After activation
 
@@ -134,9 +137,9 @@ their turn.
 
 | Wait | Ends | Used for |
 | --- | --- | --- |
-| For an event | When the expected thing has happened. | A held run that must arrive. A held run that the client must cancel. |
-| Until silent | When the product has been silent for 5 seconds. | After activation, after every save made while the test holds no run, after a held answer is released, and after the Run Sync of the AC-111 control. |
-| A fixed 5 seconds | After 5 seconds. | While the test holds a run and lets time pass. |
+| For an event | When the expected thing has happened. | A held call that must arrive. A held run that the client must cancel. |
+| Until silent | When the product has been silent for 5 seconds. | After activation, after every save for which the test holds no call and has set no hold, after a held answer is released, and after the Run Sync of the AC-111 control. |
+| A fixed 5 seconds | After 5 seconds. | While the test holds a call and lets time pass. |
 
 A wait for an event has a watchdog of 60 simulated seconds, so that a test
 whose event never comes ends. The test then fails on the assertion that
@@ -155,7 +158,8 @@ this holds:
 
 So no coverage run and no index build is in flight. Every count of calls,
 every list of notifications and every hover that belongs to a save is read
-when the product is silent.
+when the product is silent. There is one exception. The sixth AC-106 test
+also reads a count and a hover while it holds a `parse` call.
 
 The 5 seconds are how long the tests look before they say that nothing
 more will happen. They are a limit of what the tests can see, not a time
@@ -202,11 +206,84 @@ It is recorded, and the test fails after it ends. An `execFile` call for
 any binary other than the Specter CLI, `git` included, is unrecognized in
 the same way.
 
-After each test, `deactivate()` is called. It must not throw. Then the
+After each test the tests wait for quiet once more and require two things:
+the product did not run away, and it did go quiet. See "A product that
+does not stop". Then `deactivate()` is called. It must not throw. Then the
 unrecognized requests and the overlap records must both be empty. The
 overlap rule is the one of C-04: two CLI processes are never live in one
 directory at once. A held request counts as live until the client cancels
 it.
+
+### A product that does not stop
+
+C-39 owes one attempt for a qualifying save and no further run. A product
+that keeps starting runs must fail a test. It must not keep the test run
+from ending. Two things in the harness see to that.
+
+The call cap. The CLI stand-in answers at most 200 requests in one test.
+The busiest test of the extension suite starts 14 with the product as it
+is. It starts 21 with a change that passes all 35 tests of this file,
+counted on a full run of the suite with that change. Every request past
+the
+cap is held and never answered, so the product waits on it. From then on
+each wait for quiet fails with an error that begins `CLI stand-in:
+runaway.` and gives the number of requests by command and the first
+request held. A rejected call would not stop such a product, because a
+failed run can be retried just as fast.
+
+When a test of this file ends, the product is first given the turns to go
+quiet. If it ran into the cap, or was still starting calls after 2000
+turns, the test fails and `deactivate()` is not called for it. Canceling
+the outstanding call of a product that retries at once would make it loop
+without ever calling the stand-in again.
+
+The watchdog. Product code can also loop without calling the stand-in at
+all, by awaiting in a loop a call that is rejected at once. A call on a
+client that was disposed is such a call, and AC-108 case_c disposes one
+during the test. Such a loop never returns to the event loop, so no
+timeout of the test runner can fire. For that the tests of this file arm a
+watchdog in a worker thread:
+
+- The test thread runs a heartbeat: a real timer that fires every 250 ms.
+  It is the real timer function, not the simulated one. It fires whenever
+  the event loop of the test thread turns, whatever the test waits for, and
+  it cannot fire while that loop does not turn.
+- The watchdog thread reads the heartbeat once a second. When a test is
+  running and the heartbeat has not moved for 20 seconds of wall-clock
+  time, it writes a line to stderr and ends the process with SIGKILL. The
+  start of each test counts as one beat, so time before the test does not
+  count.
+- The line starts `specter test watchdog:`. It says that the event loop
+  did not turn for 20 seconds, and it names the test. It does not say why.
+  The watchdog cannot know the cause.
+
+A test that waits a long time is not ended by the watchdog, as long as its
+event loop turns. With the watchdog armed, a wait of 25 real seconds with
+no call to any stand-in is left alone. The timeout of the test runner for
+one test is a separate limit and still applies. A debugger that pauses the
+test thread for 20 seconds does trip the watchdog, because the heartbeat
+stops too.
+
+What a maintainer sees after the watchdog has ended a test depends on how
+Jest runs:
+
+| | In band: `--runInBand`, or a run of one test file | With two or more workers |
+| --- | --- | --- |
+| The run | Ends at once. Test files that had not started do not run. | Goes on. The other test files run to their end. |
+| Exit code | 137, from SIGKILL. | 1. |
+| Terminal | The lines of the files that finished, then the watchdog line. No summary. | The watchdog line, then `FAIL` for this file with `A jest worker process ... was terminated by another process: signal=SIGKILL`, then the summary. |
+| Summary counts | None. | The tests of this file are not counted, not even those that had passed. |
+| `junit.xml` | Not written. | Written, with no entry for this file and no failure. |
+
+The name of the test that hung appears in one place only: the watchdog
+line on stderr. It is not in the Jest summary and not in `junit.xml`. So
+after such a run, `junit.xml` says nothing about the criteria of this
+file, neither passed nor failed. Read the exit code and the terminal, not
+`junit.xml` alone.
+
+The other test files that use the harness get the call cap through the
+wait for quiet. They do not arm the watchdog, and they still call
+`deactivate()` after a test that ran away.
 
 ### Canceling a call
 
@@ -232,7 +309,8 @@ never counted.
 | Parse calls for a file | `parse` requests that name that file. |
 | Check calls | `check` requests in any directory. |
 
-Every count is read when the product is silent.
+Every count is read when the product is silent, but for the one count the
+sixth AC-106 test reads while it holds a `parse` call.
 
 ## The host seam
 
@@ -255,7 +333,7 @@ save of `a.test.ts` the stand-in gives that editor the saved document
 first. So `editor.document` and the document the handlers get are the same
 object.
 
-Three more facts about the host stand-in, in all 32 tests:
+Three more facts about the host stand-in, in all 35 tests:
 
 - `window.activeTextEditor` is undefined.
 - `workspace.getConfiguration().get(key, fallback)` returns the fallback.
@@ -326,12 +404,12 @@ tree is the one that changes what the view shows.
 
 ### The spec save control
 
-Seven tests end with a save of the `payments` spec file, at a point where
+Eight tests end with a save of the `payments` spec file, at a point where
 `payments` is below its threshold. They require what a spec file save does
 today: exactly one coverage call in the folder, and notifications that are
 exactly the `payments` drop message. This is the rule of AC-55 and AC-18,
-which C-39 keeps. The seven are case_c and case_d of AC-105, the four listed
-cases of AC-106, and case_b of AC-108.
+which C-39 keeps. The eight are case_c and case_d of AC-105, the four
+listed cases and the sixth test of AC-106, and case_b of AC-108.
 
 Both AC-107 tests and the third AC-104 test also save a spec file and read
 only counts of that save. See their sections.
@@ -500,7 +578,7 @@ notification for the save.
 
 ## AC-106
 
-Five tests. The workspace has two folders: `/work/project`, as at the start
+Six tests. The workspace has two folders: `/work/project`, as at the start
 of AC-104, and `/work/plain`, which has no manifest above it. Each of the
 four listed cases first requires that activation ran no coverage request in
 `/work/plain`.
@@ -543,6 +621,34 @@ sentence of AC-106 to a file that an earlier measurement listed:
    measurement lists no test file, the text selects no spec, and no run is
    outstanding. Requires 0 coverage calls in any directory and no
    notification.
+
+### The index build does not count as outstanding
+
+The sixth test is not one of the listed cases either. C-39 says that a run
+is outstanding "until its report is taken in or it fails or is canceled",
+and that "The index build that follows an intake does not extend that
+time."
+
+1. `a.test.ts` is written plain as an outside change, and the script is the
+   0 percent report. The test arms a hold for the first `parse` of the spec
+   file that starts after the next `coverage` answer of the folder. Run
+   Sync is invoked. The test waits for that `parse` request to arrive and
+   requires that it does. This is the index build of the Run Sync report,
+   and it now waits.
+2. Requires the hover line `  - AC-01 (uncovered)`, which shows that the
+   report was taken in. Requires that no `coverage` request of the folder is
+   open or held.
+3. `notes.md` is written with one more paragraph and saved. Then 5 seconds
+   pass. Requires 0 coverage calls in any directory since before the save.
+4. The held `parse` answer is released, and the test waits until the
+   product is silent. Requires again 0 coverage calls in any directory
+   since before the save.
+5. The spec save control.
+
+A product that treats the run as outstanding until its index build ends
+lets the save of step 3 qualify. Its run cannot start while the `parse`
+call is held, because the calls of a folder run one at a time. It starts
+in step 4, once the call is released, and the count of step 4 is then 1.
 
 ## AC-107
 
@@ -835,8 +941,9 @@ holds nothing back.
 
 ## AC-111
 
-Two tests. The start is the folder of AC-104 with `a.test.ts` plain and the
-0 percent report. Both tests first require the hover line
+Four tests. For the first two, the start is the folder of AC-104 with
+`a.test.ts` plain and the 0 percent report. Both first require the hover
+line
 `  - AC-01 (uncovered)`. Then they show the Coverage view and require that
 it has a row labeled `payments` and no row that names `a.test.ts`.
 
@@ -874,11 +981,11 @@ it has a row labeled `payments` and no row that names `a.test.ts`.
   the product is silent. Then at least one row of the view names
   `a.test.ts`.
 
-The tests do not fix how many runs are queued. They do not read any
-notification in AC-111. They do not check whether the older answer was
-stored before the later one.
+The two schedule tests do not fix how many runs are queued, and they read
+no notification after activation. The tests do not check whether the older
+answer was stored before the later one.
 
-The AC-111 tests count no tree events. They read what the view shows. The
+The two schedule tests count no tree events. They read what the view shows. The
 view shows no test file at the start, so a view that got no event at all
 passes the check before the control. But the view reads at each event. In
 schedule_b the answer of Run Sync is stored first, and Run Sync fires an
@@ -887,14 +994,131 @@ later report is stored removes it again. The control requires an event
 after its Run Sync, because the view shows `a.test.ts` only after a new
 read.
 
+### A spec file saved while a run is outstanding
+
+The third test is not one of the two schedules. A run that is outstanding
+makes a save qualify only if the saved document can qualify at all, and
+C-39 says that such a document "is neither a spec file nor the manifest".
+A spec file save has its own rule: `check` and one coverage run, by C-04
+and AC-55. The start is the start of AC-104.
+
+1. The next `coverage` request is held. The test notes its first point for
+   counts. Run Sync is invoked. The test waits for the request to arrive
+   and requires that it does.
+2. The test notes its second point. The `payments` spec file is saved with
+   its text as it is. Then 5 seconds pass.
+3. The held answer is released, and the test waits until the product is
+   silent.
+
+It then requires:
+
+| Count | Value |
+| --- | --- |
+| Coverage calls in the folder since the first point | Exactly 2: the run of Run Sync and the run of the spec save. |
+| Coverage calls in the folder since the second point | Exactly 1: the run of the spec save. |
+| Check calls since the second point | Exactly 1. It shows that the save was handled as a spec save. |
+
+A product that lets the spec file qualify because a run is outstanding
+starts one more coverage run, and both coverage counts are one too high.
+
+### A save made while a requested run waits
+
+The fourth test is not one of the two schedules either. C-39 says that a
+run is outstanding "from its request", whatever requested it. A run that a
+save has requested is outstanding while it still waits for the folder's
+queue. A save made in that time qualifies by the third condition, and it
+is owed an answer.
+
+| File | Start | Later |
+| --- | --- | --- |
+| `a.test.ts` | first | first, edited (saved, step 1) |
+| `b.test.ts` | second | plain, as an outside change (step 4) |
+| `c.test.ts` | plain | plain, edited (saved, step 3), then spec only as an outside change (step 4) |
+| `helper.ts` | plain | annotated (saved, step 2) |
+| `payments` entry | covered `[AC-01, AC-02]`, files `[a.test.ts, b.test.ts]` | covered `[AC-01]`, files `[a.test.ts, c.test.ts]` |
+
+The CLI does not read `helper.ts`, so no entry lists it.
+
+Step 1 needs one thing from the product that the steps do not spell out:
+after the run of a test save, the index build asks for the spec file with
+a `parse` call even when the new report equals the stored one. C-37 has
+each completed measurement replace the folder's index as a whole.
+
+1. The test arms a hold for the first `parse` of the spec file that starts
+   after the next `coverage` answer. `a.test.ts` is saved as "first,
+   edited", and the script is still the start report. The test waits for
+   that `parse` request to arrive and requires that it does. Requires that
+   no `coverage` request of the folder is open or held. The test does not
+   read the stored report here, because it equals the one before. For a
+   product that takes a report in and then builds the index, the run of
+   this save is no longer outstanding, and its index build keeps the
+   folder's queue busy.
+2. The test notes its point for counts and notifications. `helper.ts` is
+   saved annotated. It qualifies by its text, and no run is outstanding, so
+   it requests one. Then 5 seconds pass, with the `parse` call still held.
+3. `c.test.ts` is saved as "plain, edited". No report lists it and its text
+   selects no spec. Only the run that `helper.ts` requested makes it
+   qualify. Then 5 seconds pass.
+4. `b.test.ts` is written plain and `c.test.ts` is written as "spec only",
+   as outside changes. The script becomes the later report.
+5. The held `parse` answer is released, and the test waits until the
+   product is silent.
+
+It then requires:
+
+- At least 1 `coverage` request in the folder started after the point of
+  step 2. Call the number N.
+- The hover lines `  - AC-01 (covered)` and `  - AC-02 (uncovered)`.
+- The drop messages, read as in the fifth AC-110 test:
+
+| N | Drop messages allowed |
+| --- | --- |
+| 1 | Exactly one, for `payments` and `T2`. |
+| 2 or more | That one message, or none. Never two. |
+
+With N of 1, the one later run starts after both saves, so it is the
+answer to both and is compared for each. It replaces a report in which
+`payments` passes with one in which it is below, and the later entry lists
+`c.test.ts`. So the message must follow. A product that does not count the
+`c.test.ts` save, because the run requested for `helper.ts` has not
+started yet, also starts one later run. It compares that run for
+`helper.ts` alone, which no entry lists, and shows nothing. The test fails
+on that.
+
+With N of 2 or more, the saves got runs of their own, which C-39 allows.
+The first of them may store the drop as the answer to `helper.ts` alone
+and show nothing. Every run after it replaces a report in which `payments`
+is already below, so C-39 gives it no drop. The test cannot see which save
+a run answers, so it accepts the message or its absence.
+
+So with N of 2 or more the test cannot tell whether the `c.test.ts` save
+was counted. It catches the product that starts exactly one later run and
+leaves that save out.
+
+What the harness allows and what it does not:
+
+- Separate attempts are allowed. Each save may get a coverage run of its
+  own, and the test does not fix the number of runs.
+- Sharing is allowed and not required. One later run may answer both
+  saves.
+- A save need not wait for anything before it requests its run.
+- Overlapping runs in one folder are not allowed. This is the overlap rule
+  of C-04, as in every test: the stand-in records a request that starts in
+  a directory while another request there is open or held, and the test
+  fails if it recorded one. So the runs of the folder start one after the
+  other, and none starts while the `parse` call is held.
+
 ## Tests that pass before the change
 
-Six tests pass against the product as it is. They must still pass after
+Eight tests pass against the product as it is. They must still pass after
 the change.
 
 - AC-104, drift. The drift scan runs after a test file save today.
 - AC-106, the four listed cases. No such save starts a run today.
+- AC-106, the sixth test. The same reason.
 - AC-107, save_1. The same reason.
+- AC-111, the third test. A spec file save runs coverage once today, and
+  nothing else starts a coverage run for it.
 
 ## What the tests need to stay as it is
 
@@ -910,6 +1134,9 @@ constraint fixes one, it is named beside it.
   still shows the message for a spec that is below its threshold, by AC-55.
 - Run Sync still stores a new report and fires a tree event, so that the
   Coverage view then shows that report.
+- After a report is taken in, the index build still reads the spec file
+  with a `parse` call, by C-37. The sixth AC-106 test and the fourth
+  AC-111 test hold that call.
 - Removing a folder still cancels the call that is outstanding for it.
 - The failure line of a coverage run still holds the path of its folder, by
   AC-59.
@@ -964,6 +1191,7 @@ compared with the output as parsed JSON.
 | AC-110, the start and the states after save_1 to save_4 | 0, 1, 1, 1, 1 | Identical. |
 | AC-110 fourth test, start and after | 0, 1 | Identical. |
 | AC-110 fifth test, both specs at 0 percent | 1 | Identical. |
+| AC-111 fourth test: start, after the save of `a.test.ts`, and the later state | 0, 0, 1 | Identical. |
 
 Exit 1 is a threshold miss or the refusal. The `parse --json` documents of
 the spec files were compared the same way and were identical.

@@ -31,6 +31,9 @@ import type { HoverWorkspace } from './hoverFixtures';
 import {
   ANNOTATED,
   AUTH_FILE,
+  BEHIND_BUILD_LATER,
+  BEHIND_BUILD_START,
+  BEHIND_BUILD_TRIGGERED,
   COMMENTED_MANIFEST_TEXT,
   FOLDER_A,
   FOLDER_A_UNANNOTATED,
@@ -38,6 +41,7 @@ import {
   GLOB_COVERED,
   GLOB_START,
   HALF,
+  HELPER_ANNOTATED,
   HALF_THEN_B_COVERS,
   HALF_THEN_B_SELECTS,
   HALF_THEN_HELPER_ANNOTATED,
@@ -261,6 +265,9 @@ function load(): Loaded {
     deactivate: () => extension.deactivate() as void,
   });
   current = loaded;
+  // From here to the end of the test, a test thread that stops turning its
+  // event loop is ended by the watchdog of the harness.
+  harness.armHangWatchdog(expect.getState().currentTestName ?? 'a test save contract test');
   return loaded;
 }
 
@@ -282,11 +289,26 @@ async function activateIn(folders: string[], arrange: (w: Loaded) => void): Prom
   return w;
 }
 
-afterEach(() => {
+afterEach(async () => {
   const w = current;
   current = undefined;
   try {
     if (!w) return;
+    // A product that is still starting CLI calls when the test ends is given
+    // the turns to go quiet. One that never does runs into the cap of the
+    // stand-in, which holds its next call for good.
+    let wentQuiet = true;
+    try {
+      await w.settle();
+    } catch {
+      wentQuiet = false;
+    }
+    // C-39 owes one attempt for a qualifying save and no further run.
+    expect({ runaway: w.cli.runaway }).toEqual({ runaway: null });
+    expect({ theProductWentQuiet: wentQuiet }).toEqual({ theProductWentQuiet: true });
+    // Reached only for a product that went quiet. Deactivation cancels what
+    // is outstanding, and a product that retries a canceled call without a
+    // pause would then loop without ever reaching the stand-in again.
     w.deactivate();
     // A request with no script is a test or product defect, never an empty
     // answer. A `parse` of a test file or of the manifest is such a request.
@@ -296,7 +318,12 @@ afterEach(() => {
     expect(rejections).toEqual([]);
   } finally {
     jest.useRealTimers();
+    require('./specIndexHarness').disarmHangWatchdog();
   }
+});
+
+afterAll(() => {
+  require('./specIndexHarness').stopHangWatchdog();
 });
 
 // Write a workspace under `cwd`, the directory its CLI runs in: every file,
@@ -687,6 +714,46 @@ describe('[spec-vscode/AC-106] a save that the last measurement does not list an
 
     expect({ coverageCalls: coverageCalls(w, again) }).toEqual({ coverageCalls: 0 });
     expect(shown(w, again)).toEqual([]);
+  });
+
+  // Not one of the four listed cases. C-39 ends a run's time as outstanding
+  // when its report is taken in: "The index build that follows an intake
+  // does not extend that time." So a save made while that build is still
+  // reading spec files is a save with no run outstanding.
+  it('while the index build that follows an intake is held, no run is outstanding, and such a save starts no run', async () => {
+    const w = await activate106();
+
+    // a.test.ts loses its annotations on disk, and Run Sync measures again.
+    // Its report is taken in. Then the index build asks for the spec file,
+    // and that parse call is held.
+    moveTo(w, ROOT, UNANNOTATED, 'a.test.ts');
+    const heldParse = w.cli.holdNextParseAfterCoverage(SPEC_FILE);
+    background(w.host.executeCommand('specter.runSync'));
+    expect({ theIndexBuildAskedForTheSpecFile: await waitFor(w, () => heldParse.hasArrived()) }).toEqual({
+      theIndexBuildAskedForTheSpecFile: true,
+    });
+    // The report is in: the hover takes its verdict from it. And every
+    // coverage run of the folder has been answered, so none is outstanding.
+    expect(await constraintLines(w, SPEC_FILE)).toContain(line('AC-01', 'uncovered'));
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT }).filter(r => r.state !== 'answered')).toEqual([]);
+
+    // notes.md is saved. No measurement lists it and it selects no spec.
+    w.files.write(at('notes.md'), NOTES_MD);
+    const saved = mark(w);
+    background(w.host.save(at('notes.md')));
+    await pass(w);
+    expect({ coverageCallsWhileTheBuildIsHeld: coverageCalls(w, saved) }).toEqual({
+      coverageCallsWhileTheBuildIsHeld: 0,
+    });
+
+    // The build goes on and ends. A run that the save had put in the queue
+    // behind the held call would start now.
+    heldParse.release();
+    await silence(w);
+    expect({ coverageCallsAfterTheBuild: coverageCalls(w, saved) }).toEqual({ coverageCallsAfterTheBuild: 0 });
+
+    // The same count sees a run and the message reader sees a message.
+    await specSaveControl(w, ROOT, SPEC_FILE, 'payments', 2);
   });
 });
 
@@ -1223,5 +1290,109 @@ describe('[spec-vscode/AC-111] an answer measured before the last save is not th
     await silence(w);
 
     await expectTheLastSaveToStand(w, view, lastSave);
+  });
+
+  // Not one of the two schedules. An outstanding run makes a save qualify
+  // only if the saved document can qualify at all, and C-39 says that it
+  // "is neither a spec file nor the manifest". A spec file save has its own
+  // rule: check and one coverage run (C-04, AC-55).
+  it('a spec file saved while a run is outstanding gets the one coverage run of a spec save and no other', async () => {
+    const w = await activateProject(ANNOTATED);
+
+    // Run Sync is invoked and its run is held.
+    const held = w.cli.holdNextCoverage(ROOT);
+    const beforeRunSync = mark(w);
+    background(w.host.executeCommand('specter.runSync'));
+    expect({ runSyncStartedACoverageRun: await waitFor(w, () => held.hasArrived()) }).toEqual({
+      runSyncStartedACoverageRun: true,
+    });
+
+    // While it is held the spec file of the folder is saved.
+    const beforeTheSave = mark(w);
+    background(w.host.save(SPEC_FILE));
+    await pass(w);
+
+    held.release();
+    await silence(w);
+
+    // The held run of Run Sync, and the run of the spec save. The check
+    // call shows that the spec save was handled as one.
+    expect({
+      coverageCallsSinceRunSync: coverageCalls(w, beforeRunSync, ROOT),
+      coverageCallsSinceTheSpecSave: coverageCalls(w, beforeTheSave, ROOT),
+      checkCallsSinceTheSpecSave: started(w, beforeTheSave, 'check').length,
+    }).toEqual({
+      coverageCallsSinceRunSync: 2,
+      coverageCallsSinceTheSpecSave: 1,
+      checkCallsSinceTheSpecSave: 1,
+    });
+  });
+
+  // Not one of the two schedules. C-39: "A run is outstanding from its
+  // request", whatever requested it. A run that a save has requested is
+  // outstanding while it still waits in the folder's queue, here behind the
+  // index build of the run before it. So a save made in that time
+  // qualifies by the third condition and is owed an answer.
+  //
+  // C-39 lets such a save share a later run and does not require it. So
+  // the test does not fix the number of runs. It requires what holds either
+  // way. With one later run, that run answers both saves, so it is compared
+  // for each: the spec dropped and its later entry lists the second saved
+  // file, and the message follows. With more than one, the first of them
+  // may already have stored the drop as the answer to the first save alone.
+  // That save's file is in neither entry, so nothing is shown, and no later
+  // run can then find a passing entry to compare with.
+  it('a save made while a requested run waits behind an index build qualifies and is answered', async () => {
+    const w = await activateProject(BEHIND_BUILD_START);
+
+    // a.test.ts is saved with an unrelated edit. Its run is answered and its
+    // report is taken in, so that run is no longer outstanding. The index
+    // build that follows asks for the spec file, and that call is held: it
+    // keeps the folder's queue busy.
+    const heldParse = w.cli.holdNextParseAfterCoverage(SPEC_FILE);
+    moveTo(w, ROOT, BEHIND_BUILD_TRIGGERED, 'a.test.ts');
+    background(w.host.save(A_TEST));
+    expect({ theIndexBuildAskedForTheSpecFile: await waitFor(w, () => heldParse.hasArrived()) }).toEqual({
+      theIndexBuildAskedForTheSpecFile: true,
+    });
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT }).filter(r => r.state !== 'answered')).toEqual([]);
+
+    // helper.ts is saved with `@spec payments`. It qualifies by its text,
+    // and no run is outstanding, so it requests one. That run cannot start
+    // while the parse call is held.
+    const before = mark(w);
+    w.files.write(at('helper.ts'), HELPER_ANNOTATED);
+    background(w.host.save(at('helper.ts')));
+    await pass(w);
+
+    // c.test.ts is saved with an unrelated edit. No report lists it and its
+    // text selects no spec. Only the run that helper.ts requested makes
+    // this save qualify.
+    w.files.write(at('c.test.ts'), PLAIN_EDITED);
+    background(w.host.save(at('c.test.ts')));
+    await pass(w);
+
+    // Outside changes, with no editor save: b.test.ts loses its annotations
+    // and c.test.ts gains `@spec payments`. Every run that starts from here
+    // on measures payments at 50 percent, with c.test.ts as a test file and
+    // helper.ts in no entry.
+    moveTo(w, ROOT, BEHIND_BUILD_LATER, 'b.test.ts', 'c.test.ts');
+    heldParse.release();
+    await silence(w);
+
+    // Both saves are followed by a run, and the last report is stored.
+    const laterRuns = coverageCalls(w, before, ROOT);
+    expect({ coverageCallsStartedAfterTheSaves: laterRuns }).not.toEqual({ coverageCallsStartedAfterTheSaves: 0 });
+    const lines = await constraintLines(w, SPEC_FILE);
+    expect(lines).toContain(line('AC-01', 'covered'));
+    expect(lines).toContain(line('AC-02', 'uncovered'));
+
+    // No message for payments was shown before, so the rate rule holds
+    // nothing back. One later run must show the message, once. With more
+    // runs the message may be missing, and it is never shown twice.
+    const drops = shown(w, before).filter(n => n.message.includes('dropped below threshold'));
+    const message = dropMessage('payments', 2);
+    const allowed = laterRuns === 1 ? [[message]] : [[message], []];
+    expect(allowed).toContainEqual(drops);
   });
 });

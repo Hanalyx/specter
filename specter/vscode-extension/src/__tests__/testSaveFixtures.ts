@@ -368,3 +368,42 @@ export const LATER_ONLY_SAVED: HoverWorkspace = threeFileFolder(PLAIN, PAYMENTS_
  * their annotations: `payments` and `auth` are at 0 percent with no test file.
  */
 export const TWO_BOTH_DROPPED = twoSpecFolder(PLAIN, paymentsEntry([], []), false);
+
+// ---------------------------------------------------------------------------
+// A save that waits behind an index build
+// ---------------------------------------------------------------------------
+
+function fourFileFolder(a: string, b: string, c: string, helper: string, report: EntryFixture[]): HoverWorkspace {
+  return paymentsFolder({ 'a.test.ts': a, 'b.test.ts': b, 'c.test.ts': c, 'helper.ts': helper }, report);
+}
+
+/**
+ * a.test.ts covers AC-01 and b.test.ts covers AC-02. c.test.ts is plain and
+ * helper.ts, which the CLI does not read, holds no annotation.
+ */
+export const BEHIND_BUILD_START: HoverWorkspace = fourFileFolder(PAYMENTS_FIRST, PAYMENTS_SECOND, PLAIN, HELPER_PLAIN, [
+  paymentsEntry(['AC-01', 'AC-02'], ['a.test.ts', 'b.test.ts']),
+]);
+
+/** a.test.ts after an unrelated edit. The report is the one of the start. */
+export const BEHIND_BUILD_TRIGGERED: HoverWorkspace = fourFileFolder(
+  PAYMENTS_FIRST_EDITED,
+  PAYMENTS_SECOND,
+  PLAIN,
+  HELPER_PLAIN,
+  BEHIND_BUILD_START.report,
+);
+
+/**
+ * What the later runs measure. helper.ts holds `@spec payments` and
+ * `@ac AC-02`, and the CLI still does not read it. b.test.ts lost its
+ * annotations and c.test.ts selects the spec with no `@ac` line. `payments`
+ * is at 50 percent. Its entry lists c.test.ts and does not list helper.ts.
+ */
+export const BEHIND_BUILD_LATER: HoverWorkspace = fourFileFolder(
+  PAYMENTS_FIRST_EDITED,
+  PLAIN,
+  PAYMENTS_SPEC_ONLY,
+  HELPER_ANNOTATED,
+  [paymentsEntry(['AC-01'], ['a.test.ts', 'c.test.ts'])],
+);

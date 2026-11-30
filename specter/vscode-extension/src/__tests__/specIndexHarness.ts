@@ -361,8 +361,34 @@ export class HeldRequest {
   }
 }
 
+/**
+ * The most CLI requests one test may start before the stand-in takes the
+ * product to be running away. The busiest test of the extension suite
+ * starts 14 requests with the product as it was when the cap was set, and
+ * 21 with a change that passed every test save test.
+ */
+export const CLI_CALL_CAP = 200;
+
 export class CliStandIn {
   readonly requests: CliRequest[] = [];
+  /**
+   * How many requests this stand-in answers. A product that keeps starting
+   * CLI calls would otherwise never let a test end: every call gets its
+   * answer on the next turn, and the product starts the next one. Past this
+   * number the stand-in holds each further request and never answers it, so
+   * the product waits, and world.settle() fails with the text of `runaway`.
+   * A rejected call would not stop such a product: a failed run can be
+   * retried just as fast.
+   */
+  callCap = CLI_CALL_CAP;
+  /**
+   * Null until the cap is passed. Then a sentence that names the count, the
+   * commands and the last request. world.settle() throws it. A test file
+   * should also assert that it is null when a test ends, and should not
+   * deactivate a product that ran away: a canceled call can make it loop
+   * without ever calling the stand-in again.
+   */
+  runaway: string | null = null;
   /** Requests with no script. A test fails when this is not empty. */
   readonly unexpected: string[] = [];
   /**
@@ -553,6 +579,8 @@ export class CliStandIn {
       );
     }
     this.requests.push(request);
+    const overTheCap = this.requests.length > this.callCap;
+    if (overTheCap && this.runaway === null) this.runaway = this.describeRunaway(request);
 
     const proc = {
       pid: 4000 + request.seq,
@@ -608,6 +636,12 @@ export class CliStandIn {
       callback(err, answer.stdout, answer.stderr);
     };
 
+    if (overTheCap) {
+      // Held for good: no test has a handle to release it.
+      request.state = 'held';
+      return proc;
+    }
+
     const held = this.holds.findIndex(h => h.matches(request));
     if (held >= 0) {
       const [{ handle }] = this.holds.splice(held, 1);
@@ -619,6 +653,17 @@ export class CliStandIn {
       setImmediate(deliver);
     }
     return proc;
+  }
+
+  private describeRunaway(last: CliRequest): string {
+    const counts = new Map<string, number>();
+    for (const r of this.requests) counts.set(r.command, (counts.get(r.command) ?? 0) + 1);
+    const byCommand = Array.from(counts, ([command, n]) => `${command} ${n}`).join(', ');
+    return (
+      `CLI stand-in: runaway. The product started more than ${this.callCap} CLI requests in one test ` +
+      `(${byCommand}). The stand-in holds every further request and does not answer it. ` +
+      `The first request it held was ${describeRequest(last)}.`
+    );
   }
 
   private answerFor(binary: string, request: CliRequest): Answer {
@@ -1789,6 +1834,135 @@ export class HostStandIn {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ---------------------------------------------------------------------------
+// Hang watchdog
+// ---------------------------------------------------------------------------
+
+/**
+ * How long, in wall-clock seconds, the test thread may go without one turn
+ * of its event loop before the watchdog stops the process.
+ */
+export const HANG_LIMIT_SECONDS = 20;
+
+/** How often the heartbeat timer of the test thread fires, in milliseconds. */
+const HEARTBEAT_MS = 250;
+
+/**
+ * The watchdog runs in a worker thread, with its own event loop and real
+ * timers. Once a second it reads a counter. The heartbeat timer of the test
+ * thread raises it, and arming a test raises it once. Nothing else does. A
+ * counter that stands still for HANG_LIMIT_SECONDS while a test is armed
+ * means that the timer did not fire in that time: the event loop of the
+ * test thread did not turn. The line it writes says that and no more. It
+ * cannot know why.
+ */
+const WATCHDOG_SOURCE = `
+  const { workerData } = require('worker_threads');
+  const fs = require('fs');
+  const state = new Int32Array(workerData.state);
+  const label = new Uint8Array(workerData.label);
+  let last = -1;
+  let stale = 0;
+  setInterval(() => {
+    if (Atomics.load(state, 0) === 0) { last = -1; stale = 0; return; }
+    const beats = Atomics.load(state, 1);
+    if (beats !== last) { last = beats; stale = 0; return; }
+    stale += 1;
+    if (stale < workerData.limit) return;
+    const name = Buffer.from(label.slice(2, 2 + label[0] * 256 + label[1])).toString('utf8');
+    fs.writeSync(2,
+      '\\nspecter test watchdog: no turn of the event loop for ' + workerData.limit +
+      ' seconds during the test "' + name + '". The heartbeat timer of the test thread ' +
+      'did not fire in that time. The watchdog ends this process so that the run can end.\\n');
+    process.kill(process.pid, 'SIGKILL');
+  }, 1000);
+`;
+
+interface HangWatchdog {
+  /** [0] is 1 while a test is armed. [1] is the counter of heartbeats. */
+  state: Int32Array;
+  /** The name of the armed test: two bytes of length, then UTF-8. */
+  label: Uint8Array;
+  stop(): void;
+}
+
+const WATCHDOG_KEY = Symbol.for('specter.vscode.tests.hangWatchdog');
+
+function hangWatchdog(create: boolean): HangWatchdog | undefined {
+  const holder = globalThis as unknown as Record<symbol, HangWatchdog | undefined>;
+  if (!holder[WATCHDOG_KEY] && create) {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { Worker } = require('worker_threads');
+    const state = new Int32Array(new SharedArrayBuffer(8));
+    const label = new Uint8Array(new SharedArrayBuffer(514));
+    const worker = new Worker(WATCHDOG_SOURCE, {
+      eval: true,
+      workerData: { state: state.buffer, label: label.buffer, limit: HANG_LIMIT_SECONDS },
+    });
+    worker.unref();
+    // The heartbeat is a real timer of the test thread. A test may replace
+    // the global timers and the `timers` module, so the real function is
+    // taken from Jest. The timer fires only when the event loop turns, and
+    // it fires whatever the test is waiting for.
+    const realTimers = jest.requireActual('timers') as typeof import('timers');
+    const heartbeat = realTimers.setInterval(() => void Atomics.add(state, 1, 1), HEARTBEAT_MS);
+    heartbeat.unref();
+    holder[WATCHDOG_KEY] = {
+      state,
+      label,
+      stop: () => {
+        Atomics.store(state, 0, 0);
+        realTimers.clearInterval(heartbeat);
+        void worker.terminate();
+        holder[WATCHDOG_KEY] = undefined;
+      },
+    };
+  }
+  return holder[WATCHDOG_KEY];
+}
+
+/**
+ * Arm the watchdog for one test. Jest cannot end a test whose code never
+ * returns to the event loop: its timeout is a timer, and a timer needs a
+ * turn. Code can get into that state without calling any stand-in, for
+ * example by awaiting in a loop a call that is rejected at once, as a call
+ * on a disposed client is. The call cap of the CLI stand-in cannot see such
+ * a loop.
+ *
+ * The watchdog sees one thing: whether the heartbeat timer of the test
+ * thread fires. While it fires, the test may wait as long as it likes, with
+ * or without calls to the stand-ins. When it has not fired for
+ * HANG_LIMIT_SECONDS of wall-clock time, the watchdog writes one line to
+ * stderr that names the test, and ends the process with SIGKILL. A debugger
+ * that pauses the test thread for that long trips it too.
+ *
+ * With more than one Jest worker the run goes on, and Jest reports the test
+ * file as failed because its worker was ended. With one worker, or in band,
+ * the whole run ends there.
+ *
+ * Call disarmHangWatchdog() when the test ends and stopHangWatchdog() when
+ * the file ends.
+ */
+export function armHangWatchdog(testName: string): void {
+  const dog = hangWatchdog(true) as HangWatchdog;
+  const bytes = Buffer.from(testName, 'utf8').subarray(0, 512);
+  dog.label[0] = bytes.length >> 8;
+  dog.label[1] = bytes.length & 255;
+  dog.label.set(bytes, 2);
+  // A beat at arming, so that the time before this test does not count.
+  Atomics.add(dog.state, 1, 1);
+  Atomics.store(dog.state, 0, 1);
+}
+
+export function disarmHangWatchdog(): void {
+  const dog = hangWatchdog(false);
+  if (dog) Atomics.store(dog.state, 0, 0);
+}
+
+export function stopHangWatchdog(): void {
+  hangWatchdog(false)?.stop();
+}
+
+// ---------------------------------------------------------------------------
 // The world
 // ---------------------------------------------------------------------------
 
@@ -1802,6 +1976,8 @@ export interface World {
    * Wait for the product to finish what it started. Returns when `until`
    * holds, or when the CLI stand-in has had no open request and no new one
    * for several turns of the event loop. Held requests do not count as open.
+   * Rejects with the text of `cli.runaway` once the product has started more
+   * CLI requests than `cli.callCap`.
    */
   settle(until?: () => boolean): Promise<void>;
 }
@@ -1815,8 +1991,10 @@ export const world: World = {
     let quietTurns = 0;
     let seen = world.cli.requests.length;
     for (let turn = 0; turn < 2000; turn++) {
+      if (world.cli.runaway !== null) throw new Error(world.cli.runaway);
       if (until?.()) return;
       await new Promise<void>(resolve => setImmediate(resolve));
+      if (world.cli.runaway !== null) throw new Error(world.cli.runaway);
       const now = world.cli.requests.length;
       quietTurns = world.cli.isIdle() && now === seen ? quietTurns + 1 : 0;
       seen = now;
