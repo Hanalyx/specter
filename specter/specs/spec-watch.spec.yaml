@@ -1,6 +1,6 @@
 spec:
   id: spec-watch
-  version: "2.0.0"
+  version: "2.0.1"
   status: draft
   tier: 2
 
@@ -13,6 +13,7 @@ spec:
       `tsc --watch` for TypeScript. Uses fsnotify for reliable event-based watching
       (inotify on Linux, FSEvents on macOS). Terminates cleanly on Ctrl+C / SIGTERM.
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-sync"
 
   objective:
@@ -191,6 +192,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "2.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "2.0.0"
       date: "2026-11-23"
       author: "specter-team"

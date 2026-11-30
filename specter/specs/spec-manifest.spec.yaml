@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.1.0"
+  version: "4.1.1"
   status: draft
   tier: 2
 
@@ -16,6 +16,7 @@ spec:
     dependencies:
       - "gopkg.in/yaml.v3 (YAML parsing)"
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-parse"
       - "spec-sync"
     assumptions:
@@ -1481,6 +1482,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.1.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "4.1.0"
       date: "2026-11-29"
       author: specter-team

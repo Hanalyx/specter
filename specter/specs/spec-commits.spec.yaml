@@ -1,9 +1,11 @@
 spec:
   id: spec-commits
-  version: "2.0.0"
+  version: "2.0.1"
   status: draft
   tier: 3
   context:
+    related_specs:
+      - "spec-system.spec.yaml"
     system: Specter toolchain
     feature: Conventional Commits enforcement
     description: >
@@ -164,6 +166,11 @@ spec:
       references_constraints: ["C-01", "C-06"]
 
   changelog:
+    - version: "2.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "2.0.0"
       date: "2026-11-23"
       author: "specter-team"

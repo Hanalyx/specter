@@ -1,6 +1,6 @@
 spec:
   id: spec-reverse
-  version: "1.8.1"
+  version: "1.8.2"
   status: draft
   tier: 2
 
@@ -19,6 +19,7 @@ spec:
       - "internal/parser (round-trip validation)"
       - "internal/schema (SpecAST types)"
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-parse"
       - "spec-coverage"
     assumptions:
@@ -484,6 +485,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "1.8.2"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "1.8.1"
       date: "2026-11-23"
       author: "specter-team"

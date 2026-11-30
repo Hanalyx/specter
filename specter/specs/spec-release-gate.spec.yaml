@@ -1,9 +1,11 @@
 spec:
   id: spec-release-gate
-  version: "1.0.0"
+  version: "1.0.1"
   status: draft
   tier: 1
   context:
+    related_specs:
+      - "spec-system.spec.yaml"
     system: Specter toolchain
     feature: Project release gate
     description: >
@@ -333,6 +335,11 @@ spec:
       references_constraints: ["C-07"]
       priority: critical
   changelog:
+    - version: "1.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "1.0.0"
       date: "2026-11-22"
       type: initial

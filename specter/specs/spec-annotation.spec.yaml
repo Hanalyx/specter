@@ -1,6 +1,6 @@
 spec:
   id: spec-annotation
-  version: "1.1.0"
+  version: "1.1.1"
   status: draft
   tier: 2
 
@@ -15,6 +15,7 @@ spec:
       intentionally differ in anchoring.
     dependencies: []
     related_specs:
+      - "spec-system.spec.yaml"
       - spec-coverage.spec.yaml
       - spec-check.spec.yaml
       - spec-ingest.spec.yaml
@@ -388,6 +389,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "1.1.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "1.1.0"
       date: "2026-11-11"
       author: specter-team

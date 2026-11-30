@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "2.0.1"
+  version: "2.0.2"
   status: draft
   tier: 2
 
@@ -13,6 +13,7 @@ spec:
       so developers understand exactly what needs attention. Designed for
       first-run experience and ongoing project hygiene.
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-parse"
       - "spec-sync"
       - "spec-coverage"
@@ -537,6 +538,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "2.0.2"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "2.0.1"
       date: "2026-11-23"
       author: "specter-team"

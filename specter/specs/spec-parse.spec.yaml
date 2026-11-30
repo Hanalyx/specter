@@ -1,10 +1,12 @@
 spec:
   id: spec-parse
-  version: "1.7.0"
+  version: "1.7.1"
   status: approved
   tier: 1
 
   context:
+    related_specs:
+      - "spec-system.spec.yaml"
     system: Specter toolchain
     feature: YAML-to-AST parser
     description: >
@@ -405,6 +407,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "1.7.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "1.7.0"
       date: "2026-11-29"
       author: specter-team

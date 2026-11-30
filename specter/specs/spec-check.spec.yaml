@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "8.2.0"
+  version: "8.2.1"
   status: approved
   tier: 1
 
@@ -12,6 +12,7 @@ spec:
       and validates semantic consistency across specs. MVP focuses on deterministic,
       structural checks. AI-assisted semantic checks are deferred to a later phase.
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-parse.spec.yaml"
       - "spec-resolve.spec.yaml"
     assumptions:
@@ -2140,6 +2141,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "8.2.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "8.2.0"
       date: "2026-11-12"
       author: "specter-team"

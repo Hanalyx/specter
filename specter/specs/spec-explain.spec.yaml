@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "2.0.0"
+  version: "2.0.1"
   status: draft
   tier: 2
 
@@ -14,6 +14,7 @@ spec:
       write to stdout only; file-writing for AI tooling lives on `init --ai <tool>`.
       Part of the authoring loop: draft → check → explain → annotate → recheck.
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-coverage"
       - "spec-parse"
       - "spec-manifest"
@@ -267,6 +268,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "2.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "2.0.0"
       date: "2026-11-23"
       author: specter-team

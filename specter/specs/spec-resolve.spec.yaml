@@ -1,6 +1,6 @@
 spec:
   id: spec-resolve
-  version: "1.4.0"
+  version: "1.4.1"
   status: approved
   tier: 1
 
@@ -15,6 +15,7 @@ spec:
       - "@dagrejs/graphlib (4.x)"
       - "semver (7.x)"
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-parse.spec.yaml"
     assumptions:
       - "All input specs have been validated by spec-parse"
@@ -338,6 +339,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "1.4.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "1.4.0"
       date: "2026-10-29"
       author: "specter-team"

@@ -1,0 +1,292 @@
+spec:
+  id: spec-system
+  version: "1.0.0"
+  status: draft
+  tier: 2
+
+  context:
+    system: Specter toolchain
+    feature: Exit codes across CLI output modes
+
+  objective:
+    summary: Callers receive the same command verdict in text and JSON. Each Specter component links
+      to the system contract.
+
+  constraints:
+    - id: C-01
+      type: technical
+      enforcement: error
+      description: For every command or subcommand offering equivalent text and JSON modes, adding --json
+        MUST preserve the exit code for the same inputs, flags and initial workspace. The command-specific
+        spec defines the verdict.
+    - id: C-02
+      type: technical
+      enforcement: error
+      description: Every component spec under specs/ MUST list spec-system.spec.yaml by exact filename
+        in context.related_specs. The two foundation specs, spec-system.spec.yaml and spec-security.spec.yaml,
+        are exempt.
+
+  acceptance_criteria:
+    - id: AC-01
+      priority: high
+      description: Run the same command and flags in two identical workspaces. Add only --json on the
+        second run. Include a clean passing control per command and a separate fixture per failure mode.
+        Reach the named diagnostic or phase in each fixture, so an earlier error cannot satisfy a later
+        row. Discover the JSON commands from the command tree and fail the table test if one is absent
+        or a table entry has no matching command. Exercise every listed failure mode.
+      inputs:
+        formats:
+          - text
+          - json
+        clean_control: valid input, all relevant gates pass and output is writable
+        fixtures:
+          valid workspace: One approved tier-2 spec named sample, version 1.0.0, one criterion AC-01
+            citing C-01, a Go test annotating sample/AC-01, and its passed result. The test name transports
+            sample/AC-01. Keep inputs and expected_output on the criterion. Leave settings.annotation
+            undeclared unless the fixture specifies it. Use a fresh copy for each process.
+          clean controls:
+            parse: parse specs/sample.spec.yaml
+            resolve: resolve
+            resolve dependents: resolve dependents sample (empty dependent set)
+            check: check
+            coverage: coverage --strictness threshold
+            sync: sync --strictness threshold
+            reverse: reverse an isolated directory with a supported source and annotated test; use a
+              writable output directory per run
+          parse and discovery:
+            no specs: empty specs directory
+            file cannot be read: pass a missing file explicitly to parse
+            invalid YAML: unfinished mapping value [
+            schema violation: remove spec.objective
+            parse failure: discover the invalid YAML file
+          resolver:
+            duplicate spec ID: two different spec files declare sample
+            missing dependency: sample depends on absent missing-spec
+            incompatible version range: sample requires ^2.0.0 of another valid spec at 1.0.0
+            cycle: two distinct parsed specs each depend on the other
+            missing argument: resolve dependents with no ID
+            unknown requested spec: resolve dependents missing-spec in a valid graph
+          checker:
+            manifest rejected: set settings.specs_dir to ../outside with the valid spec still discoverable
+            structural error: add an orphan constraint with enforcement error
+            strict warning promoted: check --strict on a tier-2 orphan with enforcement warning
+            annotation diagnostic at error severity: check --test with a source reference to AC-99 under
+              sample
+            check phase failed: sync with the orphan error and a valid dependency graph
+          coverage refusals:
+            scope without strict: --scope core without --strict
+            invalid strictness: --strictness unknown
+            strict plus annotation mode: --strict --strictness annotation
+            zero tolerance with no annotations: --strictness zero-tolerance with no annotated tests
+            unknown scope: --strict --scope missing-domain in a valid workspace
+            missing results: remove .specter-results.json in threshold mode
+            unparseable results under threshold: truncate the results document after its opening brace
+            invalid spec with otherwise usable results: add one invalid spec beside the valid measured
+              spec
+          gate fixtures:
+            below tier threshold: keep annotated AC-01 and its passed result; add AC-02 with no evidence
+              at threshold 100
+            mandatory annotation absent: set settings.annotation.permissive to false with an uncovered
+              criterion and coverage_threshold 0
+            non-passed result under zero tolerance: keep the annotation; change the result to failed,
+              set coverage_threshold 0
+            undated gated criterion: set approval_gate true under zero tolerance, keep a passing result
+              and omit approval_date
+            inconsistent streams only: under zero-tolerance keep a passed result labeled unit, declare
+              only another stream in streams, and satisfy prior gates
+          sync arguments:
+            invalid only phase: --only missing-phase
+            parse phase failed: sync on the invalid YAML fixture
+          reverse:
+            no source files: empty scan root outside a project with any recognized manifest
+            zero generated specs: use a supported source file with an adapter that produces no specs
+              for it
+            cannot create output directory: place a regular file at the chosen output directory path
+            cannot write output file: place a directory at the generated filename inside a writable
+              output directory
+        failure_modes:
+          parse:
+            - no specs
+            - file cannot be read
+            - invalid YAML
+            - schema violation
+          resolve:
+            - no specs
+            - parse failure
+            - duplicate spec ID
+            - missing dependency
+            - incompatible version range
+            - cycle
+          resolve dependents:
+            - missing argument
+            - no specs
+            - parse failure
+            - unknown requested spec
+          check:
+            - parse failure
+            - duplicate spec ID
+            - missing dependency
+            - incompatible version range
+            - cycle
+            - manifest rejected
+            - structural error
+            - strict warning promoted
+            - annotation diagnostic at error severity
+          coverage:
+            - scope without strict
+            - manifest rejected
+            - invalid strictness
+            - strict plus annotation mode
+            - zero tolerance with no annotations
+            - unknown scope
+            - missing results
+            - unparseable results under threshold
+            - invalid spec with otherwise usable results
+            - below tier threshold
+            - mandatory annotation absent
+            - non-passed result under zero tolerance
+            - undated gated criterion
+            - inconsistent streams only
+          sync:
+            - invalid only phase
+            - invalid strictness
+            - no specs
+            - manifest rejected
+            - parse phase failed
+            - duplicate spec ID
+            - missing dependency
+            - incompatible version range
+            - cycle
+            - check phase failed
+            - missing results
+            - unparseable results under threshold
+            - below tier threshold
+            - mandatory annotation absent
+            - non-passed result under zero tolerance
+            - undated gated criterion
+            - inconsistent streams only
+          reverse:
+            - no source files
+            - zero generated specs
+            - cannot create output directory
+            - cannot write output file
+      expected_output:
+        clean_exit_codes_per_command:
+          - 0
+          - 0
+        failure_exit_codes_in_both_modes:
+          default: 1
+          coverage_and_sync:
+            mandatory annotation absent: 2
+            non-passed result under zero tolerance: 2
+            undated gated criterion: 3
+            inconsistent streams only: 20
+        unlisted_json_commands: []
+        obsolete_command_rows: []
+        unexercised_failure_modes: []
+        rows_reaching_unintended_failure: []
+      references_constraints:
+        - C-01
+    - id: AC-02
+      priority: high
+      description: A schema-valid spec refers to an absent dependency. Both resolver runs reach the
+        graph diagnostic and return the failing verdict.
+      inputs:
+        command: resolve
+        valid_specs:
+          - sample
+        sample_depends_on: missing-spec
+        formats:
+          - text
+          - json
+      expected_output:
+        parse_exit: 0
+        both_report: dangling_reference
+        exit_codes:
+          - 1
+          - 1
+      references_constraints:
+        - C-01
+    - id: AC-03
+      priority: high
+      description: Parse the foundation and run the structural checker on a valid workspace containing
+        it. Each of its constraints has a citing criterion.
+      inputs:
+        spec: spec-system.spec.yaml
+        commands:
+          - parse
+          - check
+      expected_output:
+        parse_exit: 0
+        check_exit: 0
+        orphan_constraint_ids: []
+      references_constraints:
+        - C-01
+        - C-02
+    - id: AC-04
+      priority: high
+      description: Discover component specs in this repository. Each component under specs/ lists spec-system.spec.yaml
+        exactly in context.related_specs. Preserve its existing links.
+      inputs:
+        component_files:
+          - alpha.spec.yaml
+          - beta.spec.yaml
+        links_on_each:
+          - spec-system.spec.yaml
+      expected_output:
+        missing_links: []
+        check_passes: true
+      references_constraints:
+        - C-02
+    - id: AC-05
+      priority: high
+      description: Run the repository check once for each missing foundation filename. A bare ID in
+        its place also fails. The failure identifies the component file and the missing filename.
+      inputs:
+        component: alpha.spec.yaml
+        initial_links:
+          - spec-system.spec.yaml
+        mutations:
+          - remove one required filename
+          - replace it with its bare ID
+      expected_output:
+        check_passes: false
+        named_component: alpha.spec.yaml
+        named_missing_filename: spec-system.spec.yaml
+      references_constraints:
+        - C-02
+    - id: AC-06
+      priority: high
+      description: The repository check discovers a new component file without a change to its discovery
+        code.
+      inputs:
+        new_file: specs/new.spec.yaml
+        related_specs: []
+      expected_output:
+        check_passes: false
+        named_component: new.spec.yaml
+        named_missing_filename: spec-system.spec.yaml
+      references_constraints:
+        - C-02
+    - id: AC-07
+      priority: high
+      description: Exclude the two foundations themselves from the component set. Their links to one
+        another are optional.
+      inputs:
+        present_foundations:
+          - spec-system.spec.yaml
+          - spec-security.spec.yaml
+        links_on_foundations: []
+        other_components_linked: true
+      expected_output:
+        missing_links: []
+      references_constraints:
+        - C-02
+
+  changelog:
+    - version: "1.0.0"
+      date: "2026-11-29"
+      type: initial
+      author: specter-team
+      description: Callers receive the same command verdict in text and JSON. Each Specter component
+        links to the system contract.

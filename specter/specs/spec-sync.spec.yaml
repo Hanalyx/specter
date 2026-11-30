@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.0.1"
+  version: "3.0.2"
   status: approved
   tier: 2
 
@@ -12,6 +12,7 @@ spec:
       Runs parse, resolve, check, and coverage in sequence, reporting a
       unified pass/fail result with tier-based enforcement.
     related_specs:
+      - "spec-system.spec.yaml"
       - "spec-parse.spec.yaml"
       - "spec-resolve.spec.yaml"
       - "spec-check.spec.yaml"
@@ -419,6 +420,11 @@ spec:
       references_constraints: ["C-13"]
       priority: high
   changelog:
+    - version: "3.0.2"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "3.0.1"
       date: "2026-11-23"
       author: specter-team

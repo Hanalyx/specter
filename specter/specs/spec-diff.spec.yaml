@@ -1,9 +1,11 @@
 spec:
   id: spec-diff
-  version: "3.0.0"
+  version: "3.0.1"
   status: draft
   tier: 2
   context:
+    related_specs:
+      - "spec-system.spec.yaml"
     system: Specter toolchain
     feature: Polymorphic Specter-artifact diff
     description: >
@@ -337,6 +339,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "3.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "3.0.0"
       date: "2026-11-23"
       author: "specter-team"
