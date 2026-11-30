@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "2.0.2"
+  version: "2.1.0"
   status: draft
   tier: 2
 
@@ -14,6 +14,7 @@ spec:
       first-run experience and ongoing project hygiene.
     related_specs:
       - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse"
       - "spec-sync"
       - "spec-coverage"
@@ -127,6 +128,16 @@ spec:
     - id: C-18
       description: "When `specter.yaml` exists but ParseManifest rejects it, the `manifest` health check MUST report FAIL and name the parser's reason, and `doctor` MUST run its remaining checks against default settings and then exit non-zero. The three manifest states are distinct and each has its own verdict: absent is WARN (C-01), present and valid is PASS, present and rejected is FAIL. Reporting PASS for a file the same command later rejects is the defect this closes, and stopping the run before the later checks print is the second half of it. Rationale: the check line is the one place an operator looks to learn whether their configuration was read, and a report that says PASS above and errors below tells them the opposite thing twice."
       type: business
+      enforcement: error
+
+    - id: C-19
+      description: >
+        Doctor's annotation count and coverage calculation MUST check each discovered test
+        file's on-disk size before reading its contents. Apply the cap from spec-check C-12.
+        Scan a file exactly at the cap. Skip a file already over the cap without a content
+        read. Apply spec-security C-01 to non-regular targets, growth during the read and
+        skip warnings, and continue scanning the remaining files.
+      type: security
       enforcement: error
 
   acceptance_criteria:
@@ -526,6 +537,48 @@ spec:
       references_constraints: ["C-18", "C-01"]
       priority: high
 
+    - id: AC-35
+      description: >
+        Record size checks and content-read attempts during the annotation count.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "doctor"
+        observation_window: "annotation count only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        annotation_count: 1
+      references_constraints: ["C-19"]
+      priority: critical
+
+    - id: AC-36
+      description: >
+        Record size checks and content-read attempts during the coverage calculation.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "doctor"
+        observation_window: "coverage calculation only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        coverage_check: "FAIL"
+      references_constraints: ["C-19"]
+      priority: critical
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
@@ -538,6 +591,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "2.1.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Apply the spec-check C-12 size cap before both annotation reads in doctor and link the security foundation."
     - version: "2.0.2"
       date: "2026-11-29"
       type: patch

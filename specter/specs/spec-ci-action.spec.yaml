@@ -1,11 +1,12 @@
 spec:
   id: spec-ci-action
-  version: "2.0.1"
+  version: "2.0.2"
   status: draft
   tier: 3
   context:
     related_specs:
       - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
     system: Specter toolchain
     feature: GitHub Actions composite action for CI integration
     description: >
@@ -145,6 +146,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "2.0.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
     - version: "2.0.1"
       date: "2026-11-29"
       type: patch

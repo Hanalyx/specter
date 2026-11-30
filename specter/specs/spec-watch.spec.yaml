@@ -1,6 +1,6 @@
 spec:
   id: spec-watch
-  version: "2.0.1"
+  version: "2.1.0"
   status: draft
   tier: 2
 
@@ -14,6 +14,7 @@ spec:
       (inotify on Linux, FSEvents on macOS). Terminates cleanly on Ctrl+C / SIGTERM.
     related_specs:
       - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-sync"
 
   objective:
@@ -74,6 +75,16 @@ spec:
     - id: C-08
       description: "MUST print a startup message listing the watched directory and that Ctrl+C stops the watcher"
       type: technical
+      enforcement: error
+
+    - id: C-09
+      description: >
+        Both the initial watch coverage cycle and each event-triggered coverage cycle MUST check each discovered test
+        file's on-disk size before reading its contents. Apply the cap from spec-check C-12.
+        Scan a file exactly at the cap. Skip a file already over the cap without a content
+        read. Apply spec-security C-01 to non-regular targets, growth during the read and
+        skip warnings, and continue scanning the remaining files.
+      type: security
       enforcement: error
 
   acceptance_criteria:
@@ -186,12 +197,61 @@ spec:
       references_constraints: ["C-07"]
       priority: critical
 
+    - id: AC-08
+      description: >
+        Record size checks and content-read attempts during the initial coverage cycle.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "start watch"
+        observation_window: "initial coverage cycle only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        covered_criteria: 1
+        total_criteria: 2
+      references_constraints: ["C-09"]
+      priority: critical
+
+    - id: AC-09
+      description: >
+        Record size checks and content-read attempts during the event-triggered coverage cycle.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "after the initial cycle finishes, save the sample spec to trigger another cycle"
+        observation_window: "event-triggered coverage cycle only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        covered_criteria: 1
+        total_criteria: 2
+      references_constraints: ["C-09"]
+      priority: critical
+
   depends_on:
     - spec_id: spec-sync
       version_range: ">=1.0.0 <4.0.0"
       relationship: requires
 
   changelog:
+    - version: "2.1.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Apply the spec-check C-12 size cap before annotation reads in initial and event-triggered watch cycles and link the security foundation."
     - version: "2.0.1"
       date: "2026-11-29"
       type: patch

@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "2.2.1"
+  version: "2.2.2"
   status: approved
   tier: 2
 
@@ -15,6 +15,7 @@ spec:
       - "fast-glob (3.x)"
     related_specs:
       - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse.spec.yaml"
     assumptions:
       - "Test files use @spec and @ac annotations in comments or decorators"
@@ -1758,6 +1759,11 @@ A shape is required rather than left to the implementation because asserting onl
       priority: high
 
   changelog:
+    - version: "2.2.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
     - version: "2.2.1"
       date: "2026-11-29"
       type: patch

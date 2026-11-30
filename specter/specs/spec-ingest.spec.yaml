@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "7.1.2"
+  version: "7.1.3"
   status: approved
   tier: 1
 
@@ -18,6 +18,7 @@ spec:
     dependencies: []
     related_specs:
       - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-coverage.spec.yaml"
     assumptions:
       - "Test names or classnames carry spec-id/AC-id or spec-id:AC-id pairs, OR runner output contains comment-marked @spec and @ac records"
@@ -1016,6 +1017,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "7.1.3"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
     - version: "7.1.2"
       date: "2026-11-29"
       type: patch

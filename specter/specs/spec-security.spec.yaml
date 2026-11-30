@@ -1,0 +1,147 @@
+spec:
+  id: spec-security
+  version: "1.0.0"
+  status: draft
+  tier: 1
+
+  context:
+    system: Specter toolchain
+    feature: Resource limits on test files used for annotation scanning
+
+  objective:
+    summary: >
+      A large test file cannot force an annotation scan to buffer its contents.
+      Each component spec points maintainers to the shared security contract.
+
+  constraints:
+    - id: C-01
+      description: >
+        Every CLI annotation scan MUST read only regular files. Follow a file symlink and
+        check the type and size of the opened handle before reading any contents. Checking
+        eligibility MUST NOT wait for a FIFO writer. Skip a non-regular target or a file
+        already over the cap from spec-check C-12 with zero content-read attempts.
+        Read at most cap plus one byte in total from that same handle. A regular file
+        ending exactly at the cap remains eligible. If the extra byte is present, including
+        after growth since the size check, discard the entire file before scanning it.
+        Every skip MUST warn on stderr with the discovered path and the reason
+        (over the cap, not a regular file, or the actual access error) and continue with
+        other files. No skipped file contributes annotations.
+      type: security
+      enforcement: error
+
+    - id: C-02
+      description: >
+        Every component spec under specs/ MUST list spec-security.spec.yaml by exact filename
+        in context.related_specs. Spec-system C-02 requires the companion system link.
+        The two foundation specs, spec-system.spec.yaml and spec-security.spec.yaml, are exempt.
+      type: technical
+      enforcement: error
+
+  acceptance_criteria:
+    - id: AC-01
+      description: >
+        Exercise each annotation-scanning path with the two regular boundary files. Record handle checks and
+        content-read attempts at the file-access boundary for that path and run its real
+        scanner. Observe the at-cap annotation in a scanner diagnostic, count or coverage
+        result. Check the two doctor paths independently. On the coverage path also exercise
+        the cases below separately, with a valid regular control file in each run. Bound
+        each case with a deadline and record bytes returned from the opened file. An
+        unexpected attempt to read a non-regular target must fail the check without
+        forwarding the read.
+      inputs:
+        scan_paths:
+          - "check --test"
+          - "coverage --strictness annotation"
+          - "sync --strictness annotation"
+          - "explain sample"
+          - "doctor annotation count"
+          - "doctor coverage calculation"
+          - "watch coverage cycle"
+        workspace: "One valid spec, sample, with AC-01 and AC-02. Both test files are discoverable and each is the sole source of its annotation."
+        at_cap_file: {size: "spec-check C-12 cap", annotation: "sample/AC-01"}
+        oversized_file: {size: "spec-check C-12 cap plus one byte", annotation: "sample/AC-02"}
+        check_fixture: "Use an at-cap annotation that produces a diagnostic naming AC-01 under check --test, such as a source-only annotation under threshold strictness."
+        coverage_cases:
+          command: "coverage --strictness annotation"
+          timeout_seconds_per_case: 2
+          timeout_scope: "One local scan, excluding fixture setup. Reaching the deadline fails the case."
+          control: "A separate regular file contributes sample/AC-01 in every run."
+          fifo: {path: "pipe_test.go", target_type: "FIFO", writer: "none"}
+          device_link: {path: "device_test.go", target_type: "symlink to a character device with finite empty output"}
+          regular_link: {path: "link_test.go", target_type: "symlink to a regular file exactly at the cap", annotation: "sample/AC-02"}
+          growing:
+            path: "growing_test.go"
+            size_at_handle_check: "cap"
+            size_before_first_content_read: "cap plus two bytes"
+            timing: "The file-access recorder appends two bytes to the same regular file after the handle size check and before the first read."
+            annotation_in_original_prefix: "sample/AC-02"
+      expected_output:
+        on_each_path:
+          at_cap_size_checked_before_first_content_read: true
+          at_cap_annotation_observed: "sample/AC-01"
+          oversized_size_checked: true
+          oversized_content_read_attempts: 0
+          oversized_annotation_observed: false
+          oversized_stderr_warning: "Names the discovered path and says the file exceeds the cap."
+        on_coverage_path:
+          each_case: {completed_before_deadline: true, control_annotation_observed: "sample/AC-01"}
+          fifo: {content_read_attempts: 0, contributed_annotations: [], stderr_warning_fields: ["pipe_test.go", "not a regular file"]}
+          device_link: {content_read_attempts: 0, contributed_annotations: [], stderr_warning_fields: ["device_test.go", "not a regular file"]}
+          regular_link: {annotation_observed: "sample/AC-02", skip_warning: false}
+          growing:
+            bytes_returned_from_file: "cap plus one"
+            contributed_annotations: []
+            stderr_warning_fields: ["growing_test.go", "over the cap"]
+      references_constraints: ["C-01"]
+      priority: critical
+
+    - id: AC-02
+      description: "Parse the security foundation and run the structural checker over a valid workspace containing it."
+      inputs:
+        spec: "spec-security.spec.yaml"
+        commands: ["parse", "check"]
+      expected_output:
+        parse_exit: 0
+        check_exit: 0
+        orphan_constraint_ids: []
+      references_constraints: ["C-01", "C-02"]
+      priority: high
+
+    - id: AC-03
+      description: >
+        The repository check discovers the component specs under specs/ and checks both
+        foundation filenames on each. The foundations can omit links to themselves and each other.
+      inputs:
+        component_files: ["alpha.spec.yaml", "beta.spec.yaml"]
+        related_specs_on_each_component: ["spec-system.spec.yaml", "spec-security.spec.yaml"]
+        foundation_files_without_links: ["spec-system.spec.yaml", "spec-security.spec.yaml"]
+      expected_output:
+        check_passes: true
+        missing_links: []
+      references_constraints: ["C-02"]
+      priority: high
+
+    - id: AC-04
+      description: >
+        Remove or misspell one required filename at a time. Each repository check fails
+        and identifies the affected component and the exact filename it needs.
+      inputs:
+        component: "alpha.spec.yaml"
+        related_specs_by_case:
+          - ["spec-system.spec.yaml"]
+          - ["spec-system.spec.yaml", "spec-security"]
+          - ["spec-security.spec.yaml"]
+          - ["spec-security.spec.yaml", "spec-system"]
+      expected_output:
+        failures_per_case: [1, 1, 1, 1]
+        named_component_in_each: "alpha.spec.yaml"
+        missing_filename_by_case: ["spec-security.spec.yaml", "spec-security.spec.yaml", "spec-system.spec.yaml", "spec-system.spec.yaml"]
+      references_constraints: ["C-02"]
+      priority: high
+
+  changelog:
+    - version: "1.0.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: initial
+      description: "Limit annotation scans to bounded reads of regular files, warn on skipped inputs, and require the security foundation link from each component."

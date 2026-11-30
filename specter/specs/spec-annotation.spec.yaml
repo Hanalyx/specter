@@ -1,6 +1,6 @@
 spec:
   id: spec-annotation
-  version: "1.1.1"
+  version: "1.1.2"
   status: draft
   tier: 2
 
@@ -16,6 +16,7 @@ spec:
     dependencies: []
     related_specs:
       - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - spec-coverage.spec.yaml
       - spec-check.spec.yaml
       - spec-ingest.spec.yaml
@@ -389,6 +390,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "1.1.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
     - version: "1.1.1"
       date: "2026-11-29"
       type: patch

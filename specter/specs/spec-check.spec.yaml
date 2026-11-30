@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "8.2.1"
+  version: "8.3.0"
   status: approved
   tier: 1
 
@@ -13,6 +13,7 @@ spec:
       structural checks. AI-assisted semantic checks are deferred to a later phase.
     related_specs:
       - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse.spec.yaml"
       - "spec-resolve.spec.yaml"
     assumptions:
@@ -139,7 +140,15 @@ spec:
       enforcement: error
 
     - id: C-12
-      description: "When reading test files for the annotation scanners (`CheckTestAnnotations` per C-09 and `CheckUnreachableAnnotations` per C-10), the CLI MUST refuse to read any test file whose on-disk size exceeds `MaxTestFileBytes` (4 MiB). The check MUST use `os.Stat` BEFORE `os.ReadFile`, so an oversized file is never buffered into memory. Files at or under the cap continue to scan as before. Oversized files MUST be skipped (not fatal — `check --test` proceeds with the remaining files) and the skip MUST emit a stderr warning naming the file path and byte count so the operator knows that file was not scanned. Rationale: the unreachable scanner reads every discovered test file via `os.ReadFile` and passes the full string to `go/parser.ParseFile` (Go), `strings.Split` over regex (TS / Python). A 4 GiB malicious or accidental test file OOMs Specter; `go/parser` allocates an AST proportional to file size. The 4 MiB cap is conservative — real test files are well under that. Mirrors the existing `parser.maxSpecBytes` (1 MiB) and `coverage.MaxResultsFileBytes` (16 MiB) pattern; v0.13 security audit surfaced this as the H5 gap because the unreachable scanner was the only v0.13 surface that didn't inherit a size cap."
+      description: >
+        For both annotation scanners under check --test, the per-file content cap
+        MaxTestFileBytes MUST be 4 MiB (4194304 bytes). Apply spec-security C-01 to
+        the opened file. A regular file exactly at the cap remains eligible. Skip an
+        oversized file, use none of its contents, warn on stderr with the discovered
+        path, the reason and the byte count, and continue with the remaining files.
+        For a size rejection report the observed file size. When the bounded read
+        detects growth, report the observed count as a lower bound on the final size.
+        A skip alone MUST NOT fail the command.
       type: business
       enforcement: error
 
@@ -540,7 +549,7 @@ spec:
       priority: high
 
     - id: AC-20
-      description: "A test file larger than `MaxTestFileBytes` (4 MiB) discovered during `check --test` MUST be skipped — the file is NOT read into memory (size check via `os.Stat` precedes `os.ReadFile`), no diagnostics are produced for any `@ac` it contains, and a stderr warning names the file path and byte count. The check MUST NOT exit non-zero on the skip alone; remaining test files continue to scan. Files at or under the cap behave unchanged."
+      description: "A test file larger than `MaxTestFileBytes` (4 MiB) discovered during `check --test` MUST be skipped — the opened regular file already exceeds the cap at the size check and receives zero content-read attempts (spec-security C-01), no diagnostics are produced for any `@ac` it contains, and a stderr warning names the file path and byte count. The check MUST NOT exit non-zero on the skip alone; remaining test files continue to scan. Files at or under the cap behave unchanged."
       inputs:
         scenario_oversize: "test file of 5 MiB (1 MiB over the cap)"
         scenario_at_cap: "test file of exactly 4 MiB"
@@ -2141,6 +2150,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "8.3.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Keep the 4 MiB cap and skip warning in C-12. Apply spec-security C-01 to file type checks, bounded reads and growth detection. Align AC-20 with the opened-file check."
     - version: "8.2.1"
       date: "2026-11-29"
       type: patch
