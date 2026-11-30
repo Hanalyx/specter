@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "spec_id": "parcel-label",
+      "tier": 2,
+      "total_acs": 1,
+      "covered_acs": [],
+      "uncovered_acs": [
+        "AC-01"
+      ],
+      "no_test_acs": [],
+      "coverage_pct": 0,
+      "threshold": 0,
+      "passes_threshold": true,
+      "test_files": [
+        "label_test.go"
+      ],
+      "spec_file": "specs/parcel-label.spec.yaml"
+    }
+  ],
+  "summary": {
+    "total_specs": 1,
+    "fully_covered": 0,
+    "partially_covered": 0,
+    "uncovered": 1,
+    "passing": 1,
+    "failing": 0
+  },
+  "spec_candidates_count": 1
+}

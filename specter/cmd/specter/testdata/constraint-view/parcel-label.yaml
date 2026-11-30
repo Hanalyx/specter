@@ -1,0 +1,22 @@
+spec:
+  id: parcel-label
+  version: "1.0.0"
+  status: approved
+  tier: 2
+  coverage_threshold: 0
+  context:
+    system: parcel-room
+    feature: label printing
+  objective:
+    summary: Print the parcel number on the label.
+  constraints:
+    - id: C-01
+      description: A printed label MUST include the parcel number.
+      type: business
+      enforcement: error
+  acceptance_criteria:
+    - id: AC-01
+      description: Print the number from the parcel record.
+      inputs: {parcel_number: "P-7"}
+      expected_output: {label: "P-7"}
+      references_constraints: [C-01]
