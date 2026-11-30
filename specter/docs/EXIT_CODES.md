@@ -281,7 +281,6 @@ another. They are recorded as current behavior, not as allocations.
 
 | Case | Behavior | Bug |
 |---|---|---|
-| `resolve --json` on a dependency error | The `dangling_reference` diagnostic appears in the document. Exit 0. Text mode exits 1. | Not filed as of 2026-08-17 |
 | `diff` on a change it labels `[breaking]`, without `--exit-code` | The classification is printed and correct. Exit 0. Intended, per `spec-diff` C-10. With `--exit-code` the same run exits 10. | breaking-change exit status, resolved in v0.15.0 |
 | `diff coverage` on any delta | Exit 0 by design. Documented as a diagnostic surface, not a gate. | Intended |
 | `check` and `coverage` on an unreadable specs directory | Reported as a clean workspace with zero specs. Exit 0. `sync` exits 1, but names the wrong cause. | unreadable spec directories, open |
@@ -317,8 +316,8 @@ surface; a table can.**
 
 Those two functions are the pattern to copy. `parse` reaches the same result by
 the other route: it still renders in a branch, but the verdict is taken off the
-parse result above it, so the branch decides only the format. `resolve` and
-`reverse` still decide inside theirs.
+parse result above it, so the branch decides only the format. Both renderers for
+`resolve` return the verdict from the graph diagnostics after writing their output.
 
 Two rules follow for anyone adding a gate:
 
@@ -629,7 +628,8 @@ above.
   `parse --json` now exits 1 and still writes its document. Recorded rather than
   deleted, because this appendix is a log of what was measured when, and a
   reader re-running it would otherwise get an answer it does not predict.
-- `resolve --json` returning 0 on a dangling `depends_on` reference.
+- `resolve --json` returned 0 on a dangling `depends_on` reference in that build.
+  Under spec-resolve 1.5.0 C-14 it writes the graph and exits 1.
 - `check --json` returning 1 with zero bytes on stdout, on a parse error and on a
   resolver error.
 - Codes 2 and 3 on `coverage` and `sync`, in text and JSON mode, with their

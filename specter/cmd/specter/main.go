@@ -548,10 +548,7 @@ func resolveCmd() *cobra.Command {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
 				_ = enc.Encode(graph)
-				return nil
-			}
-
-			if dotOutput {
+			} else if dotOutput {
 				fmt.Println("digraph specs {")
 				fmt.Println("  rankdir=BT;")
 				for id := range graph.Nodes {
@@ -609,7 +606,10 @@ func resolveCmd() *cobra.Command {
 				if !dotOutput && !mermaidOutput && !jsonOutput {
 					fmt.Println("No dependency issues found.")
 				}
-			} else {
+				return nil
+			}
+			// JSON already carries every diagnostic in the graph document.
+			if !jsonOutput {
 				for _, d := range graph.Diagnostics {
 					fmt.Fprintf(os.Stderr, "error [%s] %s\n", d.Kind, d.Message)
 					// C-10: dangling-reference suggestions
@@ -622,9 +622,8 @@ func resolveCmd() *cobra.Command {
 						}
 					}
 				}
-				return errSilent
 			}
-			return nil
+			return errSilent
 		},
 	}
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
