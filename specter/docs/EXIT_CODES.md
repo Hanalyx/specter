@@ -316,8 +316,9 @@ surface; a table can.**
 
 Those two functions are the pattern to copy. `parse` reaches the same result by
 the other route: it still renders in a branch, but the verdict is taken off the
-parse result above it, so the branch decides only the format. Both renderers for
-`resolve` return the verdict from the graph diagnostics after writing their output.
+parse result above it, so the branch decides only the format. All four `resolve` renderers
+(text, JSON, DOT, and Mermaid) write their output and return the verdict from the
+graph diagnostics. `reverse` still decides its exit code inside its rendering branches.
 
 Two rules follow for anyone adding a gate:
 
