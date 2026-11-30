@@ -2260,12 +2260,31 @@ spec:
       references_constraints: [C-14, C-24]
       priority: high
 
+    - id: AC-80
+      description: "Both check formats list domain tier conflicts by spec id, then by domain name for each spec."
+      inputs:
+        spec_tiers: {alpha: 2, zulu: 2}
+        domains:
+          core: {tier: 1, specs: [zulu, alpha]}
+          extra: {tier: 3, specs: [alpha, zulu]}
+        commands: ["check", "check --json"]
+      expected_output:
+        domain_tier_conflict_rows_in_each_format:
+          - [alpha, core]
+          - [alpha, extra]
+          - [zulu, core]
+          - [zulu, extra]
+        row_fields: [spec_id, domain_name]
+        exit_codes: [0, 0]
+      references_constraints: [C-24]
+      priority: high
+
   changelog:
     - version: "8.4.0"
       date: "2026-11-30"
       author: "specter-team"
       type: minor
-      description: "C-24 orders spec-file findings by spec id and declaration within each rule, and test-file findings by source position within each rule. AC-76 through AC-79 cover exact and repeated output and forwarding early diagnostics in producer order."
+      description: "C-24 orders spec-file findings by spec id and declaration within each rule, and test-file findings by source position within each rule. AC-76 through AC-79 cover exact and repeated output and forwarding early diagnostics in producer order. AC-80 checks domain warnings in both formats."
     - version: "8.3.0"
       date: "2026-11-30"
       author: "specter-team"
