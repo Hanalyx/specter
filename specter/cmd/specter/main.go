@@ -838,19 +838,8 @@ func checkCmd() *cobra.Command {
 				testFiles := discoverTestFiles("")
 				contents := make(map[string]string, len(testFiles))
 				for _, path := range testFiles {
-					// spec-check C-12 / AC-20: refuse to read test files
-					// over MaxTestFileBytes (4 MiB). os.Stat first so an
-					// oversized file is never buffered. Skip is per-file
-					// (not fatal); emit a stderr warning naming the file
-					// so the operator knows that file was not scanned.
-					if info, statErr := os.Stat(path); statErr == nil && info.Size() > checker.MaxTestFileBytes {
-						fmt.Fprintf(os.Stderr,
-							"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-							path, checker.MaxTestFileBytes, info.Size())
-						continue
-					}
-					data, err := os.ReadFile(path)
-					if err != nil {
+					data, ok := readAnnotationFile(path)
+					if !ok {
 						continue
 					}
 					contents[path] = string(data)
@@ -1232,19 +1221,8 @@ func coverageCmd() *cobra.Command {
 			}
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
-				// spec-check C-12: same per-file size cap as `check --test`.
-				// Coverage's annotation extractor (ExtractAnnotations) reads
-				// the full file content; an unbounded read is the same DoS
-				// surface as the unreachable scanner. Skip oversized files
-				// per-file (not fatal); emit a stderr warning.
-				if info, statErr := os.Stat(f); statErr == nil && info.Size() > checker.MaxTestFileBytes {
-					fmt.Fprintf(os.Stderr,
-						"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-						f, checker.MaxTestFileBytes, info.Size())
-					continue
-				}
-				data, err := os.ReadFile(f)
-				if err != nil {
+				data, ok := readAnnotationFile(f)
+				if !ok {
 					continue
 				}
 				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
@@ -1609,24 +1587,8 @@ func syncCmd() *cobra.Command {
 			}
 			var testContents []specsync.FileContent
 			for _, f := range testFiles {
-				// spec-sync C-10: same per-file size cap as `check --test`
-				// (spec-check C-12). Sync buffers every test file for the
-				// check and coverage phases; an unbounded read is the same
-				// OOM surface the v0.13 H5 fix closed for check, coverage,
-				// and explain. os.Stat first so an oversized file is never
-				// buffered. Skip is per-file (not fatal); emit a stderr
-				// warning naming the file.
-				if info, statErr := os.Stat(f); statErr == nil && info.Size() > checker.MaxTestFileBytes {
-					fmt.Fprintf(os.Stderr,
-						"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-						f, checker.MaxTestFileBytes, info.Size())
-					continue
-				}
-				data, err := os.ReadFile(f)
-				if err != nil {
-					// spec-sync C-10: unreadable test file — warn and skip
-					// rather than silently appending empty content.
-					fmt.Fprintf(os.Stderr, "warn: could not read test file %s: %v; skipping\n", f, err)
+				data, ok := readAnnotationFile(f)
+				if !ok {
 					continue
 				}
 				testContents = append(testContents, specsync.FileContent{Path: f, Content: string(data)})
@@ -2659,8 +2621,8 @@ func doctorCmd() *cobra.Command {
 			testFiles := discoverTestFiles("")
 			annotationCount := 0
 			for _, f := range testFiles {
-				data, err := os.ReadFile(f)
-				if err != nil {
+				data, ok := readAnnotationFile(f)
+				if !ok {
 					continue
 				}
 				annotations := coverage.ExtractAnnotations(string(data), f)
@@ -2686,8 +2648,8 @@ func doctorCmd() *cobra.Command {
 				} else {
 					var allAnnotations []coverage.AnnotationMatch
 					for _, f := range testFiles {
-						data, err := os.ReadFile(f)
-						if err != nil {
+						data, ok := readAnnotationFile(f)
+						if !ok {
 							continue
 						}
 						allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
@@ -3076,19 +3038,8 @@ func explainCmd() *cobra.Command {
 			testFiles := discoverTestFiles("")
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
-				// spec-check C-12: same per-file size cap as `check --test`.
-				// Coverage's annotation extractor (ExtractAnnotations) reads
-				// the full file content; an unbounded read is the same DoS
-				// surface as the unreachable scanner. Skip oversized files
-				// per-file (not fatal); emit a stderr warning.
-				if info, statErr := os.Stat(f); statErr == nil && info.Size() > checker.MaxTestFileBytes {
-					fmt.Fprintf(os.Stderr,
-						"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-						f, checker.MaxTestFileBytes, info.Size())
-					continue
-				}
-				data, err := os.ReadFile(f)
-				if err != nil {
+				data, ok := readAnnotationFile(f)
+				if !ok {
 					continue
 				}
 				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
@@ -3448,8 +3399,8 @@ func runWatchCycle(m *manifest.Manifest) {
 	// Coverage
 	var allAnnotations []coverage.AnnotationMatch
 	for _, f := range testFiles {
-		data, err := os.ReadFile(f)
-		if err != nil {
+		data, ok := readAnnotationFile(f)
+		if !ok {
 			continue
 		}
 		allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)

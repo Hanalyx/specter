@@ -19,7 +19,7 @@ import (
 //
 // 4 MiB is conservative — real test files are well under that. The
 // constant lives here because the CLI's test-file read site
-// (cmd/specter/main.go) consumes it.
+// (cmd/specter/annotation_input.go) consumes it.
 //
 // spec-check C-12 (v1.5.0).
 const MaxTestFileBytes = 4 << 20 // 4 MiB
