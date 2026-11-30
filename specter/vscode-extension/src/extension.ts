@@ -33,6 +33,7 @@ import {
   buildQuickFix,
   suggestACsForFunction,
   findNearestSpecAnnotation,
+  extractAnnotationEvidence,
 } from './annotations';
 import {
   classifyNotification,
@@ -51,6 +52,7 @@ import {
   reportStopReasons,
   isFolderRefused,
   statusBarPresentation,
+  droppedByTestSaves,
 } from './coverage';
 import { buildConstraintHover, resolveDefinitionTarget } from './navigation';
 import { buildInsightCards, computeInsightsStatus, formatSpecContextForAI, shouldShowWalkthrough } from './insights';
@@ -110,6 +112,30 @@ let driftDecorationType: vscode.TextEditorDecorationType | null = null;
 let outputChannel: vscode.OutputChannel | null = null;
 // Set by startWorkspaceServices, which runs at most once per activation.
 let workspaceServicesStarted = false;
+
+/**
+ * C-39: what one folder instance knows when a test file is saved. Keyed by
+ * the folder's client, so a folder removed and added again at the same path
+ * starts with fresh state and a run of the removed one cannot touch it.
+ */
+interface TestSaveState {
+  /** The test files the last completed measurement lists, as absolute paths. */
+  listed: Set<string>;
+  /**
+   * The coverage runs requested and not yet taken in, failed or canceled.
+   * Each promise resolves at that point, whatever requested the run.
+   */
+  outstanding: Set<Promise<void>>;
+  /**
+   * Saved files that wait for a run that starts after their save. A file here
+   * means a run was requested at its save and is outstanding, even while the
+   * index build of an earlier run still holds the folder's queue.
+   */
+  waiting: Set<string>;
+  /** True while refreshAfterTestSaves runs for this folder. */
+  refreshing: boolean;
+}
+const testSaveStates = new WeakMap<SpecterClient, TestSaveState>();
 
 // ---------------------------------------------------------------------------
 // Activation
@@ -602,22 +628,68 @@ async function maybePromptAddCliToShellPath(
 // Coverage run helpers
 // ---------------------------------------------------------------------------
 
-async function runCoverageForFolder(key: string, client: SpecterClient): Promise<void> {
+/** C-39: the test-save state of one folder instance, made on first use. */
+function testSaveState(client: SpecterClient): TestSaveState {
+  let state = testSaveStates.get(client);
+  if (!state) {
+    state = { listed: new Set(), outstanding: new Set(), waiting: new Set(), refreshing: false };
+    testSaveStates.set(client, state);
+  }
+  return state;
+}
+
+/**
+ * What a coverage run took in: the report its answer replaced, which is
+ * undefined for a folder's first report, and the report it stored.
+ */
+interface CoverageIntake {
+  replaced: CoverageReport | undefined;
+  stored: CoverageReport;
+}
+
+/**
+ * Run coverage for one folder and take the report in. Every coverage run goes
+ * through here: the load at activation, a spec save (AC-55), Run Sync and a
+ * test file save (C-39). Resolves with what was taken in, or undefined when
+ * the run failed, was canceled or belongs to a removed folder.
+ */
+async function runCoverageForFolder(
+  key: string,
+  client: SpecterClient,
+): Promise<CoverageIntake | undefined> {
   // C-37: the run belongs to the folder instance that owns `client`. Once that
   // folder is removed, or removed and added again under the same key, its
   // answer and its failure are dropped before anything is written.
   const retired = (): boolean => clients.get(key) !== client;
+  // C-39: the run is outstanding from here until its report is taken in or it
+  // fails or is canceled. The index build after the intake does not extend it.
+  const state = testSaveState(client);
+  let endRun!: () => void;
+  const run = new Promise<void>(resolve => { endRun = resolve; });
+  state.outstanding.add(run);
+  const settle = (): void => {
+    state.outstanding.delete(run);
+    endRun();
+  };
   try {
     const result = await client.coverage();
-    if (retired()) return;
+    if (retired()) return undefined;
     // AC-54: store under the folder key; AC-33: normalize CLI-relative
     // paths against the owning folder's CLI cwd at ingestion time.
     //
     // No cast. coverage() returns CoverageReport, the same declaration the
     // store holds, so the two cannot drift. The `as unknown as` that used to
     // sit here erased the compiler's ability to notice when they did.
+    const replaced = coverageReports.get(key);
     coverageReports.set(key, result, client.cliCwd);
     const report = coverageReports.get(key)!;
+    const intake: CoverageIntake = { replaced, stored: report };
+    // C-39: a completed measurement says which files reached a report. A
+    // refusal leaves that list as it was.
+    if (!report.stopReason) {
+      state.listed = new Set((report.entries ?? []).flatMap(entry => entry.testFiles ?? []));
+    }
+    settle();
 
     // spec-vscode C-33: name any refused folder in the Output channel, after
     // the store write so the aggregate reflects this run. The aggregate, not
@@ -638,7 +710,7 @@ async function runCoverageForFolder(key: string, client: SpecterClient): Promise
       setStatusBarError('Specter: coverage did not run. Click to view details.');
       coverageErrorFolders.add(key);
       treeProvider?.refresh();
-      return;
+      return intake;
     }
 
     // v0.9.0: parse errors flow through the report now, not a rejected
@@ -669,17 +741,22 @@ async function runCoverageForFolder(key: string, client: SpecterClient): Promise
     // C-38: the same build reads the test files the report lists and
     // publishes that peer evidence with the index.
     await specIndexes.rebuild(key, report, client, file => fs.promises.readFile(file, 'utf8'));
+    return intake;
   } catch (e) {
     // AC-59: the run yielded no parseable document, either because it failed
     // to spawn or because stdout carried nothing the client could read. Those
     // are process-level problems, not per-spec parse failures. The stored
     // report and the folder's diagnostics stay as they were, because an empty
     // sidebar would claim a clean workspace that was never measured.
-    if (isAborted(e) || retired()) return;
+    if (isAborted(e) || retired()) return undefined;
     const msg = e instanceof Error ? e.message : String(e);
     outputChannel?.appendLine(`[${new Date().toISOString()}] coverage failed for ${key}: ${msg}`);
     setStatusBarError('Specter coverage failed. Click to view details.');
     coverageErrorFolders.add(key);
+    return undefined;
+  } finally {
+    // Every path that did not take a report in ends the run here.
+    settle();
   }
 }
 
@@ -1199,13 +1276,7 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
           const entry = fresh
             ? findEntryBySpecFile(fresh.entries ?? [], doc.uri.fsPath)
             : undefined;
-          if (entry && !entry.passesThreshold) {
-            const kind = classifyNotification({
-              tier: entry.tier,
-              droppedBelowThreshold: true,
-            });
-            maybeNotify(entry.specID, kind.kind, entry.tier);
-          }
+          if (entry && !entry.passesThreshold) notifyBelowThreshold(entry);
         }
 
         // AC-19: Breaking spec change notification via diff
@@ -1255,6 +1326,9 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
     }),
   );
 
+  // C-39: a test file save refreshes the coverage of the folder that owns it.
+  ctx.subscriptions.push(vscode.workspace.onDidSaveTextDocument(refreshCoverageOnTestSave));
+
   // AC-14: Scan for drift when test files are opened or saved.
   // AC-49 (v1.3.0): route failures to the Output channel, not `.catch(() => {})`.
   ctx.subscriptions.push(
@@ -1286,6 +1360,65 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
       }
     }),
   );
+}
+
+/**
+ * C-39: queue a coverage refresh for a saved file that is neither a spec file
+ * nor the manifest, in an activated folder, when the save qualifies. It
+ * qualifies when the folder's last completed measurement lists the file, when
+ * the saved text selects a spec, or while a coverage run for the folder is
+ * outstanding. The path is otherwise not part of the rule.
+ */
+function refreshCoverageOnTestSave(doc: vscode.TextDocument): void {
+  const file = doc.uri.fsPath;
+  if (isSpecFilePath(file) || path.basename(file) === 'specter.yaml') return;
+  const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+  if (!folder) return;
+  const key = createClientKey(folder.uri.fsPath);
+  const client = clients.get(key);
+  if (!client) return;
+  const state = testSaveState(client);
+  // The association rules of C-38: a recognized `@spec` comment line with a
+  // valid ID, outside a multi-line string.
+  const qualifies = state.listed.has(file)
+    || extractAnnotationEvidence(doc.getText(), file).length > 0
+    || state.outstanding.size > 0
+    || state.waiting.size > 0;
+  if (!qualifies) return;
+  state.waiting.add(file);
+  if (!state.refreshing) void refreshAfterTestSaves(key, client, state);
+}
+
+/**
+ * C-39: run coverage for the saved files that wait, until none waits. Each
+ * round first lets every outstanding run finish, because such a run may have
+ * read a file before its save. One run then answers every save made up to its
+ * request. It goes through the folder's queue (C-04) and the intake every
+ * coverage run uses (AC-55), and its answer is compared for each of those
+ * saves. A failed or canceled run owes the saves nothing more.
+ */
+async function refreshAfterTestSaves(
+  key: string,
+  client: SpecterClient,
+  state: TestSaveState,
+): Promise<void> {
+  state.refreshing = true;
+  try {
+    while (state.waiting.size > 0) {
+      while (state.outstanding.size > 0) await Promise.all(state.outstanding);
+      const saved = Array.from(state.waiting);
+      state.waiting.clear();
+      // A removed folder's client is disposed, so its run is canceled and
+      // yields no intake. The folder's state goes with it.
+      const intake = await runCoverageForFolder(key, client);
+      if (!intake || clients.get(key) !== client) continue;
+      for (const entry of droppedByTestSaves(intake.replaced, intake.stored, saved)) {
+        notifyBelowThreshold(entry);
+      }
+    }
+  } finally {
+    state.refreshing = false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1656,6 +1789,16 @@ function coverageEntryFor(uri: vscode.Uri): SpecCoverageEntry | undefined {
  */
 function specEntryFor(uri: vscode.Uri): SpecEntry | undefined {
   return Object.values(specIndexFor(uri).specs).find(spec => spec.file === uri.fsPath);
+}
+
+/**
+ * AC-18: the threshold message for a spec below its threshold, under the tier
+ * and rate rules. A spec save calls it for the saved spec (AC-55), a test save
+ * for each spec the save dropped (C-39).
+ */
+function notifyBelowThreshold(entry: SpecCoverageEntry): void {
+  const kind = classifyNotification({ tier: entry.tier, droppedBelowThreshold: true });
+  maybeNotify(entry.specID, kind.kind, entry.tier);
 }
 
 function maybeNotify(specID: string, kind: string, tier: number): void {

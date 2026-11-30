@@ -775,6 +775,36 @@ export function classifyNotification(opts: NotifyOptions): NotificationResult {
 }
 
 // ---------------------------------------------------------------------------
+// C-39: which specs a test file save dropped
+// ---------------------------------------------------------------------------
+
+/**
+ * The entries of `stored` for the specs that a run answering `savedFiles`
+ * dropped (spec-vscode C-39). A spec dropped when its entry in `replaced`, the
+ * report the run's answer replaced, passes its threshold, its entry in
+ * `stored` does not, and either entry lists one of the saved files among its
+ * test files. A refusal holds no measured entry, so as either report it
+ * yields no drop. Paths are compared as stored: absolute, as the report store
+ * resolves them (AC-33).
+ */
+export function droppedByTestSaves(
+  replaced: CoverageReport | null | undefined,
+  stored: CoverageReport,
+  savedFiles: readonly string[],
+): SpecCoverageEntry[] {
+  const listsASavedFile = (entry: SpecCoverageEntry): boolean =>
+    (entry.testFiles ?? []).some(file => savedFiles.includes(file));
+  const dropped: SpecCoverageEntry[] = [];
+  for (const later of stored.stopReason ? [] : stored.entries ?? []) {
+    if (later.passesThreshold) continue;
+    const earlier = measuredEntry(replaced, later.specID);
+    if (!earlier?.passesThreshold) continue;
+    if (listsASavedFile(earlier) || listsASavedFile(later)) dropped.push(later);
+  }
+  return dropped;
+}
+
+// ---------------------------------------------------------------------------
 // AC-18: Notification rate limiter — at most 1 per spec per window
 // ---------------------------------------------------------------------------
 
