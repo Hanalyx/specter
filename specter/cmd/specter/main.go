@@ -1038,11 +1038,16 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 	if gates == nil {
 		return errSilent
 	}
+	if !jsonOutput {
+		if !gates.hasParseErrors && renderText != nil {
+			renderText()
+		}
+		if report.Constraints != nil {
+			printConstraintEvidence(w, report.Constraints)
+		}
+	}
 	if gates.hasParseErrors {
 		return errSilent
-	}
-	if !jsonOutput && renderText != nil {
-		renderText()
 	}
 	return coverageExitGates(report, gates.specs, gates.results, gates.m, gates.strictness)
 }
@@ -1057,7 +1062,7 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 // The placeholders are set here rather than by each caller: entries is an
 // empty list and never nil, because a nil slice marshals as `null` and C-10
 // requires the key to carry an empty array.
-func refuseCoverage(jsonOutput bool, kind coverage.StopKind, msg string, extraStderr ...string) error {
+func refuseCoverage(jsonOutput, showConstraints bool, kind coverage.StopKind, msg string, extraStderr ...string) error {
 	fmt.Fprintf(os.Stderr, "error: %s\n", msg)
 	for _, line := range extraStderr {
 		fmt.Fprintln(os.Stderr, line)
@@ -1065,6 +1070,9 @@ func refuseCoverage(jsonOutput bool, kind coverage.StopKind, msg string, extraSt
 	report := &coverage.CoverageReport{
 		Entries:    []coverage.SpecCoverageEntry{},
 		StopReason: &coverage.StopReason{Kind: kind, Message: msg},
+	}
+	if showConstraints {
+		report.Constraints = []coverage.ConstraintEvidence{}
 	}
 	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
 }
@@ -1165,7 +1173,7 @@ func printGateViolations(violations []coverage.GateViolation) {
 }
 
 func coverageCmd() *cobra.Command {
-	var jsonOutput bool
+	var jsonOutput, showConstraints bool
 	var testsGlob string
 	var failingOnly bool
 	var strict bool
@@ -1179,7 +1187,7 @@ func coverageCmd() *cobra.Command {
 			// AC-25: --scope without --strict is an operator mistake.
 			// Fail-fast rather than silently degrading to annotation counting.
 			if scope != "" && !strict {
-				return refuseCoverage(jsonOutput, coverage.StopInvalidFlag,
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopInvalidFlag,
 					"--scope requires --strict")
 			}
 
@@ -1196,7 +1204,7 @@ func coverageCmd() *cobra.Command {
 
 			m, _, mErr := loadManifest()
 			if mErr != nil {
-				return refuseCoverage(jsonOutput, coverage.StopManifestError, mErr.Error())
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopManifestError, mErr.Error())
 			}
 
 			warnAnnotationStrictnessConflict(m)
@@ -1249,7 +1257,7 @@ func coverageCmd() *cobra.Command {
 			if strictnessFlag != "" {
 				validStrictness := map[string]bool{"annotation": true, "threshold": true, "zero-tolerance": true}
 				if !validStrictness[strictnessFlag] {
-					return refuseCoverage(jsonOutput, coverage.StopInvalidFlag,
+					return refuseCoverage(jsonOutput, showConstraints, coverage.StopInvalidFlag,
 						fmt.Sprintf("--strictness %q is not a valid value (allowed: annotation, threshold, zero-tolerance)", strictnessFlag))
 				}
 			}
@@ -1273,7 +1281,7 @@ func coverageCmd() *cobra.Command {
 			// (annotation mode is for new adopters; strict requires runner-visible
 			// annotations). Fail-fast with a clear message.
 			if strict && effectiveStrictness == "annotation" {
-				return refuseCoverage(jsonOutput, coverage.StopInvalidFlag,
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopInvalidFlag,
 					"--strict requires settings.strictness >= threshold; current strictness is annotation",
 					"       set settings.strictness to 'threshold' or 'zero-tolerance' in specter.yaml, or pass --strictness <level>")
 			}
@@ -1295,7 +1303,7 @@ func coverageCmd() *cobra.Command {
 				fmt.Fprintln(os.Stderr, "warn: no test files contained @spec/@ac annotations — coverage will report 0% for every spec")
 				fmt.Fprintln(os.Stderr, "      set settings.tests_glob in specter.yaml or pass --tests <glob>")
 				if effectiveStrictness == "zero-tolerance" {
-					return refuseCoverage(jsonOutput, coverage.StopUnmetPrecondition,
+					return refuseCoverage(jsonOutput, showConstraints, coverage.StopUnmetPrecondition,
 						"zero-tolerance strictness requires at least one annotated test file")
 				}
 			}
@@ -1311,7 +1319,7 @@ func coverageCmd() *cobra.Command {
 						validNames = append(validNames, name)
 					}
 					sort.Strings(validNames)
-					return refuseCoverage(jsonOutput, coverage.StopUnknownScope,
+					return refuseCoverage(jsonOutput, showConstraints, coverage.StopUnknownScope,
 						fmt.Sprintf("unknown domain %q. valid domains: %s",
 							scope, strings.Join(validNames, ", ")))
 				}
@@ -1360,7 +1368,10 @@ func coverageCmd() *cobra.Command {
 				if errors.Is(strictErr, coverage.ErrMissingResults) && !strict {
 					msg = fmt.Sprintf("strictness %q requires .specter-results.json — run 'specter ingest' first, or use --strictness annotation for structural coverage", effectiveStrictness)
 				}
-				return refuseCoverage(jsonOutput, coverage.StopUnmetPrecondition, msg)
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopUnmetPrecondition, msg)
+			}
+			if showConstraints {
+				report.Constraints = coverage.BuildConstraintEvidence(specs, allAnnotations, results)
 			}
 			// C-37: order the flat list before it is emitted or grouped, so
 			// two runs on an unchanged workspace write the same document.
@@ -1550,6 +1561,7 @@ func coverageCmd() *cobra.Command {
 			return renderCoverageResult(os.Stdout, jsonOutput, report, gates, renderText)
 		},
 	}
+	cmd.Flags().BoolVar(&showConstraints, "constraints", false, "Show each constraint with its citing criteria, annotations, run results and approvals")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
 	cmd.Flags().StringVar(&testsGlob, "tests", "", "Glob pattern for test files")
 	cmd.Flags().BoolVar(&failingOnly, "failing", false, "Show only specs below 100% coverage in the table (summary header still reflects the full report)")

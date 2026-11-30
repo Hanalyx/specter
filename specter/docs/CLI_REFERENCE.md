@@ -230,7 +230,7 @@ Generate a spec-to-test traceability matrix. Scans test files for `@spec` and `@
 **Synopsis:**
 
 ```
-specter coverage [--json] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
+specter coverage [--json] [--constraints] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
 ```
 
 **Options:**
@@ -238,6 +238,7 @@ specter coverage [--json] [--failing] [--strict] [--scope <domain>] [--tests <gl
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--json` | none | Output the coverage report as JSON. |
+| `--constraints` | off | List each constraint and the criteria that cite it. Show annotation paths and lines, recorded run statuses and streams, and criterion approvals. With `--json`, the same document includes a `constraints` array. A refused measurement returns an empty array. The flag preserves the coverage verdict and exit code. |
 | `--failing` | none | Show only specs below 100% coverage in the table. Summary header still reflects the full report. When all specs are at 100%, emits a single-line confirmation instead of an empty table. Added in v0.9.2. |
 | `--strict` | none | Require `.specter-results.json` and treat any annotated AC whose status is not `passed` as uncovered, across **all tiers**. Missing file is a hard failure; empty file emits a warning and proceeds. Pairs with `specter ingest`. Added in v0.10. |
 | `--scope <domain>` | none | Narrow `--strict`'s demand to ACs of specs in the named `specter.yaml` domain. Specs outside the domain fall back to v0.9 boolean-passed logic. Enables staged adoption. Requires `--strict`; unknown domain fails fast. Added in v0.10. |

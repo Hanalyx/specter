@@ -86,8 +86,10 @@ type StopReason struct {
 }
 
 type CoverageReport struct {
-	Entries []SpecCoverageEntry `json:"entries"`
-	Summary CoverageSummary     `json:"summary"`
+	// Nil omits the opt-in view. An explicitly requested empty view encodes as [].
+	Constraints []ConstraintEvidence `json:"constraints,omitzero"`
+	Entries     []SpecCoverageEntry  `json:"entries"`
+	Summary     CoverageSummary      `json:"summary"`
 	// StopReason is present only when the run stopped before measuring, C-10.
 	//
 	// Entries and Summary stay required and are emitted as an empty list and a
