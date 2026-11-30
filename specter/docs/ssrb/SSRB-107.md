@@ -47,8 +47,8 @@ The spec parser already checks the shape of a validation declaration. It accepts
 | Author's declaration | Meaning for review |
 |---|---|
 | `evidence_required: true` | The author requires evidence. Surface missing evidence when the reviewer has no observation that supports the obligation. |
-| `evidence_required: false` | The author explicitly waives the evidence requirement. Show the waiver and exclude the waived constraint from the verified count. A mandatory constraint still binds the implementation. |
-| Omitted | The author made no explicit choice. Preserve that distinction when reading and writing existing specs. The default policy for newly authored specs is open. |
+| `evidence_required: false` | The author explicitly waives the evidence requirement. Show the waiver and its reason. A mandatory constraint still binds the implementation. |
+| Omitted | The author made no explicit choice. Preserve that distinction when reading and writing existing specs. New specs and starter templates omit both fields by default. |
 
 **Waiver reason.** When `evidence_required` is `false`, `evidence_waiver_reason` is required and must contain a non-whitespace character. When the policy is `true` or omitted, a reason is rejected, so changing the policy cannot leave a stale waiver behind. The parser checks that a reason exists. The reviewer decides whether it justifies the waiver.
 
@@ -125,8 +125,8 @@ constraints:
 | Example | Parser result | What the report shows |
 |---|---|---|
 | 1, `true` | Accepted | Evidence required. Show the linked criteria, available run results and dated criterion approvals. Identify missing records. The reviewer judges which obligations those records support. |
-| 2, `false` with a reason | Accepted | Waived, with the reason visible. The constraint is excluded from the verified count. |
-| 3, omitted | Accepted | No policy declared. The constraint counts as neither verified nor waived. Linked criteria and their results still appear. |
+| 2, `false` with a reason | Accepted | Waived, with the reason visible. |
+| 3, omitted | Accepted | No policy declared. Show the linked criteria and their results. |
 | Rejected, `false` without a reason | Rejected with a required error naming `evidence_waiver_reason` | None. The spec fails schema validation. |
 
 **Report display.** When a record supplies a test name and path, the report shows them, so the reviewer has something to open. A source annotation and an ingested run result carry separate labels, so the display shows what was actually observed. A constraint that no criterion cites still appears, with "Cited by: none" and its declared policy, so the constraint most in need of attention stays in the reviewer's inventory. Under `true`, a missing run result is listed as missing. A criterion without `approval_gate` shows "Approval: not gated" as context. The absence of a dated approval counts as missing only when the criterion sets `approval_gate`.
@@ -305,7 +305,7 @@ A condition must not hide a violation, which is why the field comparison above i
 
 ## 7. Decision
 
-NEEDS-DESIGN. Ship the policy with or after the per-constraint evidence report, which displays each constraint's policy using the rows in section 6. The release test starts with an existing constraint, shows “No policy declared,” adds a waiver and checks its displayed reason, then switches to required evidence and removes the reason. With no linked result or dated approval, the final report must identify the missing evidence. Section 3 leaves demand for typed comparisons open, and section 5 describes the limits of evidence links. Before adopting a schema change for the evidence policy or the typed comparison, settle the default for new specs, test the migration cases in section 4, and review the typed comparison, including the outcome-scoped worked example and the open question on two successes in section 6. Section 7.1 recommends retiring `validation`. That recommendation does not depend on either proposal.
+NEEDS-DESIGN. Ship the policy with or after the per-constraint evidence report, which displays each constraint's policy using the rows in section 6. The release test starts with an existing constraint, shows “No policy declared,” adds a waiver and checks its displayed reason, then switches to required evidence and removes the reason. With no linked result or dated approval, the final report must identify the missing evidence. Section 3 leaves demand for typed comparisons open, and section 5 describes the limits of evidence links. Before adopting a schema change for the evidence policy or the typed comparison, test the migration cases in section 4, and review the typed comparison, including the outcome-scoped worked example and the open question on two successes in section 6. Section 7.1 recommends retiring `validation`. That recommendation does not depend on either proposal.
 
 ### 7.1 Recommendation: retire `constraint.validation`
 
