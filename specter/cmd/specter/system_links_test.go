@@ -16,7 +16,7 @@ import (
 const systemFoundationFile = "spec-system.spec.yaml"
 
 // This is a repository check. Adopter workspaces have their own linking conventions.
-func missingSystemLinks(t *testing.T, root string) []string {
+func missingFoundationLinks(t *testing.T, root string, filenames ...string) []string {
 	t.Helper()
 	var missing []string
 	err := fs.WalkDir(os.DirFS(root), ".", func(path string, entry fs.DirEntry, err error) error {
@@ -34,8 +34,10 @@ func missingSystemLinks(t *testing.T, root string) []string {
 		if !spec.OK {
 			return fmt.Errorf("%s: %v", path, spec.Errors)
 		}
-		if !slices.Contains(spec.Value.Context.RelatedSpecs, systemFoundationFile) {
-			missing = append(missing, path+" missing "+systemFoundationFile)
+		for _, filename := range filenames {
+			if !slices.Contains(spec.Value.Context.RelatedSpecs, filename) {
+				missing = append(missing, path+" missing "+filename)
+			}
 		}
 		return nil
 	})
@@ -56,7 +58,7 @@ func writeSystemLinkFixture(t *testing.T, root, id, link string) {
 
 func assertSystemLinks(t *testing.T, root string, want ...string) {
 	t.Helper()
-	if got := missingSystemLinks(t, root); !slices.Equal(got, want) {
+	if got := missingFoundationLinks(t, root, systemFoundationFile); !slices.Equal(got, want) {
 		t.Errorf("missing links %v, want %v", got, want)
 	}
 }
