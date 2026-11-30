@@ -26,6 +26,8 @@
 //          working directory and by file path, with the documents the real
 //          CLI writes. A request it has no script for is recorded in
 //          `unexpected` and fails as a spawn error.
+//          The breaking-change tests (C-40, BREAKING-CHANGE-INTERFACE.md)
+//          also script the `diff` answer by file and hold it.
 //
 //   host   The `vscode` module. It records what activation registers and
 //          dispatches a request to every registered provider whose selector
@@ -308,7 +310,7 @@ export interface CliRequest {
   command: 'coverage' | 'parse' | 'check' | 'diff' | 'unrecognized';
   args: string[];
   cwd: string;
-  /** Absolute path of the file a parse request names. */
+  /** Absolute path of the file a parse request names, or a diff request compares. */
   file?: string;
   state: 'open' | 'held' | 'answered';
   /** The client called kill() on the process, as dispose() does. */
@@ -316,8 +318,13 @@ export interface CliRequest {
 }
 
 type Answer =
-  | { kind: 'exit'; stdout: string; stderr: string; exitCode: number }
-  | { kind: 'spawn-error'; message: string; code: string };
+  // `asNode`: the error of a non-zero exit carries the message Node gives it,
+  // `Command failed: <command>`, a line break and the stderr text.
+  | { kind: 'exit'; stdout: string; stderr: string; exitCode: number; asNode?: boolean }
+  // `errno`: the process object gets this value as its `exitCode`, as in Node.
+  | { kind: 'spawn-error'; message: string; code: string; errno?: number }
+  // The process started and a signal ended it: it has no exit code.
+  | { kind: 'signal'; stdout: string; stderr: string; signal: string };
 
 type ExecCallback = (err: unknown, stdout: string, stderr: string) => void;
 
@@ -406,6 +413,7 @@ export class CliStandIn {
 
   private readonly coverageScripts = new Map<string, Answer>();
   private readonly parseScripts = new Map<string, Answer>();
+  private readonly diffScripts = new Map<string, Answer>();
   private holds: Array<{ matches: (r: CliRequest) => boolean; handle: HeldRequest }> = [];
   private seq = 0;
 
@@ -523,6 +531,59 @@ export class CliStandIn {
   }
 
   /**
+   * `diff` for this file ends with this exit code (spec-vscode C-40). With
+   * no script, `diff` exits 1, as the real CLI does outside a Git
+   * repository.
+   *
+   * Exit codes 0 and 10 write nothing to stderr, as the real CLI. Every
+   * other code writes two lines there. The error of a non-zero exit carries
+   * the message Node gives it: `Command failed: <command>`, a line break and
+   * the stderr text.
+   *
+   * Exit code 10 is the code of `diff --exit-code` for a breaking change. A
+   * request without `--exit-code` gets exit 0 for that script, because the
+   * real CLI signals a breaking change through its exit code only when the
+   * flag is present (spec-diff C-14).
+   */
+  diffExits(file: string, exitCode: number): void {
+    const stderr =
+      exitCode === 0 || exitCode === 10 ? '' : `error comparing ${file}@HEAD: scripted failure\n  detail on a second line\n`;
+    this.diffScripts.set(file, { kind: 'exit', stdout: '', stderr, exitCode, asNode: true });
+  }
+
+  /**
+   * `diff` for this file never starts: the spawn fails with EACCES. As in
+   * Node, the process object gets the errno, -13, as its `exitCode`.
+   */
+  diffFailsToSpawn(file: string): void {
+    this.diffScripts.set(file, {
+      kind: 'spawn-error',
+      message: `spawn ${world.binaryPath} EACCES`,
+      code: 'EACCES',
+      errno: -13,
+    });
+  }
+
+  /**
+   * `diff` for this file starts and is ended by SIGKILL from outside. The
+   * client did not call kill(). The callback gets what Node gives for such a
+   * child: an error with `code: null`, `signal: 'SIGKILL'` and
+   * `killed: false`, whose message is `Command failed: <command>` and a line
+   * break. The process object keeps `exitCode: null` and gets
+   * `signalCode: 'SIGKILL'`.
+   */
+  diffEndsBySignal(file: string): void {
+    this.diffScripts.set(file, { kind: 'signal', stdout: '', stderr: '', signal: 'SIGKILL' });
+  }
+
+  /** Hold the next `diff` request that compares this file. One request only. */
+  holdNextDiff(file: string): HeldRequest {
+    const handle = new HeldRequest(`diff ${file}`);
+    this.holds.push({ matches: r => r.command === 'diff' && r.file === file, handle });
+    return handle;
+  }
+
+  /**
    * Stop waiting for a request that never came, so a later request for the
    * same file or directory is answered normally. A hold whose request has
    * arrived is not affected.
@@ -609,6 +670,13 @@ export class CliStandIn {
       request.state = 'answered';
       if (!callback) return;
       if (answer.kind === 'spawn-error') {
+        if (answer.errno !== undefined) {
+          // The fields Node puts on the error of a process it could not start.
+          proc.exitCode = answer.errno;
+          const fields = { code: answer.code, errno: answer.errno, syscall: `spawn ${binary}`, path: binary, spawnargs: args };
+          callback(Object.assign(new Error(answer.message), fields), '', '');
+          return;
+        }
         callback(Object.assign(new Error(answer.message), { code: answer.code }), '', '');
         return;
       }
@@ -628,11 +696,29 @@ export class CliStandIn {
         );
         return;
       }
+      if (answer.kind === 'signal') {
+        Object.assign(proc, { signalCode: answer.signal });
+        callback(
+          Object.assign(new Error(`Command failed: ${binary} ${args.join(' ')}\n${answer.stderr}`), {
+            killed: false,
+            code: null,
+            signal: answer.signal,
+            cmd: `${binary} ${args.join(' ')}`,
+          }),
+          answer.stdout,
+          answer.stderr,
+        );
+        return;
+      }
       proc.exitCode = answer.exitCode;
+      const failure = `Command failed: ${binary} ${args.join(' ')}` + (answer.asNode ? `\n${answer.stderr}` : '');
       const err =
         answer.exitCode === 0
           ? null
-          : Object.assign(new Error(`Command failed: ${binary} ${args.join(' ')}`), { code: answer.exitCode });
+          : Object.assign(new Error(failure), {
+              code: answer.exitCode,
+              ...(answer.asNode ? { killed: false, signal: null, cmd: `${binary} ${args.join(' ')}` } : {}),
+            });
       callback(err, answer.stdout, answer.stderr);
     };
 
@@ -703,8 +789,16 @@ export class CliStandIn {
     }
 
     if (command === 'diff') {
-      // What the real CLI does outside a git repository.
       request.command = 'diff';
+      // The compared file is the last operand. `<file>@<ref>` comes before it.
+      const operands = request.args.slice(1).filter(a => !a.startsWith('--'));
+      if (operands.length > 0) request.file = path.resolve(request.cwd, operands[operands.length - 1]);
+      const scripted = request.file === undefined ? undefined : this.diffScripts.get(request.file);
+      if (scripted) {
+        const breaking = scripted.kind === 'exit' && scripted.exitCode === 10;
+        return breaking && !request.args.includes('--exit-code') ? { ...scripted, exitCode: 0 } : scripted;
+      }
+      // What the real CLI does outside a git repository.
       return {
         kind: 'exit',
         stdout: '',
