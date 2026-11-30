@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
@@ -14,6 +15,7 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -543,6 +545,10 @@ func resolveCmd() *cobra.Command {
 			}
 
 			graph := resolver.ResolveSpecs(inputs)
+			var nodeIDs []string
+			if dotOutput || mermaidOutput {
+				nodeIDs = slices.Sorted(maps.Keys(graph.Nodes))
+			}
 
 			if jsonOutput {
 				enc := json.NewEncoder(os.Stdout)
@@ -551,7 +557,7 @@ func resolveCmd() *cobra.Command {
 			} else if dotOutput {
 				fmt.Println("digraph specs {")
 				fmt.Println("  rankdir=BT;")
-				for id := range graph.Nodes {
+				for _, id := range nodeIDs {
 					fmt.Printf("  %q;\n", id)
 				}
 				for _, e := range graph.Edges {
@@ -565,7 +571,8 @@ func resolveCmd() *cobra.Command {
 			} else if mermaidOutput {
 				// C-09: Mermaid flowchart output (renders natively in GitHub PRs)
 				fmt.Println("graph BT")
-				for id, node := range graph.Nodes {
+				for _, id := range nodeIDs {
+					node := graph.Nodes[id]
 					fmt.Printf("    %s[\"%s@%s\"]\n", id, id, node.Spec.Version)
 				}
 				for _, e := range graph.Edges {
