@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.0.0"
+  version: "4.1.0"
   status: draft
   tier: 2
 
@@ -268,6 +268,13 @@ spec:
         expectations. Rationale: the previous private regex recognized markers
         after arbitrary prefixes and accepted non-horizontal whitespace. Sharing
         recognition corrects that drift without turning the hook into a validator.
+      type: technical
+      enforcement: error
+
+    - id: C-43
+      description: >-
+        Starter spec templates MUST omit both evidence_required and evidence_waiver_reason
+        from their constraints. The author makes the initial policy choice.
       type: technical
       enforcement: error
 
@@ -1450,6 +1457,18 @@ spec:
       references_constraints: [C-38]
       priority: high
 
+    - id: AC-83
+      description: Every stock starter leaves the evidence policy undeclared.
+      inputs:
+        command: init --template
+        templates: [api-endpoint, service, auth, data-model]
+      expected_output:
+        valid_generated_specs: 4
+        constraints_with_evidence_required: 0
+        constraints_with_evidence_waiver_reason: 0
+      references_constraints: [C-13, C-43]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1462,6 +1481,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.1.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Keep evidence declarations out of starter constraints by default."
     - version: "4.0.0"
       date: "2026-11-23"
       author: "specter-team"

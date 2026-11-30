@@ -199,6 +199,12 @@
       "type": "object",
       "required": ["id", "description"],
       "additionalProperties": false,
+      "if": {
+        "required": ["evidence_required"],
+        "properties": { "evidence_required": { "const": false } }
+      },
+      "then": { "required": ["evidence_waiver_reason"] },
+      "else": { "not": { "required": ["evidence_waiver_reason"] } },
       "properties": {
         "id": {
           "type": "string",
@@ -219,6 +225,15 @@
           "type": "string",
           "enum": ["error", "warning", "info"],
           "description": "Overrides the tier-based default severity when spec-check emits a diagnostic about this constraint. Omit to use the tier default."
+        },
+        "evidence_required": {
+          "type": "boolean",
+          "description": "Require evidence when true or waive it with a reason when false. Omission leaves the evidence policy undeclared."
+        },
+        "evidence_waiver_reason": {
+          "type": "string",
+          "pattern": "[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]",
+          "description": "The author's reason for waiving evidence. Allowed only when evidence_required is false."
         },
         "validation": {
           "$ref": "#/$defs/constraint_validation",

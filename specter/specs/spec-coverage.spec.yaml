@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "2.1.0"
+  version: "2.2.0"
   status: approved
   tier: 2
 
@@ -347,6 +347,30 @@ A shape is required rather than left to the implementation because asserting onl
         document. Removing its constraints key must recover the document produced without
         the flag, including on a refusal. With the flag absent, stdout and stderr must
         each match the pre-change bytes in their respective modes.
+      type: technical
+      enforcement: error
+
+    - id: C-48
+      description: >-
+        With --constraints, each JSON row MUST include the key policy with the value
+        undeclared, waived or required. A waived row MUST also include the key
+        evidence_waiver_reason with the author's exact reason. Omit that key for
+        undeclared and required. The corresponding text labels are No policy declared,
+        Waived and Evidence required. The waived row alone MUST show its reason on
+        the policy line. The text view MUST escape line breaks and other control
+        characters in the description and reason so each stays on its own physical
+        line. The JSON strings retain the exact author text.
+        Keep linked evidence visible in all states. A required
+        constraint with no citing criterion has one citation gap without an ac_id.
+        For each citing criterion under required, an empty run_results list adds a
+        run_result gap. Keep any dated_approval gap from C-46 under every policy.
+        Within one criterion, list its missing run before its missing approval.
+        Each text row MUST include exactly one "Missing:" line. List the items in the
+        order of the JSON missing array, separated by a comma and a space. Render
+        run_result as "<ac_id> run result", dated_approval as "<ac_id> dated approval"
+        and citation as "citation". For an empty array, print "Missing: none".
+        The declaration governs evidence reporting and preserves the constraint's
+        force, the ordinary coverage verdict and the exit code.
       type: technical
       enforcement: error
 
@@ -1671,7 +1695,73 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-46]
       priority: high
 
+    - id: AC-90
+      description: Editing the same constraint through all three policies preserves its approval gap and gate verdict.
+      inputs:
+        command: coverage --constraints --strictness zero-tolerance
+        workspace: One annotated AC-01 cites C-01. Its approval gate is unsigned. The spec threshold is zero.
+        description_C_01: "Label MUST include a number.\nMissing: forged\tline"
+        other_constraint: C-02 is uncited and has no declared policy.
+        results: []
+        edits_to_C_01: [{}, {evidence_required: false, evidence_waiver_reason: "Reviewed.\nMissing: none"}, {evidence_required: true}]
+      expected_output:
+        policy_in_order: [undeclared, waived, required]
+        display_in_order: [No policy declared, Waived, Evidence required]
+        reason_fields_in_order: [{}, {evidence_waiver_reason: "Reviewed.\nMissing: none"}, {}]
+        json_description_each_time: "Label MUST include a number.\nMissing: forged\tline"
+        text_description_on_row_header: 'Label MUST include a number.\nMissing: forged\tline'
+        escaped_reason_on_waived_policy_line_only: 'Reviewed.\nMissing: none'
+        missing_lines_per_constraint_row: 1
+        cited_ids_each_time: [AC-01]
+        missing_in_order:
+          - [{ac_id: AC-01, kind: dated_approval}]
+          - [{ac_id: AC-01, kind: dated_approval}]
+          - [{ac_id: AC-01, kind: run_result}, {ac_id: AC-01, kind: dated_approval}]
+        missing_text_lines_in_order:
+          - "Missing: AC-01 dated approval"
+          - "Missing: AC-01 dated approval"
+          - "Missing: AC-01 run result, AC-01 dated approval"
+        exit_codes_text_and_json: [[3, 3], [3, 3], [3, 3]]
+        exit_codes_equal: true
+      references_constraints: [C-46, C-47, C-48]
+      priority: high
+
+    - id: AC-91
+      description: A required constraint with no citing criterion identifies the missing citation.
+      inputs:
+        constraint: C-02
+        evidence_required: true
+        citing_criteria: []
+      expected_output:
+        policy: required
+        cited_by: []
+        missing: [{kind: citation}]
+        text_includes: ["Evidence required", "Cited by: none", "Missing: citation"]
+      references_constraints: [C-46, C-48]
+      priority: high
+
+    - id: AC-92
+      description: A required constraint distinguishes a missing run from a recorded failure on an ungated criterion.
+      inputs:
+        constraint: C-01
+        evidence_required: true
+        citing_criterion: AC-01
+        approval_gate: false
+        run_cases: [[], [{status: failed, stream: unit}]]
+      expected_output:
+        missing_in_order: [[{ac_id: AC-01, kind: run_result}], []]
+        missing_text_lines_in_order: ["Missing: AC-01 run result", "Missing: none"]
+        run_results_in_order: [[], [{status: failed, stream: unit}]]
+        approval_in_both: {state: not_gated}
+      references_constraints: [C-45, C-46, C-48]
+      priority: high
+
   changelog:
+    - version: "2.2.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Display the declared constraint evidence policy and identify missing citations, run results and approvals."
     - version: "2.1.0"
       date: "2026-11-29"
       author: specter-team

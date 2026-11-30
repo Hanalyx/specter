@@ -1,6 +1,6 @@
 spec:
   id: spec-parse
-  version: "1.6.0"
+  version: "1.7.0"
   status: approved
   tier: 1
 
@@ -90,6 +90,17 @@ spec:
     - id: C-11
       description: "`specter parse --json` MUST exit with the same process exit code that `specter parse` produces for the same files. The exit code is a function of the parse result and not of how it is rendered: non-zero when any file failed to parse or could not be read, and 0 otherwise. The JSON document for each file MUST be written to stdout in full before the exit-code decision runs, so one invocation gives a caller both the diagnostics and a usable verdict. This is the `parse` instance of the parity rule `spec-coverage` C-29 states for `coverage` and `spec-check` C-15 states for `check`. Rationale, per JSON parse exit status: the JSON branch encoded its document and continued the loop without recording the failure, so the accumulator the exit code reads was never set. The document was correct and only the code was wrong, which is the worst shape this defect takes, because a caller inspecting the output sees the errors and a caller reading the code sees success. `parse` is the validation entry point, so a CI job collecting structured errors from it passed on a workspace that does not parse, and every later phase then ran against a workspace the gate had declared good. The same fix landed in `coverage` in v0.13 and in `check` as JSON check exit status, and was not swept here either time."
       type: business
+      enforcement: error
+
+    - id: C-12
+      description: >-
+        A constraint MAY declare evidence_required as a boolean. An explicit false MUST
+        carry a string evidence_waiver_reason containing a character outside Unicode
+        White_Space. True and omission MUST reject a waiver reason. Diagnostics for a
+        stale reason MUST name the field to remove and explain when it is allowed.
+        The parsed constraint in JSON MUST preserve the declaration, including the exact
+        reason on false and the absence of both keys when omitted.
+      type: technical
       enforcement: error
 
   acceptance_criteria:
@@ -356,7 +367,49 @@ spec:
       references_constraints: ["C-09"]
       priority: high
 
+    - id: AC-24
+      description: Each accepted declaration survives parse --json and validates again.
+      inputs:
+        command: parse --json
+        constraint_fragments: [{}, {evidence_required: true}, {evidence_required: false, evidence_waiver_reason: " Reviewed. "}]
+      expected_output:
+        exit_codes: [0, 0, 0]
+        emitted_policy_fields: [{}, {evidence_required: true}, {evidence_required: false, evidence_waiver_reason: " Reviewed. "}]
+        reparsed_successfully: [true, true, true]
+      references_constraints: [C-12]
+      priority: high
+
+    - id: AC-25
+      description: A waiver requires a nonblank string and a declared policy requires a boolean.
+      inputs:
+        waiver_reason_cases: [{}, {evidence_waiver_reason: ""}, {evidence_waiver_reason: " "}, {evidence_waiver_reason: "\t"}, {evidence_waiver_reason: "\u00a0"}, {evidence_waiver_reason: null}]
+        policy_for_waiver_cases: false
+        invalid_policy_values: ["false", null]
+      expected_output:
+        waiver_exit_codes: [1, 1, 1, 1, 1, 1]
+        waiver_diagnostic_names: evidence_waiver_reason
+        policy_exit_codes: [1, 1]
+        policy_diagnostic_names: evidence_required
+      references_constraints: [C-12]
+      priority: high
+
+    - id: AC-26
+      description: A reason left behind when a waiver ends gives an actionable diagnostic.
+      inputs:
+        declarations: [{evidence_required: true, evidence_waiver_reason: Reviewed.}, {evidence_waiver_reason: Reviewed.}]
+      expected_output:
+        exit_codes: [1, 1]
+        diagnostic_names: evidence_waiver_reason
+        diagnostic_explains: A waiver reason is allowed only when evidence_required is false.
+      references_constraints: [C-12]
+      priority: high
+
   changelog:
+    - version: "1.7.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Define the optional constraint evidence policy, its diagnostics and its JSON round trip."
     - version: "1.6.0"
       date: "2026-10-26"
       author: "specter-team"
