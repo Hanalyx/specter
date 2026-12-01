@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "7.1.3"
+  version: "7.2.0"
   status: approved
   tier: 1
 
@@ -76,7 +76,7 @@ spec:
       enforcement: error
 
     - id: C-04
-      description: "A test lacking any discoverable (spec_id, ac_id) pair MUST be silently dropped from the results output (not emitted with empty fields, not an error). This does not suppress operator diagnostics under C-09, C-10 or C-21. Rationale: projects in migration will have tests without annotations; ingest must not fail on them."
+      description: "A test lacking any discoverable (spec_id, ac_id) pair MUST be silently dropped from the results output (not emitted with empty fields, not an error). This does not suppress operator diagnostics under C-09, C-10, C-21 or C-22. Rationale: projects in migration will have tests without annotations; ingest must not fail on them."
       type: technical
       enforcement: error
 
@@ -244,6 +244,31 @@ spec:
         result rows, statuses, merge rules, stream counts, files, stdout,
         summary/drop lines, coverage behavior or exit codes. The public CLI
         observations below bind detection without prescribing an internal API.
+      type: technical
+      enforcement: warning
+
+    - id: C-22
+      description: >-
+        On successful runner-file ingestion without --stream, ingest MUST build one
+        summary per expanded input occurrence with file (the expanded path), kind (junit or go-test), scanned
+        (test cases counted by that file's parser) and extracted (distinct criterion
+        pairs extracted within that file under C-08, before combining files).
+        A pair also present in another input counts for each file that supplied it.
+        Keep summaries in command-line flag occurrence order across both kinds,
+        with each glob's matches in C-11 expansion order. Retain that ordered summary
+        list for output renderers. Render the stderr warnings from it without
+        reparsing or recounting.
+        When the run reads at least two runner files in total,
+        emit one stderr line per summary with extracted equal to zero, in summary order:
+        'warn: input <quoted-file> scanned <N> test cases; extracted 0 results'
+        followed by LF. Use Go double-quoted string escaping for the path as in C-21.
+        A scanned count of zero qualifies just as a positive count does.
+        In both default and --verbose modes, print these lines immediately after
+        the C-09 summary, before the C-21 warning block and any C-10 drop lines.
+        A single input or a named stream produces no such line.
+        Preserve the existing stdout, aggregate summary, other diagnostics,
+        exit code and exact results-file bytes. This rule concerns runner files;
+        C-15 governs --merge.
       type: technical
       enforcement: warning
 
@@ -932,6 +957,10 @@ spec:
           first.xml twice, giving six eligible occurrences. All outputs start
           absent. Each run includes one extra Plain case, except the zero run.
       expected_output:
+        multi_file_input_warnings: >-
+          In both modes, each multi-file run prints one C-22 line per file occurrence
+          in argument order, immediately after the C-09 summary and before the C-21
+          warning block and any C-10 drop lines.
         named_warning_counts: [0, 1, 5, 5, 5]
         omitted_counts: [0, 0, 0, 1, 2]
         seven_case_named_order: [z/AC-01#01, a/AC-01#01, z/AC-01#01, b/AC-01#01, c/AC-01#01]
@@ -940,7 +969,7 @@ spec:
         omission_text: Exactly C-21's singular or plural line; no line for zero omitted.
         extracted_each: 0
         exit_each: 0
-      references_constraints: [C-09, C-11, C-19, C-21]
+      references_constraints: [C-09, C-11, C-19, C-21, C-22]
       priority: critical
 
     - id: AC-33
@@ -950,9 +979,13 @@ spec:
           Encode a JUnit testcase name as the decoded string shown below,
           preserving LF with the XML attribute reference &#10;. Give it no
           body or classname. Ingest once normally and once with --verbose,
-          with fresh outputs. Also repeat AC-32's seven-case run in both modes.
+          with fresh outputs. Repeat AC-32's seven-case and repeated-file runs in both modes.
         decoded_name: "line\nquote\"\\/a/AC-01#01"
       expected_output:
+        multi_file_input_warnings: >-
+          In both modes, each multi-file run prints one C-22 line per file occurrence
+          in argument order, immediately after the C-09 summary and before the C-21
+          warning block and any C-10 drop lines.
         quoted_name: '"line\nquote\"\\/a/AC-01#01"'
         warning_physical_lines_for_single_case: 1
         warning_block_identical_between_modes: true
@@ -962,7 +995,7 @@ spec:
         summary_and_stdout: Unchanged between modes and equal to C-09 and the existing write message.
         result_bytes_equal_between_modes: true
         exit_each: 0
-      references_constraints: [C-09, C-10, C-21]
+      references_constraints: [C-09, C-10, C-21, C-22]
       priority: critical
 
     - id: AC-34
@@ -1016,7 +1049,98 @@ spec:
       references_constraints: [C-04, C-07, C-08, C-13, C-14, C-15, C-16, C-19, C-21]
       priority: critical
 
+    - id: AC-36
+      description: "Name each input with zero extracted results when two runner files are read."
+      inputs:
+        live.xml: "One passing JUnit testcase named parcel-route/AC-01."
+        a-empty.xml: "An empty JUnit testsuite."
+        z-none.jsonl: "Go run and pass events for TestPlainOne and TestPlainTwo in package demo, without annotations."
+        runs:
+          two_junit: ["--junit", "live.xml", "--junit", "a-empty.xml"]
+          glob_in_directory_with_only_these_xml_files: ["--junit", "*.xml"]
+          mixed_pair: ["--go-test", "z-none.jsonl", "--junit", "live.xml"]
+      expected_output:
+        warnings_two_junit_and_glob: ['warn: input "a-empty.xml" scanned 0 test cases; extracted 0 results']
+        warnings_mixed_pair: ['warn: input "z-none.jsonl" scanned 2 test cases; extracted 0 results']
+        summary_counts_scanned_extracted_dropped: {two_junit: [1, 1, 0], glob: [1, 1, 0], mixed_pair: [3, 1, 2]}
+        stdout_line_each: "Wrote 1 result entries to .specter-results.json"
+        exit_each: 0
+      references_constraints: [C-09, C-11, C-22]
+      priority: high
+
+    - id: AC-37
+      description: "Two files supply the same criterion. Each contributes, guarding against counting only new pairs after the merge."
+      inputs:
+        args: ["--junit", "live.xml", "--go-test", "live.jsonl"]
+        live.xml: "One passing parcel-route/AC-01 testcase."
+        live.jsonl: "Go run and pass for TestRoute/parcel-route/AC-01 in package demo."
+      expected_output:
+        aggregate_scanned_extracted_dropped: [2, 1, 0]
+        per_input_warning_lines: []
+        stdout_line: "Wrote 1 result entries to .specter-results.json"
+        exit: 0
+      references_constraints: [C-08, C-09, C-22]
+      priority: high
+
+    - id: AC-38
+      description: "A single empty file keeps the ordinary zero-count summary."
+      inputs:
+        args: ["--junit", "a-empty.xml"]
+        a-empty.xml: "An empty JUnit testsuite."
+      expected_output:
+        stderr_lines: ["Scanned 0 test cases; extracted 0 (spec_id, ac_id) pairs; dropped 0 with no runner-visible annotation."]
+        stdout_line: "Wrote 0 result entries to .specter-results.json"
+        exit: 0
+      references_constraints: [C-09, C-22]
+      priority: high
+
+    - id: AC-39
+      description: "Two zero-contributing inputs are named in argument order across runner kinds."
+      inputs:
+        files: "Use live.xml, a-empty.xml and z-none.jsonl from AC-36."
+        forward: ["--go-test", "z-none.jsonl", "--junit", "live.xml", "--junit", "a-empty.xml"]
+        reverse: ["--junit", "a-empty.xml", "--junit", "live.xml", "--go-test", "z-none.jsonl"]
+        modes: ["default", "--verbose"]
+      expected_output:
+        forward_warning_lines:
+          - 'warn: input "z-none.jsonl" scanned 2 test cases; extracted 0 results'
+          - 'warn: input "a-empty.xml" scanned 0 test cases; extracted 0 results'
+        reverse_warning_lines:
+          - 'warn: input "a-empty.xml" scanned 0 test cases; extracted 0 results'
+          - 'warn: input "z-none.jsonl" scanned 2 test cases; extracted 0 results'
+        summary_scanned_extracted_dropped_each: [3, 1, 2]
+        verbose_dropped_names_each: [TestPlainOne, TestPlainTwo]
+        exit_each: 0
+      references_constraints: [C-09, C-10, C-11, C-22]
+      priority: high
+
+    - id: AC-40
+      description: "The warning preserves the base artifact bytes and the named-stream result."
+      inputs:
+        workspace: "Use the AC-36 through AC-39 fixtures and the default output path."
+        named_stream: "Repeat AC-39 forward with --stream ci."
+        oracle: >-
+          Compare the entire output file with saved copies captured from a65a42b,
+          including whitespace and final byte. Pin those copies with the tests.
+          The hashes identify the captured bytes. The test must read its expected
+          bytes independently of the binary under test.
+      expected_output:
+        results_bytes_equal_to_base_each: true
+        sha256_unstreamed_one_pair: "53e19c4fa3ac3768c13985ed0be33214b55677f25eb7cb7383b92612353b9563"
+        sha256_single_empty: "11699945fcb7542ff974b6afb4c946b15835cbcf524e85620149ba50dd41804d"
+        sha256_named_ci: "dcbc4596c5a43c67d21096f0d44a42ddb567ebe26c7bb95c398b32358a9e25d4"
+        stdout_and_exit_equal_to_base_each: true
+        named_stream_stderr_equal_to_base: true
+        named_stream_per_input_warnings: []
+      references_constraints: [C-07, C-08, C-14, C-16, C-22]
+      priority: high
+
   changelog:
+    - version: "7.2.0"
+      date: "2026-12-01"
+      author: specter-team
+      type: minor
+      description: "Define per-input contribution summaries and ordered stderr warnings for unstreamed multi-input runs in C-22 and AC-36 through AC-40."
     - version: "7.1.3"
       date: "2026-11-30"
       author: "specter-team"
