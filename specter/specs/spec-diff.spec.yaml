@@ -1,6 +1,6 @@
 spec:
   id: spec-diff
-  version: "3.0.2"
+  version: "3.1.0"
   status: draft
   tier: 2
   context:
@@ -59,7 +59,12 @@ spec:
       type: technical
       enforcement: error
     - id: C-05
-      description: "MUST report depends_on version_range changes as ~ depends_on <spec-id>: <old> → <new>"
+      description: >-
+        For dependencies present in both snapshots whose version_range changed,
+        diffDeps MUST return the changes in ascending dependency spec ID order.
+        The CLI MUST print these rows in the same order as
+        "~depends_on <spec-id>: <old> → <new>". This gives every caller a stable
+        comparison across runs regardless of the declaration order in either snapshot.
       type: technical
       enforcement: error
     - id: C-06
@@ -339,7 +344,44 @@ spec:
       references_constraints: ["C-03", "C-13"]
       priority: high
 
+    - id: AC-21
+      description: "Repeated comparisons return and print exactly the changed dependency ranges in ascending dependency spec ID order."
+      inputs:
+        workspace: "old.spec.yaml and new.spec.yaml are valid snapshots of example 1.0.0. Only depends_on differs."
+        old_dependency_ids_in_order: [h, b, steady, g, retired, c, a, i, d, f, e]
+        new_dependency_ids_in_order: [c, i, f, added, e, a, h, steady, d, b, g]
+        ranges: >-
+          For a through i, let N be the letter's position from 1 through 9.
+          The old range is ^1.0.N and the new range is ^2.0.N.
+          Every occurrence of steady, added or retired has range ^1.0.0.
+        unit_calls: "Call internal/diff's diffDeps 20 times with the same two dependency lists."
+        cli_runs: "Run specter diff old.spec.yaml new.spec.yaml in 20 fresh processes."
+      expected_output:
+        dep_changes_each_call:
+          - [a, "^1.0.1", "^2.0.1"]
+          - [b, "^1.0.2", "^2.0.2"]
+          - [c, "^1.0.3", "^2.0.3"]
+          - [d, "^1.0.4", "^2.0.4"]
+          - [e, "^1.0.5", "^2.0.5"]
+          - [f, "^1.0.6", "^2.0.6"]
+          - [g, "^1.0.7", "^2.0.7"]
+          - [h, "^1.0.8", "^2.0.8"]
+          - [i, "^1.0.9", "^2.0.9"]
+        row_fields: [spec_id, old_range, new_range]
+        cli_rows_each_run: >-
+          After the header and blank line, stdout consists of exactly the nine
+          rows above in order, each formatted as "  ~depends_on <spec-id>: <old> → <new>".
+        distinct_stdout_byte_sequences: 1
+        exit_code_each_run: 0
+      references_constraints: ["C-05"]
+      priority: high
+
   changelog:
+    - version: "3.1.0"
+      date: "2026-11-30"
+      type: minor
+      author: "specter-team"
+      description: "C-05 requires changed dependency ranges in spec ID order. AC-21 checks the returned slice and CLI output across repeated comparisons."
     - version: "3.0.2"
       date: "2026-11-30"
       author: "specter-team"
