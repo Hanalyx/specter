@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.1.0"
+  version: "3.2.0"
   status: approved
   tier: 2
 
@@ -114,6 +114,23 @@ spec:
         message. Discovery is a precondition and appears in phases and stopped_at only
         when it fails. After completed discovery the pipeline still reports the four phases
         in C-01. A completed spec walk finding zero specs retains the existing no-specs verdict.
+      type: technical
+      enforcement: error
+
+    - id: C-15
+      description: >-
+        Check, sync and coverage MUST use one shared function to produce manifest warnings.
+        On every run that loads a valid manifest, the C-34 conflict and each C-36
+        tier-key deprecation, when present, MUST appear once on stderr before discovery
+        or an early stop, in the same order and wording as check, including in JSON mode.
+        A rejected manifest produces no such notices. Emitting the notices MUST preserve
+        stdout and exit status, including when parsing or discovery fails. These lines do not count toward the check summary. The C-35
+        domain_tier_conflict belongs to the check phase. Sync MUST report each such
+        diagnostic once in that phase in text mode and count its final severity in the text
+        summary and JSON check phase message. Coverage does not run that check.
+        Sync MUST apply the same strict promotion as standalone check. With --strict
+        or settings.strict true, a domain conflict becomes a check error. A normal
+        four-phase sync then stops at check and exits 1 before coverage.
       type: technical
       enforcement: error
 
@@ -461,7 +478,106 @@ spec:
       references_constraints: [C-03, C-14]
       priority: high
 
+    - id: AC-25
+      description: "Each command prints one stderr warning for each deprecated tier key, including in JSON mode."
+      inputs:
+        workspace: "One approved Tier 1 spec parcel with one cited constraint and one AC, an annotation for parcel/AC-01 and a passed results entry. Set settings.specs_dir to specs."
+        manifests_in_order: ["Add only system.tier: 1", "Add only settings.tier_overrides: {parcel: 1}"]
+        commands: [check, sync, coverage]
+        formats: [text, "--json"]
+      expected_output:
+        stderr_per_case: "Exactly one C-36 warning. Compare the complete line with standalone check for the same manifest. It names system.tier or settings.tier_overrides respectively and its removal at v1.0.0."
+        warning_counts: "check --json summary.warnings and the warning count in the sync check phase are both 0."
+        exit_code_each: 0
+      references_constraints: [C-15]
+      priority: high
+
+    - id: AC-26
+      description: "Sync counts a domain tier disagreement once in its check phase and stops there under --strict."
+      inputs:
+        workspace: "AC-25 workspace. Declare domains.delivery with tier 2 and specs [parcel]. Omit both deprecated keys and settings.annotation."
+        commands: ["check", "check --json", "check --strict", "sync", "sync --json", "sync --strict", "sync --strict --json", "coverage", "coverage --json"]
+      expected_output:
+        check: "One domain_tier_conflict warning for parcel, Tier 1, and delivery, Tier 2. JSON summary.warnings is 1."
+        sync_text: "One copy of the check diagnostic under the check phase, naming the same spec, domain and tiers. Plain sync prints PASS check: 1 warning(s), 0 info and reaches coverage. Strict sync prints FAIL check: 1 error(s), 0 warning(s) and the promoted diagnostic, then stops before coverage."
+        sync_json: "Plain sync has one passing check phase with message '1 warning(s), 0 info' and passes coverage. Strict sync has passed false, stopped_at check, one failed check phase with message '1 error(s), 0 warning(s)' and no coverage phase."
+        coverage_domain_diagnostics: 0
+        manifest_stderr_lines_each: 0
+        exit_codes_in_order: [0, 0, 1, 0, 0, 1, 1, 0, 0]
+      references_constraints: [C-15]
+      priority: high
+
+    - id: AC-27
+      description: "The strictness conflict alone is printed once per invocation and contributes zero check warnings."
+      inputs:
+        workspace: "AC-25 workspace with settings.annotation.permissive true and settings.strictness threshold. Omit deprecated tier keys and domain tiers."
+        commands: [check, sync, coverage]
+        formats: [text, "--json"]
+      expected_output:
+        stderr: "Each invocation prints exactly the same single warn [annotation_conflict] line as check, naming the ignored threshold setting."
+        check_json_summary_warnings: 0
+        sync_check_phase_message: "0 warning(s), 0 info"
+        exit_code_each: 0
+      references_constraints: [C-15]
+      priority: high
+
+    - id: AC-28
+      description: "A fresh init and an explicit clean manifest agree on silence. A legacy manifest proves warning order on nonempty output."
+      inputs:
+        workspace: "AC-25 spec, annotation and passing result in each directory."
+        manifests_in_order:
+          - "Run specter init in the fresh workspace containing parcel. Use the generated manifest without edits."
+          - "Declare only system.name and settings.specs_dir."
+          - "Add system.tier 1, a matching settings.tier_overrides entry for parcel, settings.annotation.permissive true, settings.strictness threshold and domains.delivery tier 2 listing parcel."
+        commands: [check, sync, coverage]
+        formats: [text, "--json"]
+      expected_output:
+        manifest_stderr_lines_per_invocation_in_order: [0, 0, 3]
+        legacy_stderr: "For all six invocations, the filtered stderr lines equal check line for line. The keys in order are annotation_conflict, system.tier and settings.tier_overrides. Each appears once."
+        check_and_sync_warning_counts_in_order: [0, 0, 1]
+        exit_code_each: 0
+      references_constraints: [C-15]
+      priority: high
+
+    - id: AC-29
+      description: "Only strict sync fails the domain fixture. All modes preserve their missing-results verdict."
+      inputs:
+        workspaces_in_order: ["AC-25 system tier", "AC-25 matching override", "AC-26 domain tier", "AC-27 strictness conflict", "AC-25 system tier with the results file removed"]
+        commands: [sync, "sync --strict", coverage, "coverage --strict"]
+        formats: [text, "--json"]
+      expected_output:
+        sync_strict_exit_codes_per_format: [0, 0, 1, 0, 1]
+        other_commands_exit_codes_per_format: [0, 0, 0, 0, 1]
+        missing_results: "The failure names .specter-results.json. Sync reaches coverage and fails there. The system.tier deprecation is still printed exactly once on stderr."
+      references_constraints: [C-08, C-15]
+      priority: high
+
+    - id: AC-30
+      description: "Manifest notices survive early stops. Each command retains its stdout and exit status."
+      inputs:
+        valid_manifest: "system.name demo, system.tier 1, settings.specs_dir specs, settings.tier_overrides {parcel: 1}, settings.annotation.permissive true and settings.strictness threshold. Supply a readable results file with an empty results array."
+        cases_in_order:
+          - "Write specs/parcel.spec.yaml containing the single line 'spec: ['."
+          - "Create the empty specs directory."
+          - "Create specs as a regular file."
+          - "Set system.tier to 4 in the same manifest and supply one valid parcel spec."
+        commands: [check, sync, coverage]
+        formats: [text, "--json"]
+      expected_output:
+        check_exits_in_order: [1, 0, 78, 1]
+        sync_exits_in_order: [1, 1, 78, 1]
+        coverage_exits_in_order: [1, 0, 78, 1]
+        stdout: "Byte-identical to the pre-notice stdout for each of the 24 invocations, including the no-specs text from sync --json."
+        stderr: "In each valid-manifest case the complete annotation_conflict, system.tier and settings.tier_overrides lines appear first, once each in that order. The rejected manifest emits none of those notices."
+      references_constraints: [C-14, C-15]
+      priority: high
+
   changelog:
+    - version: "3.2.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: minor
+      description: "Report valid manifest notices once even on an early stop and domain tier warnings in the sync check phase. Under --strict, sync now fails on a domain tier conflict as check --strict does."
     - version: "3.1.0"
       date: "2026-11-30"
       author: "specter-team"
