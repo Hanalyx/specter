@@ -979,6 +979,17 @@ those apart from runner output.
 Scanned N test cases; extracted M (spec_id, ac_id) pairs; dropped K with no runner-visible annotation.
 ```
 
+When a run reads two or more runner files without `--stream`, it prints one
+warning after the summary for each file that supplied zero results. Warnings
+follow flag order, with each glob expanded in place. For example:
+
+```text
+warn: input "unit.jsonl" scanned 2 test cases; extracted 0 results
+```
+
+A count of zero means the file supplied no test cases. A positive count means
+ingest found test cases but extracted no criterion pairs from them.
+
 If `M` is 0 despite `N` being non-zero, your tests carry annotations only in source comments, and those are invisible to `ingest` by design. See the explainer's Conventions A (test title) and B (runtime `t.Log`) for migrating.
 
 **Annotation extraction:**
