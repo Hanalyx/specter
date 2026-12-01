@@ -2796,7 +2796,7 @@ func doctorCmd() *cobra.Command {
 // os.ModeCharDevice when the underlying fd points at a terminal. Stat()
 // failing returns false (treat unknown as non-TTY — safer default for a
 // destructive operation gate). spec-doctor C-16 (1.8.0+).
-func stdinIsTTY() bool {
+var stdinIsTTY = func() bool {
 	fi, err := os.Stdin.Stat()
 	if err != nil {
 		return false

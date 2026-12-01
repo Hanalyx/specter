@@ -5,8 +5,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
+	"io/fs"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -360,19 +366,79 @@ func TestDoctor_Fix_BetaGate_YesProceeds(t *testing.T) {
 	}
 }
 
+// Only the CLI child for a typed-answer case overrides the descriptor check.
+// It still reads the supplied bytes and takes the normal doctor --fix path.
+func init() {
+	if os.Getenv("SPECTER_TEST") == "1" && os.Getenv("SPECTER_TEST_DOCTOR_TTY") == "1" {
+		stdinIsTTY = func() bool { return true }
+	}
+}
+
+func doctorPromptWorkspace(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeSpec(t, dir, "legacy.spec.yaml", legacySpecWithTrustLevel)
+	writeFixture(t, dir, "sentinel.txt", "keep this file\n")
+	return dir
+}
+
+func doctorWorkspaceFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	tree := os.DirFS(dir)
+	files := make(map[string]string)
+	err := fs.WalkDir(tree, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(tree, path)
+		if err == nil {
+			files[path] = string(data)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func doctorNullInput(t *testing.T) *os.File {
+	t.Helper()
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
+func runDoctorFixPrompt(t *testing.T, dir string, stdin io.Reader, typedAnswer bool, flags ...string) (string, string, int) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], append([]string{"doctor", "--fix"}, flags...)...)
+	cmd.Dir = dir
+	tty := "0"
+	if typedAnswer {
+		tty = "1"
+	}
+	cmd.Env = append(os.Environ(), "SPECTER_TEST=1", "SPECTER_TEST_DOCTOR_TTY="+tty)
+	cmd.Stdin = stdin
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var exitErr *exec.ExitError
+	if err := cmd.Run(); err != nil && !errors.As(err, &exitErr) {
+		t.Fatal(err)
+	}
+	return stdout.String(), stderr.String(), cmd.ProcessState.ExitCode()
+}
+
 // @ac AC-25
-// confirmFixWithUser with TTY stdin and any non-affirmative answer
-// (empty, n, N, no, NO, unrecognized string) → returns proceed=false.
-// The CLI integration layer turns proceed=false into "Aborted. No files
-// modified." and exit 0 — that wiring is covered by the live AC-26 test
-// (--yes proceeds) and AC-27 test (non-TTY refuses) which cross-check
-// the file is byte-unchanged.
 func TestDoctor_Fix_BetaGate_DeclineAborts(t *testing.T) {
 	declineInputs := []struct {
 		name  string
 		stdin string
 	}{
 		{"empty (Enter)", "\n"},
+		{"n then EOF", "n"},
 		{"n", "n\n"},
 		{"N", "N\n"},
 		{"no", "no\n"},
@@ -384,10 +450,20 @@ func TestDoctor_Fix_BetaGate_DeclineAborts(t *testing.T) {
 			var stderr bytes.Buffer
 			proceed, err := confirmFixWithUser(strings.NewReader(tc.stdin), true, &stderr)
 			if err != nil {
-				t.Fatalf("unexpected error from helper with TTY+%q: %v", tc.stdin, err)
+				t.Errorf("unexpected error from helper with TTY+%q: %v", tc.stdin, err)
 			}
 			if proceed {
 				t.Errorf("expected proceed=false for non-affirmative %q, got true", tc.stdin)
+			}
+
+			dir := doctorPromptWorkspace(t)
+			before := doctorWorkspaceFiles(t, dir)
+			out, stderrCLI, code := runDoctorFixPrompt(t, dir, strings.NewReader(tc.stdin), true)
+			if code != 0 || !slices.Contains(strings.Split(out, "\n"), "Aborted. No files modified.") {
+				t.Errorf("typed %q: exit %d, stdout %q, stderr %q", tc.stdin, code, out, stderrCLI)
+			}
+			if after := doctorWorkspaceFiles(t, dir); !maps.Equal(before, after) {
+				t.Errorf("typed %q: workspace changed: before %q, after %q", tc.stdin, before, after)
 			}
 		})
 	}
@@ -396,33 +472,54 @@ func TestDoctor_Fix_BetaGate_DeclineAborts(t *testing.T) {
 // @ac AC-26
 // `--yes` (and `-y`) bypass the warning AND prompt; rewrite proceeds.
 func TestDoctor_Fix_BetaGate_YesFlagBypasses(t *testing.T) {
-	for _, flag := range []string{"--yes", "-y"} {
-		t.Run("spec-doctor/AC-26/"+flag+" bypasses warning and prompt", func(t *testing.T) {
-			dir := t.TempDir()
-			specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
-			_ = os.MkdirAll(filepath.Dir(specPath), 0755)
-			_ = os.WriteFile(specPath, []byte(legacySpecWithTrustLevel), 0644)
+	for _, tc := range []struct{ flag, source string }{
+		{"--yes", "null device"}, {"--yes", "pipe"}, {"-y", "pipe"},
+	} {
+		t.Run("spec-doctor/AC-26/"+tc.flag+" with "+tc.source, func(t *testing.T) {
+			dir := doctorPromptWorkspace(t)
+			want := doctorWorkspaceFiles(t, dir)
+			const path = "specs/legacy.spec.yaml"
+			want[path] = strings.Replace(want[path], "  trust_level: high\n", "", 1)
 
-			out, _ := runCLI(t, dir, "doctor", "--fix", flag)
-
-			if strings.Contains(out, "[BETA]") {
-				t.Errorf("%s must suppress [BETA] warning; got:\n%s", flag, out)
+			var stdin io.Reader = strings.NewReader("n\n")
+			if tc.source == "null device" {
+				stdin = doctorNullInput(t)
 			}
-			if strings.Contains(out, "Continue? (y/N)") {
-				t.Errorf("%s must suppress prompt; got:\n%s", flag, out)
+			out, stderr, code := runDoctorFixPrompt(t, dir, stdin, false, tc.flag)
+			if code != 0 || strings.Contains(out+stderr, "[BETA]") || strings.Contains(out+stderr, "Continue? (y/N)") {
+				t.Errorf("exit %d, stdout %q, stderr %q", code, out, stderr)
 			}
-			after, _ := os.ReadFile(specPath)
-			if strings.Contains(string(after), "trust_level") {
-				t.Errorf("%s must rewrite the file; trust_level still present", flag)
+			if got := doctorWorkspaceFiles(t, dir); !maps.Equal(got, want) {
+				t.Errorf("workspace after repair: got %q, want %q", got, want)
 			}
 		})
 	}
 }
 
 // @ac AC-27
-// Non-TTY stdin (no input available) without --yes → error, file unchanged,
-// exit non-zero. runCLI's default behavior gives the child process EOF on
-// stdin immediately (no input piped), which simulates the CI scenario.
+func TestDoctor_Fix_BetaGate_NullInput(t *testing.T) {
+	t.Run("spec-doctor/AC-27/EOF on null device refuses repair", func(t *testing.T) {
+		dir := doctorPromptWorkspace(t)
+		before := doctorWorkspaceFiles(t, dir)
+		out, stderr, code := runDoctorFixPrompt(t, dir, doctorNullInput(t), false)
+		if code != 1 {
+			t.Errorf("exit %d, want 1", code)
+		}
+		const refusal = "--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively"
+		if !strings.Contains(stderr, refusal) {
+			t.Errorf("missing refusal %q in stderr %q", refusal, stderr)
+		}
+		if slices.Contains(strings.Split(out, "\n"), "Aborted. No files modified.") {
+			t.Errorf("unexpected decline line in stdout %q", out)
+		}
+		if after := doctorWorkspaceFiles(t, dir); !maps.Equal(before, after) {
+			t.Errorf("workspace changed: before %q, after %q", before, after)
+		}
+	})
+}
+
+// @ac AC-27
+// Keep the empty-pipe control alongside the real null-device case.
 func TestDoctor_Fix_BetaGate_NonTTY_WithoutYes_Errors(t *testing.T) {
 	t.Run("spec-doctor/AC-27/non-tty stdin without --yes errors with guidance", func(t *testing.T) {
 		dir := t.TempDir()
