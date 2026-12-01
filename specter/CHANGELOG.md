@@ -15,6 +15,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `check`, `coverage` and `sync` exit 78 and identify the path and OS error when spec or test discovery fails. Coverage JSON omits `spec_candidates_count` when the spec walk is incomplete. A readable empty directory keeps its usual verdict. See spec-manifest C-44, spec-check C-25, spec-coverage C-49 and spec-sync C-14.
+
 - `specter diff` lists changed `depends_on` version ranges in ascending dependency spec ID order on every run. See spec-diff C-05 and AC-21.
 
 - `specter resolve --dot` and `specter resolve --mermaid` list nodes in ascending spec ID order on every run, including when the graph contains a cycle. See spec-resolve C-15, AC-25 and AC-26.

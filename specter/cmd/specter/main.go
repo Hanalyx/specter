@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"net/url"
 	"os"
@@ -78,6 +79,10 @@ const exitDiffBreaking = 10
 // it last, so a workspace that also fails an older gate exits with that gate's
 // code and the stream violations are still reported.
 const exitStreamValidation = 20
+
+const exitDiscovery = 78
+
+var errDiscovery = errors.New("incomplete discovery")
 
 // noSpecsMessage is used by parse/resolve/sync when discovery turns up
 // nothing. Explains where specter looked and what to try next — users often
@@ -223,6 +228,9 @@ func main() {
 		// Everything else is a Cobra-surfaced error (unknown command, bad
 		// flag, wrong args) that we DO need to print — SilenceErrors=true
 		// suppresses Cobra's own printing of them, so we have to do it.
+		if errors.Is(err, errDiscovery) {
+			os.Exit(exitDiscovery)
+		}
 		if err != errSilent {
 			fmt.Fprintf(os.Stderr, "error: %s\n", err.Error())
 			fmt.Fprintln(os.Stderr, "\nRun `specter --help` to see available commands.")
@@ -311,99 +319,66 @@ func pluralize(word string, n int) string {
 	return word + "s"
 }
 
-func discoverSpecs(patterns ...string) []string {
-	if len(patterns) > 0 && patterns[0] != "" {
-		return patterns
-	}
-	// Load manifest to honor settings.exclude and specs_dir.
+// Default scans prune directories before reading their entries. Legacy callers
+// keep every accessible match. Callers that require complete inputs also
+// receive the first walk error and discard the partial result.
+func discoverSpecs(walkErr ...*error) []string {
+	// Without specter.yaml, doctor looks for specs anywhere under the working directory (spec-doctor C-10).
 	m, manifestRoot, _ := loadManifest()
-	excludePatterns := m.ExcludePatterns()
-	// spec-doctor C-10 / GH #93: when no specter.yaml is found, walk
-	// recursively from cwd instead of the manifest default `specs`.
-	// AC-02 reports manifest as WARN/optional; if discovery then required
-	// specs to live under ./specs/, the optional framing is a lie. When a
-	// manifest IS present (manifestRoot != ""), honor settings.specs_dir
-	// as before so explicit configurations stay authoritative (AC-11).
-	var root string
-	if manifestRoot == "" {
-		root = "."
-	} else {
+	root := "."
+	if manifestRoot != "" {
 		root = m.SpecsDir()
 	}
-
-	var files []string
-	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		if info.IsDir() {
-			// spec-manifest C-29: the one shared exclusion predicate, which
-			// discoverTestFiles calls too.
-			if manifestExcludesDir(excludePatterns, path, info.Name()) {
-				return filepath.SkipDir
-			}
-			// Skip by path prefix for entries like "tests/fixtures", "testdata"
-			if strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
-				strings.HasPrefix(path, "testdata") {
-				return filepath.SkipDir
-			}
-		}
-		if strings.HasSuffix(path, specFileExt) {
-			files = append(files, path)
-		}
-		return nil
+	patterns := m.ExcludePatterns()
+	skip := func(path, name string) bool {
+		return manifestExcludesDir(patterns, path, name) ||
+			strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
+			strings.HasPrefix(path, "testdata")
+	}
+	files, err := walkMatchingFiles(root, skip, nil, func(path string, _ bool) bool {
+		return strings.HasSuffix(path, specFileExt)
 	})
-	return files
+	// A configured specs directory may not have been created yet. Never
+	// turn a missing entry below a readable root into a completed walk.
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) && pathErr.Path == root && errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	return discoveryMatches(files, err, walkErr)
 }
 
-func discoverTestFiles(glob string) []string {
-	// spec-manifest C-29 governs the default walk only. settings.tests_glob
-	// overrides discovery entirely, so exclude patterns are not applied to it:
-	// narrowing an explicit override with a separate setting would surprise
-	// anyone who set the glob precisely to say what they meant.
-	if glob != "" {
-		return globMatchWalk(glob)
-	}
-
-	// Load the manifest for settings.exclude. discoverSpecs honored it and this
-	// walk did not, which let a workspace exclude a vendored copy from spec
-	// discovery and still have its test files counted.
+func discoverTestFiles(glob string, walkErr ...*error) []string {
 	m, _, _ := loadManifest()
-	excludePatterns := m.ExcludePatterns()
+	patterns := m.ExcludePatterns()
+	excluded := func(path, name string) bool {
+		return manifestExcludesDir(patterns, path, name)
+	}
+	if glob != "" {
+		files, err := globMatchWalk(glob, excluded)
+		return discoveryMatches(files, err, walkErr)
+	}
+	// A custom settings.exclude replaces the defaults. The default test walk still skips these three directories.
+	skip := func(path, name string) bool {
+		return name == "node_modules" || name == "dist" || name == ".git" || excluded(path, name)
+	}
+	files, err := walkMatchingFiles(".", skip, nil, func(path string, _ bool) bool {
+		for _, suffix := range testFileExts {
+			if strings.HasSuffix(path, suffix) {
+				return true
+			}
+		}
+		return false
+	})
+	return discoveryMatches(files, err, walkErr)
+}
 
-	// Default: walk the repo for all recognized test file suffixes.
-	var files []string
-	_ = filepath.Walk(".", func(path string, info os.FileInfo, err error) error {
+func discoveryMatches(files []string, err error, walkErr []*error) []string {
+	if len(walkErr) > 0 {
+		*walkErr[0] = err
 		if err != nil {
 			return nil
 		}
-		if info.IsDir() {
-			// This walk's own skips, deliberately not in the shared predicate.
-			//
-			// They add less than they look like they do: all three are already
-			// in the default list ExcludePatterns() returns, so with no
-			// settings.exclude declared the predicate below skips them anyway.
-			// They matter only under a custom settings.exclude, because a
-			// non-empty list REPLACES the defaults, and then spec discovery
-			// stops skipping node_modules while this walk keeps doing so.
-			// Moving them into the shared predicate would change spec
-			// discovery under exactly that configuration.
-			if info.Name() == "node_modules" || info.Name() == "dist" || info.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			// spec-manifest C-29, the same predicate discoverSpecs calls.
-			if manifestExcludesDir(excludePatterns, path, info.Name()) {
-				return filepath.SkipDir
-			}
-		}
-		for _, ext := range testFileExts {
-			if strings.HasSuffix(path, ext) {
-				files = append(files, path)
-				break
-			}
-		}
-		return nil
-	})
+	}
 	return files
 }
 
@@ -470,7 +445,10 @@ func parseCmd() *cobra.Command {
 			// anything computed against defaults.
 			warnManifestRejected()
 
-			files := discoverSpecs(args...)
+			files := args
+			if len(files) == 0 || files[0] == "" {
+				files = discoverSpecs()
+			}
 			if len(files) == 0 {
 				fmt.Print(noSpecsMessage())
 				return errSilent
@@ -743,7 +721,11 @@ func checkCmd() *cobra.Command {
 		Use:   "check",
 		Short: "Run type-checking rules across the spec graph",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			files := discoverSpecs()
+			var walkErr error
+			files := discoverSpecs(&walkErr)
+			if walkErr != nil {
+				return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+			}
 			inputs, _, hasErrors := parseAllSpecs(files)
 			if hasErrors {
 				// AC-46: parseAllSpecs already named every violation on
@@ -842,7 +824,10 @@ func checkCmd() *cobra.Command {
 			// --strict` exited 0. They join `extra` and the checker owns both
 			// the upgrade and the summary.
 			if testAnnotations {
-				testFiles := discoverTestFiles("")
+				testFiles := discoverTestFiles("", &walkErr)
+				if walkErr != nil {
+					return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+				}
 				contents := make(map[string]string, len(testFiles))
 				for _, path := range testFiles {
 					data, ok := readAnnotationFile(path)
@@ -964,6 +949,18 @@ func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int,
 	return checkExitVerdict(result)
 }
 
+func discoveryMessage(err error) string {
+	return fmt.Sprintf("discovery failed: %v", err)
+}
+
+func refuseCheckDiscovery(jsonOutput, strict bool, err error) error {
+	msg := discoveryMessage(err)
+	fmt.Fprintln(os.Stderr, "error:", msg)
+	result := earlyCheckResult(strict, checker.CheckDiagnostic{Kind: "discovery_error", Severity: "error", Message: msg})
+	_ = renderCheckResult(result, false, 0, jsonOutput)
+	return errDiscovery
+}
+
 // earlyCheckResult builds the document for a run that stopped before the
 // structural rules ran, spec-check C-14 and AC-46.
 //
@@ -1013,12 +1010,19 @@ type coverageGateInputs struct {
 // mutation that discarded the error survived the whole suite, because nothing
 // could make Encode fail through the CLI.
 func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.CoverageReport,
-	gates *coverageGateInputs, renderText func()) error {
+	gates *coverageGateInputs, renderText func(), refusal ...error) error {
 
 	if jsonOutput {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(report); err != nil {
+		var document any = report
+		if report.SpecCandidatesCount < 0 {
+			document = struct {
+				*coverage.CoverageReport
+				UnknownCount *int `json:"spec_candidates_count,omitempty"`
+			}{CoverageReport: report}
+		}
+		if err := enc.Encode(document); err != nil {
 			// Reported, not discarded. A dropped encoder error leaves a
 			// caller with a truncated document and a verdict computed as
 			// though it had been written whole, which is a worse lie than
@@ -1031,6 +1035,9 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 	// A refusal. Nothing was measured, so there is no verdict to compute and
 	// no table to print.
 	if gates == nil {
+		if len(refusal) > 0 {
+			return refusal[0]
+		}
 		return errSilent
 	}
 	if !jsonOutput {
@@ -1058,18 +1065,29 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 // empty list and never nil, because a nil slice marshals as `null` and C-10
 // requires the key to carry an empty array.
 func refuseCoverage(jsonOutput, showConstraints bool, kind coverage.StopKind, msg string, extraStderr ...string) error {
+	report := coverageRefusal(showConstraints, kind, msg, 0, extraStderr...)
+	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
+}
+
+func refuseCoverageDiscovery(jsonOutput, showConstraints bool, err error, count int) error {
+	report := coverageRefusal(showConstraints, coverage.StopUnmetPrecondition, discoveryMessage(err), count)
+	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil, errDiscovery)
+}
+
+func coverageRefusal(showConstraints bool, kind coverage.StopKind, msg string, count int, extraStderr ...string) *coverage.CoverageReport {
 	fmt.Fprintf(os.Stderr, "error: %s\n", msg)
 	for _, line := range extraStderr {
 		fmt.Fprintln(os.Stderr, line)
 	}
 	report := &coverage.CoverageReport{
-		Entries:    []coverage.SpecCoverageEntry{},
-		StopReason: &coverage.StopReason{Kind: kind, Message: msg},
+		SpecCandidatesCount: count,
+		Entries:             []coverage.SpecCoverageEntry{},
+		StopReason:          &coverage.StopReason{Kind: kind, Message: msg},
 	}
 	if showConstraints {
 		report.Constraints = []coverage.ConstraintEvidence{}
 	}
-	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
+	return report
 }
 
 // coverageExitGates runs the coverage exit gates in the order C-38(b)
@@ -1186,7 +1204,12 @@ func coverageCmd() *cobra.Command {
 					"--scope requires --strict")
 			}
 
-			files := discoverSpecs()
+			var walkErr error
+			files := discoverSpecs(&walkErr)
+			if walkErr != nil {
+				// A count of -1 marks an incomplete spec walk. JSON omits spec_candidates_count.
+				return refuseCoverageDiscovery(jsonOutput, showConstraints, walkErr, -1)
+			}
 			inputs, specs, parseErrors, hasErrors := parseAllSpecsDetailed(files)
 
 			// Build specID → source-file map so the CLI can populate
@@ -1212,11 +1235,15 @@ func coverageCmd() *cobra.Command {
 			var testFiles []string
 			switch {
 			case testsGlob != "":
-				testFiles = discoverTestFiles(testsGlob)
+				testFiles = discoverTestFiles(testsGlob, &walkErr)
 			case len(m.Settings.TestsGlob) > 0:
 				seen := map[string]bool{}
 				for _, g := range m.Settings.TestsGlob {
-					for _, f := range discoverTestFiles(g) {
+					matches := discoverTestFiles(g, &walkErr)
+					if walkErr != nil {
+						break
+					}
+					for _, f := range matches {
 						if !seen[f] {
 							seen[f] = true
 							testFiles = append(testFiles, f)
@@ -1224,7 +1251,10 @@ func coverageCmd() *cobra.Command {
 					}
 				}
 			default:
-				testFiles = discoverTestFiles("")
+				testFiles = discoverTestFiles("", &walkErr)
+			}
+			if walkErr != nil {
+				return refuseCoverageDiscovery(jsonOutput, showConstraints, walkErr, len(files))
 			}
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
@@ -1556,6 +1586,19 @@ func coverageCmd() *cobra.Command {
 	return cmd
 }
 
+func refuseSyncDiscovery(jsonOutput bool, err error) error {
+	msg := discoveryMessage(err)
+	fmt.Fprintln(os.Stderr, "error:", msg)
+	if jsonOutput {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(specsync.SyncResult{StoppedAt: "discovery", Phases: []specsync.PhaseResult{{Phase: "discovery", Message: msg}}}); err != nil {
+			return err
+		}
+	}
+	return errDiscovery
+}
+
 func syncCmd() *cobra.Command {
 	var jsonOutput bool
 	var testsGlob string
@@ -1580,12 +1623,19 @@ func syncCmd() *cobra.Command {
 				}
 			}
 
-			specFiles := discoverSpecs()
+			var walkErr error
+			specFiles := discoverSpecs(&walkErr)
+			if walkErr != nil {
+				return refuseSyncDiscovery(jsonOutput, walkErr)
+			}
 			if len(specFiles) == 0 {
 				fmt.Print(noSpecsMessage())
 				return errSilent
 			}
-			testFiles := discoverTestFiles(testsGlob)
+			testFiles := discoverTestFiles(testsGlob, &walkErr)
+			if walkErr != nil {
+				return refuseSyncDiscovery(jsonOutput, walkErr)
+			}
 
 			var specContents []specsync.FileContent
 			for _, f := range specFiles {

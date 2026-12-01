@@ -72,6 +72,7 @@ Stable row is reachable.
 | `3` | `coverage`, `sync` | At least one acceptance criterion carries `approval_gate: true` with an unset `approval_date`, under effective strictness `zero-tolerance` **or** under a declared `settings.annotation` block. | Stable |
 | `10` | `diff` | `--exit-code` was passed and the change class is `breaking`. Without the flag, `diff` exits 0. | Stable |
 | `20` | `coverage`, `sync` | The results file carries a `streams` block that breaks one of `spec-coverage` C-44's five consistency rules, and no gate that shipped earlier also failed. | Stable |
+| `78` | `check`, `coverage`, `sync` | A required spec or test-file discovery walk failed. The diagnostic identifies the path and OS error. | Stable |
 
 ### Code 0
 
@@ -344,7 +345,7 @@ reachable, which `spec-sync` AC-18 enforces.
 | `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` to `19` free. |
 | `20` to `29` | Evidence stream validation | `20` shipped (stream validation). `21` planned. `22` to `29` free. |
 | `30` to `63` | Unallocated | Reserved for a future track |
-| `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `70`, `78` and `64` planned, none emitted yet. Rest free. |
+| `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `78` shipped for incomplete discovery. `70` and `64` planned. Rest free. |
 | `79` to `125` | Do not use | Reserved |
 | `126` and above | Do not use | Owned by the shell and the operating system |
 
@@ -395,7 +396,7 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
 | The panic path, once it moves off 2 | Not scheduled | `sysexits.h`, `70` |
-| Incomplete spec or test-file discovery in `check`, `coverage` or `sync` (spec-manifest C-44) | Planned. The command names the failing path and OS error on stderr. | Configuration, `78` |
+| Incomplete spec or test-file discovery in `check`, `coverage` or `sync` (spec-manifest C-44) | The command names the failing path and OS error on stderr. | **Shipped as `78`** |
 | Configuration errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `78` |
 | Usage errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `64` |
 
