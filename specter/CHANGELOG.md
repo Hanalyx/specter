@@ -15,6 +15,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `specter diff` lists changed `depends_on` version ranges in ascending dependency spec ID order on every run. See spec-diff C-05 and AC-21.
+
 - `specter resolve --dot` and `specter resolve --mermaid` list nodes in ascending spec ID order on every run, including when the graph contains a cycle. See spec-resolve C-15, AC-25 and AC-26.
 
 - `specter check` lists diagnostics in a fixed order in text and JSON. Within each rule, spec findings follow spec ID and declaration order, and test findings follow file path, line and token order. Existing snapshots with `tier_conflict` rows may change because these rows move from file order to spec ID order. Domain tier warnings are grouped by spec ID, then by domain name. See spec-check C-24 and AC-76 through AC-79.

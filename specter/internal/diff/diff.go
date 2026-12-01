@@ -7,6 +7,7 @@ package diff
 
 import (
 	"encoding/json"
+	"sort"
 
 	"github.com/Hanalyx/specter/internal/schema"
 )
@@ -235,6 +236,9 @@ func diffDeps(old, new []schema.DependencyRef) []DepChange {
 			changes = append(changes, DepChange{SpecID: id, OldRange: oldRange, NewRange: newRange})
 		}
 	}
+	sort.Slice(changes, func(i, j int) bool {
+		return changes[i].SpecID < changes[j].SpecID
+	})
 	return changes
 }
 
