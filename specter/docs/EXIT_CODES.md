@@ -159,14 +159,13 @@ report link, and calls `os.Exit(2)`.
 `coverage` or `sync` cannot tell a failing acceptance criterion from a crash. The
 sentence on stderr differs, so the two are separable by message and not by code.
 
-The collision is a defect, not an allocation. It belongs at `70` under
-[Section 3](#section-3-band-allocation). This document does not fix it; the fix
-needs its own bug and its own change.
+The stable gate stays at 2. Code 70 is reserved for a panic recovered by main.
+The Section 1 table records what the binary currently emits.
 
-A panic on any other goroutine is not caught by that `recover`, because a
-deferred recover only covers its own goroutine. The Go runtime ends the process
-instead. Specter starts goroutines for the spinner and the file watcher. Which
-status the runtime produces in that case is not verified here.
+Main's recovery handler runs only on the main goroutine. In a Go 1.27.3 CLI
+probe on Linux, an unrecovered panic in a worker goroutine exited 2 through
+the runtime and printed the panic without the CLI bug report link. That
+runtime exit remains possible after the recovered path moves to 70.
 
 ### Code 3, the approval-gate violation
 
@@ -396,7 +395,7 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Failing exit for `diff` on a breaking change | 2B3 | **Shipped as `10`** |
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
-| The panic path, once it moves off 2 | Not scheduled | `sysexits.h`, `70` |
+| Recovered main-goroutine panic | Planned under spec-system C-03 | `sysexits.h`, `70` |
 | Incomplete spec or test-file discovery in `check`, `coverage` or `sync` (spec-manifest C-44) | The command names the failing path and OS error on stderr. | **Shipped as `78`** |
 | Configuration errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `78` |
 | Usage errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `64` |

@@ -1,6 +1,6 @@
 spec:
   id: spec-system
-  version: "1.0.0"
+  version: "1.1.0"
   status: draft
   tier: 2
 
@@ -25,6 +25,17 @@ spec:
       description: Every component spec under specs/ MUST list spec-system.spec.yaml by exact filename
         in context.related_specs. The two foundation specs, spec-system.spec.yaml and spec-security.spec.yaml,
         are exempt.
+
+    - id: C-03
+      type: technical
+      enforcement: error
+      description: >-
+        If main recovers a panic on its own goroutine, the CLI MUST report the panic
+        and the bug report link on stderr and exit 70. The zero-tolerance gate in
+        coverage and sync keeps exit 2 for a non-passing annotated criterion. Main's
+        deferred recover can only catch a panic in its own goroutine. An unrecovered
+        panic in another goroutine terminates the process through the Go runtime with
+        exit 2 under the default Go runtime settings. A caller can therefore still see a runtime crash at the gate's code.
 
   acceptance_criteria:
     - id: AC-01
@@ -283,7 +294,39 @@ spec:
       references_constraints:
         - C-02
 
+    - id: AC-08
+      priority: high
+      description: A recovered panic and an unrecovered worker panic take different exit paths.
+      inputs:
+        driver: "Run the real CLI in separate child processes using a test build and default Go runtime settings. Inject each panic after main installs its deferred handler."
+        cases_in_order: ["panic on the main goroutine with marker main-probe", "panic on a new goroutine with marker worker-probe while main waits", "ordinary --version invocation without a panic"]
+      expected_output:
+        exit_codes_in_order: [70, 2, 0]
+        recovered_stderr: "The unexpected-error diagnostic names main-probe and includes the Specter GitHub bug report URL."
+        worker_stderr: "The runtime prints panic: worker-probe. The CLI recovery diagnostic and bug report URL are absent."
+        control: "The CLI prints its version and exits normally."
+      references_constraints: [C-03]
+
+    - id: AC-09
+      priority: high
+      description: The zero-tolerance gate retains its exit and cause line across both commands and formats.
+      inputs:
+        workspace: "One approved Tier 3 spec parcel with coverage_threshold 0, one criterion AC-01 citing its constraint, an annotation for parcel/AC-01 and one corresponding results-file entry."
+        statuses_in_order: [failed, passed]
+        commands: ["coverage --strictness zero-tolerance", "sync --strictness zero-tolerance"]
+        formats: [text, "--json"]
+      expected_output:
+        exit_codes_per_command_and_format: [2, 0]
+        failed_stderr_line: "error: zero-tolerance strictness — 1 annotated AC(s) did not pass"
+        passing_stderr: ""
+      references_constraints: [C-01, C-03]
+
   changelog:
+    - version: "1.1.0"
+      date: "2026-12-01"
+      type: minor
+      author: specter-team
+      description: "Assign 70 to recovered internal failures. Keep the zero-tolerance gate at 2 and document the Go runtime's exit for an unrecovered worker panic."
     - version: "1.0.0"
       date: "2026-11-29"
       type: initial
