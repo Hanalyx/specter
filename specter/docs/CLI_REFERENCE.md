@@ -708,6 +708,8 @@ specter doctor [--fix] [--dry-run] [--yes]
 | `--dry-run` | With `--fix`, print what would change without writing files. Skips the beta prompt. |
 | `--yes`, `-y` | Skip the `--fix` beta confirmation prompt for non-interactive use. |
 
+If the prompt receives no bytes before EOF, as with `specter doctor --fix </dev/null`, the command exits 1 and leaves all files unchanged. Use `--yes` to apply repairs in CI.
+
 **Checks performed:**
 
 | Check | PASS | WARN | FAIL |

@@ -15,6 +15,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `specter doctor --fix` now exits 1 if stdin ends before the first byte of an answer. It tells the operator to run interactively or pass `--yes`. Pressing Enter or typing `n` still declines the repair at exit 0. See spec-doctor C-16 and AC-25 through AC-27.
+
 - When `specter ingest` reads two or more runner files without `--stream`, it warns on stderr for each file that supplied zero results. Each warning names the file and shows how many test cases it scanned. See spec-ingest C-22 and AC-36 through AC-40.
 
 - `check`, `coverage` and `sync` exit 78 and identify the path and OS error when spec or test discovery fails. Coverage JSON omits `spec_candidates_count` when the spec walk is incomplete. A readable empty directory keeps its usual verdict. See spec-manifest C-44, spec-check C-25, spec-coverage C-49 and spec-sync C-14.

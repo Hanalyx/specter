@@ -2788,14 +2788,8 @@ func doctorCmd() *cobra.Command {
 	return cmd
 }
 
-// stdinIsTTY reports whether os.Stdin is connected to a character device
-// (terminal). Returns false for pipes, redirects, /dev/null, and any
-// CI-like environment without a controlling terminal.
-//
-// Implementation: os.Stdin.Stat() returns a FileInfo whose Mode includes
-// os.ModeCharDevice when the underlying fd points at a terminal. Stat()
-// failing returns false (treat unknown as non-TTY — safer default for a
-// destructive operation gate). spec-doctor C-16 (1.8.0+).
+// stdinIsTTY checks for a character device before the fix prompt reads stdin.
+// A null device also passes this check but returns EOF on its first read.
 var stdinIsTTY = func() bool {
 	fi, err := os.Stdin.Stat()
 	if err != nil {
@@ -2804,18 +2798,8 @@ var stdinIsTTY = func() bool {
 	return fi.Mode()&os.ModeCharDevice != 0
 }
 
-// confirmFixWithUser prints the spec-doctor C-16 BETA warning and prompts
-// the operator on the supplied stderr writer for confirmation.
-//
-// Returns (true, nil) on affirmative TTY input ("y" / "yes",
-// case-insensitive); (false, nil) on any other TTY input (decline);
-// (false, err) when isTTY=false — the gate refuses BEFORE reading
-// content so piped affirmative data (echo y | specter doctor --fix)
-// cannot bypass the BETA acknowledgment. spec-doctor C-16 (1.8.0+).
-//
-// The (stdin, isTTY, stderr) signature exists for unit-testing: tests
-// inject a strings.NewReader and a synthetic isTTY value; the CLI path
-// passes os.Stdin, stdinIsTTY(), and os.Stderr.
+// confirmFixWithUser refuses piped input before reading it. On a character
+// device, any bytes read form an answer, even if EOF ends the line (C-16).
 func confirmFixWithUser(stdin io.Reader, isTTY bool, stderr io.Writer) (bool, error) {
 	fmt.Fprintln(stderr, "[BETA] specter doctor --fix")
 	fmt.Fprintln(stderr)
@@ -2829,21 +2813,19 @@ func confirmFixWithUser(stdin io.Reader, isTTY bool, stderr io.Writer) (bool, er
 	fmt.Fprintln(stderr)
 	fmt.Fprintf(stderr, "Continue? (y/N): ")
 
-	if !isTTY {
-		// Refuse before reading any stdin content. Closes the regression
-		// where echo y | specter doctor --fix bypassed the gate by
-		// arriving as content rather than EOF.
-		fmt.Fprintln(stderr)
-		return false, fmt.Errorf("--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively")
+	if isTTY {
+		line, err := bufio.NewReader(stdin).ReadString('\n')
+		if err != nil && err != io.EOF {
+			return false, fmt.Errorf("read stdin: %w", err)
+		}
+		if len(line) > 0 {
+			answer := strings.ToLower(strings.TrimSpace(line))
+			return answer == "y" || answer == "yes", nil
+		}
 	}
 
-	reader := bufio.NewReader(stdin)
-	line, err := reader.ReadString('\n')
-	if err != nil && err != io.EOF {
-		return false, fmt.Errorf("read stdin: %w", err)
-	}
-	answer := strings.ToLower(strings.TrimSpace(line))
-	return answer == "y" || answer == "yes", nil
+	fmt.Fprintln(stderr)
+	return false, errors.New("--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively")
 }
 
 // doctorFixApplied is one (file, rewrites) tuple produced by runDoctorFix.
