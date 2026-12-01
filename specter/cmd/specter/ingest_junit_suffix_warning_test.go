@@ -228,6 +228,15 @@ func suffixCapChecks(t *testing.T, ac string) {
 				}
 				out, se, c := runCLISplit(t, d, args...)
 				want := fmt.Sprintf("Scanned %d test cases; extracted 0 (spec_id, ac_id) pairs; dropped %d with no runner-visible annotation.\n", len(inputNames), len(inputNames))
+				switch n {
+				case 7:
+					want += "warn: input \"first.xml\" scanned 3 test cases; extracted 0 results\n"
+					want += "warn: input \"second.xml\" scanned 5 test cases; extracted 0 results\n"
+				case 8:
+					want += "warn: input \"first.xml\" scanned 3 test cases; extracted 0 results\n"
+					want += "warn: input \"first.xml\" scanned 3 test cases; extracted 0 results\n"
+					want += "warn: input \"plain.xml\" scanned 1 test cases; extracted 0 results\n"
+				}
 				for i, name := range names {
 					if i < 5 {
 						want += suffixWarning(name)
