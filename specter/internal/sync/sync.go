@@ -11,6 +11,7 @@ import (
 
 	"github.com/Hanalyx/specter/internal/checker"
 	"github.com/Hanalyx/specter/internal/coverage"
+	"github.com/Hanalyx/specter/internal/manifest"
 	"github.com/Hanalyx/specter/internal/parser"
 	"github.com/Hanalyx/specter/internal/resolver"
 	"github.com/Hanalyx/specter/internal/schema"
@@ -62,7 +63,8 @@ type SyncResult struct {
 
 // SyncInput provides spec and test file contents.
 type SyncInput struct {
-	SpecFiles  []FileContent // [filepath, content]
+	Manifest   *manifest.Manifest // supplies domain tier assertions for the check phase
+	SpecFiles  []FileContent      // [filepath, content]
 	TestFiles  []FileContent
 	Thresholds map[int]int // optional coverage thresholds by tier; nil uses defaults
 	// AnnotationDeclared reports whether the manifest declares a
@@ -188,26 +190,23 @@ func RunSync(input SyncInput) *SyncResult {
 	// and that is what made it invisible: the route was wrong and the output
 	// happened to be right, so nothing failed until a warning-severity kind
 	// were added here.
-	checkOpts := input.CheckOpts
+	var checkOpts checker.CheckOptions
+	if input.CheckOpts != nil {
+		checkOpts = *input.CheckOpts
+	}
+	// Extend a private slice so the caller can reuse the options (C-13).
+	extra := manifest.DomainTierDiagnostics(specs, input.Manifest)
 	if input.CheckTestAnnotations {
 		contents := make(map[string]string, len(input.TestFiles))
 		for _, f := range input.TestFiles {
 			contents[f.Path] = f.Content
 		}
-		// Copy before extending. CheckOpts is a pointer the caller still owns,
-		// so appending through it would leave the caller's options carrying
-		// this run's diagnostics, and a second run would start from the first
-		// one's list.
-		var opts checker.CheckOptions
-		if checkOpts != nil {
-			opts = *checkOpts
-		}
-		opts.ExtraDiagnostics = append(append([]checker.CheckDiagnostic(nil), opts.ExtraDiagnostics...),
-			checker.CheckTestAnnotations(contents, specs)...)
-		checkOpts = &opts
+		extra = append(extra, checker.CheckTestAnnotations(contents, specs)...)
 	}
-
-	checkResult := checker.CheckSpecs(graph, checkOpts)
+	if len(extra) != 0 {
+		checkOpts.ExtraDiagnostics = append(append([]checker.CheckDiagnostic(nil), checkOpts.ExtraDiagnostics...), extra...)
+	}
+	checkResult := checker.CheckSpecs(graph, &checkOpts)
 
 	result.CheckResult = checkResult
 

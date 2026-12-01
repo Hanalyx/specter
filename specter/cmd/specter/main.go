@@ -89,6 +89,10 @@ var errDiscovery = errors.New("incomplete discovery")
 // keep specs in a non-default directory and need the hint.
 func noSpecsMessage() string {
 	m, manifestRoot, _ := loadManifest()
+	return noSpecsMessageWithManifest(m, manifestRoot)
+}
+
+func noSpecsMessageWithManifest(m *manifest.Manifest, manifestRoot string) string {
 	var searched string
 	if manifestRoot == "" {
 		searched = "current directory and subdirectories (no specter.yaml found)"
@@ -319,17 +323,30 @@ func pluralize(word string, n int) string {
 	return word + "s"
 }
 
-// Default scans prune directories before reading their entries. Legacy callers
-// keep every accessible match. Callers that require complete inputs also
-// receive the first walk error and discard the partial result.
-func discoverSpecs(walkErr ...*error) []string {
-	// Without specter.yaml, doctor looks for specs anywhere under the working directory (spec-doctor C-10).
-	m, manifestRoot, _ := loadManifest()
-	root := "."
-	if manifestRoot != "" {
-		root = m.SpecsDir()
+// Commands that enforce complete discovery supply their already-loaded
+// manifest and a destination for walk errors. Other callers scan best effort.
+type discoveryConfig struct {
+	manifest *manifest.Manifest
+	root     string
+	walkErr  *error
+}
+
+func discoverySettings(config []discoveryConfig) discoveryConfig {
+	if len(config) != 0 {
+		return config[0]
 	}
-	patterns := m.ExcludePatterns()
+	m, root, _ := loadManifest()
+	return discoveryConfig{manifest: m, root: root}
+}
+
+func discoverSpecs(config ...discoveryConfig) []string {
+	settings := discoverySettings(config)
+	// Without specter.yaml, doctor walks from the working directory (spec-doctor C-10).
+	root := "."
+	if settings.root != "" {
+		root = settings.manifest.SpecsDir()
+	}
+	patterns := settings.manifest.ExcludePatterns()
 	skip := func(path, name string) bool {
 		return manifestExcludesDir(patterns, path, name) ||
 			strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
@@ -344,18 +361,18 @@ func discoverSpecs(walkErr ...*error) []string {
 	if errors.As(err, &pathErr) && pathErr.Path == root && errors.Is(err, fs.ErrNotExist) {
 		err = nil
 	}
-	return discoveryMatches(files, err, walkErr)
+	return discoveryMatches(files, err, settings.walkErr)
 }
 
-func discoverTestFiles(glob string, walkErr ...*error) []string {
-	m, _, _ := loadManifest()
-	patterns := m.ExcludePatterns()
+func discoverTestFiles(glob string, config ...discoveryConfig) []string {
+	settings := discoverySettings(config)
+	patterns := settings.manifest.ExcludePatterns()
 	excluded := func(path, name string) bool {
 		return manifestExcludesDir(patterns, path, name)
 	}
 	if glob != "" {
 		files, err := globMatchWalk(glob, excluded)
-		return discoveryMatches(files, err, walkErr)
+		return discoveryMatches(files, err, settings.walkErr)
 	}
 	// A custom settings.exclude replaces the defaults. The default test walk still skips these three directories.
 	skip := func(path, name string) bool {
@@ -369,12 +386,12 @@ func discoverTestFiles(glob string, walkErr ...*error) []string {
 		}
 		return false
 	})
-	return discoveryMatches(files, err, walkErr)
+	return discoveryMatches(files, err, settings.walkErr)
 }
 
-func discoveryMatches(files []string, err error, walkErr []*error) []string {
-	if len(walkErr) > 0 {
-		*walkErr[0] = err
+func discoveryMatches(files []string, err error, walkErr *error) []string {
+	if walkErr != nil {
+		*walkErr = err
 		if err != nil {
 			return nil
 		}
@@ -721,8 +738,10 @@ func checkCmd() *cobra.Command {
 		Use:   "check",
 		Short: "Run type-checking rules across the spec graph",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			m, manifestRoot, mErr := loadManifestWithNotices()
 			var walkErr error
-			files := discoverSpecs(&walkErr)
+			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
+			files := discoverSpecs(discovery)
 			if walkErr != nil {
 				return refuseCheckDiscovery(jsonOutput, strict, walkErr)
 			}
@@ -766,7 +785,6 @@ func checkCmd() *cobra.Command {
 				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput)
 			}
 
-			m, _, mErr := loadManifest()
 			if mErr != nil {
 				// The stderr line stays: text mode's output is unchanged by
 				// AC-46, which is about what stdout carries.
@@ -777,7 +795,6 @@ func checkCmd() *cobra.Command {
 					Message:  mErr.Error(),
 				}), false, 0, jsonOutput)
 			}
-			warnAnnotationStrictnessConflict(m)
 
 			_, specs, _ := parseAllSpecs(files)
 
@@ -807,14 +824,7 @@ func checkCmd() *cobra.Command {
 					SpecID:   tc.SpecID,
 				})
 			}
-			for _, dc := range manifest.CheckDomainTierConflicts(specs, m) {
-				extra = append(extra, checker.CheckDiagnostic{
-					Kind:     "domain_tier_conflict",
-					Severity: "warning",
-					Message:  dc.Message,
-					SpecID:   dc.SpecID,
-				})
-			}
+			extra = append(extra, manifest.DomainTierDiagnostics(specs, m)...)
 
 			// C-09 and C-10: the opt-in test-annotation scans. They are
 			// computed here, before the check runs, for the reason the tier
@@ -824,7 +834,7 @@ func checkCmd() *cobra.Command {
 			// --strict` exited 0. They join `extra` and the checker owns both
 			// the upgrade and the summary.
 			if testAnnotations {
-				testFiles := discoverTestFiles("", &walkErr)
+				testFiles := discoverTestFiles("", discovery)
 				if walkErr != nil {
 					return refuseCheckDiscovery(jsonOutput, strict, walkErr)
 				}
@@ -858,13 +868,6 @@ func checkCmd() *cobra.Command {
 				// governs the strictness routing, so the manifest's own
 				// strictness value stops changing this severity.
 				extra = append(extra, checker.CheckUnreachableAnnotations(contents, m.GoverningStrictness())...)
-			}
-
-			// spec-manifest C-36: the deprecated tier keys warn once per key.
-			// They change no exit code, so they are written to stderr and are
-			// not diagnostics.
-			for _, msg := range manifest.DeprecatedTierKeys(m) {
-				fmt.Fprintf(os.Stderr, "warn: %s\n", msg)
 			}
 
 			opts := &checker.CheckOptions{
@@ -929,24 +932,28 @@ func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int,
 		return nil
 	}
 	for _, d := range result.Diagnostics {
-		prefix := "error"
-		if d.Severity == "warning" {
-			prefix = "warn"
-		} else if d.Severity == "info" {
-			prefix = "info"
-		}
-		cid := ""
-		if d.ConstraintID != "" {
-			cid = " " + d.ConstraintID
-		}
-		ctype := ""
-		if d.ConstraintType != "" {
-			ctype = " (" + d.ConstraintType + ")"
-		}
-		fmt.Printf("%s [%s] %s%s%s: %s\n", prefix, d.Kind, d.SpecID, cid, ctype, d.Message)
+		fmt.Println(formatCheckDiagnostic(d))
 	}
 	fmt.Printf("\n%d error(s), %d warning(s), %d info\n", result.Summary.Errors, result.Summary.Warnings, result.Summary.Info)
 	return checkExitVerdict(result)
+}
+
+func formatCheckDiagnostic(d checker.CheckDiagnostic) string {
+	prefix := "error"
+	if d.Severity == "warning" {
+		prefix = "warn"
+	} else if d.Severity == "info" {
+		prefix = "info"
+	}
+	cid := ""
+	if d.ConstraintID != "" {
+		cid = " " + d.ConstraintID
+	}
+	ctype := ""
+	if d.ConstraintType != "" {
+		ctype = " (" + d.ConstraintType + ")"
+	}
+	return fmt.Sprintf("%s [%s] %s%s%s: %s", prefix, d.Kind, d.SpecID, cid, ctype, d.Message)
 }
 
 func discoveryMessage(err error) string {
@@ -1197,6 +1204,7 @@ func coverageCmd() *cobra.Command {
 		Use:   "coverage",
 		Short: "Generate spec-to-test traceability matrix",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			m, manifestRoot, mErr := loadManifestWithNotices()
 			// AC-25: --scope without --strict is an operator mistake.
 			// Fail-fast rather than silently degrading to annotation counting.
 			if scope != "" && !strict {
@@ -1205,7 +1213,8 @@ func coverageCmd() *cobra.Command {
 			}
 
 			var walkErr error
-			files := discoverSpecs(&walkErr)
+			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
+			files := discoverSpecs(discovery)
 			if walkErr != nil {
 				// A count of -1 marks an incomplete spec walk. JSON omits spec_candidates_count.
 				return refuseCoverageDiscovery(jsonOutput, showConstraints, walkErr, -1)
@@ -1220,12 +1229,9 @@ func coverageCmd() *cobra.Command {
 				specFileByID[in.Spec.ID] = in.File
 			}
 
-			m, _, mErr := loadManifest()
 			if mErr != nil {
 				return refuseCoverage(jsonOutput, showConstraints, coverage.StopManifestError, mErr.Error())
 			}
-
-			warnAnnotationStrictnessConflict(m)
 
 			// C-25: when --tests is unset, fall back to settings.tests_glob.
 			// Manifest may carry multiple globs as a list; iterate and union
@@ -1235,11 +1241,11 @@ func coverageCmd() *cobra.Command {
 			var testFiles []string
 			switch {
 			case testsGlob != "":
-				testFiles = discoverTestFiles(testsGlob, &walkErr)
+				testFiles = discoverTestFiles(testsGlob, discovery)
 			case len(m.Settings.TestsGlob) > 0:
 				seen := map[string]bool{}
 				for _, g := range m.Settings.TestsGlob {
-					matches := discoverTestFiles(g, &walkErr)
+					matches := discoverTestFiles(g, discovery)
 					if walkErr != nil {
 						break
 					}
@@ -1251,7 +1257,7 @@ func coverageCmd() *cobra.Command {
 					}
 				}
 			default:
-				testFiles = discoverTestFiles("", &walkErr)
+				testFiles = discoverTestFiles("", discovery)
 			}
 			if walkErr != nil {
 				return refuseCoverageDiscovery(jsonOutput, showConstraints, walkErr, len(files))
@@ -1609,6 +1615,7 @@ func syncCmd() *cobra.Command {
 		Use:   "sync",
 		Short: "Run full validation pipeline (parse + resolve + check + coverage)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			m, manifestRoot, mErr := loadManifestWithNotices()
 			if onlyPhase != "" && !validSyncPhases[onlyPhase] {
 				fmt.Fprintf(os.Stderr, "error: --only must be one of: parse, resolve, check, coverage\n")
 				return errSilent
@@ -1624,15 +1631,16 @@ func syncCmd() *cobra.Command {
 			}
 
 			var walkErr error
-			specFiles := discoverSpecs(&walkErr)
+			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
+			specFiles := discoverSpecs(discovery)
 			if walkErr != nil {
 				return refuseSyncDiscovery(jsonOutput, walkErr)
 			}
 			if len(specFiles) == 0 {
-				fmt.Print(noSpecsMessage())
+				fmt.Print(noSpecsMessageWithManifest(m, manifestRoot))
 				return errSilent
 			}
-			testFiles := discoverTestFiles(testsGlob, &walkErr)
+			testFiles := discoverTestFiles(testsGlob, discovery)
 			if walkErr != nil {
 				return refuseSyncDiscovery(jsonOutput, walkErr)
 			}
@@ -1651,12 +1659,10 @@ func syncCmd() *cobra.Command {
 				testContents = append(testContents, specsync.FileContent{Path: f, Content: string(data)})
 			}
 
-			m, _, mErr := loadManifest()
 			if mErr != nil {
 				fmt.Fprintln(os.Stderr, "error:", mErr)
 				return errSilent
 			}
-			warnAnnotationStrictnessConflict(m)
 
 			checkOpts := &checker.CheckOptions{
 				Strict:      strict || m.Settings.Strict,
@@ -1690,6 +1696,7 @@ func syncCmd() *cobra.Command {
 			}
 
 			result := specsync.RunSync(specsync.SyncInput{
+				Manifest:             m,
 				SpecFiles:            specContents,
 				TestFiles:            testContents,
 				Thresholds:           m.CoverageThresholds(),
@@ -1759,6 +1766,13 @@ func syncCmd() *cobra.Command {
 					status = "FAIL"
 				}
 				fmt.Printf("  %s %s: %s\n", status, p.Phase, p.Message)
+				if p.Phase == "check" {
+					for _, diagnostic := range result.CheckResult.Diagnostics {
+						if diagnostic.Kind == "domain_tier_conflict" {
+							fmt.Printf("    %s\n", formatCheckDiagnostic(diagnostic))
+						}
+					}
+				}
 			}
 			fmt.Println()
 
@@ -2100,21 +2114,29 @@ func warnManifestRejected() {
 	}
 }
 
-// warnAnnotationStrictnessConflict writes the spec-manifest C-34 warning to
-// stderr when the manifest declares both `settings.strictness` and a
-// `settings.annotation` block. Silent otherwise.
-//
-// C-34(c) binds `check`, `coverage`, and `sync`, the three commands that read
-// a strictness level. It goes to stderr rather than following the tier-conflict
-// precedent's stdout, because `coverage --json` and `check --json` write a
-// machine-read document to stdout and a warning line would corrupt it.
-//
-// The warning changes no exit code. The declared `settings.strictness` is
-// ignored either way; the line only says so out loud.
-func warnAnnotationStrictnessConflict(m *manifest.Manifest) {
-	if w := manifest.CheckAnnotationStrictnessConflict(m); w != nil {
-		fmt.Fprintf(os.Stderr, "warn [annotation_conflict] %s\n", w.Message)
+// Load once at command entry so early exits see the same notices as a full run.
+// Callers keep their existing error precedence when the manifest is invalid.
+func loadManifestWithNotices() (*manifest.Manifest, string, error) {
+	m, root, err := loadManifest()
+	if err == nil {
+		for _, line := range manifestWarnings(m) {
+			fmt.Fprintln(os.Stderr, line)
+		}
 	}
+	return m, root, err
+}
+
+// manifestWarnings returns the C-34 and C-36 notices in display order.
+// These go to stderr in both formats and do not enter the check summary.
+func manifestWarnings(m *manifest.Manifest) []string {
+	var lines []string
+	if conflict := manifest.CheckAnnotationStrictnessConflict(m); conflict != nil {
+		lines = append(lines, "warn [annotation_conflict] "+conflict.Message)
+	}
+	for _, message := range manifest.DeprecatedTierKeys(m) {
+		lines = append(lines, "warn: "+message)
+	}
+	return lines
 }
 
 func initCmd() *cobra.Command {

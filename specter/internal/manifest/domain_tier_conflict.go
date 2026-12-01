@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/Hanalyx/specter/internal/checker"
 	"github.com/Hanalyx/specter/internal/schema"
 )
 
@@ -73,6 +74,20 @@ func CheckDomainTierConflicts(specs []schema.SpecAST, m *Manifest) []DomainTierC
 		return warnings[i].SpecID < warnings[j].SpecID
 	})
 	return warnings
+}
+
+// DomainTierDiagnostics converts C-35 findings in the detector's spec and domain order.
+func DomainTierDiagnostics(specs []schema.SpecAST, m *Manifest) []checker.CheckDiagnostic {
+	var diagnostics []checker.CheckDiagnostic
+	for _, conflict := range CheckDomainTierConflicts(specs, m) {
+		diagnostics = append(diagnostics, checker.CheckDiagnostic{
+			Kind:     "domain_tier_conflict",
+			Severity: "warning",
+			Message:  conflict.Message,
+			SpecID:   conflict.SpecID,
+		})
+	}
+	return diagnostics
 }
 
 // DeprecatedTierKeys implements spec-manifest C-36. It returns one message per

@@ -15,6 +15,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `sync` and `coverage` print the same deprecated manifest key warnings as `check`, once per key. Valid manifest notices appear even when discovery or parsing stops the command. Sync also shows domain tier conflicts in its check phase and includes them in the text and JSON warning counts. Like `check --strict`, `sync --strict` now exits 1 at the check phase on a domain tier conflict. Setting `settings.strict` also promotes the conflict. See spec-sync C-15 and AC-25 through AC-30.
+
 - `specter doctor --fix` now exits 1 if stdin ends before the first byte of an answer. It tells the operator to run interactively or pass `--yes`. Pressing Enter or typing `n` still declines the repair at exit 0. See spec-doctor C-16 and AC-25 through AC-27.
 
 - When `specter ingest` reads two or more runner files without `--stream`, it warns on stderr for each file that supplied zero results. Each warning names the file and shows how many test cases it scanned. See spec-ingest C-22 and AC-36 through AC-40.
