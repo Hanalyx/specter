@@ -395,6 +395,7 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
 | The panic path, once it moves off 2 | Not scheduled | `sysexits.h`, `70` |
+| Incomplete spec or test-file discovery in `check`, `coverage` or `sync` (spec-manifest C-44) | Planned. The command names the failing path and OS error on stderr. | Configuration, `78` |
 | Configuration errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `78` |
 | Usage errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `64` |
 

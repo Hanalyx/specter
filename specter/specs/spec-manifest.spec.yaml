@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.1.2"
+  version: "4.2.0"
   status: draft
   tier: 2
 
@@ -277,6 +277,24 @@ spec:
       description: >-
         Starter spec templates MUST omit both evidence_required and evidence_waiver_reason
         from their constraints. The author makes the initial policy choice.
+      type: technical
+      enforcement: error
+
+    - id: C-44
+      description: >-
+        For check, coverage and sync, discovery MUST return an error if the walk cannot
+        inspect its root or an in-scope entry, including when directory enumeration fails.
+        A root that does not exist (fs.ErrNotExist for the root itself) completes the walk
+        with zero matches. A root that is a file or yields any other error fails discovery.
+        The missing-root exception does not apply to errors on entries below the root.
+        This applies to spec discovery, default test discovery and the test glob walk
+        whenever the command invokes them. Discard partial matches from a failed walk.
+        The caller MUST exit 78 and identify the failing path and OS error on stderr.
+        A completed walk may return zero matches. Use settings.exclude to skip an
+        unreadable directory. Default walks prune excluded directories before descent.
+        For an explicit test glob, preserve readable matches under C-29 and AC-66;
+        skip a directory that cannot be enumerated if settings.exclude matches it.
+        An unreadable directory elsewhere in that glob walk still fails discovery.
       type: technical
       enforcement: error
 
@@ -1471,6 +1489,43 @@ spec:
       references_constraints: [C-13, C-43]
       priority: high
 
+    - id: AC-84
+      description: "Spec discovery distinguishes an unreadable root or child from an empty or missing root or an excluded child."
+      inputs:
+        manifest: "settings.specs_dir is specs. Use annotation strictness."
+        fixture_order: [root, child, empty, missing, excluded]
+        root: "specs/hidden.spec.yaml is valid. Deny directory reads on specs."
+        child: "specs/a.spec.yaml is valid with id sample. Deny reads on specs/private containing a second valid spec, hidden.spec.yaml."
+        empty: "specs exists, is readable and contains no specs."
+        missing: "settings.specs_dir is specs and the specs directory does not exist."
+        excluded: "Use child with settings.exclude: [private]. A readable sample_test.go cites sample/AC-01."
+        permission_probe: >-
+          Register restoration of each directory's original mode in t.Cleanup after t.TempDir setup,
+          then chmod 000. Attempt to list the directory. Skip only the permission-dependent
+          case if listing still succeeds, with a message that the directory remains readable
+          after chmod 000. Fail the fixture on an unexpected setup or probe error.
+      expected_output:
+        error_paths_in_order: [specs, specs/private, null, null, null]
+        error_cause_for_first_two: "The OS error from attempting to enumerate the named directory."
+        usable_spec_ids_in_order: [[], [], [], [], [sample]]
+      references_constraints: [C-29, C-44]
+      priority: high
+
+    - id: AC-85
+      description: "Default and glob test discovery report an unreadable test subtree and return usable matches after exclusion."
+      inputs:
+        workspace: "One valid spec, one readable sample_test.go at the workspace root and tests/private/hidden_test.go. The test directory is outside specs."
+        walks: ["default test discovery", "glob walk for **/*_test.go"]
+        cases: ["unreadable tests/private", "same with settings.exclude: [private]", "same exclusion with permissions restored"]
+        permission_probe: "Apply the AC-84 directory-read probe and cleanup."
+      expected_output:
+        unreadable_both_walks: {error_path: tests/private, os_error_required: true, usable_matches: []}
+        unreadable_excluded_both_walks: {error: null, matches: [sample_test.go]}
+        readable_excluded_default: [sample_test.go]
+        readable_excluded_explicit_glob: [sample_test.go, tests/private/hidden_test.go]
+      references_constraints: [C-29, C-44]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1483,6 +1538,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.2.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Define spec and test discovery failures, exclusion and completed empty walks in C-44 and AC-84 through AC-85."
     - version: "4.1.2"
       date: "2026-11-30"
       author: "specter-team"

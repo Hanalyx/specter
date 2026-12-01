@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "2.2.2"
+  version: "2.3.0"
   status: approved
   tier: 2
 
@@ -117,7 +117,7 @@ spec:
       enforcement: error
 
     - id: C-10
-      description: "`specter coverage --json` MUST always emit a CoverageReport JSON document to stdout, including when one or more spec files fail to parse. The report's parse_errors array carries per-file failures; pass/fail is signalled by process exit code, not by the presence or absence of JSON output. Rationale: downstream consumers (VS Code extension, CI jobs) need a structured document in every state to distinguish 'no specs yet' from 'specs present but failed to parse'. **The boundary of \"always\" is the command function.** Once Cobra has accepted the invocation and entered `coverageCmd`'s RunE, every return in JSON mode MUST emit a complete document. Failures Cobra itself rejects, an unknown flag or a malformed argument, are outside this promise, because the command never ran. Naming the boundary is what makes \"always\" checkable: without it the rule was read as covering the parse case alone, and seven other early returns wrote nothing. **The document MUST carry a structured field naming why the run stopped**, distinct from `parse_errors`. The field is `stop_reason`, and its wire type is fixed here rather than left to the implementation: an object carrying exactly `kind` and `message`, both non-empty strings, omitted entirely when the run reached the report. A bare string was rejected. `kind` is what a consumer branches on and `message` is what a person reads, and collapsing them forces every consumer to parse prose to decide what happened, which is the failure mode this project keeps recording. `kind` is one of `manifest_error`, `invalid_flag`, `unknown_scope`, or `unmet_precondition`, covering the four families the command refuses on: a rejected manifest; an invalid flag value or flag combination; an unknown `--scope` domain; and a precondition the run needs and does not have, which is both the missing results artifact and zero-tolerance with no annotated test file. Saying only \"structured\" and \"non-empty\" permits two conforming implementations that no consumer can read at once. Overloading `parse_errors` would report a rejected manifest or an invalid flag value as a spec that failed to parse, which is a different fault with a different fix, and a consumer grouping by parse-error pattern would group them together. **The shape is additive, and that is a decision rather than an inference.** `entries` and `summary` stay required and always present, so every existing consumer keeps parsing. On a refusal they carry `[]` and a zeroed summary, and those values are **uncomputed placeholders, not measurements**: the run never counted anything. `stop_reason` is what distinguishes them, so a consumer MUST read `stop_reason` before interpreting `entries` or `summary`, and MUST NOT report a refusal as an empty or fully covered workspace. The alternative considered and rejected was a discriminated union whose refusal arm omits the measurements. It is the cleaner shape and it is breaking: it would change a published document for every consumer at once, in a release closing on a defect this rule exists to fix. The cost of the additive choice is real and is named here rather than discovered later: a zeroed summary beside an empty entries list is exactly what a clean empty workspace looks like, so the placeholder is indistinguishable from a measurement unless `stop_reason` is read. That obligation does not live only in this constraint; `spec-vscode` carries the consumer half, because a rule stated for a consumer in the producer's spec is a rule nothing checks. The states the field MUST cover are the ones the command already refuses on: a manifest that fails to load, an invalid flag value or flag combination, an unknown `--scope` domain, and an unmet results precondition. **Every return MUST route through one rendering and verdict path**, for the reason spec-check C-14 gives: an emitter per early return satisfies every observable assertion while leaving the next early return to be forgotten. Text output and exit codes are unchanged by this rule, which governs what stdout carries in JSON mode and nothing else."
+      description: "`specter coverage --json` MUST always emit a CoverageReport JSON document to stdout, including when one or more spec files fail to parse. The report's parse_errors array carries per-file failures; pass/fail is signalled by process exit code, not by the presence or absence of JSON output. Rationale: downstream consumers (VS Code extension, CI jobs) need a structured document in every state to distinguish 'no specs yet' from 'specs present but failed to parse'. **The boundary of \"always\" is the command function.** Once Cobra has accepted the invocation and entered `coverageCmd`'s RunE, every return in JSON mode MUST emit a complete document. Failures Cobra itself rejects, an unknown flag or a malformed argument, are outside this promise, because the command never ran. Naming the boundary is what makes \"always\" checkable: without it the rule was read as covering the parse case alone, and seven other early returns wrote nothing. **The document MUST carry a structured field naming why the run stopped**, distinct from `parse_errors`. The field is `stop_reason`, and its wire type is fixed here rather than left to the implementation: an object carrying exactly `kind` and `message`, both non-empty strings, omitted entirely when the run reached the report. A bare string was rejected. `kind` is what a consumer branches on and `message` is what a person reads, and collapsing them forces every consumer to parse prose to decide what happened, which is the failure mode this project keeps recording. `kind` is one of `manifest_error`, `invalid_flag`, `unknown_scope`, or `unmet_precondition`, covering the four families the command refuses on: a rejected manifest; an invalid flag value or flag combination; an unknown `--scope` domain; and a precondition the run needs and does not have, including incomplete discovery under C-49, a missing results artifact and zero-tolerance with no annotated test file. Saying only \"structured\" and \"non-empty\" permits two conforming implementations that no consumer can read at once. Overloading `parse_errors` would report a rejected manifest or an invalid flag value as a spec that failed to parse, which is a different fault with a different fix, and a consumer grouping by parse-error pattern would group them together. **The shape is additive, and that is a decision rather than an inference.** `entries` and `summary` stay required and always present, so every existing consumer keeps parsing. On a refusal they carry `[]` and a zeroed summary, and those values are **uncomputed placeholders, not measurements**: the run never counted anything. `stop_reason` is what distinguishes them, so a consumer MUST read `stop_reason` before interpreting `entries` or `summary`, and MUST NOT report a refusal as an empty or fully covered workspace. The alternative considered and rejected was a discriminated union whose refusal arm omits the measurements. It is the cleaner shape and it is breaking: it would change a published document for every consumer at once, in a release closing on a defect this rule exists to fix. The cost of the additive choice is real and is named here rather than discovered later: a zeroed summary beside an empty entries list is exactly what a clean empty workspace looks like, so the placeholder is indistinguishable from a measurement unless `stop_reason` is read. That obligation does not live only in this constraint; `spec-vscode` carries the consumer half, because a rule stated for a consumer in the producer's spec is a rule nothing checks. The states the field MUST cover are the ones the command already refuses on: a manifest that fails to load, an invalid flag value or flag combination, an unknown `--scope` domain, and an unmet results precondition. **Every return MUST route through one rendering and verdict path**, for the reason spec-check C-14 gives: an emitter per early return satisfies every observable assertion while leaving the next early return to be forgotten. Text output and exit codes are unchanged by this rule, which governs what stdout carries in JSON mode and nothing else."
       type: technical
       enforcement: error
 
@@ -127,7 +127,7 @@ spec:
       enforcement: error
 
     - id: C-12
-      description: "`specter coverage --json` MUST emit spec_candidates_count (count of .spec.yaml files discovered on disk) so downstream consumers can distinguish `no specs exist` from `specs exist but failed to parse`. Rationale: without this field, a parse-failure workspace is indistinguishable from a greenfield one, so tools mistakenly suggest `specter init`."
+      description: "`specter coverage --json` MUST emit spec_candidates_count (count of .spec.yaml files discovered on disk), except when the spec walk itself failed under C-49, so downstream consumers can distinguish `no specs exist` from `specs exist but failed to parse`. Rationale: without this field, a parse-failure workspace is indistinguishable from a greenfield one, so tools mistakenly suggest `specter init`."
       type: technical
       enforcement: error
 
@@ -373,6 +373,18 @@ A shape is required rather than left to the implementation because asserting onl
         and citation as "citation". For an empty array, print "Missing: none".
         The declaration governs evidence reporting and preserves the constraint's
         force, the ordinary coverage verdict and the exit code.
+      type: technical
+      enforcement: error
+
+    - id: C-49
+      description: >-
+        If a spec or test discovery walk fails under spec-manifest C-44, coverage MUST
+        stop before measuring coverage, exit 78 and name the path and OS error on stderr.
+        The JSON document MUST carry that diagnostic in stop_reason with kind
+        unmet_precondition and a message naming discovery, the failing path and OS error.
+        Retain the C-10 refusal placeholders. Omit spec_candidates_count when the spec
+        walk failed, even after partial discovery. If the spec walk completed before the
+        test walk failed, report its actual count. A readable empty spec set still counts as zero.
       type: technical
       enforcement: error
 
@@ -1758,7 +1770,42 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-45, C-46, C-48]
       priority: high
 
+    - id: AC-93
+      description: "Coverage reports an unknown candidate count for incomplete discovery and a measured count after a completed walk."
+      inputs:
+        workspaces_in_order: "spec-manifest AC-84 root, child, empty, missing and excluded, with its permission probe. sample has one AC covered by sample_test.go."
+        commands: ["coverage --strictness annotation", "coverage --strictness annotation --json"]
+      expected_output:
+        exit_codes_for_each_command: [78, 78, 0, 0, 0]
+        failure_paths_on_stderr_and_in_stop_reason: [specs, specs/private]
+        failure_message: "Names discovery, the failing path and the OS error. Text prints no successful coverage table."
+        json_each_failure: {stop_reason_kind: unmet_precondition, entries: [], summary: zeroed, spec_candidates_count: absent}
+        completed_json_counts_in_order: [0, 0, 1]
+        completed_reports: "No stop_reason. Empty and missing each report zero specs. Excluded reports only sample, with AC-01 covered."
+      references_constraints: [C-10, C-12, C-29, C-49]
+      priority: high
+
+    - id: AC-94
+      description: "Coverage reports errors in the default test walk and the configured glob even when spec discovery succeeded."
+      inputs:
+        workspace: "spec-manifest AC-85 with annotation strictness, sample/AC-01 covered by sample_test.go and the AC-84 permission probe."
+        discovery_modes: ["no tests_glob", "settings.tests_glob: ['**/*_test.go']"]
+        cases: ["unreadable tests/private", "same with settings.exclude: [private]"]
+        commands: ["coverage", "coverage --json"]
+      expected_output:
+        exit_codes_per_mode_and_command: [78, 0]
+        failed_json: {stop_reason_kind: unmet_precondition, entries: [], spec_candidates_count: 1}
+        failed_message: "Both stderr and the JSON stop reason identify discovery, tests/private and the OS error."
+        excluded_report: {spec_candidates_count: 1, covered_acs: [AC-01]}
+      references_constraints: [C-10, C-12, C-49]
+      priority: high
+
   changelog:
+    - version: "2.3.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Distinguish failed spec and test walks from measured coverage. C-49 and AC-93 through AC-94 define the refusal and candidate count."
     - version: "2.2.2"
       date: "2026-11-30"
       author: "specter-team"

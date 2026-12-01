@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.0.3"
+  version: "3.1.0"
   status: approved
   tier: 2
 
@@ -102,6 +102,18 @@ spec:
       enforcement: error
     - id: C-13
       description: "`RunSync` MUST NOT mutate the `CheckOptions` reached through `SyncInput.CheckOpts`. The options are a pointer the caller still owns. **Scoped to that one field deliberately.** An earlier draft said `RunSync` does not mutate the `SyncInput` at all, which promises more than AC-22 observes: a mutation of `SpecFiles`, `TestFiles`, `Thresholds` or `Results` would satisfy the criterion and violate the constraint. Widening it back requires an observation per reference-bearing field, and the defect this rule exists for is in `CheckOpts`. A run that extends `CheckOptions.ExtraDiagnostics` MUST copy the struct, and MUST copy the existing slice rather than appending to it in place, because a slice with spare capacity shares its backing array with the caller and an in-place append writes into storage the caller can still read. Rationale: sync assembles its own test-annotation diagnostics and hands them to the checker, per `spec-check` C-07's one-owner rule. Writing them through the caller's pointer would leave those options carrying one run's diagnostics, so a second run over the same value would start from the first run's list and count the same diagnostics twice. This constraint is here rather than in `spec-check` because `RunSync` is the API that takes the pointer; an acceptance criterion in `spec-check` stated it first, which put the rule where no caller of this package would look for it."
+      type: technical
+      enforcement: error
+
+    - id: C-14
+      description: >-
+        If a required spec or test discovery walk fails under spec-manifest C-44, sync
+        MUST exit 78 and report the failing path and OS error on stderr before running
+        the pipeline on incomplete inputs. In JSON mode report passed false and
+        stopped_at discovery, with the path and OS error in a failed discovery phase
+        message. Discovery is a precondition and appears in phases and stopped_at only
+        when it fails. After completed discovery the pipeline still reports the four phases
+        in C-01. A completed spec walk finding zero specs retains the existing no-specs verdict.
       type: technical
       enforcement: error
 
@@ -420,7 +432,41 @@ spec:
         two_runs_produce_equal_counts: true
       references_constraints: ["C-13"]
       priority: high
+    - id: AC-23
+      description: "Sync distinguishes a spec discovery failure from its ordinary no-specs result."
+      inputs:
+        workspaces_in_order: "spec-manifest AC-84 root, child, empty, missing and excluded, with its permission probe. sample has one covered AC."
+        commands: ["sync --strictness annotation", "sync --strictness annotation --json"]
+      expected_output:
+        exit_codes_for_each_command: [78, 78, 1, 1, 0]
+        failed_cases: "Both formats name specs or specs/private respectively and the OS error on stderr. Neither reports no specs found."
+        failed_json: {passed: false, stopped_at: discovery, failed_phase: discovery, phase_message_has_path_and_os_error: true}
+        empty_and_missing_stdout_contains: "No .spec.yaml files found."
+        excluded_success: "The parse phase reports one spec and the coverage phase passes."
+      references_constraints: [C-03, C-14]
+      priority: high
+
+    - id: AC-24
+      description: "Sync stops on test discovery failure even when a valid spec and an annotated test are readable."
+      inputs:
+        workspace: "spec-manifest AC-85 with annotation strictness and the AC-84 permission probe."
+        modes: ["default test discovery", "sync --tests '**/*_test.go'"]
+        cases: ["unreadable tests/private", "same with settings.exclude: [private]"]
+        formats: ["text", "--json"]
+      expected_output:
+        exit_codes_per_mode_and_format: [78, 0]
+        failed_message: "stderr and the failed JSON discovery phase identify tests/private and the OS error."
+        failed_json: {passed: false, stopped_at: discovery}
+        excluded_success: "The visible spec meets its threshold."
+      references_constraints: [C-03, C-14]
+      priority: high
+
   changelog:
+    - version: "3.1.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Define the sync discovery verdict before the pipeline runs, with controls for readable empty and excluded directories."
     - version: "3.0.3"
       date: "2026-11-30"
       author: "specter-team"

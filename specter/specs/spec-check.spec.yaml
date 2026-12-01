@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "8.4.0"
+  version: "8.5.0"
   status: approved
   tier: 1
 
@@ -158,7 +158,7 @@ spec:
       enforcement: error
 
     - id: C-14
-      description: "`specter check --json` MUST exit with the same process exit code that `specter check` produces for the same workspace, the same flags, and the same manifest settings. The exit code is a function of the diagnostics the run produced, not of how they are rendered. Per the documented check contract, the code is 1 when the run reports one or more error-severity diagnostics, counted after tier routing (C-02) and after any `--strict` upgrade (C-07), and 0 otherwise. A run whose worst severity is warning or info therefore exits 0 in both formats, and a `--strict` run that upgrades those warnings to errors exits 1 in both. No diagnostic kind is exempt, including kinds added later. The JSON document MUST be written to stdout in full before the exit-code decision runs, and stdout MUST carry that document alone, so one invocation gives a caller both the diagnostics and a usable verdict. Human-readable notices stay on stderr. This is the `check` instance of the parity rule spec-coverage C-29 states for `coverage`, where the same defect was found in the v0.13 D3 audit. Rationale: a CI job that uses `--json` to capture structured diagnostics has a check gate that never fails, at any severity, for any kind. The document is correct and the exit code, which is the one thing an automated caller reads, reports a passing run. **A run that cannot reach the structural rules still writes the document.** Three states end a run early: one or more specs fail to parse, the resolver reports an error, or the manifest fails to load. In each of them `--json` MUST still write one complete document to stdout, carrying diagnostics that say why the run stopped, and MUST take its exit code from the same verdict the ordinary path uses. Writing nothing is this constraint's own failure one step earlier: a caller reading stdout gets an empty stream and cannot distinguish a broken workspace from a crashed process, and leaves stdout empty. The document MUST be assembled and rendered on one path rather than by adding an emitter to each early return, because three emitters are three places for the next early return to be forgotten, and this defect began as exactly that omission."
+      description: "`specter check --json` MUST exit with the same process exit code that `specter check` produces for the same workspace, the same flags, and the same manifest settings. The exit code is a function of the diagnostics the run produced, not of how they are rendered. For completed discovery, the code is 1 when the run reports one or more error-severity diagnostics, counted after tier routing (C-02) and after any `--strict` upgrade (C-07), and 0 otherwise. A run whose worst severity is warning or info therefore exits 0 in both formats, and a `--strict` run that upgrades those warnings to errors exits 1 in both. A discovery failure takes the configuration verdict in C-25. The JSON document MUST be written to stdout in full before the exit-code decision runs, and stdout MUST carry that document alone, so one invocation gives a caller both the diagnostics and a usable verdict. Human-readable notices stay on stderr. This is the `check` instance of the parity rule spec-coverage C-29 states for `coverage`, where the same defect was found in the v0.13 D3 audit. Rationale: a CI job that uses `--json` to capture structured diagnostics has a check gate that never fails, at any severity, for any kind. The document is correct and the exit code, which is the one thing an automated caller reads, reports a passing run. **A run that cannot reach the structural rules still writes the document.** After discovery, three states end a run early: one or more specs fail to parse, the resolver reports an error, or the manifest fails to load. In each of them `--json` MUST still write one complete document to stdout, carrying diagnostics that say why the run stopped, and MUST take its exit code from the same verdict the ordinary path uses. Writing nothing is this constraint's own failure one step earlier: a caller reading stdout gets an empty stream and cannot distinguish a broken workspace from a crashed process, and leaves stdout empty. The document MUST be assembled and rendered on one path rather than by adding an emitter to each early return, because three emitters are three places for the next early return to be forgotten, and this defect began as exactly that omission."
       type: business
       enforcement: error
 
@@ -359,6 +359,16 @@ spec:
         resolve under spec-resolve C-07. Both text and JSON MUST preserve the
         diagnostic order, including after strict promotion.
         The existing channels, JSON fields, severities, counts and exit rules apply.
+      type: technical
+      enforcement: error
+
+    - id: C-25
+      description: >-
+        If spec discovery or the default test walk requested by --test fails under
+        spec-manifest C-44, check MUST exit 78 in text and JSON and write the failing
+        path and OS error on stderr. In JSON, emit the normal check document with a
+        discovery_error diagnostic at error severity whose message names the same path
+        and cause. A partial input set cannot support a successful structural verdict.
       type: technical
       enforcement: error
 
@@ -2279,7 +2289,40 @@ spec:
       references_constraints: [C-24]
       priority: high
 
+    - id: AC-81
+      description: "Check distinguishes failed spec walks from completed empty and excluded walks in both formats."
+      inputs:
+        workspaces_in_order: "spec-manifest AC-84 root, child, empty, missing and excluded, with its permission probe."
+        commands: ["check", "check --json"]
+      expected_output:
+        exit_codes_for_each_command: [78, 78, 0, 0, 0]
+        failed_cases: "stderr names specs or specs/private respectively and the OS error. Text prints no success verdict."
+        json_each_failure: {diagnostic_kind: discovery_error, severity: error, message_has_path_and_os_error: true, summary_errors: 1}
+        successful_text_in_order: ["All 0 specs passed structural checks.", "All 0 specs passed structural checks.", "All 1 specs passed structural checks."]
+        successful_json_summary_errors: [0, 0, 0]
+      references_constraints: [C-14, C-25]
+      priority: high
+
+    - id: AC-82
+      description: "The opt-in test walk reports its own directory error."
+      inputs:
+        workspace: "spec-manifest AC-85, with its permission probe and the valid annotated sample outside tests/private."
+        commands: ["check --test", "check --test --json"]
+        cases: ["unreadable tests/private", "same directory excluded by name"]
+      expected_output:
+        exit_codes_for_each_command: [78, 0]
+        failure_stderr_and_json_message: "Identify tests/private and the OS error."
+        failure_json_diagnostic: {kind: discovery_error, severity: error}
+        regular_check_without_test_exit: 0
+      references_constraints: [C-09, C-14, C-25]
+      priority: high
+
   changelog:
+    - version: "8.5.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Report a failed spec or test-file walk in both formats. Reserve exit 78 for discovery failures under C-25."
     - version: "8.4.0"
       date: "2026-11-30"
       author: "specter-team"
