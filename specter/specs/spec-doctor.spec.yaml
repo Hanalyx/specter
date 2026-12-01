@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "2.1.0"
+  version: "3.0.0"
   status: draft
   tier: 2
 
@@ -116,7 +116,28 @@ spec:
       enforcement: error
 
     - id: C-16
-      description: "`specter doctor --fix` is a BETA feature in v0.12. Before applying any rewrite or canonicalization, `--fix` MUST print a clearly-marked `[BETA]` warning to stderr describing (a) that `--fix` rewrites spec files in place and that the source repository should be committed first so changes can be diffed and reverted, and (b) `--dry-run` as a safe preview path. After the warning, `--fix` MUST prompt the operator on stdin with `Continue? (y/N): ` and MUST require an affirmative response (`y` or `yes`, case-insensitive) to proceed. Any other input — empty/Enter, `n`/`no`, or any non-affirmative string — MUST exit 0 with a `Aborted. No files modified.` line and no on-disk changes. The `--yes` (or `-y`) CLI flag MUST bypass both the warning and the prompt for non-interactive use (CI, scripted migrations). When stdin is not a terminal AND `--yes` is not set, `--fix` MUST refuse with an explicit error directing the operator to either run interactively or pass `--yes` — and the refusal MUST happen BEFORE reading any stdin content (i.e., piping `y\\n` from a non-TTY does NOT bypass the gate; the gate is keyed on the terminal capability of stdin, not on what content arrives). TTY detection MUST use a stdin filedescriptor mode check (e.g., `os.Stdin.Stat()` returning a character-device mode) rather than EOF-on-empty heuristics. `--dry-run` MUST be exempt from the prompt — preview mode is read-only. Rationale (v1.9.0+): the v0.12 string-literal corruption gap was closed by C-17 (line-targeted deletion via yaml.v3 `Node.Line`). The BETA prompt is retained for v0.13 as soak-time conservatism on a destructive operation; retirement is scheduled for v0.14 once the new mechanism has user-visible track record. The TTY-not-EOF clarification (v1.7.0) closes a regression where `echo y | specter doctor --fix` would silently rewrite files."
+      description: >-
+        Before any rewrite or canonicalization, doctor --fix MUST print a [BETA]
+        warning to stderr. It MUST say that --fix rewrites spec files in place,
+        recommend committing first so changes can be diffed and reverted, and name
+        --dry-run as the preview. It MUST then prompt on stderr with
+        `Continue? (y/N): ` and require an affirmative answer on stdin.
+        --yes (or -y) MUST bypass the warning and prompt. --dry-run MUST also
+        bypass them because it only previews the changes.
+        When prompting, --fix MUST check the stdin file descriptor for character-device
+        mode before reading. If the check fails, it MUST refuse before reading any
+        bytes, even when a pipe supplies an affirmative answer.
+        If a character device yields EOF before the first byte, --fix MUST also
+        refuse. Both refusals MUST exit 1, direct the operator on stderr to pass
+        --yes or run interactively, and leave all workspace files byte-identical.
+        On a character device, a newline completes an answer. EOF after one or
+        more bytes also completes an answer. Compare the trimmed answer with y
+        and yes, ignoring case. Any other answer, including Enter alone and n
+        followed by EOF, MUST print `Aborted. No files modified.` on stdout,
+        exit 0 and leave all files byte-identical.
+        C-17 addresses the string-literal corruption risk with line-targeted
+        deletion. The confirmation prompt stays while --fix is in beta.
+        Retiring it belongs to --fix leaving beta in v1.0.
       type: business
       enforcement: error
 
@@ -422,43 +443,54 @@ spec:
       priority: critical
 
     - id: AC-25
-      description: "Interactive `specter doctor --fix` where the operator declines the prompt. Any of: empty input (Enter), `n`, `N`, `no`, `NO`, or any string not in `{y, yes, Y, YES}` MUST cause `--fix` to print `Aborted. No files modified.` to stdout and exit 0. NO files MUST be modified — both spec rewrites AND manifest canonicalization MUST be skipped. The diagnostic checks above the prompt still ran and printed; only the repair pass is gated by the prompt."
+      description: >-
+        A typed decline ends the command after its health checks. The operator can
+        press Enter or type a negative answer, including n without a final newline.
+        Each decline skips both spec rewrites and manifest canonicalization.
       inputs:
-        scenarios:
-          - "TTY stdin; user presses Enter (empty)"
-          - "TTY stdin; user types 'n'"
-          - "TTY stdin; user types 'no'"
-          - "TTY stdin; user types 'maybe later'"
+        workspace: "A fresh copy per case with specs/legacy.spec.yaml containing spec.trust_level: high."
+        command: "specter doctor --fix"
+        terminal: "Supply each answer to confirmFixWithUser with isTTY=true."
+        stdin_bytes_each: ["\n", "n", "n\n", "N\n", "no\n", "NO\n", "maybe later\n"]
       expected_output:
-        all_scenarios_exit_code: 0
-        all_scenarios_print_aborted: true
-        all_scenarios_files_byte_unchanged: true
+        confirmation_each: {proceed: false, error: null}
+        stdout_line_each: "Aborted. No files modified."
+        exit_code_each: 0
+        workspace_files_byte_identical_each: true
       references_constraints: ["C-16"]
       priority: critical
 
     - id: AC-26
       description: "`specter doctor --fix --yes` MUST bypass both the BETA warning and the prompt entirely. The `--yes` flag is the explicit acknowledgment for non-interactive use (CI, scripted migrations). After the diagnostic checks print, `--fix` proceeds directly to the rewrite without any warning or stdin read. `-y` is an accepted short alias."
       inputs:
+        workspace: "A fresh copy per case with specs/legacy.spec.yaml containing spec.trust_level: high."
         scenarios:
-          - "any stdin (TTY or not); --yes flag"
+          - "Real CLI with stdin opened from /dev/null and --yes"
           - "any stdin; -y short flag"
       expected_output:
         no_beta_warning_printed: true
         no_prompt_printed: true
-        rewrite_proceeds: true
+        exit_code_each: 0
+        file_change_each: "Only the trust_level line is removed from specs/legacy.spec.yaml."
       references_constraints: ["C-16"]
       priority: high
 
     - id: AC-27
-      description: "`specter doctor --fix` invoked with non-TTY stdin (e.g., piped from another command, redirected from /dev/null, or in a CI environment without a controlling terminal) AND without `--yes` MUST refuse with an explicit error message naming the two acceptable paths: run interactively, or pass `--yes`. Exit code MUST be non-zero. NO files MUST be modified. Rationale: silently hanging on a stdin read in CI is a worse failure than refusing — and silently auto-proceeding without the operator acknowledging the BETA warning defeats the gate's purpose."
+      description: >-
+        Run the CLI with stdin opened from /dev/null. This character device
+        supplies zero bytes before EOF. The command must report a refusal even
+        though the workspace has a repair it could apply.
       inputs:
-        scenario: "stdin piped from /dev/null or another process; --yes not set; --dry-run not set"
-        command: "specter doctor --fix < /dev/null"
+        command: "specter doctor --fix"
+        stdin: "/dev/null opened for reading as the child process's stdin"
+        workspace: "An otherwise valid specs/legacy.spec.yaml with a single spec.trust_level: high line and a separate sentinel.txt file."
+        before: "Record the relative paths and exact bytes of every workspace file."
       expected_output:
-        exit_code_nonzero: true
-        error_contains: "--yes"
-        error_contains_interactive: true
-        files_byte_unchanged: true
+        exit_code: 1
+        stderr_contains: "--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively"
+        stdout_excludes_line: "Aborted. No files modified."
+        workspace_file_set_unchanged: true
+        workspace_files_byte_identical: true
       references_constraints: ["C-16"]
       priority: high
 
@@ -591,6 +623,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: specter-team
+      type: major
+      description: "Distinguish EOF before any answer from a typed decline at the beta fix prompt. AC-25 through AC-27 change their inputs and expected outputs, a breaking change under spec-diff C-13. No spec depends on spec-doctor."
     - version: "2.1.0"
       date: "2026-11-30"
       author: "specter-team"
