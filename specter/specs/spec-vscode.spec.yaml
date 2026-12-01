@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "10.2.0"
+  version: "11.0.0"
   status: draft
   tier: 2
 
@@ -3831,7 +3831,7 @@ spec:
         probe_type_checks: false
         control_type_checks: true
         result_kinds: [breaking, not-breaking, no-verdict]
-        casts_to_any_or_unknown_on_the_comparison_result_in_the_handler: 0
+        casts_to_any_or_unknown_between_comparison_result_and_warning_decision: 0
       references_constraints: [C-40]
       priority: high
 
@@ -3856,6 +3856,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "11.0.0"
+      date: "2026-12-01"
+      author: specter-team
+      type: major
+      description: "Rename the cast count in the expected output of AC-115 from `casts_to_any_or_unknown_on_the_comparison_result_in_the_handler` to `casts_to_any_or_unknown_between_comparison_result_and_warning_decision`. The old name counted every cast on the result anywhere in the handler, which is wider than C-40 and AC-115's own description: a cast is counted when it stands between the client's result and the decision to warn, including one through a type alias or inside a helper whose return feeds that decision. A cast that only serializes the whole verdict after a typed decision is not counted. Reading a field off an untyped verdict stays forbidden by C-40. Behavior does not change. Major: `specter diff --exit-code` exits 10, because an expected output key of AC-115 changes. C-40 and every other criterion are unchanged."
     - version: "10.2.0"
       date: "2026-11-29"
       author: specter-team
