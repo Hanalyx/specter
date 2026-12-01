@@ -368,8 +368,9 @@ executable, 127 for a command not found, and 128 plus the signal number for a
 process killed by a signal. A binary that returns those numbers is
 indistinguishable from a failure to run it at all.
 
-**A band is not a promise, and a planned number is not an occupied one.** Two are
-occupied today: 10 by `diff --exit-code` and 20 by the streams-block refusal.
+**A band is not a promise, and a planned number is not an occupied one.**
+Above 9, three codes are occupied. Code 10 reports a breaking diff, 20 reports
+a streams-block refusal, and 78 reports incomplete spec or test discovery.
 Nothing occupies 11 to 19 or 21 to 29. Code 21 is planned in the table below and
 emitted by nothing, which is why it has no Section 1 row: that row asserts a code
 is reachable and `spec-sync` AC-18 fails the build when it is not. Anyone reading
