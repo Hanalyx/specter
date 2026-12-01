@@ -1,0 +1,106 @@
+{
+  "malformed": {
+    "check": {
+      "exit": 1,
+      "stdout": ""
+    },
+    "check --json": {
+      "exit": 1,
+      "stdout": "{\n  \"diagnostics\": [\n    {\n      \"kind\": \"parse_error\",\n      \"severity\": \"error\",\n      \"message\": \"one or more specs failed to parse; the schema violations are on stderr\",\n      \"spec_id\": \"\"\n    }\n  ],\n  \"summary\": {\n    \"errors\": 1,\n    \"warnings\": 0,\n    \"info\": 0\n  }\n}\n"
+    },
+    "sync": {
+      "exit": 1,
+      "stdout": "Specter Sync\n\n  FAIL parse: 1 file(s) failed to parse\n\n\nPipeline failed at parse phase.\n"
+    },
+    "sync --json": {
+      "exit": 1,
+      "stdout": "{\n  \"passed\": false,\n  \"phases\": [\n    {\n      \"phase\": \"parse\",\n      \"passed\": false,\n      \"message\": \"1 file(s) failed to parse\"\n    }\n  ],\n  \"stopped_at\": \"parse\"\n}\n"
+    },
+    "coverage": {
+      "exit": 1,
+      "stdout": ""
+    },
+    "coverage --json": {
+      "exit": 1,
+      "stdout": "{\n  \"entries\": null,\n  \"summary\": {\n    \"total_specs\": 0,\n    \"fully_covered\": 0,\n    \"partially_covered\": 0,\n    \"uncovered\": 0,\n    \"passing\": 0,\n    \"failing\": 0\n  },\n  \"parse_errors\": [\n    {\n      \"file\": \"specs/parcel.spec.yaml\",\n      \"type\": \"yaml_syntax\",\n      \"message\": \"yaml: line 1: did not find expected node content\",\n      \"line\": 1\n    }\n  ],\n  \"spec_candidates_count\": 1,\n  \"parse_error_patterns\": [\n    {\n      \"type\": \"yaml_syntax\",\n      \"count\": 1,\n      \"example_file\": \"specs/parcel.spec.yaml\",\n      \"files\": [\n        \"specs/parcel.spec.yaml\"\n      ]\n    }\n  ]\n}\n"
+    }
+  },
+  "empty": {
+    "check": {
+      "exit": 0,
+      "stdout": "All 0 specs passed structural checks.\n"
+    },
+    "check --json": {
+      "exit": 0,
+      "stdout": "{\n  \"diagnostics\": null,\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 0,\n    \"info\": 0\n  }\n}\n"
+    },
+    "sync": {
+      "exit": 1,
+      "stdout": "No .spec.yaml files found.\n\n  Searched: \"specs\" (from specter.yaml)\n  Extension: .spec.yaml (literal)\n\nWhat to try next:\n  \u2022 Generate draft specs from existing code:   specter reverse src/\n  \u2022 Scaffold from a template:                   specter init --template api-endpoint\n  \u2022 Point specter at a different directory:     add specs_dir to specter.yaml\n"
+    },
+    "sync --json": {
+      "exit": 1,
+      "stdout": "No .spec.yaml files found.\n\n  Searched: \"specs\" (from specter.yaml)\n  Extension: .spec.yaml (literal)\n\nWhat to try next:\n  \u2022 Generate draft specs from existing code:   specter reverse src/\n  \u2022 Scaffold from a template:                   specter init --template api-endpoint\n  \u2022 Point specter at a different directory:     add specs_dir to specter.yaml\n"
+    },
+    "coverage": {
+      "exit": 0,
+      "stdout": "Spec Coverage Report \u2014 0 specs\nSpec ID                                   Tier   ACs      Covered   Coverage   Status\n----------------------------------------------------------------------------------\n\n0 specs: 0 passing, 0 failing\n"
+    },
+    "coverage --json": {
+      "exit": 0,
+      "stdout": "{\n  \"entries\": null,\n  \"summary\": {\n    \"total_specs\": 0,\n    \"fully_covered\": 0,\n    \"partially_covered\": 0,\n    \"uncovered\": 0,\n    \"passing\": 0,\n    \"failing\": 0\n  },\n  \"spec_candidates_count\": 0\n}\n"
+    }
+  },
+  "root-file": {
+    "check": {
+      "exit": 78,
+      "stdout": ""
+    },
+    "check --json": {
+      "exit": 78,
+      "stdout": "{\n  \"diagnostics\": [\n    {\n      \"kind\": \"discovery_error\",\n      \"severity\": \"error\",\n      \"message\": \"discovery failed: readdir specs: not a directory\",\n      \"spec_id\": \"\"\n    }\n  ],\n  \"summary\": {\n    \"errors\": 1,\n    \"warnings\": 0,\n    \"info\": 0\n  }\n}\n"
+    },
+    "sync": {
+      "exit": 78,
+      "stdout": ""
+    },
+    "sync --json": {
+      "exit": 78,
+      "stdout": "{\n  \"passed\": false,\n  \"phases\": [\n    {\n      \"phase\": \"discovery\",\n      \"passed\": false,\n      \"message\": \"discovery failed: readdir specs: not a directory\"\n    }\n  ],\n  \"stopped_at\": \"discovery\"\n}\n"
+    },
+    "coverage": {
+      "exit": 78,
+      "stdout": ""
+    },
+    "coverage --json": {
+      "exit": 78,
+      "stdout": "{\n  \"entries\": [],\n  \"summary\": {\n    \"total_specs\": 0,\n    \"fully_covered\": 0,\n    \"partially_covered\": 0,\n    \"uncovered\": 0,\n    \"passing\": 0,\n    \"failing\": 0\n  },\n  \"stop_reason\": {\n    \"kind\": \"unmet_precondition\",\n    \"message\": \"discovery failed: readdir specs: not a directory\"\n  }\n}\n"
+    }
+  },
+  "rejected": {
+    "check": {
+      "exit": 1,
+      "stdout": ""
+    },
+    "check --json": {
+      "exit": 1,
+      "stdout": "{\n  \"diagnostics\": [\n    {\n      \"kind\": \"manifest_error\",\n      \"severity\": \"error\",\n      \"message\": \"invalid <workspace>/specter.yaml: system.tier must be 1, 2, or 3 (got 4)\",\n      \"spec_id\": \"\"\n    }\n  ],\n  \"summary\": {\n    \"errors\": 1,\n    \"warnings\": 0,\n    \"info\": 0\n  }\n}\n"
+    },
+    "sync": {
+      "exit": 1,
+      "stdout": ""
+    },
+    "sync --json": {
+      "exit": 1,
+      "stdout": ""
+    },
+    "coverage": {
+      "exit": 1,
+      "stdout": ""
+    },
+    "coverage --json": {
+      "exit": 1,
+      "stdout": "{\n  \"entries\": [],\n  \"summary\": {\n    \"total_specs\": 0,\n    \"fully_covered\": 0,\n    \"partially_covered\": 0,\n    \"uncovered\": 0,\n    \"passing\": 0,\n    \"failing\": 0\n  },\n  \"stop_reason\": {\n    \"kind\": \"manifest_error\",\n    \"message\": \"invalid <workspace>/specter.yaml: system.tier must be 1, 2, or 3 (got 4)\"\n  },\n  \"spec_candidates_count\": 0\n}\n"
+    }
+  }
+}
