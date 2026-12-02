@@ -146,6 +146,18 @@ export interface CoverageStopReason {
   message: string;
 }
 
+export interface SourceOnlyHint {
+  specID: string;
+  acID: string;
+  file: string;
+  line: number;
+}
+
+export interface InvalidStatusWarning {
+  status: string;
+  count: number;
+}
+
 export interface CoverageReport {
   entries: SpecCoverageEntry[];
   summary: SpecSummary;
@@ -169,6 +181,10 @@ export interface CoverageReport {
    * empty).
    */
   parseErrors?: CoverageParseError[];
+  /** Source annotations with no matching result. The client supplies [] when omitted. */
+  diagnosticHints?: SourceOnlyHint[];
+  /** Unrecognized result statuses and their counts. The client supplies [] when omitted. */
+  invalidStatusWarnings?: InvalidStatusWarning[];
   /**
    * spec-coverage C-44 violations from the results file's `streams` block.
    * The CLI omits the key when the block is absent or consistent, and

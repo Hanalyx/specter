@@ -294,6 +294,8 @@ export class SpecterClient {
   }
 }
 
+type JsonCommand = 'parse' | 'check' | 'coverage';
+
 /**
  * C-40: the verdict of a finished `diff --exit-code` process. Exit 10 is
  * breaking and exit 0 is not. Every other exit code, the rest of the 10 to 19
@@ -376,7 +378,7 @@ function oneLine(text: string): string {
  * field entirely, so a workspace with nothing wrong in it is the shape most
  * likely to arrive with a field missing (C-31).
  */
-const ARRAY_FIELDS: Record<string, string[]> = {
+const ARRAY_FIELDS: Record<JsonCommand, readonly string[]> = {
   parse: ['errors'],
   check: ['diagnostics'],
   coverage: [
@@ -408,7 +410,10 @@ const ARRAY_FIELDS: Record<string, string[]> = {
  * level: `value` on the parse document is null on a failed parse and is not
  * an array field, so normalizing it would fabricate a spec.
  */
-function jsonDocumentFrom(command: string, stdout: string): unknown {
+function jsonDocumentFrom(command: JsonCommand, stdout: string): unknown {
+  if (!Object.prototype.hasOwnProperty.call(ARRAY_FIELDS, command)) {
+    throw new Error(`Unregistered JSON command: ${command}`);
+  }
   const start = stdout.indexOf('{');
   if (start < 0) {
     throw new Error(`specter ${command} --json did not emit a JSON document.\n${stdout}`);
@@ -418,7 +423,7 @@ function jsonDocumentFrom(command: string, stdout: string): unknown {
     return doc;
   }
   const out = doc as Record<string, unknown>;
-  for (const field of ARRAY_FIELDS[command] ?? []) {
+  for (const field of ARRAY_FIELDS[command]) {
     if (out[field] === null || out[field] === undefined) {
       out[field] = [];
     }
@@ -500,8 +505,21 @@ function convertKeys(value: unknown, fieldMap: Record<string, string>): unknown 
 }
 
 export function snakeToCamelCoverage(value: unknown): unknown {
-  const doc = convertKeys(value, FIELD_MAP);
-  if (doc && typeof doc === 'object' && 'entries' in doc && Array.isArray(doc.entries)) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return convertKeys(value, FIELD_MAP);
+  }
+  const doc: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(value)) {
+    if (key === 'diagnostic_hints') {
+      // Constraint evidence also contains ac_id, with its own wire contract.
+      doc.diagnosticHints = convertKeys(field, { spec_id: 'specID', ac_id: 'acID' });
+    } else if (key === 'invalid_status_warnings') {
+      doc.invalidStatusWarnings = convertKeys(field, {});
+    } else {
+      doc[FIELD_MAP[key] ?? key] = convertKeys(field, FIELD_MAP);
+    }
+  }
+  if (Array.isArray(doc.entries)) {
     for (const entry of doc.entries) {
       if (entry && typeof entry === 'object') {
         // Older supported CLIs omit criteria. Translate row keys only here:
