@@ -1282,20 +1282,18 @@ func coverageCmd() *cobra.Command {
 				}
 			}
 
-			// Resolve effective strictness: CLI flag overrides manifest setting.
-			//
-			// spec-manifest C-34(d): with a settings.annotation block declared,
-			// GoverningStrictness returns the interim level rather than the
-			// declared settings.strictness, so the run does not vary with a
-			// value the block has superseded. The flag still wins over both,
-			// which is its behavior until v1.0.0 per SSRB-104 section 1.
-			effectiveStrictness := m.GoverningStrictness()
-			if strictnessFlag != "" {
-				effectiveStrictness = strictnessFlag
+			// Resolve once, retaining the existing diagnostic order for invalid flags,
+			// empty annotations, unknown scopes and malformed results.
+			var scopedSpecs map[string]bool
+			if domain, ok := m.Domains[scope]; scope != "" && ok {
+				scopedSpecs = make(map[string]bool, len(domain.Specs))
+				for _, id := range domain.Specs {
+					scopedSpecs[id] = true
+				}
 			}
-			if effectiveStrictness == "" {
-				effectiveStrictness = "threshold"
-			}
+			results, resultsErr := readCoverageResults()
+			resolved := coverage.Resolve(m, strictnessFlag, scopedSpecs, specs, allAnnotations, m.CoverageThresholds(), results)
+			effectiveStrictness := resolved.Strictness
 
 			// C-24: --strict combined with strictness=annotation is incoherent
 			// (annotation mode is for new adopters; strict requires runner-visible
@@ -1306,16 +1304,7 @@ func coverageCmd() *cobra.Command {
 					"       set settings.strictness to 'threshold' or 'zero-tolerance' in specter.yaml, or pass --strictness <level>")
 			}
 
-			// C-31: the strict path keys on the EFFECTIVE strictness, not
-			// just the --strict boolean. `--strictness threshold` (or the
-			// manifest default `threshold`, per spec-manifest C-24) routes
-			// through BuildCoverageReportStrict exactly as --strict does —
-			// the same routing sync's coverage phase uses (spec-sync C-07).
-			// Pre-1.15.0 this keyed solely on the flag, so `--strictness
-			// threshold` silently tolerated missing results and counted
-			// failed Tier 2/3 annotations as covered while `sync` failed
-			// the same workspace.
-			strictPath := strict || effectiveStrictness == "threshold" || effectiveStrictness == "zero-tolerance"
+			strictPath := resolved.Mode.Strict
 
 			// C-27: empty test discovery under the strict path surfaces a
 			// warning. Under zero-tolerance, the warning becomes a hard error.
@@ -1330,9 +1319,8 @@ func coverageCmd() *cobra.Command {
 
 			// AC-25: resolve --scope domain to a set of spec IDs.
 			// Unknown domain → fail-fast listing valid names.
-			var scopedSpecs map[string]bool
 			if scope != "" {
-				domain, ok := m.Domains[scope]
+				_, ok := m.Domains[scope]
 				if !ok {
 					var validNames []string
 					for name := range m.Domains {
@@ -1343,19 +1331,9 @@ func coverageCmd() *cobra.Command {
 						fmt.Sprintf("unknown domain %q. valid domains: %s",
 							scope, strings.Join(validNames, ", ")))
 				}
-				scopedSpecs = make(map[string]bool, len(domain.Specs))
-				for _, s := range domain.Specs {
-					scopedSpecs[s] = true
-				}
 			}
-
-			var results *coverage.ResultsFile
-			if data, err := os.ReadFile(".specter-results.json"); err == nil {
-				var pErr error
-				results, pErr = coverage.ParseResultsFile(data)
-				if pErr != nil {
-					fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", pErr)
-				}
+			if resultsErr != nil {
+				fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", resultsErr)
 			}
 
 			// AC-23 / C-22: under --strict, a parseable-but-empty results
@@ -1369,27 +1347,14 @@ func coverageCmd() *cobra.Command {
 				fmt.Fprintln(os.Stderr, "      see docs/explainer/v0.10-ci-gated-coverage.md, Conventions A and B")
 			}
 
-			// C-39: zero-tolerance reaches classification, so the gate
-			// demotion is part of building the report rather than a pass over
-			// it afterward.
-			report, strictErr := coverage.BuildCoverageReportMode(specs, allAnnotations, m.CoverageThresholds(), results,
-				coverage.ClassifyMode{
-					Strict:        strictPath,
-					ZeroTolerance: effectiveStrictness == "zero-tolerance",
-					ScopedSpecs:   scopedSpecs,
-				})
-			if strictErr != nil {
-				// C-32: when the strict path came from --strictness or the
-				// manifest (not the --strict flag), the missing-results
-				// failure names the active strictness mode and offers both
-				// remedies — mirroring spec-sync C-08. The C-20 wording is
-				// preserved when the operator explicitly passed --strict.
-				msg := strictErr.Error()
-				if errors.Is(strictErr, coverage.ErrMissingResults) && !strict {
-					msg = fmt.Sprintf("strictness %q requires .specter-results.json — run 'specter ingest' first, or use --strictness annotation for structural coverage", effectiveStrictness)
+			if resolved.MissingResults {
+				msg := coverage.ErrMissingResults.Error()
+				if !strict {
+					msg = resolved.MissingResultsHint(true, false)
 				}
 				return refuseCoverage(jsonOutput, showConstraints, coverage.StopUnmetPrecondition, msg)
 			}
+			report := resolved.Report
 			if showConstraints {
 				report.Constraints = coverage.BuildConstraintEvidence(specs, allAnnotations, results)
 			}
@@ -1669,31 +1634,11 @@ func syncCmd() *cobra.Command {
 				WarnOnDraft: m.Settings.WarnOnDraft,
 			}
 
-			// spec-sync C-06: --strictness wins over --strict; fall back
-			// to manifest setting; ultimate default is "annotation". The
-			// legacy --strict bool maps to "zero-tolerance" when
-			// --strictness is not set.
-			//
-			// spec-manifest C-34(d): the manifest fallback reads
-			// GoverningStrictness, so a declared settings.annotation block
-			// supersedes the declared settings.strictness value here too.
-			effectiveStrictness := strictnessFlag
-			if effectiveStrictness == "" {
-				if strict {
-					effectiveStrictness = "zero-tolerance"
-				} else {
-					effectiveStrictness = m.GoverningStrictness()
-				}
+			override := strictnessFlag
+			if override == "" && strict {
+				override = "zero-tolerance"
 			}
-
-			var results *coverage.ResultsFile
-			if data, err := os.ReadFile(".specter-results.json"); err == nil {
-				var parseErr error
-				results, parseErr = coverage.ParseResultsFile(data)
-				if parseErr != nil {
-					fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", parseErr)
-				}
-			}
+			results := loadCoverageResults()
 
 			result := specsync.RunSync(specsync.SyncInput{
 				Manifest:             m,
@@ -1703,7 +1648,7 @@ func syncCmd() *cobra.Command {
 				CheckOpts:            checkOpts,
 				OnlyPhase:            onlyPhase,
 				Results:              results,
-				Strictness:           effectiveStrictness,          // spec-sync C-06: route coverage phase per strictness
+				Strictness:           override,                     // spec-sync C-06: route coverage phase per strictness
 				AnnotationDeclared:   m.Settings.Annotation != nil, // spec-sync C-11
 				AnnotationPermissive: m.Settings.Annotation != nil && m.Settings.Annotation.Permissive,
 				// spec-check C-09/AC-12: the flag routes the scan through, and
@@ -2107,11 +2052,13 @@ func loadManifest() (*manifest.Manifest, string, error) {
 //
 // The commands that already fail on a rejected manifest (`check`, `coverage`,
 // `sync`, `init --refresh`) keep their non-zero exit and do not call this.
-func warnManifestRejected() {
-	if _, _, err := loadManifest(); err != nil {
+func warnManifestRejected() *manifest.Manifest {
+	m, _, err := loadManifest()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "warn:", err)
 		fmt.Fprintln(os.Stderr, "      the manifest was ignored; default settings are in effect")
 	}
+	return m
 }
 
 // Load once at command entry so early exits see the same notices as a full run.
@@ -2733,28 +2680,24 @@ func doctorCmd() *cobra.Command {
 						}
 						allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
 					}
-					thresholds := m.CoverageThresholds()
-					report := coverage.BuildCoverageReport(specs, allAnnotations, thresholds)
-
-					belowThreshold := 0
-					for _, e := range report.Entries {
-						if !e.PassesThreshold {
-							belowThreshold++
-						}
-					}
-
-					if belowThreshold > 0 {
-						printCheck("coverage", "FAIL", fmt.Sprintf("%d spec(s) below tier coverage threshold", belowThreshold))
-						for _, e := range report.Entries {
-							if !e.PassesThreshold {
-								threshold := thresholds[e.Tier]
-								fmt.Printf("    %s: %s coverage (T%d requires %d%%)\n",
-									e.SpecID, coverage.FormatCoveragePct(e.CoveragePct), e.Tier, threshold)
-							}
-						}
+					resolved := resolveDisplayCoverage(m, specs, allAnnotations)
+					if resolved.MissingResults {
+						printCheck("coverage", "FAIL", resolved.MissingResultsHint(false, m.Settings.Annotation != nil))
 						anyFail = true
 					} else {
-						printCheck("coverage", "PASS", fmt.Sprintf("All %d spec(s) meet coverage thresholds", len(report.Entries)))
+						report := resolved.Report
+						covered, total := coverageCounts(report)
+						if report.Summary.Failing > 0 {
+							printCheck("coverage", "FAIL", fmt.Sprintf("%d spec(s) below tier coverage threshold (%d/%d ACs covered)", report.Summary.Failing, covered, total))
+							for _, e := range report.Entries {
+								if !e.PassesThreshold {
+									fmt.Printf("    %s: %s coverage (T%d requires %d%%)\n", e.SpecID, coverage.FormatCoveragePct(e.CoveragePct), e.Tier, e.Threshold)
+								}
+							}
+							anyFail = true
+						} else {
+							printCheck("coverage", "PASS", fmt.Sprintf("All %d spec(s) meet coverage thresholds (%d/%d ACs covered)", len(report.Entries), covered, total))
+						}
 					}
 				}
 			} else {
@@ -3068,7 +3011,7 @@ func explainCmd() *cobra.Command {
 			// C-31: surface a rejected manifest. The reference surfaces
 			// above (`explain annotation`, `explain schema`) never read the
 			// manifest, so the warning belongs on this branch alone.
-			warnManifestRejected()
+			m := warnManifestRejected()
 
 			// Load all specs
 			specFiles := discoverSpecs()
@@ -3106,57 +3049,42 @@ func explainCmd() *cobra.Command {
 				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
 			}
 
-			// Determine which ACs are covered and by which files
-			coveredBy := make(map[string][]string) // acID -> []file
-			for _, ann := range allAnnotations {
-				if ann.SpecID != specID {
-					continue
-				}
-				for _, id := range ann.ACIDs {
-					coveredBy[id] = append(coveredBy[id], ann.File)
-				}
+			resolved := resolveDisplayCoverage(m, []schema.SpecAST{*targetSpec}, allAnnotations)
+			var hint string
+			declared := m.Settings.Annotation != nil
+			if resolved.MissingResults {
+				hint = resolved.MissingResultsHint(false, declared)
 			}
-
 			// Detect annotation style from test file extensions
 			langs := detectAnnotationLanguages(testFiles)
 
 			if acID == "" {
 				// List mode: show all ACs with status
-				return explainListMode(targetSpec, coveredBy, testFiles, langs)
+				return explainListMode(targetSpec, resolved, declared, hint, testFiles)
 			}
 			// Detail mode: one AC
-			return explainDetailMode(targetSpec, acID, coveredBy, testFiles, langs)
+			return explainDetailMode(targetSpec, acID, resolved, declared, hint, testFiles, langs)
 		},
 	}
 }
 
 // explainListMode renders the spec card: tier, coverage %, and per-AC status
 // with the test file(s) covering each AC.
-func explainListMode(spec *schema.SpecAST, coveredBy map[string][]string, testFiles []string, langs []string) error {
-	covered := 0
-	total := len(spec.AcceptanceCriteria)
-	for _, ac := range spec.AcceptanceCriteria {
-		if len(coveredBy[ac.ID]) > 0 {
-			covered++
-		}
-	}
-	// C-35: `explain` reads the same number the table and the JSON document
-	// read. It used to divide integers here, so one spec printed 66 while the
-	// table printed 67 and the gate compared 66.6.
-	pct := coverage.FormatCoveragePct(coverage.CoveragePercent(covered, total))
-
+func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, declared bool, hint string, testFiles []string) error {
 	fmt.Printf("specter explain %s\n\n", spec.ID)
-	fmt.Printf("  Tier: %d    Coverage: %s (%d/%d ACs)\n\n", spec.Tier, pct, covered, total)
+	if resolved.MissingResults {
+		fmt.Printf("  Tier: %d    Coverage: NO RESULTS\n%s\n\n", spec.Tier, hint)
+	} else {
+		entry := resolved.Report.Entries[0]
+		fmt.Printf("  Tier: %d    Coverage: %s (%d/%d ACs)\n\n", spec.Tier, coverage.FormatCoveragePct(entry.CoveragePct), len(entry.CoveredACs), entry.TotalACs)
+	}
 	fmt.Printf("  %-8s %-8s  %-40s  %s\n", "Status", "AC", "Description", "Test files")
 	fmt.Println("  " + strings.Repeat("-", 90))
 
-	for _, ac := range spec.AcceptanceCriteria {
-		status := "UNCOVERED"
-		files := ""
-		if len(coveredBy[ac.ID]) > 0 {
-			status = "COVERED"
-			files = strings.Join(coveredBy[ac.ID], ", ")
-		}
+	for i, ac := range spec.AcceptanceCriteria {
+		v := resolved.Verdicts[i]
+		status := explainStatus(v, resolved, declared)
+		files := strings.Join(v.Files, ", ")
 		desc := ac.Description
 		if len(desc) > maxDescLen {
 			desc = desc[:maxDescLen-3] + "..."
@@ -3170,12 +3098,14 @@ func explainListMode(spec *schema.SpecAST, coveredBy map[string][]string, testFi
 }
 
 // explainDetailMode shows full details and annotation example for one AC.
-func explainDetailMode(spec *schema.SpecAST, acID string, coveredBy map[string][]string, testFiles []string, langs []string) error {
+func explainDetailMode(spec *schema.SpecAST, acID string, resolved coverage.Resolution, declared bool, hint string, testFiles []string, langs []string) error {
 	// Find the AC
 	var targetAC *schema.AcceptanceCriterion
+	var verdict coverage.CriterionVerdict
 	for i := range spec.AcceptanceCriteria {
 		if spec.AcceptanceCriteria[i].ID == acID {
 			targetAC = &spec.AcceptanceCriteria[i]
+			verdict = resolved.Verdicts[i]
 			break
 		}
 	}
@@ -3189,20 +3119,27 @@ func explainDetailMode(spec *schema.SpecAST, acID string, coveredBy map[string][
 		return errSilent
 	}
 
-	files := coveredBy[acID]
+	files := verdict.Files
 
 	fmt.Printf("specter explain %s:%s\n\n", spec.ID, acID)
 	fmt.Printf("  Spec:   %s (v%s, tier %d)\n", spec.ID, spec.Version, spec.Tier)
 	fmt.Printf("  %s:  %s\n", acID, targetAC.Description)
 
+	status := explainStatus(verdict, resolved, declared)
+	fmt.Printf("  Status: %s\n\n", status)
+	if hint != "" {
+		fmt.Println(hint)
+	}
 	if len(files) > 0 {
-		fmt.Printf("  Status: COVERED\n\n")
-		fmt.Println("  Covered in:")
+		if status == "COVERED" {
+			fmt.Println("  Covered in:")
+		} else {
+			fmt.Println("  Annotated in:")
+		}
 		for _, f := range files {
 			fmt.Printf("    %s\n", f)
 		}
 	} else {
-		fmt.Printf("  Status: UNCOVERED\n\n")
 		fmt.Println("  To cover this AC, add annotations in your test file:")
 		fmt.Println()
 		for _, lang := range langs {
@@ -3404,7 +3341,12 @@ func watchCmd() *cobra.Command {
 					fmt.Fprintf(os.Stderr, "watch error: %v\n", err)
 				case <-debounce:
 					debounce = nil
-					runWatchCycle(m)
+					next, _, err := loadManifest()
+					if err != nil {
+						fmt.Printf("[%s] FAIL  manifest  (%s)\n", time.Now().Format("15:04:05"), err)
+						continue
+					}
+					runWatchCycle(next)
 				}
 			}
 		},
@@ -3467,15 +3409,13 @@ func runWatchCycle(m *manifest.Manifest) {
 		allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
 	}
 
-	thresholds := m.CoverageThresholds()
-	report := coverage.BuildCoverageReport(specs, allAnnotations, thresholds)
-
-	totalACs := 0
-	coveredACs := 0
-	for _, e := range report.Entries {
-		totalACs += e.TotalACs
-		coveredACs += len(e.CoveredACs)
+	resolved := resolveDisplayCoverage(m, specs, allAnnotations)
+	if resolved.MissingResults {
+		fmt.Printf("[%s] FAIL  coverage  (%s)\n", timestamp, resolved.MissingResultsHint(false, m.Settings.Annotation != nil))
+		return
 	}
+	report := resolved.Report
+	coveredACs, totalACs := coverageCounts(report)
 
 	passing := report.Summary.Passing
 	failing := report.Summary.Failing

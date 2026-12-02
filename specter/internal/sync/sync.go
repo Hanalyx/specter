@@ -6,7 +6,6 @@
 package sync
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/Hanalyx/specter/internal/checker"
@@ -77,15 +76,9 @@ type SyncInput struct {
 	Results              *coverage.ResultsFile // optional: pass-rate-aware coverage for Tier 1
 	CheckTestAnnotations bool                  // spec-check C-09: run CheckTestAnnotations in the check phase (opt-in; `sync --strict` sets this)
 
-	// Strictness routes sync's coverage phase per spec-sync C-06/C-07/C-08.
-	// Accepted values: "" (manifest default), "annotation", "threshold",
-	// "zero-tolerance". "annotation" preserves the legacy
-	// BuildCoverageReportWithResults path. "threshold" and "zero-tolerance"
-	// delegate to BuildCoverageReportStrict — matching `coverage --strictness`
-	// exactly. The legacy boolean flag from CheckOpts.Strict is treated as
-	// "zero-tolerance" when Strictness is not explicitly set.
-	//
-	// Stub: B 1/3 added the field; B 3/3 (implementation) wires it.
+	// Strictness is the command override, including --strict shorthand.
+	// With no override, the coverage phase consults Manifest. Callers
+	// without a manifest retain the original library defaults.
 	Strictness string
 }
 
@@ -242,53 +235,24 @@ func RunSync(input SyncInput) *SyncResult {
 		thresholds = checker.CoverageThresholdByTier
 	}
 
-	// spec-sync C-06/C-07: route the coverage phase through
-	// BuildCoverageReportStrict under any strict mode (threshold or
-	// zero-tolerance — which includes the manifest default threshold,
-	// per spec-manifest C-24). Annotation mode preserves the legacy
-	// BuildCoverageReportWithResults path.
-	effectiveStrictness := input.Strictness
-	if effectiveStrictness == "" && input.CheckOpts != nil && input.CheckOpts.Strict {
-		// Legacy: --strict boolean without --strictness → zero-tolerance.
-		effectiveStrictness = "zero-tolerance"
-	}
-	useStrictPath := effectiveStrictness == "threshold" || effectiveStrictness == "zero-tolerance"
-
-	var coverageReport *coverage.CoverageReport
-	if useStrictPath {
-		// spec-sync C-09(b) / spec-coverage C-39: zero-tolerance reaches
-		// classification, so sync's report demotes identically to coverage's
-		// because it is the same function rather than the same follow-up call.
-		report, strictErr := coverage.BuildCoverageReportMode(specs, allAnnotations, thresholds, input.Results,
-			coverage.ClassifyMode{
-				Strict:        true,
-				ZeroTolerance: effectiveStrictness == "zero-tolerance",
-			})
-		if strictErr != nil {
-			// C-08: missing .specter-results.json under strict mode
-			// fails the coverage phase. Surface a sync-specific message
-			// that names the active strictness mode and offers both
-			// remedies. Unlike `coverage --strict`, sync's strict mode
-			// usually comes from the manifest default rather than an
-			// explicit flag, so the message MUST NOT attribute the
-			// requirement to `--strict` (coverage.ErrMissingResults's
-			// wording, correct only where the operator passed --strict).
-			msg := strictErr.Error()
-			if errors.Is(strictErr, coverage.ErrMissingResults) {
-				msg = fmt.Sprintf("strictness %q requires .specter-results.json — run 'specter ingest' first, or use --strictness annotation for structural coverage", effectiveStrictness)
-			}
-			result.Phases = append(result.Phases, PhaseResult{
-				Phase:   "coverage",
-				Passed:  false,
-				Message: msg,
-			})
-			result.StoppedAt = "coverage"
-			return result
+	// Standalone library inputs without a manifest retain their structural default.
+	override := input.Strictness
+	var policy coverage.ModePolicy
+	if input.Manifest != nil {
+		policy = input.Manifest
+	} else if override == "" {
+		override = "annotation"
+		if input.CheckOpts != nil && input.CheckOpts.Strict {
+			override = "zero-tolerance"
 		}
-		coverageReport = report
-	} else {
-		coverageReport = coverage.BuildCoverageReportWithResults(specs, allAnnotations, thresholds, input.Results)
 	}
+	resolved := coverage.Resolve(policy, override, nil, specs, allAnnotations, thresholds, input.Results)
+	if resolved.MissingResults {
+		result.Phases = append(result.Phases, PhaseResult{Phase: "coverage", Message: resolved.MissingResultsHint(true, false)})
+		result.StoppedAt = "coverage"
+		return result
+	}
+	coverageReport := resolved.Report
 	result.CoverageReport = coverageReport
 
 	// Dependency coverage warnings (C-08 — spec-coverage, not spec-sync)
@@ -311,7 +275,7 @@ func RunSync(input SyncInput) *SyncResult {
 	// violation, which left the later counts at zero and made it impossible
 	// for the CLI to name more than one cause. spec-coverage C-40(e) requires
 	// both to be named in a single run.
-	zeroTolerance := effectiveStrictness == "zero-tolerance"
+	zeroTolerance := resolved.Mode.ZeroTolerance
 	if input.AnnotationDeclared {
 		result.AnnotationRuleViolations = coverage.AnnotationRuleVerdict(coverageReport)
 		result.AnnotationPermissive = input.AnnotationPermissive

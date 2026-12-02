@@ -535,26 +535,21 @@ func BuildCoverageReportMode(specs []schema.SpecAST, annotations []AnnotationMat
 
 func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMatch, thresholds map[int]int, results *ResultsFile, mode ClassifyMode) *CoverageReport {
 	// Group annotations by spec ID
-	annotBySpec := make(map[string]struct {
-		acIDs map[string]bool
-		files map[string]bool
-	})
+	type annotationsForSpec struct {
+		files          map[string]bool
+		criterionFiles map[string][]string
+	}
+	annotBySpec := make(map[string]*annotationsForSpec)
 	for _, ann := range annotations {
-		entry, ok := annotBySpec[ann.SpecID]
-		if !ok {
-			entry = struct {
-				acIDs map[string]bool
-				files map[string]bool
-			}{
-				acIDs: make(map[string]bool),
-				files: make(map[string]bool),
-			}
+		entry := annotBySpec[ann.SpecID]
+		if entry == nil {
+			entry = &annotationsForSpec{files: map[string]bool{}, criterionFiles: map[string][]string{}}
+			annotBySpec[ann.SpecID] = entry
 		}
 		entry.files[ann.File] = true
 		for _, id := range ann.ACIDs {
-			entry.acIDs[id] = true
+			entry.criterionFiles[id] = append(entry.criterionFiles[id], ann.File)
 		}
-		annotBySpec[ann.SpecID] = entry
 	}
 
 	report := &CoverageReport{}
@@ -564,12 +559,11 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		// unreviewed reverse-compiled spec must fail coverage until a human
 		// triages its gaps, otherwise the source-of-truth invariant is broken
 		// (a 100%-gap spec would silently pass with zero captured intent).
-		var allACIDs []string
-		for _, ac := range spec.AcceptanceCriteria {
-			allACIDs = append(allACIDs, ac.ID)
-		}
-
 		ann := annotBySpec[spec.ID]
+		var criterionFiles map[string][]string
+		if ann != nil {
+			criterionFiles = ann.criterionFiles
+		}
 		// C-14 (v1.7.0): initialize as empty slices so JSON marshals `[]`,
 		// not `null`, for entries where one side ends up empty (e.g.
 		// 100%-covered spec has zero uncovered ACs). Downstream TS
@@ -581,8 +575,12 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		// walking the verdicts in declaration order, so a criterion demoted
 		// under zero-tolerance lands where it was declared rather than
 		// appended after the rest (AC-64).
-		verdicts := buildVerdicts(spec, ann.acIDs, results, mode)
+		verdicts := buildVerdictsWithFiles(spec, criterionFiles, results, mode)
 		report.Verdicts = append(report.Verdicts, verdicts...)
+
+		if mode.Strict && results == nil {
+			continue
+		}
 
 		noTestACs := []string{}
 		for _, v := range verdicts {
@@ -599,7 +597,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 			}
 		}
 
-		totalACs := len(allACIDs)
+		totalACs := len(spec.AcceptanceCriteria)
 		coveragePct := CoveragePercent(len(coveredACs), totalACs)
 
 		// C-06: Per-spec threshold override.
@@ -625,7 +623,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		// without the sort the array carries map iteration order and two runs
 		// on an unchanged workspace emit different documents.
 		testFiles := []string{}
-		if ann.files != nil {
+		if ann != nil {
 			for f := range ann.files {
 				testFiles = append(testFiles, f)
 			}

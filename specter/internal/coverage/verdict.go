@@ -1,6 +1,10 @@
 package coverage
 
-import "github.com/Hanalyx/specter/internal/schema"
+import (
+	"slices"
+
+	"github.com/Hanalyx/specter/internal/schema"
+)
 
 // CriterionVerdict is everything true of one acceptance criterion that bears on
 // whether it counts as covered. Built once per criterion and consumed by every
@@ -25,6 +29,7 @@ type CriterionVerdict struct {
 	// HasAnnotation is true when a source annotation names this criterion.
 	// It is rule 1's input and is independent of any result.
 	HasAnnotation bool
+	Files         []string // distinct annotation paths, in ascending order
 
 	// ResultPassed reports whether every matching results entry passed, the
 	// C-07 Tier 1 question. ResultStatus carries the worst matching status
@@ -92,15 +97,29 @@ func (v CriterionVerdict) Covered(mode ClassifyMode) bool {
 // by walking this slice, so it decides the order a reader and a JSON consumer
 // see. AC-64.
 func buildVerdicts(spec schema.SpecAST, annotated map[string]bool, results *ResultsFile, mode ClassifyMode) []CriterionVerdict {
+	return buildCriterionVerdicts(spec, results, mode, func(id string) (bool, []string) { return annotated[id], nil })
+}
+
+func buildVerdictsWithFiles(spec schema.SpecAST, paths map[string][]string, results *ResultsFile, mode ClassifyMode) []CriterionVerdict {
+	return buildCriterionVerdicts(spec, results, mode, func(id string) (bool, []string) {
+		files, found := paths[id]
+		slices.Sort(files)
+		return found, slices.Compact(files)
+	})
+}
+
+func buildCriterionVerdicts(spec schema.SpecAST, results *ResultsFile, mode ClassifyMode, annotation func(string) (bool, []string)) []CriterionVerdict {
 	inScope := mode.Strict && (len(mode.ScopedSpecs) == 0 || mode.ScopedSpecs[spec.ID])
 
 	out := make([]CriterionVerdict, 0, len(spec.AcceptanceCriteria))
 	for _, ac := range spec.AcceptanceCriteria {
+		hasAnnotation, files := annotation(ac.ID)
 		v := CriterionVerdict{
 			SpecID:                spec.ID,
 			ACID:                  ac.ID,
 			Tier:                  spec.Tier,
-			HasAnnotation:         annotated != nil && annotated[ac.ID],
+			HasAnnotation:         hasAnnotation,
+			Files:                 files,
 			ApprovalGateViolation: ac.ApprovalGate && ac.ApprovalDate == "",
 			InScope:               inScope,
 
