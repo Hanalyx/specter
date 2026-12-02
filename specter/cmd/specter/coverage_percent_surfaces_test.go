@@ -41,12 +41,12 @@ import (
 // floors to 77, while a rounding formatter gives 78; integer division also
 // gives 77 there. Together the pair admits only the floor of the stored value.
 //
-// The workspace carries no specter.yaml and no .specter-results.json, so
-// `explain`, `coverage` and `doctor` all read the same structural input. What
-// varies between a passing and a failing run is the formatter, not the input.
+// The manifest selects annotation mode so all three commands can measure
+// the same structural coverage before ingest.
 func wideAndNineWorkspace(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
+	writeManifestRaw(t, dir, annotationManifestBody("annotation", ""))
 
 	writeRawFile(t, dir, "specs/wide.spec.yaml",
 		defectSpecYAML(defectSpec{id: "wide-spec", tier: 1, acIDs: acRange(1, 21)}))

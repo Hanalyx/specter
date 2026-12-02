@@ -47,6 +47,7 @@ func twoOfThreeWorkspace(t *testing.T, threshold string) string {
 func TestCoveragePercent_ThreeSurfacesAgree(t *testing.T) {
 	t.Run("spec-coverage/AC-44/coverage --json reports 66.7 for two of three criteria", func(t *testing.T) {
 		dir := twoOfThreeWorkspace(t, "")
+		writeManifestRaw(t, dir, annotationManifestBody("annotation", ""))
 		stdout, stderr, _ := runCLISplit(t, dir, "coverage", "--json", "--strictness", "annotation")
 		entry := coverageEntry(t, decodeCoverageJSON(t, stdout), "demo-spec")
 		if pct := floatField(t, entry, "coverage_pct"); !nearly(pct, 66.7) {
@@ -56,6 +57,7 @@ func TestCoveragePercent_ThreeSurfacesAgree(t *testing.T) {
 
 	t.Run("spec-coverage/AC-44/the coverage table prints 66% for two of three criteria", func(t *testing.T) {
 		dir := twoOfThreeWorkspace(t, "")
+		writeManifestRaw(t, dir, annotationManifestBody("annotation", ""))
 		stdout, stderr, _ := runCLISplit(t, dir, "coverage", "--strictness", "annotation")
 		fields := coverageTableRowFields(t, stdout, "demo-spec")
 		if !rowHasField(fields, "66%") {
@@ -65,6 +67,7 @@ func TestCoveragePercent_ThreeSurfacesAgree(t *testing.T) {
 
 	t.Run("spec-coverage/AC-44/explain prints the same integer as the table", func(t *testing.T) {
 		dir := twoOfThreeWorkspace(t, "")
+		writeManifestRaw(t, dir, annotationManifestBody("annotation", ""))
 		stdout, stderr, _ := runCLISplit(t, dir, "explain", "demo-spec")
 		if !strings.Contains(stdout, "Coverage: 66% (2/3 ACs)") {
 			t.Errorf("explain must print `Coverage: 66%% (2/3 ACs)`;\nstdout:\n%s\nstderr:\n%s", stdout, stderr)

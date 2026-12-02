@@ -117,6 +117,7 @@ func TestExplainSchema_FieldPath_Unknown(t *testing.T) {
 func TestExplainSpecCard_RendersTierAndCoverage(t *testing.T) {
 	t.Run("spec-explain/AC-10/spec card renders tier coverage and test files", func(t *testing.T) {
 		dir := setupExplainDir(t, []string{"AC-01"}, "_test.go")
+		writeManifestRaw(t, dir, annotationManifestBody("annotation", ""))
 		out, code := runCLI(t, dir, "explain", "my-spec")
 
 		if code != 0 {

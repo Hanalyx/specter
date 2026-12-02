@@ -6,6 +6,7 @@ package coverage
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -149,7 +150,7 @@ func TestClassify_EveryEntryPointAgreesPerCriterion(t *testing.T) {
 			t.Fatalf("expected one verdict per declared criterion, got %d", len(a.Verdicts))
 		}
 		for i := range a.Verdicts {
-			if a.Verdicts[i] != b.Verdicts[i] {
+			if !reflect.DeepEqual(a.Verdicts[i], b.Verdicts[i]) {
 				t.Errorf("verdict %d differs between two builds: %+v vs %+v", i, a.Verdicts[i], b.Verdicts[i])
 			}
 			if a.Verdicts[i].Covered(mode) != b.Verdicts[i].Covered(mode) {

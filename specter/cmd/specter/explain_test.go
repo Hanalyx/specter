@@ -48,6 +48,7 @@ func setupExplainDir(t *testing.T, coveredACs []string, testFileExt string) stri
 func TestExplain_ListMode_ShowsCoveredAndUncovered(t *testing.T) {
 	t.Run("spec-explain/AC-01/list mode shows covered and uncovered", func(t *testing.T) {
 		dir := setupExplainDir(t, []string{"AC-01"}, "_test.go")
+		writeManifestRaw(t, dir, annotationManifestBody("annotation", ""))
 		out, _ := runCLI(t, dir, "explain", "my-spec")
 
 		if !strings.Contains(out, "COVERED") {
@@ -100,6 +101,7 @@ func TestExplain_PythonTestFiles_ShowsPythonSyntax(t *testing.T) {
 func TestExplain_CoveredAC_ShowsFile_NotAnnotationExample(t *testing.T) {
 	t.Run("spec-explain/AC-04/covered ac shows file not annotation example", func(t *testing.T) {
 		dir := setupExplainDir(t, []string{"AC-01"}, "_test.go")
+		writeManifestRaw(t, dir, annotationManifestBody("annotation", ""))
 		out, _ := runCLI(t, dir, "explain", "my-spec:AC-01")
 
 		if !strings.Contains(out, "COVERED") {
