@@ -718,7 +718,9 @@ If the prompt receives no bytes before EOF, as with `specter doctor --fix </dev/
 | `spec-files` | ≥1 `.spec.yaml` found | n/a | No spec files found |
 | `parse` | All specs parse cleanly | n/a | Parse errors in ≥1 spec |
 | `annotations` | `@spec`/`@ac` annotations found in tests | No annotations found | n/a |
-| `coverage` | All specs meet tier thresholds | n/a | ≥1 spec below threshold |
+| `coverage` | All specs meet tier thresholds | No specs or a parse error | A spec falls below its threshold or required results are missing |
+
+The coverage check prints the covered and total criterion counts when it can measure coverage. A failed check makes plain `doctor` exit 1. If required results are missing, run `specter ingest`. For structural coverage, a workspace without a declared `settings.annotation` block can set `settings.strictness: annotation` in `specter.yaml`.
 
 **Example (happy path):**
 
@@ -730,8 +732,8 @@ specter doctor
   manifest     [PASS]  specter.yaml found at specter.yaml
   spec-files   [PASS]  5 spec file(s) discovered
   parse        [PASS]  All specs parse cleanly
-  annotations  [WARN]  No @spec/@ac annotations found in test files
-  coverage     [WARN]  No specs to check coverage for
+  annotations  [PASS]  5 annotation(s) found across 5 test file(s)
+  coverage     [PASS]  All 5 spec(s) meet coverage thresholds (33/33 ACs covered)
 
 Result: OK — project is ready for `specter sync`
 ```
@@ -789,8 +791,10 @@ specter explain <spec-id>[:<ac-id>]
 
 | Argument | Description |
 |----------|-------------|
-| `<spec-id>` | The spec ID to explain. Lists all ACs with COVERED/UNCOVERED status. |
-| `<spec-id>:<ac-id>` | Show full details and annotation example for one AC. |
+| `<spec-id>` | The spec ID to explain. Lists each criterion, its status and its annotating test files. |
+| `<spec-id>:<ac-id>` | Show one criterion and its annotating files, or an annotation example when it has none. |
+
+The card and detail use the same coverage verdict. An annotated criterion with a failed result reads `UNCOVERED` in threshold mode and keeps its test paths. A declared annotation policy labels a criterion without a test `NO TEST`. If required results are missing, every criterion reads `NO RESULTS`, its known paths remain visible, and a successful explanation exits 0. Run `specter ingest`, or select structural coverage in the manifest when there is no declared annotation block.
 
 **Example:**
 
@@ -838,7 +842,7 @@ Re-run the full sync pipeline whenever spec or test files change. Uses `fsnotify
 specter watch
 ```
 
-Runs once immediately on startup, then re-runs on every `.spec.yaml` or test file change. Press `Ctrl+C` to stop.
+Watch reads the manifest at the start of each cycle and reads the results file when the cycle reaches coverage. The first cycle runs at startup. After editing the manifest or ingesting results, save a spec or test file to trigger the next cycle. If required results are missing, the cycle prints `FAIL  coverage` with the remedy and watch keeps running. Press `Ctrl+C` to stop.
 
 **Example:**
 
