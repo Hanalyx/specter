@@ -1,6 +1,7 @@
 // @spec spec-vscode
 
 import { execFile } from 'child_process';
+import type { ChildProcess, ExecFileException } from 'child_process';
 import * as path from 'path';
 
 import type { SpecterParseError, SpecterCheckDiagnostic, CoverageReport } from './types';
@@ -27,6 +28,29 @@ export interface ParseResult {
   ok?: boolean;
   value?: unknown;
 }
+
+/**
+ * C-40: what the comparison of a saved spec file with its committed version
+ * found. The client reads it from the exit code of `diff --exit-code`, never
+ * from text. `no-verdict` is every outcome that answers neither way: an exit
+ * code other than 0 and 10, a process that could not start, and a process
+ * that ended with no exit code. A canceled call is none of these and rejects.
+ */
+export type DiffVerdict =
+  | { kind: 'breaking' }
+  | { kind: 'not-breaking' }
+  | { kind: 'no-verdict'; exitCode: number | null; reason: string };
+
+/** The exit code docs/EXIT_CODES.md allocates to a breaking diff. */
+const BREAKING_EXIT_CODE = 10;
+
+/**
+ * How much of the comparison's stderr the client keeps for a no-verdict
+ * reason, in characters. The CLI explains a failure in its first line, so
+ * the bound loses nothing a reader needs, and a runaway stderr cannot grow
+ * the extension host's memory.
+ */
+const STDERR_REASON_LIMIT = 4096;
 
 /** The `check --json` document, after key conversion. */
 export interface CheckResult {
@@ -60,6 +84,11 @@ export class SpecterClient {
    */
   get cliCwd(): string {
     return path.dirname(this.opts.manifestPath);
+  }
+
+  /** The CLI this folder runs, as the extension resolved it. */
+  get cliPath(): string {
+    return this.opts.binaryPath;
   }
 
   /** Enqueue a task, ensuring it runs after the previous one completes. */
@@ -151,16 +180,17 @@ export class SpecterClient {
     );
   }
 
-  /** Run `specter diff <path>@<baseRef> <path>`.
-   *
-   * v0.8.2: The CLI takes two positional arguments in the form path[@ref],
-   * NOT --base + path. Previous invocation of --json --base <ref> <specFile>
-   * produced an "unknown flag" error. There's no --json output for diff;
-   * the CLI emits human-readable diff text only.
+  /**
+   * C-40: compare a saved spec file with its version at HEAD, as
+   * `specter diff --exit-code <file>@HEAD <file>`, through the folder's queue
+   * (C-04). The exit code is the verdict (spec-diff C-14), so this call is
+   * outside C-30 and reads no document. The promise resolves to a verdict for
+   * every way the process can end, and rejects only when the call is
+   * canceled.
    */
-  diff(specFile: string, baseRef: string): Promise<string> {
+  compareWithHead(specFile: string): Promise<DiffVerdict> {
     return this.enqueue(signal =>
-      this.run([`diff`, `${specFile}@${baseRef}`, specFile], signal),
+      this.runForVerdict(['diff', '--exit-code', `${specFile}@HEAD`, specFile], signal),
     );
   }
 
@@ -174,12 +204,12 @@ export class SpecterClient {
   }
 
   /**
-   * Invocations that read the exit code as their verdict rather than a
-   * document. C-30 puts these out of scope on purpose, so a later sweep
-   * cannot break them by applying the tolerant rule everywhere. Nothing that
-   * passes `--json` may use this path (AC-58 fails the build if one does).
+   * The one invocation that reads the exit code as its verdict rather than a
+   * document. C-30 puts it out of scope on purpose, so a later sweep cannot
+   * break it by applying the tolerant rule everywhere. Nothing that passes
+   * `--json` may use this path (AC-58 fails the build if one does).
    */
-  private run(args: string[], signal: AbortSignal): Promise<string> {
+  private runForVerdict(args: string[], signal: AbortSignal): Promise<DiffVerdict> {
     return new Promise((resolve, reject) => {
       if (signal.aborted) {
         reject(new Error('aborted'));
@@ -187,14 +217,34 @@ export class SpecterClient {
       }
 
       // v0.8.2: set cwd to the manifest's directory so the CLI's findManifest
-      // walk-up lands on the right specter.yaml. Without this, cwd inherits
-      // from the extension host (often / or VS Code install dir) and the
-      // CLI searches from there — finding nothing or the wrong file.
+      // walk-up lands on the right specter.yaml, and Git resolves the file in
+      // the repository that holds it.
       const cwd = path.dirname(this.opts.manifestPath);
-      const proc = execFile(this.opts.binaryPath, args, { cwd }, (err, stdout) => {
-        if (err) reject(err);
-        else resolve(stdout);
-      });
+      // The verdict is the exit code alone, so it must not depend on how much
+      // readable text the CLI writes. A breaking change between two large
+      // specs writes megabytes, and execFile's default maxBuffer of 1 MiB
+      // kills the process before it exits, which loses the verdict. So the
+      // limit is lifted, and takeOverOutput below stops execFile from
+      // buffering either stream at all.
+      //
+      // execFile starts the binary directly, with no shell. On Windows that
+      // cannot start a `.cmd` or `.bat` shim, which then gives no verdict
+      // with a reason that says the process could not be started.
+      let proc: ChildProcess;
+      let keptStderr: (() => string) | undefined;
+      try {
+        proc = execFile(this.opts.binaryPath, args, { cwd, maxBuffer: Infinity }, (err, _stdout, stderr) => {
+          // After a cancellation the promise has already rejected, and the
+          // late answer of the killed process is not a verdict.
+          if (signal.aborted) return;
+          const said = keptStderr ? keptStderr() : String(stderr).slice(0, STDERR_REASON_LIMIT);
+          resolve(verdictFrom(err, said));
+        });
+        keptStderr = takeOverOutput(proc);
+      } catch (err) {
+        resolve({ kind: 'no-verdict', exitCode: null, reason: startFailure(err) });
+        return;
+      }
 
       signal.addEventListener('abort', () => {
         proc.kill();
@@ -242,6 +292,82 @@ export class SpecterClient {
       }, { once: true });
     });
   }
+}
+
+/**
+ * C-40: the verdict of a finished `diff --exit-code` process. Exit 10 is
+ * breaking and exit 0 is not. Every other exit code, the rest of the 10 to 19
+ * band included, gives no verdict with that code. A process that could not
+ * start, or that ended with no exit code, gives no verdict with a null code
+ * and says what failed.
+ */
+function verdictFrom(err: ExecFileException | null, stderr: string): DiffVerdict {
+  if (!err) return { kind: 'not-breaking' };
+  const code = err.code;
+  if (typeof code === 'number') {
+    if (code === BREAKING_EXIT_CODE) return { kind: 'breaking' };
+    if (code === 0) return { kind: 'not-breaking' };
+    const said = oneLine(stderr);
+    return { kind: 'no-verdict', exitCode: code, reason: said || `specter exited with code ${code}` };
+  }
+  if (typeof code === 'string') {
+    const started = !(typeof err.syscall === 'string' && err.syscall.startsWith('spawn'));
+    const what = started ? 'the diff process failed' : 'the diff process could not be started';
+    return { kind: 'no-verdict', exitCode: null, reason: `${what}: ${oneLine(err.message)} (${code})` };
+  }
+  if (err.signal) {
+    return {
+      kind: 'no-verdict',
+      exitCode: null,
+      reason: `the diff process was ended by signal ${err.signal}`,
+    };
+  }
+  return {
+    kind: 'no-verdict',
+    exitCode: null,
+    reason: `the diff process ended with no exit code: ${oneLine(err.message)}`,
+  };
+}
+
+/**
+ * Take the output of a comparison away from execFile's buffers, in the same
+ * turn execFile started the process, before any output has arrived. stdout
+ * is the readable diff, which the verdict never reads, so it is discarded as
+ * it arrives. stderr is kept up to STDERR_REASON_LIMIT characters for the
+ * reason, and the rest is discarded. Memory therefore stays bounded however
+ * much the CLI writes, while both pipes keep draining so the CLI never blocks
+ * on a full pipe and always reaches its exit code. execFile still calls back
+ * on exit, with empty output of its own. Returns the reader of the kept
+ * stderr, or undefined for a process with no streams, whose stderr then
+ * comes from the callback.
+ */
+function takeOverOutput(proc: ChildProcess): (() => string) | undefined {
+  const { stdout, stderr } = proc;
+  if (stdout) {
+    stdout.removeAllListeners('data');
+    stdout.resume();
+  }
+  if (!stderr) return undefined;
+  stderr.removeAllListeners('data');
+  let kept = '';
+  stderr.on('data', (chunk: string | Buffer) => {
+    if (kept.length < STDERR_REASON_LIMIT) {
+      kept += String(chunk).slice(0, STDERR_REASON_LIMIT - kept.length);
+    }
+  });
+  stderr.resume();
+  return () => kept;
+}
+
+/** The reason of a process that `execFile` refused to start at all. */
+function startFailure(err: unknown): string {
+  const detail = err instanceof Error ? err.message : String(err);
+  return `the diff process could not be started: ${oneLine(detail)}`;
+}
+
+/** Text folded onto one line, so a reason never splits an Output line. */
+function oneLine(text: string): string {
+  return text.split(/\r\n|\r|\n/).map(part => part.trim()).filter(Boolean).join(' ');
 }
 
 /**

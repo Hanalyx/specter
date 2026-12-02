@@ -494,6 +494,47 @@ export function terminalInvocation(binaryPath: string | null, args: string, plat
 }
 
 /**
+ * C-40: how a terminal runs the CLI with `args` and then stays open, so the
+ * user can read the output after the CLI exits. A terminal whose own process
+ * is the CLI closes as soon as the CLI exits 0. No shell parses a path.
+ *
+ * POSIX: `/bin/sh -c <script> specter-diff <binary> <args...>`. The binary
+ * and the arguments reach the script as positional parameters, and the
+ * script runs them as `"$@"`, so the shell never reads them as text. It then
+ * reports the exit code and waits for Enter before it closes.
+ *
+ * Windows: PowerShell with `-NoExit`, which stays open as a prompt. The
+ * command is text there, because `-Command` joins its arguments into one
+ * script. Every value is single-quoted, where PowerShell reads each
+ * character literally. A single quote, including the typographic quotes
+ * PowerShell also accepts as one, is doubled. Windows paths cannot hold a
+ * double quote, which the host's own command-line quoting would escape.
+ * Only the POSIX form has run on a host; the Windows form has not.
+ */
+export function keepOpenTerminalCommand(
+  binaryPath: string,
+  args: readonly string[],
+  platform: string = process.platform,
+): { shellPath: string; shellArgs: string[] } {
+  if (platform === 'win32') {
+    const quote = (value: string): string => `'${value.replace(/['\u2018\u2019\u201A\u201B]/g, '$&$&')}'`;
+    const command = `& ${[binaryPath, ...args].map(quote).join(' ')}`;
+    return {
+      shellPath: 'powershell.exe',
+      shellArgs: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', command],
+    };
+  }
+  const script = [
+    '"$@"',
+    'status=$?',
+    `printf '\\n[specter exited with code %s. Press Enter to close this terminal.]\\n' "$status"`,
+    'read -r _',
+    'exit 0',
+  ].join('; ');
+  return { shellPath: '/bin/sh', shellArgs: ['-c', script, 'specter-diff', binaryPath, ...args] };
+}
+
+/**
  * C-27: the version the private copy should be. package.json declares it
  * under specterCli.default, which a test binds to the repository's VERSION
  * file, so the extension fetches by default exactly the CLI that shipped

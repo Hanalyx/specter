@@ -14,6 +14,7 @@ import {
   BinaryPlan,
   shellInstallDecision,
   terminalInvocation,
+  keepOpenTerminalCommand,
   buildDownloadUrl,
   defaultCachePath,
   resolveLatestVersion,
@@ -58,6 +59,7 @@ import { buildConstraintHover, resolveDefinitionTarget } from './navigation';
 import { buildInsightCards, computeInsightsStatus, formatSpecContextForAI, shouldShowWalkthrough } from './insights';
 import { detectDrift, buildDriftHover } from './drift';
 import { SpecterClient } from './client';
+import type { DiffVerdict } from './client';
 import { SpecIndexStore, PeerEvidence } from './specIndex';
 import { detectShellConfig, isPathAlreadyPresent, formatAppendBlock, shouldPromptAddPath } from './shellPath';
 import * as crypto from 'crypto';
@@ -1278,38 +1280,6 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
             : undefined;
           if (entry && !entry.passesThreshold) notifyBelowThreshold(entry);
         }
-
-        // AC-19: Breaking spec change notification via diff
-        if (doc.uri.fsPath.endsWith('.spec.yaml')) {
-          try {
-            const diffResult = await client.diff(doc.uri.fsPath, 'HEAD') as any;
-            if (diffResult?.changeClass) {
-              const notification = classifyNotification({ changeClass: diffResult.changeClass });
-              if (notification.kind === 'warning-toast') {
-                const choice = await vscode.window.showWarningMessage(
-                  `Breaking change detected in ${path.basename(doc.uri.fsPath)}`,
-                  ...(notification.actions ?? []),
-                );
-                if (choice === 'View Diff') {
-                  const fsPath = doc.uri.fsPath;
-                  // Reject paths containing shell-active characters before
-                  // they reach `terminal.sendText`. The terminal runs the
-                  // user's shell, so an unquoted path with `;`, `|`, `$`,
-                  // backticks, etc. would execute as separate commands.
-                  if (/[\s;|&$`'"\\<>(){}*?!#]/.test(fsPath)) {
-                    vscode.window.showWarningMessage(
-                      `Specter: cannot run diff on a path containing shell metacharacters: ${path.basename(fsPath)}`,
-                    );
-                  } else {
-                    const terminal = vscode.window.createTerminal('Specter Diff');
-                    terminal.sendText(terminalInvocation(binaryPath, `diff ${fsPath}@HEAD ${fsPath}`));
-                    terminal.show();
-                  }
-                }
-              }
-            }
-          } catch { /* diff not available — new file or not a git repo */ }
-        }
       } catch (err) {
         // AC-59, C-26: an invocation that produced no parseable document
         // failed, whatever it exited with. Report it and leave the folder's
@@ -1323,6 +1293,11 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
           setStatusBarError('Specter: on-save run failed. Click to view details.');
         }
       }
+
+      // C-40: every save of a spec file in an active folder is compared with
+      // its committed version, whatever the rest of the save found. It runs
+      // after the save's own calls, in the folder's queue (C-04).
+      await compareSavedSpec(doc, client);
     }),
   );
 
@@ -1789,6 +1764,111 @@ function coverageEntryFor(uri: vscode.Uri): SpecCoverageEntry | undefined {
  */
 function specEntryFor(uri: vscode.Uri): SpecEntry | undefined {
   return Object.values(specIndexFor(uri).specs).find(spec => spec.file === uri.fsPath);
+}
+
+/**
+ * C-40, AC-19: compare a saved spec file with its version at HEAD and act on
+ * the verdict. The decision reads `kind` off the typed result. `breaking`
+ * shows the warning, `not-breaking` shows and writes nothing, and
+ * `no-verdict` writes one Output line and leaves the status bar and the
+ * diagnostics as the rest of the save left them. A canceled call, as on
+ * folder removal, is quiet.
+ */
+async function compareSavedSpec(doc: vscode.TextDocument, client: SpecterClient): Promise<void> {
+  const file = doc.uri.fsPath;
+  let verdict: DiffVerdict;
+  try {
+    verdict = await client.compareWithHead(file);
+  } catch (err) {
+    if (isAborted(err)) return;
+    // C-26: the client resolves a verdict for every way the process ends, so
+    // this is a failure of the extension itself. It is reported, not hidden.
+    const msg = err instanceof Error ? err.message : String(err);
+    outputChannel?.appendLine(
+      `[${new Date().toISOString()}] ${comparisonCommand(file)} failed: ${singleLine(msg)}`,
+    );
+    return;
+  }
+
+  switch (verdict.kind) {
+    case 'breaking':
+      await offerBreakingChange(file, client);
+      return;
+    case 'not-breaking':
+      return;
+    case 'no-verdict': {
+      const outcome = verdict.exitCode === null
+        ? 'no exit code'
+        : `exit code ${verdict.exitCode}`;
+      outputChannel?.appendLine(
+        `[${new Date().toISOString()}] ${comparisonCommand(file)} gave no verdict (${outcome}): ${singleLine(verdict.reason)}`,
+      );
+      return;
+    }
+  }
+}
+
+/**
+ * The comparison as the Output channel names it: command, file and ref. The
+ * file is shown through visibleOperand, so a path that holds a line break
+ * cannot split the event across lines (AC-113). The CLI got the real path.
+ */
+function comparisonCommand(file: string): string {
+  const shown = visibleOperand(file);
+  return `specter diff --exit-code ${shown}@HEAD ${shown}`;
+}
+
+/**
+ * A path as one line of text: each control character, and each Unicode line
+ * or paragraph separator, is written as an escape such as `\n` or `\u0085`.
+ * A path with none of them is shown unchanged. The escape is for reading
+ * only, so a path that holds a literal backslash and `n` looks the same.
+ */
+function visibleOperand(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ch => {
+    switch (ch) {
+      case '\n': return '\\n';
+      case '\r': return '\\r';
+      case '\t': return '\\t';
+      default: return `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    }
+  });
+}
+
+/**
+ * Text folded onto one line, so one event is one Output line. Line breaks
+ * become spaces, and any other character that could break or hide part of a
+ * line is escaped as in visibleOperand.
+ */
+function singleLine(text: string): string {
+  const folded = text.split(/\r\n|\r|\n|\u2028|\u2029/).map(part => part.trim()).filter(Boolean).join(' ');
+  return visibleOperand(folded);
+}
+
+/**
+ * AC-19: the non-modal breaking-change warning. View Diff opens a terminal
+ * that runs the readable comparison, with no `--exit-code`, in the directory
+ * the folder's CLI runs in, so Git resolves the file in the repository that
+ * holds it. The terminal stays open after the CLI exits, so the output can
+ * be read until the user closes it. The two file arguments reach the CLI
+ * unchanged: on POSIX they are positional parameters that no shell parses,
+ * and on Windows they are single-quoted for PowerShell. See
+ * keepOpenTerminalCommand; only the POSIX form has been run on a host.
+ * Dismiss starts nothing.
+ */
+async function offerBreakingChange(file: string, client: SpecterClient): Promise<void> {
+  const choice = await vscode.window.showWarningMessage(
+    `Breaking change detected in ${path.basename(file)}`,
+    'View Diff',
+    'Dismiss',
+  );
+  if (choice !== 'View Diff') return;
+  const terminal = vscode.window.createTerminal({
+    name: 'Specter Diff',
+    cwd: client.cliCwd,
+    ...keepOpenTerminalCommand(client.cliPath, ['diff', `${file}@HEAD`, file]),
+  });
+  terminal.show();
 }
 
 /**
