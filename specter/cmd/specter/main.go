@@ -190,7 +190,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "\n\nUnexpected error: %v\n", r)
 			fmt.Fprintf(os.Stderr, "This looks like a bug in Specter. Please report it:\n")
 			fmt.Fprintf(os.Stderr, "  %s\n\n", bugReportURL(fmt.Sprintf("panic: %v\n\nStack trace:\n```\n%s```", r, stack)))
-			os.Exit(2)
+			os.Exit(70)
 		}
 	}()
 

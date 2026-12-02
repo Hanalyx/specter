@@ -13,6 +13,10 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 - Authors can set `evidence_required` on a constraint. A waiver requires an `evidence_waiver_reason`. Omission leaves the policy undeclared. The constraint report shows each policy, its waiver reason when present, and any missing citations, run results or dated approvals.
 - `specter coverage --constraints` shows which criteria cite each constraint, where their annotations occur, and which run results and approvals are recorded. With `--json`, these rows appear in a `constraints` array.
 
+### Changed
+
+- A crash Specter recovers on the main goroutine now exits 70 instead of 2. Callers of `coverage` and `sync` can distinguish that crash from a zero-tolerance gate failure, which still exits 2. An unrecovered panic in another goroutine can still exit 2 through the Go runtime. See spec-system C-03, AC-08 and AC-09.
+
 ### Fixed
 
 - `sync` and `coverage` print the same deprecated manifest key warnings as `check`, once per key. Valid manifest notices appear even when discovery or parsing stops the command. Sync also shows domain tier conflicts in its check phase and includes them in the text and JSON warning counts. Like `check --strict`, `sync --strict` now exits 1 at the check phase on a domain tier conflict. Setting `settings.strict` also promotes the conflict. See spec-sync C-15 and AC-25 through AC-30.

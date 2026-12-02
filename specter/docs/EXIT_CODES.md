@@ -54,9 +54,9 @@ that any number in it is in use.
 
 ## Section 1: the codes Specter emits today
 
-Specter emits six codes. There is no seventh.
+Specter emits eight distinct codes.
 
-The count was five until code 20 shipped. It is stated as a number rather than
+The count is stated as a number rather than
 left to the table because a reader who skims the table and miscounts is exactly
 who this document is for, and `spec-sync` AC-16 and AC-18 make the two agree in
 both directions: every code the binary can emit has a row, and every code with a
@@ -68,10 +68,10 @@ Stable row is reachable.
 | `1` | all | Everything else. See the breakdown below. | Shipped, overloaded, frozen |
 | `2` | `coverage`, `sync` | Effective strictness `zero-tolerance`, and at least one annotated acceptance criterion has a results-file status other than `passed`. | Stable |
 | `2` | `coverage`, `sync` | A `settings.annotation` block is declared with `permissive: false`, and at least one acceptance criterion has no test at all. | Stable |
-| `2` | all | The process recovered a panic on the main goroutine. | Accidental collision |
 | `3` | `coverage`, `sync` | At least one acceptance criterion carries `approval_gate: true` with an unset `approval_date`, under effective strictness `zero-tolerance` **or** under a declared `settings.annotation` block. | Stable |
 | `10` | `diff` | `--exit-code` was passed and the change class is `breaking`. Without the flag, `diff` exits 0. | Stable |
 | `20` | `coverage`, `sync` | The results file carries a `streams` block that breaks one of `spec-coverage` C-44's five consistency rules, and no gate that shipped earlier also failed. | Stable |
+| `70` | all | The CLI recovered a panic on the main goroutine. | Stable |
 | `78` | `check`, `coverage`, `sync` | A required spec or test-file discovery walk failed. The diagnostic identifies the path and OS error. | Stable |
 
 ### Code 0
@@ -108,7 +108,7 @@ by a hint to run `specter --help`, and no gate does that.
 separating these cases to the v1.0 contract release, because moving conditions off 1 breaks
 callers that read it today.
 
-### Code 2 has two triggers, and they do not overlap
+### Code 2 has two gate triggers
 
 Added 2026-08-22, when `docs/ssrb/SSRB-104.md` section 7.5 was promoted from an
 observation to a decision and roadmap item 1D-b shipped.
@@ -119,9 +119,8 @@ observation to a decision and roadmap item 1D-b shipped.
 | Annotation model | A `settings.annotation` block is declared with `permissive: false`, and a criterion has **no test at all** |
 
 **The two cannot both describe one criterion**, because a criterion with no test
-has no results-file status to be wrong. So a caller reading 2 knows the run
-failed a contract gate and must read the message to know which, exactly as it
-must today between the ladder's own gates.
+has no results-file status to be wrong. On exit 2, stderr identifies the
+failing gate or shows a Go runtime panic.
 
 **Why the model needed a second trigger rather than reusing code 1.** Under the
 ladder, a criterion with no test and a criterion whose test failed were the same
@@ -149,23 +148,6 @@ That string is the golden value for the propagation parity test in roadmap item
 1A4. It must stay identical wherever it is emitted, which is one place now:
 `coverage.GateVerdict` builds it and both commands print what the verdict
 returns.
-
-### Code 2, the panic path
-
-The `recover()` in `main` catches a panic on the main goroutine, prints a pre-filled bug
-report link, and calls `os.Exit(2)`.
-
-**This collides with the zero-tolerance gate.** A caller that sees 2 from
-`coverage` or `sync` cannot tell a failing acceptance criterion from a crash. The
-sentence on stderr differs, so the two are separable by message and not by code.
-
-The stable gate stays at 2. Code 70 is reserved for a panic recovered by main.
-The Section 1 table records what the binary currently emits.
-
-Main's recovery handler runs only on the main goroutine. In a Go 1.27.3 CLI
-probe on Linux, an unrecovered panic in a worker goroutine exited 2 through
-the runtime and printed the panic without the CLI bug report link. That
-runtime exit remains possible after the recovered path moves to 70.
 
 ### Code 3, the approval-gate violation
 
@@ -246,20 +228,26 @@ row for 1, 2, 3, or 10 now fails the test. Code 0 still survives a rename, corre
 It is registered and it is not an `os.Exit` call, so only AC-16's converse could
 reach it, and the converse exempts it for that reason.
 
-**Both directions are enforced as of 2026-08-25.** `spec-sync` AC-18 states the three rules it needs. Stable
-is an exact match on the Standing cell, because `Shipped, overloaded, frozen` and
-`Accidental collision` are the other values in use and neither is a weaker form
-of stable. A code is required to be reachable when any one of its rows is Stable,
-because standing belongs to a row while the claim is about a code, and code 2
-carries three rows of differing standing. Code 0 is exempt, and the exemption is
+**Both directions are enforced as of 2026-08-25.** `spec-sync` AC-18 states the three rules it needs. A code with a row marked
+Stable must be reachable, even when several rows share that code. Code 0 is exempt, and the exemption is
 guarded: the assertion fails if anything ever calls `os.Exit(0)`.
 
 Adding a Stable row here for a code nothing emits now fails the build. That was
 verified by doing it, not by reading the assertion.
 
-### Commands that can only emit 0 or 1
+### Code 70, a recovered panic
 
-`parse`, `resolve`, `resolve dependents`, `check`, `reverse`, `init`, `doctor`,
+If a command panics on the main goroutine, the CLI prints the diagnostic and a
+bug report link to stderr and exits 70. Coverage and sync still exit 2 for the
+gate failures listed above. Main's recovery handler can only catch a panic on
+its own goroutine. With default runtime settings, an unrecovered panic in
+another goroutine exits 2 through Go and prints the runtime panic to stderr.
+
+### Commands with ordinary exit codes 0 and 1
+
+Apart from process-wide panic exits, these commands return 0 or 1:
+
+`parse`, `resolve`, `resolve dependents`, `reverse`, `init`, `doctor`,
 `explain`, `watch`, `diff coverage`, `ingest`, `feedback`, and `pre-push-check`.
 `diff` is not on this list: it emits 10 under `--exit-code`, per the section
 above. Verify with
@@ -344,7 +332,7 @@ reachable, which `spec-sync` AC-18 enforces.
 | `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` to `19` free. |
 | `20` to `29` | Evidence stream validation | `20` shipped (stream validation). `21` planned. `22` to `29` free. |
 | `30` to `63` | Unallocated | Reserved for a future track |
-| `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `78` shipped for incomplete discovery. `70` and `64` planned. Rest free. |
+| `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `70` shipped for a recovered panic and `78` for incomplete discovery. `64` planned. Rest free. |
 | `79` to `125` | Do not use | Reserved |
 | `126` and above | Do not use | Owned by the shell and the operating system |
 
@@ -368,8 +356,9 @@ process killed by a signal. A binary that returns those numbers is
 indistinguishable from a failure to run it at all.
 
 **A band is not a promise, and a planned number is not an occupied one.**
-Above 9, three codes are occupied. Code 10 reports a breaking diff, 20 reports
-a streams-block refusal, and 78 reports incomplete spec or test discovery.
+Above 9, four codes are occupied. Code 10 reports a breaking diff, 20 reports
+a streams-block refusal, 70 reports a recovered panic, and 78 reports
+incomplete spec or test discovery.
 Nothing occupies 11 to 19 or 21 to 29. Code 21 is planned in the table below and
 emitted by nothing, which is why it has no Section 1 row: that row asserts a code
 is reachable and `spec-sync` AC-18 fails the build when it is not. Anyone reading
@@ -395,7 +384,7 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Failing exit for `diff` on a breaking change | 2B3 | **Shipped as `10`** |
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
-| Recovered main-goroutine panic | Planned under spec-system C-03 | `sysexits.h`, `70` |
+| Recovered main-goroutine panic | spec-system C-03 | **Shipped as `70`** |
 | Incomplete spec or test-file discovery in `check`, `coverage` or `sync` (spec-manifest C-44) | The command names the failing path and OS error on stderr. | **Shipped as `78`** |
 | Configuration errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `78` |
 | Usage errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `64` |
@@ -651,5 +640,6 @@ criterion and a major version bump returns 10 with `--exit-code`, 0 without the
 flag, and 0 when the two files are identical. The earlier sweep predates the
 code, which is why it says four.
 
-**Not verified.** The status the Go runtime produces when a goroutine other than
-the main one panics. It is stated as unverified in Section 1 rather than claimed.
+**Panic exits.** The child-process probes for spec-system AC-08 verify exit 70
+for a panic recovered by main and exit 2 for an unrecovered panic on another
+goroutine with default runtime settings.
