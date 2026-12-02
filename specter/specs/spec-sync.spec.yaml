@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.2.0"
+  version: "3.2.1"
   status: approved
   tier: 2
 
@@ -66,12 +66,26 @@ spec:
       enforcement: error
 
     - id: C-06
-      description: "MUST support `--strictness <level>` flag accepting `annotation` | `threshold` | `zero-tolerance`. Semantics match `coverage --strictness` exactly: `annotation` counts source-comment @ac as covered (no test-result enforcement); `threshold` requires annotated ACs to have passing test results AND tier thresholds met; `zero-tolerance` requires every annotated AC's test to pass regardless of tier. The legacy `--strict` boolean flag remains as an alias for `--strictness zero-tolerance` for backward compatibility. When neither flag is provided, the strictness comes from `settings.strictness` in the manifest (default: `threshold`, per spec-manifest C-24). When both `--strict` and `--strictness` are passed, `--strictness` wins."
+      description: >-
+        MUST support `--strictness <level>` flag accepting `annotation` | `threshold` | `zero-tolerance`.
+        Semantics match `coverage --strictness` exactly: `annotation` counts source-comment @ac as
+        covered (no test-result enforcement); `threshold` requires annotated ACs to have passing test
+        results AND tier thresholds met; `zero-tolerance` requires every annotated AC's test to pass
+        regardless of tier. The legacy `--strict` boolean flag remains as an alias for `--strictness
+        zero-tolerance` for backward compatibility. When neither flag is provided, the strictness comes
+        from `settings.strictness` in the manifest (default: `threshold`, per spec-manifest C-24). When
+        both `--strict` and `--strictness` are passed, `--strictness` wins. Resolve the effective mode
+        through the shared coverage mode resolver, respecting spec-manifest C-34 when settings.annotation
+        is declared.
       type: technical
       enforcement: error
 
     - id: C-07
-      description: "Under any strict mode (`threshold` or `zero-tolerance`), the coverage phase MUST delegate to `BuildCoverageReportStrict` — the same path `coverage --strictness <level>` uses — not to the weaker `BuildCoverageReportWithResults` path. A workspace whose annotated ACs have failing or missing test results MUST demote in `sync`'s coverage report identically to `coverage --strictness <level>`'s report."
+      description: >-
+        Under threshold or zero-tolerance mode the coverage phase MUST use the shared resolved mode and
+        verdict. Apply the same evidence, annotation and approval rules as standalone coverage. A
+        workspace with failing or missing results must produce the same coverage decision through either
+        command. Report it through the existing coverage phase line, JSON phase and exit code.
       type: technical
       enforcement: error
 
@@ -145,7 +159,7 @@ spec:
       version_range: "^8.0.0"
       relationship: requires
     - spec_id: spec-coverage
-      version_range: "^2.0.0"
+      version_range: "^3.0.0"
       relationship: requires
 
   acceptance_criteria:
@@ -368,7 +382,7 @@ spec:
       priority: high
 
     - id: AC-18
-      description: "The registry-parity converse is decidable, and the rules it needs are stated here rather than left to the test that runs them. Three rules. (a) A row counts as Stable when its Standing cell is exactly `Stable`. A substring match is wrong: `Shipped, overloaded, frozen` and `Accidental collision` are the other values in use, and neither is a weaker form of stable. (b) A code is required to be reachable when at least one of its rows is Stable. Standing is a property of a row while the converse is a claim about a code, and code 2 carries three rows of which two are Stable and one is an accidental collision. Requiring every row to be Stable would exempt code 2, which is emitted and must be required. (c) Code 0 is exempt, because success is returned by `RunE` returning nil and never through `os.Exit`, so no scan of exit calls can reach it. The exemption MUST be guarded: the assertion fails if code 0 ever appears in the scanned set, because an `os.Exit(0)` would make the exemption wrong and nothing else would say so. The converse is green against a correct registry, so it MUST carry a differential precondition: the same check, run against a registry holding a Stable row that no scan can reach, MUST report that row, and the assertion MUST fail loudly rather than skip when the control does not fire. Rationale, per exit code reachability: AC-16 claimed this direction in its expected_output and no test implemented it, so the pair read as enforced while half of it was not."
+      description: "The registry-parity converse is decidable, and the rules it needs are stated here rather than left to the test that runs them. Three rules. (a) A row counts as Stable when its Standing cell is exactly `Stable`. For example, code 1 has the standing `Shipped, overloaded, frozen`. (b) A code is required to be reachable when at least one of its rows is Stable. Standing is a property of a row while the converse is a claim about a code, and code 2 has two Stable gate rows. Code 70 has its own Stable row for a recovered panic. The synthetic mixed-standing fixture checks that one Stable row suffices. (c) Code 0 is exempt, because success is returned by `RunE` returning nil and never through `os.Exit`, so no scan of exit calls can reach it. The exemption MUST be guarded: the assertion fails if code 0 ever appears in the scanned set, because an `os.Exit(0)` would make the exemption wrong and nothing else would say so. The converse is green against a correct registry, so it MUST carry a differential precondition: the same check, run against a registry holding a Stable row that no scan can reach, MUST report that row, and the assertion MUST fail loudly rather than skip when the control does not fire. This checks the converse that AC-16 declares in its expected output."
       inputs:
         registry_table: "docs/EXIT_CODES.md Section 1, the Code/Commands/Condition/Standing rows"
         emitted_codes: "the set the AC-17 scan produces"
@@ -573,6 +587,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "3.2.1"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: patch
+      description: "Name the shared coverage mode resolver and correct the exit registry example for codes 2 and 70."
     - version: "3.2.0"
       date: "2026-12-01"
       author: "specter-team"

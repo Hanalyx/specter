@@ -1,6 +1,6 @@
 spec:
   id: spec-watch
-  version: "2.1.0"
+  version: "3.0.0"
   status: draft
   tier: 2
 
@@ -38,7 +38,10 @@ spec:
 
   constraints:
     - id: C-01
-      description: "MUST re-run the sync pipeline whenever a .spec.yaml or test file is created, modified, or renamed"
+      description: >-
+        After its startup cycle, watch MUST start cycles only on spec or test file changes under the
+        existing event and debounce rules. Saving the manifest or the results file alone MUST leave the
+        cycle count unchanged.
       type: technical
       enforcement: error
 
@@ -48,7 +51,13 @@ spec:
       enforcement: error
 
     - id: C-03
-      description: "MUST print a timestamped compact summary after every run (timestamp + PASS/FAIL + spec count + AC coverage count)"
+      description: >-
+        Each cycle, including startup, MUST re-read the current manifest and results file and use the
+        same coverage resolver and verdict as coverage. The timestamped summary reports PASS or FAIL,
+        spec and covered criterion counts when measured. When threshold mode lacks results, print FAIL
+        with the ingest remedy and keep watching. Offer settings.strictness: annotation in specter.yaml
+        only when settings.annotation is absent. Omit the fraction on this failed precondition. Test
+        evidence can change between two edits to a spec.
       type: technical
       enforcement: error
 
@@ -241,12 +250,56 @@ spec:
       references_constraints: ["C-09"]
       priority: critical
 
+    - id: AC-10
+      description: >-
+        Observe the first summary before editing. After each results or manifest edit wait at
+        least two debounce windows (300 ms) and assert zero additional summaries. Then touch
+        the indicated spec or test file and wait for its debounced cycle before the next edit.
+      inputs:
+        initial: "One approved Tier 2 parcel, threshold 80, all three criteria annotated and all passed."
+        edits:
+          - "Change only the AC-01 result to failed, wait, then touch parcel.spec.yaml."
+          - "Lower the manifest tier threshold to 60 without changing the results, wait, then touch parcel_test.go."
+          - "Select annotation mode and remove the results file, wait, then touch parcel.spec.yaml."
+      expected_output:
+        new_cycles_before_each_touch: [0, 0, 0]
+        new_cycles_after_each_touch: [1, 1, 1]
+        verdicts_from_startup: [PASS, FAIL, PASS, PASS]
+        summary_fractions_from_startup: ["3/3", "2/3", "2/3", "3/3"]
+        sigint_exit: 0
+      references_constraints: [C-01, C-03, C-05, C-06, C-07]
+      priority: high
+
+    - id: AC-11
+      description: "A cycle with missing required results reports the coverage precondition and remains available for later changes."
+      inputs:
+        workspace: "One valid Tier 2 parcel, all three criteria annotated, no results file."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "settings.annotation: {permissive: true}, strictness omitted"
+        action: "Observe startup, touch the spec, observe the second summary and send SIGINT."
+      expected_output:
+        stdout_after_timestamp_in_both_cycles_without_block: " FAIL  coverage  (strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage)"
+        stdout_after_timestamp_in_both_cycles_with_block: " FAIL  coverage  (strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first)"
+        coverage_fraction_or_percentage: absent
+        cycles_before_sigint: 2
+        sigint_exit: 0
+      references_constraints: [C-03, C-04, C-07]
+      priority: high
+
   depends_on:
+    - spec_id: spec-coverage
+      version_range: "^3.0.0"
+      relationship: requires
     - spec_id: spec-sync
       version_range: ">=1.0.0 <4.0.0"
       relationship: requires
 
   changelog:
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "Read current manifest settings and results on each cycle and report the gate’s coverage verdict."
     - version: "2.1.0"
       date: "2026-11-30"
       author: "specter-team"

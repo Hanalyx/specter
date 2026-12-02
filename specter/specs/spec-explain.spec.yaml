@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "2.0.2"
+  version: "3.0.0"
   status: draft
   tier: 2
 
@@ -28,14 +28,14 @@ spec:
     scope:
       includes:
         - "Look up a spec by ID from parsed specs"
-        - "Show all ACs with COVERED/UNCOVERED status when no AC ID given"
+        - "List every criterion with its coverage, missing-test or missing-results status on the spec card"
         - "Show annotation examples in language(s) detected from test files"
-        - "Show which test files cover a specific AC"
+        - "Show which test files annotate a specific AC"
         - "Show which test files were scanned"
         - "Exit 1 if spec ID not found"
         - "Print the test-annotation reference on `explain annotation`"
         - "Print the schema field reference on `explain schema` (full) or `explain schema <field-path>` (single field)"
-        - "Print a human-readable spec card on `explain <spec-id>` with tier, coverage %, and per-AC test-file list"
+        - "Print a human-readable spec card on `explain <spec-id>` with tier, coverage when measurable, and per-AC test-file lists"
       excludes:
         - "Writing or modifying any files"
         - "Running the full sync pipeline"
@@ -48,7 +48,13 @@ spec:
       enforcement: error
 
     - id: C-02
-      description: "MUST accept <spec-id> alone and list all ACs with COVERED/UNCOVERED status"
+      description: >-
+        For <spec-id> the card MUST list every declared criterion. When coverage can be evaluated, use
+        the shared verdict for COVERED or UNCOVERED. Under settings.annotation an unannotated criterion
+        reads NO TEST. If threshold mode lacks a results file the card and valid single-criterion detail
+        MUST label the evidence NO RESULTS, give the remedy once, and exit 0. Offer ingest and the
+        manifest setting for structural coverage when settings.annotation is absent. With the block
+        declared, offer ingest alone because the block overrides settings.strictness.
       type: technical
       enforcement: error
 
@@ -98,7 +104,11 @@ spec:
       enforcement: error
 
     - id: C-12
-      description: "MUST print a human-readable spec card to stdout when invoked as `specter explain <spec-id>` with no AC suffix; card contains tier, current coverage percentage, and per-AC test-file list"
+      description: >-
+        The spec card MUST print tier, the shared per-spec coverage percentage through FormatCoveragePct
+        when available, and each criterion’s annotation paths from its verdict. When required results are
+        missing print Coverage: NO RESULTS and omit the fraction and percentage. Both card and detail
+        MUST retain known annotation paths for missing evidence and for an annotated failure.
       type: technical
       enforcement: error
 
@@ -109,7 +119,8 @@ spec:
 
   acceptance_criteria:
     - id: AC-01
-      description: "`specter explain my-spec` lists all ACs with COVERED or UNCOVERED label"
+      description: >-
+        When evidence is available, explain my-spec labels each criterion using the shared verdict.
       inputs:
         spec_id: "my-spec"
         ac_ids: ["AC-01", "AC-02"]
@@ -209,7 +220,9 @@ spec:
       priority: high
 
     - id: AC-10
-      description: "`specter explain <spec-id>` (no AC suffix) renders a spec card containing tier, current coverage percentage, and per-AC test-file list"
+      description: >-
+        The spec card shows tier, the shared coverage percentage and the paths from each criterion
+        verdict.
       inputs:
         invocation: "specter explain my-spec"
       expected_output:
@@ -260,15 +273,69 @@ spec:
       references_constraints: ["C-13"]
       priority: medium
 
+    - id: AC-14
+      description: "In the declared annotation policy the status distinguishes a missing test from an annotated failure."
+      inputs:
+        workspace: "Approved parcel with settings.annotation.permissive false. AC-01 has no annotation or result. parcel_test.go annotates AC-02 and AC-03, with failed and passed results respectively."
+        command: "explain parcel"
+      expected_output:
+        status_by_id: {AC-01: "NO TEST", AC-02: UNCOVERED, AC-03: COVERED}
+        exit_code: 0
+      references_constraints: [C-02]
+      priority: high
+
+    - id: AC-15
+      description: "The card and detail retain the annotated test path for a failed result."
+      inputs:
+        workspace: "Tier 2 parcel with threshold 80. parcel_test.go annotates all three criteria. AC-01 failed, AC-02 and AC-03 passed."
+        commands: ["explain parcel", "explain parcel:AC-01"]
+      expected_output:
+        card_coverage: "66% (2/3 ACs)"
+        card_covered_ids: [AC-02, AC-03]
+        ac_01_in_both_views: {status: UNCOVERED, files: [parcel_test.go]}
+        exits: [0, 0]
+      references_constraints: [C-02, C-12]
+      priority: high
+
+    - id: AC-16
+      description: >-
+        Explain can show a criterion and its annotation paths before ingest. Compare complete
+        status cells in declaration order and check the remedy once in each invocation.
+      inputs:
+        workspace: "Approved parcel, Tier 2. a_test.go annotates AC-01, b_test.go annotates AC-02, AC-03 has no annotation. No results file."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "settings.annotation: {permissive: true}, strictness omitted"
+        commands: ["explain parcel", "explain parcel:AC-01"]
+      expected_output:
+        card_header: "  Tier: 2    Coverage: NO RESULTS"
+        card_rows:
+          - {id: AC-01, status: "NO RESULTS", files: [a_test.go]}
+          - {id: AC-02, status: "NO RESULTS", files: [b_test.go]}
+          - {id: AC-03, status: "NO RESULTS", files: []}
+        detail_status_line: "  Status: NO RESULTS"
+        detail_annotation_paths: [a_test.go]
+        standalone_stdout_line_once_per_command_without_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+        standalone_stdout_line_once_per_command_with_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        covered_rows: 0
+        coverage_fraction_or_percentage: absent
+        exits: [0, 0]
+      references_constraints: [C-02, C-12]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
-      version_range: "^2.0.0"
+      version_range: "^3.0.0"
       relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
 
   changelog:
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "A failed result leaves its criterion uncovered. Show NO TEST for a missing annotation under the annotation policy and NO RESULTS when threshold evidence is unavailable."
     - version: "2.0.2"
       date: "2026-11-30"
       author: "specter-team"

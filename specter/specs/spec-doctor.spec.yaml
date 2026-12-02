@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "3.0.0"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -61,7 +61,12 @@ spec:
       enforcement: error
 
     - id: C-05
-      description: "MUST check coverage against tier thresholds and report FAIL if any spec is below threshold"
+      description: >-
+        The coverage check MUST use the gate’s shared mode and verdict and report FAIL if a spec falls
+        below threshold or required results are missing. Name each spec below threshold and display its
+        per-spec percentage through FormatCoveragePct. When threshold mode lacks results, offer ingest.
+        Also offer settings.strictness: annotation in specter.yaml only when settings.annotation is
+        absent. Finish the remaining checks and exit 1 under C-06.
       type: technical
       enforcement: error
 
@@ -212,7 +217,9 @@ spec:
       priority: high
 
     - id: AC-06
-      description: "Project with a spec below its tier coverage threshold reports coverage check as FAIL"
+      description: >-
+        A spec below its tier threshold on the shared coverage verdict fails the coverage check and
+        doctor exits 1.
       inputs:
         project: "Tier 1 spec with 0% coverage"
       expected_output:
@@ -611,18 +618,52 @@ spec:
       references_constraints: ["C-19"]
       priority: critical
 
+    - id: AC-37
+      description: "A recorded failure below threshold makes doctor identify the failing spec and exit 1."
+      inputs:
+        workspace: "Approved Tier 2 parcel, threshold 80, all three criteria annotated. AC-01 failed, AC-02 and AC-03 passed."
+        command: doctor
+      expected_output:
+        stdout_coverage_line: "  coverage     [FAIL]  1 spec(s) below tier coverage threshold (2/3 ACs covered)"
+        covered_count: 2
+        total_count: 3
+        spec_detail_line: "    parcel: 66% coverage (T2 requires 80%)"
+        exit_code: 1
+      references_constraints: [C-05, C-06]
+      priority: high
+
+    - id: AC-38
+      description: "Missing required evidence fails the coverage health check with the remedies available for that manifest."
+      inputs:
+        workspace: "Approved Tier 2 parcel with three annotated criteria. No results file. Run doctor for each manifest."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "settings.annotation: {permissive: true}, strictness omitted"
+      expected_output:
+        stdout_coverage_line_without_block: "  coverage     [FAIL]  strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+        stdout_coverage_line_with_block: "  coverage     [FAIL]  strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        final_line: "Result: FAIL — fix the issues above before running `specter sync`"
+        coverage_percentage_or_count: absent
+        exit_code: 1
+      references_constraints: [C-05, C-06]
+      priority: high
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-coverage
-      version_range: "^2.0.0"
+      version_range: "^3.0.0"
       relationship: requires
     - spec_id: spec-manifest
       version_range: "^4.0.0"
       relationship: requires
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "Read the gate’s verdict for the coverage check. Report FAIL when the threshold is missed or required evidence is unavailable."
     - version: "3.0.0"
       date: "2026-12-01"
       author: specter-team

@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "7.2.0"
+  version: "7.2.1"
   status: approved
   tier: 1
 
@@ -274,7 +274,7 @@ spec:
 
   depends_on:
     - spec_id: spec-coverage
-      version_range: "^2.0.0"
+      version_range: ">=2.0.0 <4.0.0"
       relationship: requires
 
     - spec_id: spec-annotation
@@ -1136,6 +1136,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "7.2.1"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: patch
+      description: "Admit version 3 of the coverage spec as a consumer of ingested results."
     - version: "7.2.0"
       date: "2026-12-01"
       author: specter-team

@@ -15,6 +15,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Changed
 
+- Before ingest, a workspace using threshold mode (the default) has no results file. `explain`, `doctor` and `watch` now report missing evidence just as `coverage` and `sync` do. `explain` lists criteria and test files with the label `NO RESULTS` and exits 0. The doctor coverage check fails with exit 1, and watch reports a failed cycle and keeps running. Run `specter ingest` first, or select annotation mode for structural coverage (`--strictness annotation` on coverage and sync, or `settings.strictness: annotation` in the manifest without a declared annotation policy).
+
 - A crash Specter recovers on the main goroutine now exits 70 instead of 2. Callers of `coverage` and `sync` can distinguish that crash from a zero-tolerance gate failure, which still exits 2. An unrecovered panic in another goroutine can still exit 2 through the Go runtime. See spec-system C-03, AC-08 and AC-09.
 
 ### Fixed

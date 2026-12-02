@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "2.3.0"
+  version: "3.0.0"
   status: approved
   tier: 2
 
@@ -385,6 +385,30 @@ A shape is required rather than left to the implementation because asserting onl
         Retain the C-10 refusal placeholders. Omit spec_candidates_count when the spec
         walk failed, even after partial discovery. If the spec walk completed before the
         test walk failed, report its actual count. A readable empty spec set still counts as zero.
+      type: technical
+      enforcement: error
+
+    - id: C-50
+      description: >-
+        Coverage, sync, explain, doctor and watch MUST classify using one shared resolver for the
+        effective mode and one criterion verdict for the same spec, annotations and run results.
+        Respect the manifest, annotation policy and supported command flags, including their
+        existing precedence and preconditions. Each command path MUST consume the resolved mode and
+        verdicts. Production cmd/specter code MUST NOT build its own covered set from annotations
+        alone or call the annotation-only report builder. An annotated failed result under threshold mode
+        gives no coverage credit. Missing required results leave coverage unevaluated. Each
+        surface renders that condition according to its own command contract. Per-spec text
+        percentages MUST use FormatCoveragePct under C-35. Separate annotation counts once let
+        doctor report readiness for a sync that failed on the same evidence.
+      type: technical
+      enforcement: error
+
+    - id: C-51
+      description: >-
+        A criterion verdict MUST carry the distinct workspace-relative paths of test files
+        annotating that (spec ID, AC ID), in ascending path order. Retain the paths even when a
+        test failed or run evidence is unavailable. Explain uses these paths in its card and detail
+        views so a reviewer can locate the test that supplied the annotation.
       type: technical
       enforcement: error
 
@@ -1182,9 +1206,9 @@ A shape is required rather than left to the implementation because asserting onl
       priority: critical
 
     - id: AC-56
-      description: "`specter explain` prints the integer the coverage table prints because it calls the shared formatter, not because its own arithmetic happens to agree. On a workspace of two Tier 1 specs, one with 17 of 21 criteria annotated and one with 7 of 9, `specter explain wide-spec` prints `Coverage: 81% (17/21 ACs)` and `specter explain nine-spec` prints `Coverage: 77% (7/9 ACs)`, matching table cells of `81%` and `77%`. Two ratios are used because each one kills a different wrong formatter. 17 of 21 is 80.952, which stores as 81.0 and floors to 81, while the integer division this surface used before 1.16.0 gives 80; a formatter that rounds the stored value also gives 81 here and is not caught. 7 of 9 is 77.777, which stores as 77.8 and floors to 77, while a formatter rounding the stored value gives 78; integer division also gives 77 here and is not caught. AC-44's 2 of 3 cannot catch the integer division, because it and the floor of the rounded value both print 66 there, which is how this surface shipped unpinned. The workspace has no `.specter-results.json` and no `specter.yaml`, so `explain` and `coverage --strictness annotation` read the same structural input: this criterion pins which formatter runs, not which input it reads."
+      description: "`specter explain` prints the integer the coverage table prints because it calls the shared formatter, not because its own arithmetic happens to agree. On a workspace of two Tier 1 specs, one with 17 of 21 criteria annotated and one with 7 of 9, `specter explain wide-spec` prints `Coverage: 81% (17/21 ACs)` and `specter explain nine-spec` prints `Coverage: 77% (7/9 ACs)`, matching table cells of `81%` and `77%`. Two ratios are used because each one kills a different wrong formatter. 17 of 21 is 80.952, which stores as 81.0 and floors to 81, while the integer division this surface used before 1.16.0 gives 80; a formatter that rounds the stored value also gives 81 here and is not caught. 7 of 9 is 77.777, which stores as 77.8 and floors to 77, while a formatter rounding the stored value gives 78; integer division also gives 77 here and is not caught. AC-44's 2 of 3 cannot catch the integer division, because it and the floor of the rounded value both print 66 there, which is how this surface shipped unpinned. The manifest selects annotation mode, so these formatter checks can run before ingest."
       inputs:
-        workspace: "specs/wide.spec.yaml (tier 1, 21 criteria, AC-01 through AC-17 annotated) and specs/nine.spec.yaml (tier 1, 9 criteria, AC-01 through AC-07 annotated), each annotated in its own test file; no specter.yaml and no .specter-results.json"
+        workspace: "specs/wide.spec.yaml (tier 1, 21 criteria, AC-01 through AC-17 annotated) and specs/nine.spec.yaml (tier 1, 9 criteria, AC-01 through AC-07 annotated), each annotated in its own test file; specter.yaml with settings.strictness set to annotation and no .specter-results.json"
         commands: ["specter explain wide-spec", "specter explain nine-spec", "specter coverage --strictness annotation"]
       expected_output:
         wide_explain_line_contains: "Coverage: 81% (17/21 ACs)"
@@ -1197,7 +1221,7 @@ A shape is required rather than left to the implementation because asserting onl
       priority: critical
 
     - id: AC-57
-      description: "The per-spec line `specter doctor` prints beneath a failing coverage check uses the shared formatter. On the AC-56 workspace, `specter doctor` prints `    nine-spec: 77% coverage (T1 requires 100%)` and `    wide-spec: 81% coverage (T1 requires 100%)`, both indented four spaces, and exits 1. The two ratios do the same two jobs here as in AC-56: the `%.0f` formatter this line used before 1.16.0 prints 78% for nine-spec, and a formatter dividing covered by total itself prints 80% for wide-spec, so one fixture kills both. No ratio in AC-44 reaches this line at all, because AC-44 does not run `doctor`. The workspace carries no `specter.yaml` and no `.specter-results.json`, so this criterion pins the formatter only. It makes no claim about which strictness `doctor` applies and none about doctor's manifest health line, which stays with spec-doctor C-18."
+      description: "The per-spec line `specter doctor` prints beneath a failing coverage check uses the shared formatter. On the AC-56 workspace, `specter doctor` prints `    nine-spec: 77% coverage (T1 requires 100%)` and `    wide-spec: 81% coverage (T1 requires 100%)`, both indented four spaces, and exits 1. The two ratios do the same two jobs here as in AC-56: the `%.0f` formatter this line used before 1.16.0 prints 78% for nine-spec, and a formatter dividing covered by total itself prints 80% for wide-spec, so one fixture kills both. No ratio in AC-44 reaches this line at all, because AC-44 does not run `doctor`. Use the same explicit annotation mode as AC-56."
       inputs:
         workspace: "the AC-56 workspace"
         command: "specter doctor"
@@ -1800,7 +1824,97 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-10, C-12, C-49]
       priority: high
 
+    - id: AC-95
+      description: >-
+        Coverage, sync, explain, doctor and the first watch cycle agree on a Tier 2 workspace.
+        Moving the failure from AC-01 to AC-02 leaves the count unchanged and changes which
+        criterion gets credit. For sync, observe only its existing coverage-phase verdict and exit.
+      inputs:
+        workspace: "One approved spec parcel, Tier 2 threshold 80, and parcel_test.go annotating AC-01, AC-02 and AC-03. No settings.annotation block."
+        cases_in_order: ["threshold: failed/passed/passed", "threshold: passed/failed/passed", "threshold: all passed", "annotation: no results file"]
+        commands: ["coverage", "coverage --json", "sync", "sync --json", "explain parcel", "doctor", "watch"]
+      expected_output:
+        coverage_uncovered_ids_in_order: [[AC-01], [AC-02], [], []]
+        explain_covered_row_ids_in_order: [[AC-02, AC-03], [AC-01, AC-03], [AC-01, AC-02, AC-03], [AC-01, AC-02, AC-03]]
+        explain_card_fractions_in_order: ["2/3", "2/3", "3/3", "3/3"]
+        coverage_json_pct_in_order: [66.7, 66.7, 100, 100]
+        per_spec_percentages_when_displayed: ["66%", "66%", "100%", "100%"]
+        coverage_exits_in_order: [1, 1, 0, 0]
+        explain: "Match the IDs on the COVERED rows and the fraction on the card for each case. Exit 0."
+        doctor_coverage_checks_in_order: [FAIL, FAIL, PASS, PASS]
+        doctor_coverage_line_fractions: ["2/3", "2/3", "3/3", "3/3"]
+        doctor_exits_in_order: [1, 1, 0, 0]
+        watch_first_cycle_verdicts: [FAIL, FAIL, PASS, PASS]
+        watch_summary_fractions: ["2/3", "2/3", "3/3", "3/3"]
+        watch_exits_after_sigint: [0, 0, 0, 0]
+        sync_text_coverage_lines: ["  FAIL coverage: 1 spec(s) below coverage threshold", "  FAIL coverage: 1 spec(s) below coverage threshold", "  PASS coverage: 1 spec(s) meet coverage thresholds", "  PASS coverage: 1 spec(s) meet coverage thresholds"]
+        sync_stdout_bytes: "Compare complete sync stdout to the failed, failed, all-passed and no-results-annotation sync.stdout captures in testdata/coverage-mode-baseline, respectively."
+        sync_json_coverage_phase_passed: [false, false, true, true]
+        sync_json_stopped_at: ["coverage", "coverage", "", ""]
+        sync_exits_in_both_formats: [1, 1, 0, 0]
+      references_constraints: [C-35, C-50]
+      priority: high
+
+    - id: AC-96
+      description: "Each criterion keeps only its own distinct annotation paths even when its test failed."
+      inputs:
+        mode: threshold
+        spec: "parcel with AC-01 and AC-02"
+        annotations: {z_test.go: [AC-01, AC-02], a_test.go: [AC-01, AC-01]}
+        results: {AC-01: failed, AC-02: passed}
+      expected_output:
+        verdict_files: {AC-01: [a_test.go, z_test.go], AC-02: [z_test.go]}
+        explain_card_and_detail_files: {AC-01: [a_test.go, z_test.go], AC-02: [z_test.go]}
+      references_constraints: [C-51]
+      priority: high
+
+    - id: AC-97
+      description: >-
+        A missing results file under effective threshold mode leaves coverage unevaluated.
+        Each command gives remedies it supports under the declared manifest policy.
+      inputs:
+        workspace: "Approved Tier 2 parcel in specs/parcel.spec.yaml. AC-01, AC-02 and AC-03 each have an annotation in parcel_test.go. No results file."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "Declare settings.annotation: {permissive: true} and omit settings.strictness. Under spec-manifest C-34(d), a manifest strictness edit alone cannot select structural coverage."
+      expected_output:
+        coverage_and_sync_diagnostic_in_all_cases: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or use --strictness annotation for structural coverage"
+        explain_doctor_watch_diagnostic_without_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+        explain_doctor_watch_diagnostic_with_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        coverage: "Text and JSON exit 1. Text stdout is empty. Stderr prints error: followed by a space and the diagnostic once. JSON stop_reason has kind unmet_precondition and the diagnostic as its message."
+        sync: "Text and JSON exit 1 at coverage. The existing FAIL coverage line and the JSON coverage phase message give the diagnostic."
+        explain: "Exit 0. Print the diagnostic for the block’s presence and the NO RESULTS row for every declared criterion with its annotation paths, as in spec-explain AC-16."
+        doctor: "Exit 1. Print the coverage FAIL line with the diagnostic, as in spec-doctor AC-38."
+        watch: "Print a FAIL coverage cycle with the diagnostic and remain alive, as in spec-watch AC-11. SIGINT exits 0."
+      references_constraints: [C-32, C-50, C-51]
+      priority: high
+
+    - id: AC-98
+      description: >-
+        One owner supplies the effective coverage mode and criterion verdicts. Trace all five
+        production command paths through helpers, including sync's delegated coverage phase.
+        Check the source that supplies the rendered verdict as well as the resolver call:
+        a path can call the resolver and still display a private annotation count.
+      inputs:
+        production: "Inspect non-test Go sources. Start at coverage, sync, explain (card and detail), doctor (coverage check) and watch (each coverage cycle). Follow calls into internal packages."
+        ownership: "Each path obtains its mode and consumes verdicts from the shared resolver. Scan shipped cmd/specter sources for annotation-only report builder calls or a covered set derived from annotations alone. Collecting annotation locations for a verdict is allowed."
+        differential_control: "Run the same ownership check on a source copy in which explain calls the resolver but labels a criterion COVERED from membership in its own annotation map. Keep the other four paths intact."
+      expected_output:
+        paths_consuming_shared_mode_and_verdict: [coverage, sync, explain, doctor, watch]
+        command_local_mode_or_verdict_owners: []
+        annotation_only_builder_calls_in_cli: []
+        annotation_only_covered_sets_in_cli: []
+        control_check_passes: false
+        control_offending_command: explain
+        control_reason: "Rendered coverage comes from a private annotation set."
+      references_constraints: [C-50]
+      priority: high
+
   changelog:
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "Use the gate’s mode and evidence across five commands. Give the formatter fixtures an explicit annotation-mode manifest."
     - version: "2.3.0"
       date: "2026-11-30"
       author: "specter-team"
