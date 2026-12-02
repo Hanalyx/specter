@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "11.1.0"
+  version: "12.0.0"
   status: draft
   tier: 2
 
@@ -261,8 +261,8 @@ spec:
         coverage type, not merely preserved as an untyped snake-case field, because a consumer that has to reach for a
         raw key is a consumer the type does not describe.
 
-        **Declared once, in `types.ts`.** `client.coverage()` returns
-        `CoverageResult` and the extension casts that through `unknown` to
+        **Declared once, in `types.ts`.** Earlier versions returned
+        `CoverageResult` and the extension cast that through `unknown` to
         `CoverageReport`, a separate declaration of the same document. The
         defect is compile-time contract drift, not runtime loss: a cast erases
         type information and no fields, and `normalizeReportPaths` spreads the
@@ -298,11 +298,21 @@ spec:
         place, the document each client method returns. On the parse document
         that is `errors`, on the check document `diagnostics`, and on the
         coverage document the six fields named above, each under the name it
-        carries after whatever key conversion the method applies. Two of the
-        six, `diagnostic_hints` and `invalid_status_warnings`, have no consumer
-        in the extension today and are not declared in `types.ts`. They are
-        normalized anyway, so the first consumer inherits the guarantee instead
-        of re-learning it. Rationale: the parse half
+        carries after key conversion. The client MUST expose the two diagnostic
+        arrays as `diagnosticHints` and `invalidStatusWarnings` on the shared
+        CoverageReport. Source-only hints carry specID, acID, file and line.
+        Invalid status warnings carry status and count. The hint conversion
+        from ac_id to acID applies within diagnosticHints. Constraint evidence
+        retains its keys, and criterion rows follow their own mapping in C-41.
+        The two outer wire spellings MUST be absent from the returned document.
+
+        Every JSON command invoked by the client MUST have an explicit entry
+        in the normalization table. The table keys MUST exhaust the union of
+        those command names at build time. Each entry declares a readonly list
+        of array fields, which may be empty. The common reader MUST reject an
+        unregistered command at run time with an error naming that command.
+
+        Before normalization, the parse half
         was iterated with no guard from the extension's first commit on
         2026-04-16, so every save of a spec that parses cleanly threw
         `TypeError: input.parseErrors is not iterable`, a catch swallowed it,
@@ -2385,15 +2395,14 @@ spec:
         `resultIndex` and forbids `streamIndex`, and every other kind requires
         `streamIndex` and forbids `resultIndex`, so `spec-coverage` C-44's
         exactly-one-coordinate rule is a thing the compiler enforces rather
-        than a sentence a reviewer checks. The names to assert on are the names the
-        document carries after key conversion: `entries`, `parseErrors`, and
-        `parseErrorPatterns` are converted, and `diagnostic_hints` and
-        `invalid_status_warnings` keep their CLI spelling because the coverage
-        key map does not name them. AC-68 and AC-69 cover `entries` and
-        `parse_errors` only, so four of the six fields C-31 names had no
-        criterion. One criterion covers all six rather than six criteria,
-        because the observable behavior is one: the returned coverage document
-        is iterable at every position C-31 names.
+        than a sentence a reviewer checks. The populated document also carries
+        a source-only hint and an invalid status warning. Assert every element
+        field and its value after conversion. Compare the arrays declared on
+        CoverageReport and their element properties in types.ts against the
+        CoverageReport slices and element structs in internal/coverage.
+        Derive the wire names and element types from the Go declarations and
+        their JSON tags so drift on either side fails the comparison. A missing
+        array, missing member or wrong element type MUST fail parity.
       inputs:
         cli_stdout: |-
           {"entries": null,
@@ -2409,6 +2418,10 @@ spec:
           {"entries": [],
            "summary": {"total_specs": 1, "fully_covered": 0, "partially_covered": 0,
                        "uncovered": 1, "passing": 0, "failing": 1},
+           "diagnostic_hints": [
+             {"spec_id": "user-create", "ac_id": "AC-03", "file": "dup_test.go", "line": 6}],
+           "invalid_status_warnings": [{"status": "pass", "count": 1}],
+           "constraints": [{"missing": [{"ac_id": "AC-03", "kind": "run_result"}]}],
            "results_validation_errors": [
              {"kind": "empty_stream_name", "stream": "", "stream_index": 0,
               "message": "streams[0] declares an empty name"},
@@ -2418,8 +2431,14 @@ spec:
         entries_is_array_length_0: true
         parseErrors_is_array_length_0: true
         parseErrorPatterns_is_array_length_0: true
-        diagnostic_hints_is_array_length_0: true
-        invalid_status_warnings_is_array_length_0: true
+        diagnosticHints_is_array_length_0: true
+        invalidStatusWarnings_is_array_length_0: true
+        populated_diagnosticHints: [{specID: user-create, acID: AC-03, file: dup_test.go, line: 6}]
+        populated_invalidStatusWarnings: [{status: pass, count: 1}]
+        wire_keys_absent_in_empty_and_populated_reports: [diagnostic_hints, invalid_status_warnings]
+        wire_keys_absent_in_hint: [spec_id, ac_id]
+        constraint_missing_item: {ac_id: AC-03, kind: run_result}
+        type_parity: "Both report properties are arrays when present. Compare SourceOnlyHint (spec_id and ac_id strings, file string, line integer) and InvalidStatusWarning (status string, count integer) to their mapped TypeScript members. Go integers map to TypeScript number."
         resultsValidationErrors_is_array_length_0: true
         raw_results_validation_errors_is_absent: true
         CoverageReport_declares_resultsValidationErrors: true
@@ -2428,7 +2447,7 @@ spec:
         populated_outer_key_is_resultsValidationErrors: true
         populated_stream_index_becomes_streamIndex: true
         populated_result_index_becomes_resultIndex: true
-        no_snake_case_key_survives_at_either_level: true
+        no_snake_case_key_survives_in_resultsValidationErrors_or_its_elements: true
         type_is_a_discriminated_union_on_kind: true
         the_element_type_is_declared_in_types_ts: true
         CoverageReport_carries_the_array: true
@@ -3862,6 +3881,30 @@ spec:
       references_constraints: [C-31, C-41]
       priority: high
 
+    - id: AC-117
+      description: >-
+        Every JSON command that SpecterClient invokes registers its array fields.
+        Scan client.ts for the actual command arguments passed with --json and
+        compare the resulting command names with the table keys. The command
+        passed to the common reader must match the command invoked. Type-check
+        a copy with one required entry removed. In an isolated runtime control,
+        supply a parseable document for a command absent from the table, then
+        register the same command with an empty list and read it again.
+      inputs:
+        source: "vscode-extension/src/client.ts at build time; derive command names from the invocations."
+        current_invocations: [parse, check, coverage]
+        incomplete_table: "Remove the coverage entry while retaining coverage in the command-name union."
+        runtime_document: {label: sample}
+        runtime_command: probe
+      expected_output:
+        invoked_commands_equal_registered_keys: true
+        reader_command_matches_invocation: true
+        build_with_incomplete_table: "TypeScript rejects the table and names the missing coverage entry."
+        unregistered: {returned_document: false, error: "Unregistered JSON command: probe"}
+        registered_with_empty_list: {returned_document: true, document: {label: sample}}
+      references_constraints: [C-31]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -3883,6 +3926,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "12.0.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: major
+      description: "C-31 and AC-75 expose typed diagnostic hints and invalid status warnings on the client report. AC-117 requires each JSON command to register its array fields and rejects an unregistered command."
     - version: "11.1.0"
       date: "2026-12-02"
       author: "specter-team"
