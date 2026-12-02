@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.0.0"
+  version: "8.1.0"
   status: approved
   tier: 1
 
@@ -152,7 +152,18 @@ spec:
       enforcement: error
 
     - id: C-16
-      description: "`ingest` MUST write a `streams` entry when the run names a stream, carrying the counts `spec-coverage` C-42 defines: inputs scanned, results extracted, and packages that produced zero test events. The entry is written even when extraction found nothing, which is the whole point: a stream that ran and found nothing and a stream that never ran both leave zero result entries, and only this block separates them. `--merge` carries the `streams` blocks of its named inputs through to the output per C-15, so a merged file keeps the metadata its inputs recorded. **A run that names no stream MUST NOT write the block**, and that is a deliberate trade rather than an oversight. C-14 promises an unlabeled run writes exactly the file it wrote before, and a top-level block appearing in a pipeline that never asked for one would break that promise and make this cycle non-additive for every existing producer. The cost is real and belongs in the open: an unlabeled run forgoes the silent-package signal, so a package that produced no test events goes unrecorded there exactly as it did before. Passing `--stream` is what buys the signal, and any wording that offers it to an unlabeled run is claiming something this constraint refuses. The zero-test-event count comes from go test -json package-level events per C-02, and it is named for what was observed. `ingest` cannot tell a package that failed to build from one whose tests were all filtered out or one that has no tests, so the count MUST NOT be reported as a build failure in the artifact, in the summary line, or in the field name. Rationale, roadmap item 3B5 rehomed into 3A: a package that fails to build emits no test event, so every criterion it would have covered silently disappears from the results, and a coverage run over that file reports the remaining criteria as the whole truth."
+      description: >-
+        A named runner invocation MUST write a streams row to the results file even
+        when extraction found nothing. Record the spec-coverage C-42 counts for
+        that name. Only this row tells a stream that ran and found nothing from
+        one that never ran. Merge carries recorded stream metadata forward under C-15.
+        An unlabeled run MUST omit the results-file block and keep the C-09 text
+        summary free of a silent-package count. Leaving the block out keeps the
+        file byte-for-byte the same, as C-14 promises for unlabeled runs. The JSON report in C-23 MUST
+        expose zero_test_event_packages for every runner input, including unlabeled
+        inputs. Count Go packages as observed under C-02. JUnit observes zero Go
+        package events. A zero-event package may have failed to build, been
+        filtered out or contained no tests. No surface may call the count build failures.
       type: technical
       enforcement: error
 
@@ -271,6 +282,64 @@ spec:
         C-15 governs --merge.
       type: technical
       enforcement: warning
+
+    - id: C-23
+      type: technical
+      enforcement: error
+      description: |
+        After flag parsing, ingest --json MUST render the outcome of the same input
+        expansion, parsing, merging, validation and write used in text mode. A success
+        document replaces the entire "Wrote N result entries to PATH" stdout line.
+        Write exactly one JSON document after the write succeeds, with ok true, mode
+        ("runner" or "merge"), output_file (the selected path) and entries_written
+        (the same integer N). Without --json keep the existing stdout bytes. Adding
+        --json MUST preserve stderr byte for byte, exit code and output-file side
+        effects, including --verbose and refusals. Keep C-09, C-10, C-21 and C-22.
+        Reports are deterministic for identical inputs. Rows may gain fields.
+        Readers must tolerate additional keys.
+
+        For runners, totals is an object with integer scanned, extracted and dropped
+        equal to the three numbers on the C-09 line. inputs lists every expanded file
+        occurrence in argument order, expanding each glob in place under C-11. Each
+        row carries file, kind ("junit" or "go-test"), scanned, extracted, dropped,
+        extracted_tests, dropped_tests and zero_test_event_packages. Count distinct
+        (spec_id, ac_id) pairs within that occurrence for extracted. Count distinct
+        pairs across inputs for totals.extracted. Per-input values can sum to more
+        than the total. Dropped counts scanned test cases that selected no pair.
+        List each scanned case's original JUnit testcase name or Go Test name once
+        in the corresponding name array, in parser order. Preserve repeated names
+        even when pairs collapse. One case selecting several pairs contributes one
+        name. Use [] for measured empty lists. Reuse the per-file observations kept
+        for C-22. streams is [] for an unlabeled run. For --stream NAME, emit one
+        row with name, the three totals, both name arrays in input occurrence order,
+        and the sum of the files' zero_test_event_packages.
+
+        For merge, totals has scanned, extracted and dropped all null because merge
+        produces no C-09 runner summary. The stream rows carry recorded subtotals.
+        input_files lists all expanded results-file occurrences, including repeats
+        and empty files. streams has one row per effective stream in ascending name
+        order. Each has name, entries_written (surviving C-08 keys in this stream),
+        sources and recorded_counts. A source is {file, counts_recorded}, once per
+        input occurrence that declares the stream or supplies an entry in it, in
+        input order. Use the existing default stream identity for unlabeled entries.
+        Empty files declaring no stream supply no source. A declared zero-result
+        stream does. Sum scanned, extracted and zero_test_event_packages from the
+        declared rows, counting a missing zero-package count as zero. Set
+        counts_recorded false for a source with no matching declared row. Set
+        recorded_counts to null if no source declares the stream. For partial data
+        it holds the recorded subtotal. On merge rows dropped, extracted_tests and
+        dropped_tests are null because results files do not carry these observations.
+
+        For a refused invocation emit the existing spec-coverage C-10 stop document
+        used by explain: entries [], the zeroed coverage summary, and stop_reason
+        with kind and a human-readable message identifying the same cause as stderr.
+        Use spec_candidates_count 0 as on other pre-discovery refusals. Omit success
+        fields. Use invalid_flag for absent required flags, contradictory flags,
+        empty stream names and malformed glob syntax. Use unmet_precondition when
+        an input is missing, unreadable, unusable or oversized, a valid glob matches
+        nothing, the prospective merge fails validation or the output cannot be
+        written. Keep the closed stop-kind set. Never report a successful write
+        before the normal writer succeeds.
 
   depends_on:
     - spec_id: spec-coverage
@@ -1139,7 +1208,133 @@ spec:
       references_constraints: [C-07, C-08, C-14, C-16, C-22]
       priority: high
 
+    - id: AC-41
+      priority: high
+      description: Distinguish an empty runner file from a scanned case with no annotation.
+      inputs:
+        flags: [--junit, live.xml, --junit, dead.xml, --junit, empty.xml, --json]
+        junit_names: {live.xml: [parcel/AC-01], dead.xml: [plain], empty.xml: []}
+      expected_output:
+        common: {ok: true, mode: runner, output_file: .specter-results.json, entries_written: 1}
+        totals: {scanned: 2, extracted: 1, dropped: 1}
+        inputs:
+          - {file: live.xml, kind: junit, scanned: 1, extracted: 1, dropped: 0, extracted_tests: [parcel/AC-01], dropped_tests: [], zero_test_event_packages: 0}
+          - {file: dead.xml, kind: junit, scanned: 1, extracted: 0, dropped: 1, extracted_tests: [], dropped_tests: [plain], zero_test_event_packages: 0}
+          - {file: empty.xml, kind: junit, scanned: 0, extracted: 0, dropped: 0, extracted_tests: [], dropped_tests: [], zero_test_event_packages: 0}
+        streams: []
+        stderr_equal_to_text_including_both_warnings: true
+      references_constraints: [C-09, C-22, C-23]
+
+    - id: AC-42
+      priority: high
+      description: Count a Go package that emitted no test events on both runner paths.
+      inputs:
+        quiet.jsonl: 'One event {"Action":"fail","Package":"quiet"} without a Test field.'
+        live.xml: One passing testcase parcel/AC-01.
+        runs: ["--stream ci --junit live.xml --go-test quiet.jsonl", "--stream smoke --go-test quiet.jsonl", "--go-test quiet.jsonl"]
+      expected_output:
+        quiet_input_each_run: {scanned: 0, extracted: 0, dropped: 0, extracted_tests: [], dropped_tests: [], zero_test_event_packages: 1}
+        stream_rows_in_order:
+          - [{name: ci, scanned: 1, extracted: 1, dropped: 0, extracted_tests: [parcel/AC-01], dropped_tests: [], zero_test_event_packages: 1}]
+          - [{name: smoke, scanned: 0, extracted: 0, dropped: 0, extracted_tests: [], dropped_tests: [], zero_test_event_packages: 1}]
+          - []
+        named_counts_match_persisted_block: true
+        unlabeled_artifact_omits_streams: true
+        text_summary_includes_package_count: false
+      references_constraints: [C-02, C-09, C-14, C-16, C-23]
+
+    - id: AC-43
+      priority: high
+      description: Preserve test occurrences and count overlapping pairs at their respective scopes.
+      inputs:
+        flags: [--stream, ci, --go-test, one.jsonl, --junit, "part-*.xml", --go-test, one.jsonl, --json]
+        one.jsonl: One passing terminal TestParcel/parcel/AC-01.
+        part-a.xml: Two passing testcases named Pair, each with the two system-out lines below.
+        body: "// @spec parcel\n// @ac AC-01 AC-02"
+        part-b.xml: One plain testcase named skipme without annotation.
+      expected_output:
+        input_files: [one.jsonl, part-a.xml, part-b.xml, one.jsonl]
+        extracted_per_input: [1, 2, 0, 1]
+        extracted_sum: 4
+        totals: {scanned: 5, extracted: 2, dropped: 1}
+        c09_counts_in_order: [5, 2, 1]
+        entries_written: 2
+        stream_extracted_tests: [TestParcel/parcel/AC-01, Pair, Pair, TestParcel/parcel/AC-01]
+        stream_dropped_tests: [skipme]
+        stdout_bytes_equal_on_repeat: true
+      references_constraints: [C-08, C-09, C-11, C-19, C-22, C-23]
+
+    - id: AC-44
+      priority: high
+      description: Account for named streams, legacy entries and empty or repeated merge inputs.
+      inputs:
+        arguments: [--merge, ci-a.json, --merge, ci-b.json, --merge, empty.json, --merge, ci-b.json, --json]
+        ci-a.json: Declares ci (scanned 2, extracted 1) and smoke (0, 0, one zero-event package). Contains parcel/AC-01 passed in ci.
+        ci-b.json: Declares ci (scanned 1, extracted 1). Contains parcel/AC-01 failed in ci.
+        empty.json: Only an empty results array.
+        legacy_control: A file old.json with one unlabeled parcel/AC-01 entry and no block. Merge alone, then before named.json declaring default (1, 1) with the same passed pair.
+      expected_output:
+        mode: merge
+        input_files: [ci-a.json, ci-b.json, empty.json, ci-b.json]
+        totals: {scanned: null, extracted: null, dropped: null}
+        entries_written: 1
+        stream_order: [ci, smoke]
+        ci_sources_in_order: [ci-a.json, ci-b.json, ci-b.json]
+        smoke_sources: [ci-a.json]
+        counts_recorded_each_named_source: true
+        recorded_counts_match_persisted_block: true
+        recorded_counts_in_stream_order:
+          - {scanned: 4, extracted: 3, zero_test_event_packages: 0}
+          - {scanned: 0, extracted: 0, zero_test_event_packages: 1}
+        entries_written_in_stream_order: [1, 0]
+        ci_result_status_in_artifact: failed
+        legacy_alone: {name: default, entries_written: 1, recorded_counts: null, sources: [{file: old.json, counts_recorded: false}]}
+        mixed_default: {name: default, entries_written: 1, recorded_counts: {scanned: 1, extracted: 1, zero_test_event_packages: 0}, sources: [{file: old.json, counts_recorded: false}, {file: named.json, counts_recorded: true}]}
+        each_stream: {dropped: null, extracted_tests: null, dropped_tests: null}
+      references_constraints: [C-08, C-15, C-16, C-23]
+
+    - id: AC-45
+      priority: high
+      description: JSON replaces the success line alone. Compare paired runs in separate copies with the same relative output path.
+      inputs:
+        fixtures: [AC-41, AC-42, AC-43, AC-44, "AC-33 seven-case JUnit suffix warning fixture with --verbose"]
+        flags: [default, --verbose]
+        output_path: out.json
+      expected_output:
+        json_stdout_document_count: 1
+        json_stdout_wrote_lines: 0
+        json_entries_written_equals_text_wrote_count: true
+        stderr_bytes_equal: true
+        results_file_bytes_equal: true
+        exit_codes: [0, 0]
+      references_constraints: [C-07, C-09, C-10, C-15, C-21, C-22, C-23]
+
+    - id: AC-46
+      priority: high
+      description: Ingest failures produce the shared stop document. Exercise each fixture in both formats and reach its named failure.
+      inputs:
+        invalid_flag: [no input flags, merge with junit, merge with go-test, merge with stream, empty stream name, malformed glob]
+        unmet_precondition: [unmatched glob, missing literal input, malformed JUnit XML, malformed merge JSON, oversized merge input, inconsistent prospective merge, oversized prospective merge, output write failure]
+        fixtures: Use the ingest failure fixtures of spec-system AC-01. For C-15 refusals seed a sentinel output and repeat with the output absent.
+      expected_output:
+        one_json_document: true
+        entries: []
+        summary: {total_specs: 0, fully_covered: 0, partially_covered: 0, uncovered: 0, passing: 0, failing: 0}
+        stop_reason_kind_by_fixture_group: [invalid_flag, unmet_precondition]
+        message_identifies_same_cause_as_stderr: true
+        spec_candidates_count: 0
+        absent_keys: [ok, entries_written, totals]
+        text_and_json_exit_codes: [1, 1]
+        stderr_bytes_equal: true
+        sentinel_preserved_or_absent_output_stays_absent_on_refusal: true
+      references_constraints: [C-07, C-11, C-14, C-15, C-17, C-23]
+
   changelog:
+    - version: "8.1.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: minor
+      description: "Define runner and merge JSON, observed input counts, and stop documents under C-16, C-23 and AC-41 through AC-46."
     - version: "8.0.0"
       date: "2026-12-02"
       author: "specter-team"

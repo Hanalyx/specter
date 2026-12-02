@@ -1,6 +1,6 @@
 spec:
   id: spec-system
-  version: "2.0.0"
+  version: "3.0.0"
   status: draft
   tier: 2
 
@@ -60,6 +60,7 @@ spec:
             resolve: resolve
             resolve dependents: resolve dependents sample (empty dependent set)
             check: check
+            ingest: Run a passing JUnit file and separately merge its resulting artifact into a fresh output.
             explain: explain sample in the measured workspace
             coverage: coverage --strictness threshold
             sync: sync --strictness threshold
@@ -78,6 +79,21 @@ spec:
             cycle: two distinct parsed specs each depend on the other
             missing argument: resolve dependents with no ID
             unknown requested spec: resolve dependents missing-spec in a valid graph
+          ingest:
+            no input flags: ingest with no producer flags
+            merge with junit: pass a valid merge file and --junit live.xml
+            merge with go-test: pass a valid merge file and --go-test live.jsonl
+            merge with stream: pass a valid merge file and --stream ci
+            empty stream name: pass --stream with an empty string and --junit live.xml
+            malformed glob: pass --junit '[' as one argument
+            unmatched glob: pass --junit '*.absent' with no matches
+            missing literal input: pass --go-test missing.jsonl
+            malformed JUnit XML: pass --junit bad.xml containing an unclosed testsuite
+            malformed merge JSON: pass --merge bad.json containing only an opening brace
+            oversized merge input: pass one results file of 16 MiB plus one byte
+            inconsistent prospective merge: combine a stream declaration for ci with an undeclared labeled entry in smoke
+            oversized prospective merge: combine two individually under-cap results files with disjoint keys whose serialized output exceeds 16 MiB
+            output write failure: pass a valid runner input or valid merge input with a directory as the output file
           explain lookups:
             unknown spec: explain missing-spec in the valid workspace
             unknown criterion: explain sample:AC-99 in the valid workspace
@@ -120,6 +136,21 @@ spec:
             cannot write output file: place a directory at the generated filename inside a writable
               output directory
         failure_modes:
+          ingest:
+            - no input flags
+            - merge with junit
+            - merge with go-test
+            - merge with stream
+            - empty stream name
+            - malformed glob
+            - unmatched glob
+            - missing literal input
+            - malformed JUnit XML
+            - malformed merge JSON
+            - oversized merge input
+            - inconsistent prospective merge
+            - oversized prospective merge
+            - output write failure
           parse:
             - no specs
             - file cannot be read
@@ -329,6 +360,11 @@ spec:
       references_constraints: [C-01, C-03]
 
   changelog:
+    - version: "3.0.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: major
+      description: "Extend AC-01 to both ingest success paths and their argument, input, validation and write failures."
     - version: "2.0.0"
       date: "2026-12-02"
       author: "specter-team"
