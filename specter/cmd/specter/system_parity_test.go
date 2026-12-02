@@ -26,6 +26,22 @@ func systemInvocation(t *testing.T, dir, command, mode string) (args []string, w
 	writeManifest(t, dir, systemManifest)
 	sample := systemSample("sample", "AC-01")
 	specFile := "sample.spec.yaml"
+	if command == "ingest" {
+		switch mode {
+		case "clean":
+			suffixWrite(t, dir, "live.xml", suffixXML([]string{"parcel/AC-01"}))
+			return []string{"ingest", "--junit", "live.xml"}, "Scanned 1 test cases"
+		case "clean merge":
+			suffixWrite(t, dir, "input.json", passedResult)
+			return []string{"ingest", "--merge", "input.json"}, "Merged 1 file(s) into 1 result entries"
+		}
+		for _, fixture := range ingestFailureFixtures {
+			if fixture.name == mode {
+				return prepareIngestFailure(t, dir, fixture), fixture.cause
+			}
+		}
+		t.Fatalf("no ingest fixture for %q", mode)
+	}
 	if command == "reverse" {
 		args = append(args, "src", "-o", "generated", "--overwrite")
 		src := filepath.Join(dir, "src")
@@ -292,6 +308,10 @@ func TestSystemCommandParity(t *testing.T) {
 		}
 		for _, cmd := range table {
 			t.Run(cmd+"/clean", func(t *testing.T) { systemParityCase(t, cmd, "clean", 0) })
+			if cmd == "ingest" {
+				t.Run("ingest/clean merge", func(t *testing.T) { systemParityCase(t, cmd, "clean merge", 0) })
+				t.Run("ingest/merge output write failure", func(t *testing.T) { systemParityCase(t, cmd, "merge output write failure", 1) })
+			}
 			for _, mode := range ac.Inputs.Modes[cmd] {
 				want := ac.Expected.Codes.Default
 				if code, ok := ac.Expected.Codes.Gates[mode]; ok && (cmd == "coverage" || cmd == "sync") {
