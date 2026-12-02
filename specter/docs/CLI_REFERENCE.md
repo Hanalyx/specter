@@ -949,11 +949,11 @@ Convert CI-native test output (JUnit XML, `go test -json`) into `.specter-result
 **Synopsis:**
 
 ```
-specter ingest [--junit <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose]
-specter ingest --merge <path> [--merge <path>...] [--output <path>]
+specter ingest [--junit <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose] [--json]
+specter ingest --merge <path> [--merge <path>...] [--output <path>] [--json]
 ```
 
-At least one of `--junit`, `--go-test` or `--merge` is required. Both flags accept glob patterns and may be repeated. Multiple sources can be combined in one invocation; results are merged by the worst-status-wins rule.
+Pass one or more runner files with `--junit` or `--go-test`, or pass results files with `--merge`. All three flags accept repeated paths and glob patterns. Quote each glob to let Specter expand it.
 
 **Options:**
 
@@ -963,7 +963,7 @@ At least one of `--junit`, `--go-test` or `--merge` is required. Both flags acce
 | `--go-test <path>` | none | Newline-delimited JSON from `go test -json`. Accepts glob patterns; may be repeated. |
 | `--json` | off | Write the contribution report to stdout as JSON. |
 | `--output <path>` | `.specter-results.json` | Where to write the merged results. |
-| `--verbose` | none | Emit one stderr line per dropped testcase (testcases without a recognizable `(spec_id, ac_id)` annotation). Off by default; the summary line is always emitted. |
+| `--verbose` | none | Emit one stderr line per dropped testcase (testcases without a recognizable `(spec_id, ac_id)` annotation). Successful runner ingestion prints the summary even without this flag. |
 | `--stream <name>` | none | Label every entry this run produces with a stream name, and record what the run observed in a top-level `streams` block. Any non-empty name is valid; an empty one is refused. Omit the flag for an unlabeled file, which reads as the `default` stream and is byte-identical to what earlier versions wrote. |
 | `--merge <path>` | none | Build the output from the named results files alone. May be repeated. Cannot be combined with `--junit`, `--go-test` or `--stream`. |
 
@@ -978,17 +978,91 @@ across runs is wrong: a criterion that passed in the previous run and produced
 no entry in this one would keep its stale passing entry. So a stream re-run
 replaces that stream rather than layering on top of it.
 
-The `streams` block records inputs scanned, results extracted, and packages that
-produced zero test events. That third count is named for what was observed, not
-diagnosed. A package that emitted no test event may have failed to build, may
-have had every test filtered out, or may have no tests, and `ingest` cannot tell
-those apart from runner output.
+In runner mode, `--stream NAME` writes a `streams` row in the results file
+even when extraction finds nothing. Merge carries forward the rows its inputs
+declare. With
+`--json`, every runner input reports `zero_test_event_packages` on stdout,
+even in an unlabeled run. This counts Go packages for which the runner
+reported a terminal package event and no test events. JUnit inputs report
+zero. A nonzero count can mean a build failed, all tests were filtered out,
+or the package had no tests.
 
-**Diagnostics:** every run writes to stderr a summary line:
+**JSON output**
+
+After writing the results file, `--json` replaces the `Wrote N result entries`
+line on stdout with one document. A successful run exits 0. Its report has
+`ok: true`, the producer `mode`, the `output_file` path and `entries_written`.
+The last field counts entries in the written file. Adding `--json` preserves
+the results-file bytes and stderr, including warnings and `--verbose` lines.
+Clients should allow additional fields on rows.
+
+In **runner** mode, `inputs` has one row per file occurrence. It keeps
+argument order and expands each glob in place. Each row gives the expanded
+`file`, its `kind` (`junit` or `go-test`) and these counts:
+
+| Field | What it counts |
+|-------|----------------|
+| `scanned` | JUnit test cases or completed Go tests in this input. |
+| `extracted` | Distinct `(spec_id, ac_id)` pairs selected from this input. |
+| `dropped` | Scanned cases that supplied no pair. |
+
+The `extracted_tests` and `dropped_tests` arrays give the original names in
+parser order. A case supplying two pairs has one name. Two cases with the same
+name appear twice. An empty list is `[]`. The top-level `totals` holds the
+same three counts as the stderr summary. Its `extracted` counts distinct
+pairs across all inputs, so adding the per-file counts can give a larger
+number. With `--stream NAME`, `streams` contains one row with that name, the
+run's counts, both name lists in input order, and the sum of the zero-event
+package counts. Without a stream name, the report has `streams: []`.
+
+In **merge** mode, `input_files` lists every results-file occurrence, including
+repeated paths and files with no entries. The `streams` rows are sorted by
+`name`. Each row gives its surviving `entries_written` and its `sources`
+in input order. A file is a source if it declares that stream or supplies an
+entry for it. Unlabeled entries belong to `default`. A stream that ran and
+declared zero results still has a row.
+
+Each source gives its `file`. Its `counts_recorded` is true when that file
+declares a row for the stream. The stream's `recorded_counts` sums
+`scanned`, `extracted` and `zero_test_event_packages` from those rows.
+A missing count contributes zero. A repeated file counts each time.
+If no source declares a row for the stream, `recorded_counts` is `null`. Merge inputs do not store dropped counts or
+runner names, so `dropped`, `extracted_tests` and `dropped_tests` are
+`null` on each stream row. The top-level `totals` object has `null` for all
+three counts because merge did not scan runner files.
+
+For example, run these commands in an empty directory:
+
+```sh
+printf '%s\n' '<testsuite><testcase name="parcel/AC-01"/></testsuite>' > unit.xml
+specter ingest --junit unit.xml --stream ci --output ci.json --json
+specter ingest --merge ci.json --merge ci.json --output merged.json --json
+```
+
+The runner reports one scanned case and one extracted pair. The merge lists
+`ci.json` twice. Its `ci` row has `recorded_counts.extracted` equal to 2 and
+`entries_written` equal to 1 because both inputs supplied the same pair.
+
+**Refusals.** After flag parsing, a refused run exits 1 and writes the diagnostic
+to stderr. With `--json`, stdout carries the shared stop document: `entries: []`,
+a zeroed coverage `summary`, `spec_candidates_count: 0` and `stop_reason`.
+Read `stop_reason.kind` for the category and `stop_reason.message` for the cause.
+Missing input flags, conflicting flags, an empty stream name or a malformed
+glob give `invalid_flag`. An unmatched glob, a missing or unreadable input,
+malformed JUnit XML or merge JSON, or an oversized merge input gives
+`unmet_precondition`. A refused merge or a failed output write also gives
+`unmet_precondition`. The Go reader skips malformed JSON lines. For example,
+`specter ingest --json` exits 1 with `invalid_flag`. If validation refuses
+a prospective merge, an existing output file keeps its original bytes.
+
+**Diagnostics.** Successful runner ingestion writes this line to stderr:
 
 ```
 Scanned N test cases; extracted M (spec_id, ac_id) pairs; dropped K with no runner-visible annotation.
 ```
+
+Merge instead reports how many files it read, how many result entries it
+wrote and how many streams the merged block declares.
 
 When a run reads two or more runner files without `--stream`, it prints one
 warning after the summary for each file that supplied zero results. Warnings
@@ -1001,11 +1075,11 @@ warn: input "unit.jsonl" scanned 2 test cases; extracted 0 results
 A count of zero means the file supplied no test cases. A positive count means
 ingest found test cases but extracted no criterion pairs from them.
 
-If `M` is 0 despite `N` being non-zero, your tests carry annotations only in source comments, and those are invisible to `ingest` by design. See the explainer's Conventions A (test title) and B (runtime `t.Log`) for migrating.
+If tests use annotations only in source comments, ingest needs the runner to emit them in its output. See the explainer's Conventions A (test title) and B (runtime `t.Log`) for migrating.
 
 **Annotation extraction:**
 
-Each test needs a discoverable `(spec_id, ac_id)` pair or it's dropped silently. Sources in order of preference:
+Each test needs a discoverable `(spec_id, ac_id)` pair to contribute a result. Sources in order of preference:
 
 1. **Test name.** `spec-id/AC-NN` or `spec-id:AC-NN` embedded in the test case name.
 2. **Classname.** same pattern, parsed from the JUnit `classname` attribute.
