@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "7.2.1"
+  version: "8.0.0"
   status: approved
   tier: 1
 
@@ -274,7 +274,7 @@ spec:
 
   depends_on:
     - spec_id: spec-coverage
-      version_range: ">=2.0.0 <4.0.0"
+      version_range: ">=2.0.0 <5.0.0"
       relationship: requires
 
     - spec_id: spec-annotation
@@ -1029,10 +1029,13 @@ spec:
           replacement of that prefilled output. Use a workspace with only approved Tier 1 user-create
           at version 1.0.0, C-01 and AC-03 referencing C-01, one Go test source
           annotated @spec user-create and @ac AC-03, and default threshold
-          strictness. For each artifact run coverage --strict --json. Compare
-          stdout, result bytes and coverage bytes against a baseline captured
-          with spec-ingest 7.0.0 using the same workspace and output paths;
-          only C-21 warning lines may differ on stderr.
+          strictness. Compare ingest stdout and result bytes against the spec-ingest
+          7.0.0 baselines from the same workspace and output paths. Only the C-21
+          warning lines may differ on ingest stderr. For each artifact, run the
+          same build of coverage --strict --json twice in the same workspace,
+          first with the saved 7.0.0 results and then with the new results.
+          Coverage stdout and stderr must match byte for byte, and the two
+          coverage exit codes must match.
       expected_output:
         junit_status_and_coverage: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
         go_combined_and_merged_status_and_coverage: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
@@ -1042,7 +1045,8 @@ spec:
         merged_stream_counts: {scanned: 6, extracted: 2, zero_test_event_packages: 0}
         prefilled_junit_output_after_replacement: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
         merge_orders_and_prefilled_outputs_byte_equal: true
-        baseline_stdout_results_and_coverage_byte_equal: true
+        baseline_ingest_stdout_and_result_bytes_equal: true
+        same_build_coverage_stdout_stderr_and_exit_equal: true
         no_warning_metadata_in_results_or_streams: true
         merge_warning_count: 0
         ingest_and_merge_exit_each: 0
@@ -1136,6 +1140,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "8.0.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: major
+      description: "AC-35 keeps the 7.0.0 ingest baselines and compares both result files through the same coverage build. Admit coverage version 4."
     - version: "7.2.1"
       date: "2026-12-01"
       author: "specter-team"

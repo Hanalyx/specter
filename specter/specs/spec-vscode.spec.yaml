@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "11.0.3"
+  version: "11.1.0"
   status: draft
   tier: 2
 
@@ -917,6 +917,16 @@ spec:
         `specter diff` writes readable text and no machine-readable document.
         Its opt-in exit code already answers the one question the warning
         asks, so no output format is added.
+      type: technical
+      enforcement: error
+
+    - id: C-41
+      description: >-
+        The extension's TypeScript coverage contract MUST describe the spec-coverage C-52
+        criteria array on measured entries and accept additional row fields. The type parity
+        check covers the snake_case wire keys, lowercase coverage statuses, nullable
+        result_status and the array of annotation paths. Readers MUST accept null for a missing
+        result and an empty files array.
       type: technical
       enforcement: error
 
@@ -3837,6 +3847,21 @@ spec:
       references_constraints: [C-40]
       priority: high
 
+    - id: AC-116
+      description: The extension can read a measured criteria array and its declared types agree with CLI JSON.
+      inputs:
+        report: "One measured parcel entry. Its three rows are supplied by coverage --json."
+        wire_rows:
+          - {ac_id: AC-01, status: covered, result_status: passed, files: [parcel_test.go]}
+          - {ac_id: AC-02, status: uncovered, result_status: failed, files: [parcel_test.go]}
+          - {ac_id: AC-03, status: no_test, result_status: null, files: []}
+        forward_compatibility: "Feed the same document to the reader with an extra field on each row."
+      expected_output:
+        typescript_wire_parity: "criteria is an array. Its required row fields have the CLI types for ac_id, status, result_status and files."
+        known_fields_in_both_reads: "All three rows retain the values in wire_rows in the same order, including null and []."
+      references_constraints: [C-31, C-41]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -3848,7 +3873,7 @@ spec:
       version_range: "^8.0.0"
       relationship: requires
     - spec_id: spec-coverage
-      version_range: ">=2.0.0 <4.0.0"
+      version_range: ">=2.0.0 <5.0.0"
       relationship: requires
     - spec_id: spec-diff
       version_range: ">=2.3.0 <4.0.0"
@@ -3858,6 +3883,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "11.1.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: minor
+      description: "Describe per-criterion coverage rows in the extension's wire types and admit coverage version 4."
     - version: "11.0.3"
       date: "2026-12-01"
       author: "specter-team"

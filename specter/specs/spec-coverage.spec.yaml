@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "3.0.0"
+  version: "4.0.0"
   status: approved
   tier: 2
 
@@ -117,7 +117,7 @@ spec:
       enforcement: error
 
     - id: C-10
-      description: "`specter coverage --json` MUST always emit a CoverageReport JSON document to stdout, including when one or more spec files fail to parse. The report's parse_errors array carries per-file failures; pass/fail is signalled by process exit code, not by the presence or absence of JSON output. Rationale: downstream consumers (VS Code extension, CI jobs) need a structured document in every state to distinguish 'no specs yet' from 'specs present but failed to parse'. **The boundary of \"always\" is the command function.** Once Cobra has accepted the invocation and entered `coverageCmd`'s RunE, every return in JSON mode MUST emit a complete document. Failures Cobra itself rejects, an unknown flag or a malformed argument, are outside this promise, because the command never ran. Naming the boundary is what makes \"always\" checkable: without it the rule was read as covering the parse case alone, and seven other early returns wrote nothing. **The document MUST carry a structured field naming why the run stopped**, distinct from `parse_errors`. The field is `stop_reason`, and its wire type is fixed here rather than left to the implementation: an object carrying exactly `kind` and `message`, both non-empty strings, omitted entirely when the run reached the report. A bare string was rejected. `kind` is what a consumer branches on and `message` is what a person reads, and collapsing them forces every consumer to parse prose to decide what happened, which is the failure mode this project keeps recording. `kind` is one of `manifest_error`, `invalid_flag`, `unknown_scope`, or `unmet_precondition`, covering the four families the command refuses on: a rejected manifest; an invalid flag value or flag combination; an unknown `--scope` domain; and a precondition the run needs and does not have, including incomplete discovery under C-49, a missing results artifact and zero-tolerance with no annotated test file. Saying only \"structured\" and \"non-empty\" permits two conforming implementations that no consumer can read at once. Overloading `parse_errors` would report a rejected manifest or an invalid flag value as a spec that failed to parse, which is a different fault with a different fix, and a consumer grouping by parse-error pattern would group them together. **The shape is additive, and that is a decision rather than an inference.** `entries` and `summary` stay required and always present, so every existing consumer keeps parsing. On a refusal they carry `[]` and a zeroed summary, and those values are **uncomputed placeholders, not measurements**: the run never counted anything. `stop_reason` is what distinguishes them, so a consumer MUST read `stop_reason` before interpreting `entries` or `summary`, and MUST NOT report a refusal as an empty or fully covered workspace. The alternative considered and rejected was a discriminated union whose refusal arm omits the measurements. It is the cleaner shape and it is breaking: it would change a published document for every consumer at once, in a release closing on a defect this rule exists to fix. The cost of the additive choice is real and is named here rather than discovered later: a zeroed summary beside an empty entries list is exactly what a clean empty workspace looks like, so the placeholder is indistinguishable from a measurement unless `stop_reason` is read. That obligation does not live only in this constraint; `spec-vscode` carries the consumer half, because a rule stated for a consumer in the producer's spec is a rule nothing checks. The states the field MUST cover are the ones the command already refuses on: a manifest that fails to load, an invalid flag value or flag combination, an unknown `--scope` domain, and an unmet results precondition. **Every return MUST route through one rendering and verdict path**, for the reason spec-check C-14 gives: an emitter per early return satisfies every observable assertion while leaving the next early return to be forgotten. Text output and exit codes are unchanged by this rule, which governs what stdout carries in JSON mode and nothing else."
+      description: "`specter coverage --json` MUST always emit a CoverageReport JSON document to stdout, including when one or more spec files fail to parse. The report's parse_errors array carries per-file failures; pass/fail is signalled by process exit code, not by the presence or absence of JSON output. Rationale: downstream consumers (VS Code extension, CI jobs) need a structured document in every state to distinguish 'no specs yet' from 'specs present but failed to parse'. **The boundary of \"always\" is the command function.** Once Cobra has accepted the invocation and entered `coverageCmd`'s RunE, every return in JSON mode MUST emit a complete document. Failures Cobra itself rejects, an unknown flag or a malformed argument, are outside this promise, because the command never ran. Naming the boundary is what makes \"always\" checkable: without it the rule was read as covering the parse case alone, and seven other early returns wrote nothing. **The document MUST carry a structured field naming why the run stopped**, distinct from `parse_errors`. The field is `stop_reason`, and its wire type is fixed here rather than left to the implementation: an object carrying exactly `kind` and `message`, both non-empty strings, omitted entirely when the run reached the report. A bare string was rejected. `kind` is what a consumer branches on and `message` is what a person reads, and collapsing them forces every consumer to parse prose to decide what happened, which is the failure mode this project keeps recording. `kind` is one of `manifest_error`, `invalid_flag`, `unknown_scope`, or `unmet_precondition`, covering the four families the command refuses on: a rejected manifest; an invalid flag value or flag combination; a named selection that matches nothing (a `--scope` domain, or explain's spec or criterion ID); and a precondition the run needs and does not have, including incomplete discovery under C-49, a missing results artifact and zero-tolerance with no annotated test file. Saying only \"structured\" and \"non-empty\" permits two conforming implementations that no consumer can read at once. Overloading `parse_errors` would report a rejected manifest or an invalid flag value as a spec that failed to parse, which is a different fault with a different fix, and a consumer grouping by parse-error pattern would group them together. **The shape is additive, and that is a decision rather than an inference.** `entries` and `summary` stay required and always present, so every existing consumer keeps parsing. On a refusal they carry `[]` and a zeroed summary, and those values are **uncomputed placeholders, not measurements**: the run never counted anything. `stop_reason` is what distinguishes them, so a consumer MUST read `stop_reason` before interpreting `entries` or `summary`, and MUST NOT report a refusal as an empty or fully covered workspace. The alternative considered and rejected was a discriminated union whose refusal arm omits the measurements. It is the cleaner shape and it is breaking: it would change a published document for every consumer at once, in a release closing on a defect this rule exists to fix. The cost of the additive choice is real and is named here rather than discovered later: a zeroed summary beside an empty entries list is exactly what a clean empty workspace looks like, so the placeholder is indistinguishable from a measurement unless `stop_reason` is read. That obligation does not live only in this constraint; `spec-vscode` carries the consumer half, because a rule stated for a consumer in the producer's spec is a rule nothing checks. The states the field MUST cover are the ones the command already refuses on: a manifest that fails to load, an invalid flag value or flag combination, an unknown `--scope` domain, and an unmet results precondition. **Every return MUST route through one rendering and verdict path**, for the reason spec-check C-14 gives: an emitter per early return satisfies every observable assertion while leaving the next early return to be forgotten. Text output and exit codes are unchanged by this rule, which governs what stdout carries in JSON mode and nothing else."
       type: technical
       enforcement: error
 
@@ -348,7 +348,7 @@ A shape is required rather than left to the implementation because asserting onl
         formats use that verdict even when a gate fails. With --json write exactly one
         document. Removing its constraints key must recover the document produced without
         the flag, including on a refusal. With the flag absent, stdout and stderr must
-        each match the pre-change bytes in their respective modes.
+        each match the same build with --constraints=false in their respective modes.
       type: technical
       enforcement: error
 
@@ -409,6 +409,26 @@ A shape is required rather than left to the implementation because asserting onl
         annotating that (spec ID, AC ID), in ascending path order. Retain the paths even when a
         test failed or run evidence is unavailable. Explain uses these paths in its card and detail
         views so a reviewer can locate the test that supplied the annotation.
+      type: technical
+      enforcement: error
+
+    - id: C-52
+      description: >-
+        Each measured spec entry in coverage --json MUST include a criteria array with one row per
+        declared criterion, in declaration order. Each row carries ac_id, status, result_status
+        and files. These keys are required. Rows may gain fields. files lists the distinct
+        annotating test paths in ascending order, or [] when there are none. Repeated renders
+        obey C-37. A refusal before measurement retains the C-10 stop document with empty entries.
+
+        For the same effective policy, status matches the label on the explain card. It is covered
+        exactly for members of covered_acs. It is no_test exactly when settings.annotation is
+        declared and the ID appears in no_test_acs. Every other member of uncovered_acs reads
+        uncovered. uncovered_acs includes every criterion that failed to earn coverage, including
+        those labeled no_test. The coverage report emits no no_results rows.
+
+        result_status reports the worst recorded result across streams for this spec and AC under
+        C-33. Emit JSON null when there is no matching record. Evidence and coverage can differ:
+        a passed result on an unsigned approval gate still reads uncovered under zero-tolerance.
       type: technical
       enforcement: error
 
@@ -1686,15 +1706,16 @@ A shape is required rather than left to the implementation because asserting onl
       priority: high
 
     - id: AC-87
-      description: With the flag absent the published text and JSON stay byte-identical to their own baselines.
+      description: Omitting --constraints selects the ordinary output in both formats.
       inputs:
-        baseline: Pre-change coverage stdout, stderr and exit captured on the same fixture with fixed paths and no color.
+        baseline: "Capture each command with the flag absent. Repeat it with --constraints=false on the same build and workspace, with fixed paths and no color."
         fixtures: [one fully covered and passing spec, one failed recorded criterion under zero-tolerance]
         commands: [coverage, coverage --json]
-        constraints_flag: false
       expected_output:
         per_fixture_per_command: {stdout_bytes_equal: true, stderr_bytes_equal: true, exit_codes_equal: true}
         constraints_key_present: false
+        text_constraint_section_present: false
+        positive_control: "With --constraints enabled on the same fixtures the text section and JSON constraints key appear."
       references_constraints: [C-47]
       priority: high
 
@@ -1909,7 +1930,45 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-50]
       priority: high
 
+    - id: AC-99
+      description: One row per declaration retains the merged result, the coverage verdict and the criterion's own paths.
+      inputs:
+        workspace: "Approved Tier 2 parcel. Zero-tolerance. Declare AC-03, AC-01, AC-02 in that order. AC-01 has approval_gate true and no approval_date."
+        annotations: {z_test.go: [AC-03], a_test.go: [AC-03, AC-03, AC-01, AC-02]}
+        results: "AC-03 passes in unit and fails in integration. AC-01 passes in unit. No entry for AC-02."
+        commands: "Run coverage --json twice. Reverse the order of the three results entries and run it again."
+      expected_output:
+        entry_criteria:
+          - {ac_id: AC-03, status: uncovered, result_status: failed, files: [a_test.go, z_test.go]}
+          - {ac_id: AC-01, status: uncovered, result_status: passed, files: [a_test.go]}
+          - {ac_id: AC-02, status: uncovered, result_status: null, files: [a_test.go]}
+        entry_lists: {covered_acs: [], uncovered_acs: [AC-03, AC-01, AC-02], no_test_acs: []}
+        distinct_stdout_byte_sequences: 1
+      references_constraints: [C-33, C-37, C-39, C-52]
+      priority: high
+
+    - id: AC-100
+      description: The policy block controls the missing-test label while the ID remains in both lists.
+      inputs:
+        workspace: "Approved Tier 2 parcel. parcel_test.go annotates only AC-01, which has a passed result. AC-02 has neither an annotation nor a result."
+        manifests_in_order: ["settings.strictness threshold, annotation absent", "settings.annotation {permissive: true}, strictness absent"]
+        commands: ["coverage --json", "explain --json parcel", "explain parcel"]
+      expected_output:
+        coverage_lists_in_both: {covered_acs: [AC-01], uncovered_acs: [AC-02], no_test_acs: [AC-02]}
+        json_rows_equal_across_commands: true
+        ac_01_in_both: {ac_id: AC-01, status: covered, result_status: passed, files: [parcel_test.go]}
+        ac_02_status_in_order: [uncovered, no_test]
+        ac_02_in_both: {ac_id: AC-02, result_status: null, files: []}
+        text_labels_in_order: [[COVERED, UNCOVERED], [COVERED, NO TEST]]
+      references_constraints: [C-38, C-52]
+      priority: high
+
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: major
+      description: "Publish per-criterion rows in measured JSON entries. Compare the constraints flag default against the same build in AC-87."
     - version: "3.0.0"
       date: "2026-12-01"
       author: "specter-team"

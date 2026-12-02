@@ -1,6 +1,6 @@
 spec:
   id: spec-system
-  version: "1.1.0"
+  version: "2.0.0"
   status: draft
   tier: 2
 
@@ -60,6 +60,7 @@ spec:
             resolve: resolve
             resolve dependents: resolve dependents sample (empty dependent set)
             check: check
+            explain: explain sample in the measured workspace
             coverage: coverage --strictness threshold
             sync: sync --strictness threshold
             reverse: reverse an isolated directory with a supported source and annotated test; use a
@@ -77,6 +78,9 @@ spec:
             cycle: two distinct parsed specs each depend on the other
             missing argument: resolve dependents with no ID
             unknown requested spec: resolve dependents missing-spec in a valid graph
+          explain lookups:
+            unknown spec: explain missing-spec in the valid workspace
+            unknown criterion: explain sample:AC-99 in the valid workspace
           checker:
             manifest rejected: set settings.specs_dir to ../outside with the valid spec still discoverable
             structural error: add an orphan constraint with enforcement error
@@ -133,6 +137,9 @@ spec:
             - no specs
             - parse failure
             - unknown requested spec
+          explain:
+            - unknown spec
+            - unknown criterion
           check:
             - parse failure
             - duplicate spec ID
@@ -322,6 +329,11 @@ spec:
       references_constraints: [C-01, C-03]
 
   changelog:
+    - version: "2.0.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: major
+      description: "Extend the AC-01 JSON parity table to a measured explain card and both failed lookups."
     - version: "1.1.0"
       date: "2026-12-01"
       type: minor

@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "4.0.0"
+  version: "4.0.1"
   status: draft
   tier: 2
 
@@ -652,13 +652,18 @@ spec:
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-coverage
-      version_range: "^3.0.0"
+      version_range: ">=3.0.0 <5.0.0"
       relationship: requires
     - spec_id: spec-manifest
       version_range: "^4.0.0"
       relationship: requires
 
   changelog:
+    - version: "4.0.1"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: patch
+      description: "Widen the coverage dependency range to admit version 4."
     - version: "4.0.0"
       date: "2026-12-01"
       author: "specter-team"

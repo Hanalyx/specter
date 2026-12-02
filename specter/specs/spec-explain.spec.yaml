@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "3.0.0"
+  version: "3.1.0"
   status: draft
   tier: 2
 
@@ -115,6 +115,23 @@ spec:
     - id: C-13
       description: "When `explain` shows the annotation example for an uncovered AC and the detected language is Python, the example MUST teach the dual-channel pattern: the source-comment annotation (`# @spec`/`# @ac`), the test function with a `@pytest.mark.spec(...)` decorator, the conftest.py autouse fixture that emits Convention B annotations into JUnit `<system-out>`, and the required `pytest.ini` settings (`junit_logging = system-out` plus the `spec` marker registration). Source comments alone don't satisfy `coverage --strict` — pytest's JUnit XML output does not include source-file scans, so without the runtime emission `specter ingest` sees no (spec_id, ac_id) pair for the test."
       type: business
+      enforcement: error
+
+    - id: C-14
+      description: >-
+        For a spec or spec:AC lookup, --json MUST render the same lookup and verdict that feed
+        text mode. Select the renderer after lookup and classification and use the same exit
+        decision for both. Write one JSON document to stdout and send warnings to stderr.
+        A successful lookup returns spec_id and a criteria array. The card contains all declared
+        criteria in order and the detail contains the one requested criterion. For measured
+        coverage each row equals the corresponding spec-coverage C-52 row under the same policy.
+        Rows may gain fields. If required results are missing, preserve annotation paths, set
+        status to no_results and result_status to null, include the C-02 remedy once in the
+        top-level string hint, and exit 0. Omit hint on measured cards and details.
+        An unknown spec or criterion returns the spec-coverage C-10 stop document with empty
+        entries, zeroed summary and stop_reason carrying kind unknown_scope and a message
+        identifying the failed lookup. Use the text lookup's failure code.
+      type: technical
       enforcement: error
 
   acceptance_criteria:
@@ -322,15 +339,89 @@ spec:
       references_constraints: [C-02, C-12]
       priority: high
 
+    - id: AC-17
+      description: Card and detail render the same measured rows as coverage, even on a failing workspace.
+      inputs:
+        workspace: "Tier 2 parcel, threshold 100. Declare AC-02 then AC-01, both annotated in parcel_test.go. AC-02 passes in unit and fails in integration. AC-01 passes in unit."
+        control: "Change the integration result to passed and run all commands again."
+        commands: ["coverage --json", "explain parcel", "explain --json parcel", "explain parcel:AC-02", "explain --json parcel:AC-02"]
+      expected_output:
+        card_spec_id: parcel
+        detail_spec_id: parcel
+        card_rows: "Deep-equal to the measured parcel entry's criteria, in order AC-02, AC-01."
+        detail_rows: "One-element array deep-equal to the card's AC-02 row."
+        ac_02_status_in_order: [uncovered, covered]
+        ac_02_result_status_in_order: [failed, passed]
+        explain_exits_in_both_formats: [0, 0]
+        measured_hint_present: false
+      references_constraints: [C-02, C-14]
+      priority: high
+
+    - id: AC-18
+      description: A missing results file leaves an explainable spec with its annotation paths and one in-document hint.
+      inputs:
+        workspace: "Tier 2 parcel, AC-01 annotated in parcel_test.go, no results file."
+        manifests_in_order: ["threshold without settings.annotation", "settings.annotation {permissive: true} without settings.strictness"]
+        commands: ["explain --json parcel", "explain --json parcel:AC-01", "coverage --json"]
+      expected_output:
+        explain_stdout_documents: 1
+        explain_trailing_content_after_document: false
+        explain_spec_id: parcel
+        explain_criteria: [{ac_id: AC-01, status: no_results, result_status: null, files: [parcel_test.go]}]
+        explain_hint_in_order:
+          - "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+          - "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        explain_exit: 0
+        coverage: {exit: 1, entries: [], stop_reason_kind: unmet_precondition}
+      references_constraints: [C-02, C-14]
+      priority: high
+
+    - id: AC-19
+      description: Both kinds of failed lookup emit a single coverage stop document and keep the text exit.
+      inputs:
+        workspace: "One discoverable spec parcel with AC-01 and a matching passed result."
+        lookups: [absent, "parcel:AC-99"]
+        commands: ["explain <lookup>", "explain --json <lookup>"]
+      expected_output:
+        exit_codes_per_lookup_text_json: [[1, 1], [1, 1]]
+        json_documents_per_lookup: 1
+        entries: []
+        summary: {total_specs: 0, fully_covered: 0, partially_covered: 0, uncovered: 0, passing: 0, failing: 0}
+        stop_reason_keys: [kind, message]
+        kind: unknown_scope
+        coverage_control_with_results_removed: {command: "coverage --json", exit: 1, stop_reason_kind: unmet_precondition}
+        message_names_in_order: [[absent], [parcel, AC-99]]
+        criteria_present: false
+      references_constraints: [C-07, C-14]
+      priority: high
+
+    - id: AC-20
+      description: A recoverable manifest warning travels through the same lookup in either format.
+      inputs:
+        workspace: "One approved parcel in specs/parcel.spec.yaml with only AC-01, annotated in parcel_test.go and recorded as passed. Write malformed YAML to specter.yaml so explain uses the default settings."
+        commands: ["explain parcel", "explain --json parcel", "explain parcel:AC-01", "explain --json parcel:AC-01"]
+      expected_output:
+        exit_codes: [0, 0, 0, 0]
+        stderr_in_all_runs: "The same manifest warning and default-settings notice, each appearing once."
+        json_stdout_in_both_runs: "Exactly one document for parcel with one covered row for AC-01."
+        loose_warning_lines_on_json_stdout: 0
+      references_constraints: [C-14]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
-      version_range: "^3.0.0"
+      version_range: ">=3.0.0 <5.0.0"
       relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
 
   changelog:
+    - version: "3.1.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: minor
+      description: "Add JSON spec cards, single-criterion rows and lookup stop documents. Admit coverage version 4."
     - version: "3.0.0"
       date: "2026-12-01"
       author: "specter-team"
