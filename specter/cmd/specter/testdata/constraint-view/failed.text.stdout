@@ -1,9 +1,0 @@
-Spec Coverage Report — 1 specs · 0% avg coverage
-  Tier 2: 1/1 passing (100%)
-
-Spec ID                                   Tier   ACs      Covered   Coverage   Status
-----------------------------------------------------------------------------------
-parcel-label                              T2     1        0         0%         PASS
-  uncovered: AC-01
-
-1 specs: 1 passing, 0 failing

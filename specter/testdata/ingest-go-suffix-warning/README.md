@@ -25,9 +25,10 @@ if needed.
 
 The labeled `.json`, `.stdout`, `.stderr`, and `.exit` files are raw CLI
 observations from pre-warning production at commit `71961d3`, with
-spec-ingest 7.0.0. Coverage observations use `specter.yaml`,
-`specs/user-create.spec.yaml`, and `dup_test.go` in the working directory.
-They include relative source paths and are compared byte for byte.
+spec-ingest 7.0.0. The test compares ingest stdout and result bytes with
+these files. It runs the same coverage executable on the saved results and
+on the freshly generated results, then compares stdout, stderr and exit.
+Both runs use the same manifest, spec and annotated test file.
 
 For the corresponding published commit on the public history, see
 [docs/MEASUREMENT_COMMITS.md](../../docs/MEASUREMENT_COMMITS.md).

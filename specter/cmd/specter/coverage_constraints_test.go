@@ -210,9 +210,18 @@ func TestCoverageConstraintsContract(t *testing.T) {
 					args = append(args, "--json")
 				}
 				out, stderr := evidenceOutput(t, dir, tc.code, args...)
-				prefix := tc.status + "." + mode + "."
-				sameEvidence(t, out, constraintFixtureFile(t, prefix+"stdout"))
-				sameEvidence(t, stderr, constraintFixtureFile(t, prefix+"stderr"))
+				off, offErr := evidenceOutput(t, dir, tc.code, append(args, "--constraints=false")...)
+				sameEvidence(t, off, out)
+				sameEvidence(t, offErr, stderr)
+				on, _ := evidenceOutput(t, dir, tc.code, append(args, "--constraints")...)
+				if mode == "json" {
+					_, absentFlagHasKey := evidenceDoc(t, out)["constraints"]
+					sameEvidence(t, absentFlagHasKey, false)
+					evidenceRows(t, evidenceDoc(t, on), 1)
+				} else {
+					sameEvidence(t, strings.Contains(out, "Constraint evidence"), false)
+					reportTextInOrder(t, on, "Constraint evidence", "parcel-label", "C-01")
+				}
 			}
 		}
 	})

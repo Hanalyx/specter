@@ -1,4 +1,5 @@
 // @spec spec-vscode
+import { measuredCriteria } from './fixtures/measuredCriteria';
 import * as path from 'path';
 import { buildACCompletions, buildAnnotationHover, findNearestSpecAnnotation } from '../annotations';
 import { resolveCoveringFiles } from '../coverage';
@@ -97,6 +98,7 @@ describe('spec-vscode/AC-89/own-entry-output', () => {
 describe('spec-vscode/AC-90/document-hover-composition', () => {
   const document = '// @spec alpha\n// @spec constructor\n// @ac AC-01';
   const constructorEntry: SpecCoverageEntry = {
+    ...measuredCriteria(['AC-01'], [], ['/tests/current.test.ts', '/tests/other.test.ts']),
     specID: 'constructor', tier: 1, totalACs: 1, coveredACs: ['AC-01'], uncoveredACs: [],
     coveragePct: 100, threshold: 100, passesThreshold: true,
     testFiles: ['/tests/current.test.ts', '/tests/other.test.ts'],

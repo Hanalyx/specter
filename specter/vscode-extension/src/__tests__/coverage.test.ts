@@ -3,6 +3,7 @@
 // Tests for coverage decorations, tree view data model, status bar formatting,
 // notification rate limiting, and file decoration computation.
 
+import { measuredCriteria } from './fixtures/measuredCriteria';
 import {
   buildACDecorations,
   buildTreeNodes,
@@ -32,6 +33,7 @@ const makeEntry = (
   uncoveredACs: string[],
   threshold: number,
 ): SpecCoverageEntry => ({
+  ...measuredCriteria(coveredACs, uncoveredACs, ['src/__tests__/auth.test.ts']),
   specID,
   tier,
   totalACs: coveredACs.length + uncoveredACs.length,
@@ -414,6 +416,9 @@ describe('[spec-vscode/AC-32] resolveCoveringFiles (v0.9.0) — hover populates 
   const INTEGRATION = 'src/integration/payment_test.ts';
   const REFUND = 'src/payments/refund_test.ts';
   const entry: SpecCoverageEntry = {
+    ...measuredCriteria(['AC-01', 'AC-03'], ['AC-02'], {
+      'AC-01': [CREATE, INTEGRATION].sort(), 'AC-03': [REFUND],
+    }),
     specID: SPEC,
     tier: 1,
     totalACs: 3,

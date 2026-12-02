@@ -63,6 +63,16 @@ func systemInvocation(t *testing.T, dir, command, mode string) (args []string, w
 	result := passedResult
 	switch mode {
 	case "clean":
+		if command == "explain" {
+			args = append(args, "sample")
+			witness = "AC-01"
+		}
+	case "unknown spec":
+		args = append(args, "missing-spec")
+		witness = "not found"
+	case "unknown criterion":
+		args = append(args, "sample:AC-99")
+		witness = "AC-99 not found"
 	case "no specs":
 		return args, "No .spec.yaml files found"
 	case "file cannot be read":

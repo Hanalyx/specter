@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"os"
@@ -71,15 +72,8 @@ func suffixArtifactChecks(t *testing.T, ac string) {
 				}
 				suffixEqual(t, "stderr", stderr, expected)
 				data := suffixRead(t, filepath.Join(dir, tc.label+".json"))
-				suffixEqual(t, "result bytes", data, suffixRead(t, filepath.Join(fixture, tc.label+".json")))
-				if tc.label == "verbose" {
-					return
-				}
-				suffixWrite(t, dir, ".specter-results.json", data)
-				co, ce, cc := runCLISplit(t, dir, "coverage", "--strict", "--json", "--tests", "*_test.go")
-				suffixEqual(t, "coverage stdout", co, suffixRead(t, filepath.Join(fixture, "coverage-"+tc.label+".stdout")))
-				suffixEqual(t, "coverage stderr", ce, suffixRead(t, filepath.Join(fixture, "coverage-"+tc.label+".stderr")))
-				suffixEqual(t, "coverage exit", fmt.Sprint(cc)+"\n", suffixRead(t, filepath.Join(fixture, "coverage-"+tc.label+".exit")))
+				passed := tc.label == "junit" || tc.label == "junit-stream" || tc.label == "accumulated" || tc.label == "verbose"
+				checkSuffixArtifact(t, dir, filepath.Join(fixture, tc.label+".json"), data, passed)
 			})
 		}
 		// Default output receives the same JUnit bytes, replacing a failed prior row.
@@ -88,14 +82,53 @@ func suffixArtifactChecks(t *testing.T, ac string) {
 		suffixEqual(t, "default exit", fmt.Sprint(code), "0")
 		suffixEqual(t, "default stdout", out, "Wrote 1 result entries to .specter-results.json\n")
 		suffixEqual(t, "default stderr", se, suffixRead(t, filepath.Join(fixture, "junit.stderr"))+warning)
-		suffixEqual(t, "default bytes", suffixRead(t, filepath.Join(dir, ".specter-results.json")), suffixRead(t, filepath.Join(fixture, "junit.json")))
+		checkSuffixArtifact(t, dir, filepath.Join(fixture, "junit.json"), suffixRead(t, filepath.Join(dir, ".specter-results.json")), true)
 		extra := suffixRead(t, filepath.Join(dir, "go.json")) + "{\"Action\":\"fail\",\"Package\":\"p\",\"Test\":\"a/AC-01#001\"}\n{\"Action\":\"fail\",\"Package\":\"p\",\"Test\":\"test_x[AC-01#01]\"}\n"
 		suffixWrite(t, dir, "extra.json", extra)
 		_, se, code = runCLISplit(t, dir, "ingest", "--junit", "junit.xml", "--go-test", "extra.json", "--output", "extra-results.json")
 		suffixEqual(t, "extra exit", fmt.Sprint(code), "0")
 		suffixEqual(t, "extra stderr", se, "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 5 with no runner-visible annotation.\n"+warning)
-		suffixEqual(t, "extra bytes", suffixRead(t, filepath.Join(dir, "extra-results.json")), suffixRead(t, filepath.Join(fixture, "go-test.json")))
+		checkSuffixArtifact(t, dir, filepath.Join(fixture, "go-test.json"), suffixRead(t, filepath.Join(dir, "extra-results.json")), false)
 	})
+}
+
+// The frozen result bytes pin the runner status. Exercise both artifacts with
+// the current coverage binary so new coverage fields do not invalidate ingest.
+func checkSuffixArtifact(t *testing.T, dir, baselinePath, actual string, passed bool) {
+	t.Helper()
+	baseline := suffixRead(t, baselinePath)
+	suffixEqual(t, "result bytes", actual, baseline)
+	runCoverage := func(results string) (string, string, int) {
+		suffixWrite(t, dir, ".specter-results.json", results)
+		return runCLISplit(t, dir, "coverage", "--strict", "--json", "--tests", "*_test.go")
+	}
+	wantOut, wantErr, wantExit := runCoverage(baseline)
+	out, stderr, exit := runCoverage(actual)
+	suffixEqual(t, "coverage stdout", out, wantOut)
+	suffixEqual(t, "coverage stderr", stderr, wantErr)
+	if exit != wantExit {
+		t.Errorf("coverage exit %d differs from baseline results exit %d", exit, wantExit)
+	}
+
+	var report struct {
+		Entries []struct {
+			SpecID      string   `json:"spec_id"`
+			CoveragePct *float64 `json:"coverage_pct"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatal(err)
+	}
+	pct, code := 0.0, 1
+	if passed {
+		pct, code = 100, 0
+	}
+	if len(report.Entries) != 1 || report.Entries[0].SpecID != "user-create" || report.Entries[0].CoveragePct == nil {
+		t.Fatalf("expected a coverage percentage for user-create, got %s", out)
+	}
+	if got := *report.Entries[0].CoveragePct; got != pct || exit != code {
+		t.Errorf("coverage %.1f%%, exit %d; want %.1f%%, exit %d", got, exit, pct, code)
+	}
 }
 
 func suffixRead(t *testing.T, p string) string {
