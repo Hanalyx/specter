@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/Hanalyx/specter/internal/coverage"
 	"github.com/Hanalyx/specter/internal/manifest"
@@ -29,17 +30,8 @@ func resolveDisplayCoverage(m *manifest.Manifest, specs []schema.SpecAST, annota
 	return coverage.Resolve(m, "", nil, specs, annotations, m.CoverageThresholds(), loadCoverageResults())
 }
 
-func explainStatus(v coverage.CriterionVerdict, r coverage.Resolution, annotationDeclared bool) string {
-	switch {
-	case r.MissingResults:
-		return "NO RESULTS"
-	case annotationDeclared && !v.HasAnnotation:
-		return "NO TEST"
-	case v.Covered(r.Mode):
-		return "COVERED"
-	default:
-		return "UNCOVERED"
-	}
+func explainStatus(status string) string {
+	return strings.ToUpper(strings.ReplaceAll(status, "_", " "))
 }
 
 func coverageCounts(report *coverage.CoverageReport) (covered, total int) {

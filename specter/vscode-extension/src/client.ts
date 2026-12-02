@@ -500,7 +500,20 @@ function convertKeys(value: unknown, fieldMap: Record<string, string>): unknown 
 }
 
 export function snakeToCamelCoverage(value: unknown): unknown {
-  return convertKeys(value, FIELD_MAP);
+  const doc = convertKeys(value, FIELD_MAP);
+  if (doc && typeof doc === 'object' && 'entries' in doc && Array.isArray(doc.entries)) {
+    for (const entry of doc.entries) {
+      if (entry && typeof entry === 'object') {
+        // Older supported CLIs omit criteria. Translate row keys only here:
+        // other sections, such as constraint evidence, have their own contract.
+        entry.criteria = (entry.criteria ?? []).map((row: Record<string, unknown>) => {
+          const { ac_id, result_status, ...rest } = row;
+          return { ...rest, acID: ac_id, resultStatus: result_status };
+        });
+      }
+    }
+  }
+  return doc;
 }
 
 /**

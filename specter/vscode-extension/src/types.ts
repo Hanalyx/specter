@@ -48,7 +48,16 @@ export interface SpecSummary {
 // Coverage report — from specter coverage --json
 // ---------------------------------------------------------------------------
 
+export interface CoverageCriterion {
+  acID: string;
+  status: 'covered' | 'uncovered' | 'no_test';
+  /** Worst recorded status across streams, or null when no result was recorded. */
+  resultStatus: string | null;
+  files: string[];
+}
+
 export interface SpecCoverageEntry {
+  criteria: CoverageCriterion[];
   specID: string;
   tier: number;
   totalACs: number;

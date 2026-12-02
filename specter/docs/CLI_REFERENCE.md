@@ -237,7 +237,7 @@ specter coverage [--json] [--constraints] [--failing] [--strict] [--scope <domai
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--json` | none | Output the coverage report as JSON. |
+| `--json` | none | Output the coverage report as JSON. Each measured entry includes a `criteria` array in declaration order. Each row names the criterion (`ac_id`), its coverage `status`, the worst recorded `result_status` across streams (null if absent), and its annotating `files`. |
 | `--constraints` | off | List each constraint and the criteria that cite it. Show annotation paths and lines, recorded run statuses and streams, and criterion approvals. Each row shows its evidence policy and, for a waiver, the reason. The text row ends with a `Missing:` line listing citation, run result or dated approval gaps, or `none`. With `--json`, the same document includes a `constraints` array. A refused measurement returns an empty array. The flag preserves the coverage verdict and exit code. |
 | `--failing` | none | Show only specs below 100% coverage in the table. Summary header still reflects the full report. When all specs are at 100%, emits a single-line confirmation instead of an empty table. Added in v0.9.2. |
 | `--strict` | none | Require `.specter-results.json` and treat any annotated AC whose status is not `passed` as uncovered, across **all tiers**. Missing file is a hard failure; empty file emits a warning and proceeds. Pairs with `specter ingest`. Added in v0.10. |
@@ -784,8 +784,12 @@ Show coverage status and annotation examples for a spec's acceptance criteria.
 **Synopsis:**
 
 ```
-specter explain <spec-id>[:<ac-id>]
+specter explain <spec-id>[:<ac-id>] [--json]
 ```
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Write one JSON document for a spec or criterion lookup. A successful lookup returns `spec_id` and `criteria`. With required results missing, rows read `no_results` and the `hint` field gives the remedy. An unknown spec or criterion exits 1 with `stop_reason.kind` set to `unknown_scope`. |
 
 **Arguments:**
 

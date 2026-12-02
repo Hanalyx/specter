@@ -8,7 +8,10 @@ import (
 )
 
 // ModePolicy provides the manifest's declared-block and strictness precedence.
-type ModePolicy interface{ GoverningStrictness() string }
+type ModePolicy interface {
+	GoverningStrictness() string
+	HasAnnotationPolicy() bool
+}
 
 type Resolution struct {
 	Strictness     string
@@ -30,9 +33,10 @@ func Resolve(policy ModePolicy, override string, scopedSpecs map[string]bool, sp
 		level = "threshold"
 	}
 	mode := ClassifyMode{
-		Strict:        level == "threshold" || level == "zero-tolerance",
-		ZeroTolerance: level == "zero-tolerance",
-		ScopedSpecs:   scopedSpecs,
+		Strict:             level == "threshold" || level == "zero-tolerance",
+		ZeroTolerance:      level == "zero-tolerance",
+		ScopedSpecs:        scopedSpecs,
+		AnnotationDeclared: policy != nil && policy.HasAnnotationPolicy(),
 	}
 	report := buildCoverageReportCore(specs, annotations, thresholds, results, mode)
 	resolved := Resolution{

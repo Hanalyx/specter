@@ -2957,7 +2957,8 @@ func printDoctorFixSummary(applied []doctorFixApplied, unhandled []doctorFixUnha
 //
 // @spec spec-explain
 func explainCmd() *cobra.Command {
-	return &cobra.Command{
+	var jsonOutput bool
+	cmd := &cobra.Command{
 		Use:   "explain <spec-id>[:<ac-id>] | annotation | schema [<field-path>]",
 		Short: "Read-only diagnostic surfaces: AC coverage, annotation reference, schema reference",
 		Long: "Read-only verb with four surfaces:\n" +
@@ -2970,12 +2971,18 @@ func explainCmd() *cobra.Command {
 			// Dispatch on first arg: reference keyword or spec-id.
 			switch args[0] {
 			case "annotation":
+				if jsonOutput {
+					return fmt.Errorf("--json is supported for spec and criterion lookups")
+				}
 				if len(args) != 1 {
 					return fmt.Errorf("explain annotation takes no arguments")
 				}
 				fmt.Print(explain.AnnotationReference())
 				return nil
 			case "schema":
+				if jsonOutput {
+					return fmt.Errorf("--json is supported for spec and criterion lookups")
+				}
 				schemaJSON, err := parser.SchemaBytes()
 				if err != nil {
 					return fmt.Errorf("load schema: %w", err)
@@ -3026,16 +3033,15 @@ func explainCmd() *cobra.Command {
 				}
 			}
 			if targetSpec == nil {
-				fmt.Fprintf(os.Stderr, "error: spec %q not found\n", specID)
-				fmt.Fprintf(os.Stderr, "  searched %d spec files\n", len(specFiles))
+				details := []string{fmt.Sprintf("  searched %d spec files", len(specFiles))}
 				if len(specs) > 0 {
-					fmt.Fprintf(os.Stderr, "  available specs:")
-					for _, s := range specs {
-						fmt.Fprintf(os.Stderr, " %s", s.ID)
+					ids := make([]string, 0, len(specs))
+					for _, spec := range specs {
+						ids = append(ids, spec.ID)
 					}
-					fmt.Fprintln(os.Stderr)
+					details = append(details, "  available specs: "+strings.Join(ids, " "))
 				}
-				return errSilent
+				return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("spec %q not found", specID), details...)
 			}
 
 			// Discover test files and build coverage
@@ -3050,27 +3056,62 @@ func explainCmd() *cobra.Command {
 			}
 
 			resolved := resolveDisplayCoverage(m, []schema.SpecAST{*targetSpec}, allAnnotations)
+			var rows []coverage.CriterionRow
 			var hint string
-			declared := m.Settings.Annotation != nil
 			if resolved.MissingResults {
-				hint = resolved.MissingResultsHint(false, declared)
+				hint = resolved.MissingResultsHint(false, resolved.Mode.AnnotationDeclared)
+				rows = make([]coverage.CriterionRow, 0, len(resolved.Verdicts))
+				for _, v := range resolved.Verdicts {
+					rows = append(rows, v.Row(resolved.Mode, true))
+				}
+			} else {
+				rows = resolved.Report.Entries[0].Criteria
 			}
-			// Detect annotation style from test file extensions
-			langs := detectAnnotationLanguages(testFiles)
-
-			if acID == "" {
-				// List mode: show all ACs with status
-				return explainListMode(targetSpec, resolved, declared, hint, testFiles)
+			var selected *schema.AcceptanceCriterion
+			if acID != "" {
+				for i := range targetSpec.AcceptanceCriteria {
+					if targetSpec.AcceptanceCriteria[i].ID == acID {
+						selected = &targetSpec.AcceptanceCriteria[i]
+						rows = rows[i : i+1]
+						break
+					}
+				}
+				if selected == nil {
+					ids := make([]string, 0, len(rows))
+					for _, row := range rows {
+						ids = append(ids, row.ACID)
+					}
+					return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("%s not found in spec %q", acID, specID), "  available ACs: "+strings.Join(ids, " "))
+				}
 			}
-			// Detail mode: one AC
-			return explainDetailMode(targetSpec, acID, resolved, declared, hint, testFiles, langs)
+			if jsonOutput {
+				doc := struct {
+					SpecID   string                  `json:"spec_id"`
+					Criteria []coverage.CriterionRow `json:"criteria"`
+					Hint     string                  `json:"hint,omitempty"`
+				}{specID, rows, hint}
+				enc := json.NewEncoder(os.Stdout)
+				enc.SetIndent("", "  ")
+				return enc.Encode(doc)
+			}
+			if selected == nil {
+				return explainListMode(targetSpec, resolved, rows, hint, testFiles)
+			}
+			return explainDetailMode(targetSpec, selected, rows[0], hint, testFiles, detectAnnotationLanguages(testFiles))
 		},
 	}
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Write a spec card or criterion detail as JSON")
+	return cmd
+}
+
+func explainLookupFailure(jsonOutput bool, count int, message string, details ...string) error {
+	report := coverageRefusal(false, coverage.StopUnknownScope, message, count, details...)
+	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
 }
 
 // explainListMode renders the spec card: tier, coverage %, and per-AC status
 // with the test file(s) covering each AC.
-func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, declared bool, hint string, testFiles []string) error {
+func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []coverage.CriterionRow, hint string, testFiles []string) error {
 	fmt.Printf("specter explain %s\n\n", spec.ID)
 	if resolved.MissingResults {
 		fmt.Printf("  Tier: %d    Coverage: NO RESULTS\n%s\n\n", spec.Tier, hint)
@@ -3082,9 +3123,9 @@ func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, declare
 	fmt.Println("  " + strings.Repeat("-", 90))
 
 	for i, ac := range spec.AcceptanceCriteria {
-		v := resolved.Verdicts[i]
-		status := explainStatus(v, resolved, declared)
-		files := strings.Join(v.Files, ", ")
+		row := rows[i]
+		status := explainStatus(row.Status)
+		files := strings.Join(row.Files, ", ")
 		desc := ac.Description
 		if len(desc) > maxDescLen {
 			desc = desc[:maxDescLen-3] + "..."
@@ -3098,34 +3139,14 @@ func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, declare
 }
 
 // explainDetailMode shows full details and annotation example for one AC.
-func explainDetailMode(spec *schema.SpecAST, acID string, resolved coverage.Resolution, declared bool, hint string, testFiles []string, langs []string) error {
-	// Find the AC
-	var targetAC *schema.AcceptanceCriterion
-	var verdict coverage.CriterionVerdict
-	for i := range spec.AcceptanceCriteria {
-		if spec.AcceptanceCriteria[i].ID == acID {
-			targetAC = &spec.AcceptanceCriteria[i]
-			verdict = resolved.Verdicts[i]
-			break
-		}
-	}
-	if targetAC == nil {
-		fmt.Fprintf(os.Stderr, "error: %s not found in spec %q\n", acID, spec.ID)
-		fmt.Fprintf(os.Stderr, "  available ACs:")
-		for _, ac := range spec.AcceptanceCriteria {
-			fmt.Fprintf(os.Stderr, " %s", ac.ID)
-		}
-		fmt.Fprintln(os.Stderr)
-		return errSilent
-	}
-
-	files := verdict.Files
-
+func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterion, row coverage.CriterionRow, hint string, testFiles, langs []string) error {
+	acID := targetAC.ID
+	files := row.Files
 	fmt.Printf("specter explain %s:%s\n\n", spec.ID, acID)
 	fmt.Printf("  Spec:   %s (v%s, tier %d)\n", spec.ID, spec.Version, spec.Tier)
 	fmt.Printf("  %s:  %s\n", acID, targetAC.Description)
 
-	status := explainStatus(verdict, resolved, declared)
+	status := explainStatus(row.Status)
 	fmt.Printf("  Status: %s\n\n", status)
 	if hint != "" {
 		fmt.Println(hint)

@@ -54,7 +54,8 @@ type SpecCoverageEntry struct {
 	// doesn't have file-path context). Used by downstream consumers that
 	// want to open the source file — e.g. the VS Code coverage sidebar's
 	// click-to-open on a spec node.
-	SpecFile string `json:"spec_file,omitempty"`
+	SpecFile string         `json:"spec_file,omitempty"`
+	Criteria []CriterionRow `json:"criteria"`
 }
 
 // CoverageReport is the full coverage result.
@@ -68,7 +69,7 @@ const (
 	StopManifestError StopKind = "manifest_error"
 	// StopInvalidFlag: a flag value or a combination of flags is not usable.
 	StopInvalidFlag StopKind = "invalid_flag"
-	// StopUnknownScope: --scope named a domain the manifest does not declare.
+	// StopUnknownScope: a named selection matches nothing (a --scope domain, or explain's spec or criterion ID).
 	StopUnknownScope StopKind = "unknown_scope"
 	// StopUnmetPrecondition: the run needs something it does not have, such as
 	// a results artifact or an annotated test file.
@@ -583,6 +584,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		}
 
 		noTestACs := []string{}
+		criteria := make([]CriterionRow, 0, len(verdicts))
 		for _, v := range verdicts {
 			// C-38(a): rule 1 asks only whether a test exists. It is
 			// evaluated for every spec; the CLI decides what to do with it
@@ -590,7 +592,9 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 			if !v.HasAnnotation {
 				noTestACs = append(noTestACs, v.ACID)
 			}
-			if v.Covered(mode) {
+			row := v.Row(mode, false)
+			criteria = append(criteria, row)
+			if row.Status == "covered" {
 				coveredACs = append(coveredACs, v.ACID)
 			} else {
 				uncoveredACs = append(uncoveredACs, v.ACID)
@@ -642,6 +646,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 			CoveredACs:      coveredACs,
 			UncoveredACs:    uncoveredACs,
 			NoTestACs:       noTestACs,
+			Criteria:        criteria,
 			CoveragePct:     coveragePct,
 			Threshold:       threshold,
 			PassesThreshold: passesThreshold,
