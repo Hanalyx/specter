@@ -1,0 +1,32 @@
+{
+  "coverage-json": {
+    "exit": 1,
+    "stdout_bytes": 604,
+    "stderr_bytes": 0
+  },
+  "coverage": {
+    "exit": 1,
+    "stdout_bytes": 384,
+    "stderr_bytes": 0
+  },
+  "sync": {
+    "exit": 1,
+    "stdout_bytes": 231,
+    "stderr_bytes": 0
+  },
+  "explain": {
+    "exit": 0,
+    "stdout_bytes": 553,
+    "stderr_bytes": 0
+  },
+  "doctor": {
+    "exit": 0,
+    "stdout_bytes": 381,
+    "stderr_bytes": 0
+  },
+  "watch": {
+    "exit": 0,
+    "stdout_bytes": 146,
+    "stderr_bytes": 0
+  }
+}

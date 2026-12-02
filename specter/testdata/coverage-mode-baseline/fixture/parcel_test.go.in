@@ -1,0 +1,11 @@
+package parcel
+
+import "testing"
+
+// @spec parcel
+// @ac AC-01
+func TestStandard(t *testing.T) {}
+// @ac AC-02
+func TestExpress(t *testing.T) {}
+// @ac AC-03
+func TestFreight(t *testing.T) {}

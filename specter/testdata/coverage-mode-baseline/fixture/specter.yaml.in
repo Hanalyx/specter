@@ -1,0 +1,5 @@
+system: {name: parcel}
+settings:
+  specs_dir: specs
+  strictness: threshold
+  coverage: {tier2: 80}

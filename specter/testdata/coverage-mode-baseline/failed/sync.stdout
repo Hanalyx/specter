@@ -1,0 +1,9 @@
+Specter Sync
+
+  PASS parse: 1 spec(s) parsed successfully
+  PASS resolve: 1 specs, 0 dependencies resolved
+  PASS check: 0 warning(s), 0 info
+  FAIL coverage: 1 spec(s) below coverage threshold
+
+
+Pipeline failed at coverage phase.

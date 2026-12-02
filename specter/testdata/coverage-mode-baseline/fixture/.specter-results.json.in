@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "spec_id": "parcel",
+      "ac_id": "AC-01",
+      "status": "failed",
+      "passed": false
+    },
+    {
+      "spec_id": "parcel",
+      "ac_id": "AC-02",
+      "status": "passed",
+      "passed": true
+    },
+    {
+      "spec_id": "parcel",
+      "ac_id": "AC-03",
+      "status": "passed",
+      "passed": true
+    }
+  ]
+}

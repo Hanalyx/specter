@@ -1,0 +1,12 @@
+specter explain parcel
+
+  Tier: 2    Coverage: 100% (3/3 ACs)
+
+  Status   AC        Description                               Test files
+  ------------------------------------------------------------------------------------------
+  COVERED  AC-01     Return the standard label.                parcel_test.go
+  COVERED  AC-02     Return the express label.                 parcel_test.go
+  COVERED  AC-03     Return the freight label.                 parcel_test.go
+
+  Scanned 1 test file(s)
+  Run `specter explain parcel:<ac-id>` for annotation examples
