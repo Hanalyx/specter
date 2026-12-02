@@ -49,6 +49,13 @@ func ParseGoTestStats(data []byte) (results []TestResult, scanned int, dropped [
 // ParseGoTestStreamStats is ParseGoTestStats plus the count of packages that
 // produced zero test events, which C-16 records in the stream block.
 func ParseGoTestStreamStats(data []byte) (results []TestResult, scanned int, dropped []string, silent int, err error) {
+	file, err := ReadGoTestCases(data)
+	return file.Results, file.Scanned(), file.DroppedTests, file.ZeroTestEventPackages, err
+}
+
+// ReadGoTestCases records runner names at terminal events, before merging evidence.
+func ReadGoTestCases(data []byte) (RunnerFile, error) {
+	var file RunnerFile
 	// Concatenate output byte-for-byte until this exact test key terminates.
 	type testKey struct{ packageName, testName string }
 	state := make(map[testKey]*strings.Builder)
@@ -95,22 +102,18 @@ func ParseGoTestStreamStats(data []byte) (results []TestResult, scanned int, dro
 			state[key].WriteString(ev.Output)
 
 		case "pass", "fail", "skip":
-			scanned++
 			body := ""
 			if pending := state[key]; pending != nil {
 				body = pending.String()
 			}
 			delete(state, key)
 			selected := resultsFromPairs(ev.Test, actionToStatus(ev.Action), runnerannotation.SelectGo(ev.Test, body))
-			if len(selected) == 0 {
-				dropped = append(dropped, ev.Test)
-				continue // C-04: silent drop
-			}
-			results = append(results, selected...)
+			file.record(ev.Test, selected)
 		}
 	}
 
-	return results, scanned, dropped, len(silentPkgs), nil
+	file.ZeroTestEventPackages = len(silentPkgs)
+	return file, nil
 }
 
 func actionToStatus(action string) Status {

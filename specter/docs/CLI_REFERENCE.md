@@ -961,6 +961,7 @@ At least one of `--junit`, `--go-test` or `--merge` is required. Both flags acce
 |--------|---------|-------------|
 | `--junit <path>` | none | JUnit XML file (vitest, jest, pytest, playwright). Accepts glob patterns; may be repeated. |
 | `--go-test <path>` | none | Newline-delimited JSON from `go test -json`. Accepts glob patterns; may be repeated. |
+| `--json` | off | Write the contribution report to stdout as JSON. |
 | `--output <path>` | `.specter-results.json` | Where to write the merged results. |
 | `--verbose` | none | Emit one stderr line per dropped testcase (testcases without a recognizable `(spec_id, ac_id)` annotation). Off by default; the summary line is always emitted. |
 | `--stream <name>` | none | Label every entry this run produces with a stream name, and record what the run observed in a top-level `streams` block. Any non-empty name is valid; an empty one is refused. Omit the flag for an unlabeled file, which reads as the `default` stream and is byte-identical to what earlier versions wrote. |

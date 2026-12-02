@@ -10,6 +10,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Added
 
+- `specter ingest --json` reports the counts and test names each runner file contributed. Merge reports list the input files for each stream and the counts those files recorded. An unlabeled Go run now exposes its zero-test-event package count on JSON stdout. See spec-ingest C-16, C-23 and AC-41 through AC-46.
+
 - `coverage --json` lists each criterion in declaration order with its coverage status, merged run status and annotating files. The run status is null when no run was recorded. `explain --json <spec-id>[:<ac-id>]` returns the same rows for measured coverage and includes the ingest hint when required results are missing.
 
 - Authors can set `evidence_required` on a constraint. A waiver requires an `evidence_waiver_reason`. Omission leaves the policy undeclared. The constraint report shows each policy, its waiver reason when present, and any missing citations, run results or dated approvals.

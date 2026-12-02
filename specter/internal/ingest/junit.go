@@ -56,55 +56,42 @@ func ParseJUnit(data []byte) ([]TestResult, error) {
 // (spec_id, ac_id) annotation. Powers `Scanned N; extracted M; dropped K`
 // summary (C-09) and --verbose per-case output (C-10).
 func ParseJUnitStats(data []byte) (results []TestResult, scanned int, dropped []string, err error) {
+	file, err := ReadJUnitCases(data)
+	return file.Results, file.Scanned(), file.DroppedTests, err
+}
+
+// ReadJUnitCases records the accepted and dropped names while selecting each case's pairs.
+func ReadJUnitCases(data []byte) (RunnerFile, error) {
 	var root struct {
 		XMLName xml.Name
 		Suites  []junitSuite `xml:"testsuite"`
 	}
-
-	if xmlErr := xml.Unmarshal(data, &root); xmlErr == nil && len(root.Suites) > 0 {
-		results, scanned, dropped = collectFromSuitesStats(root.Suites)
-		return results, scanned, dropped, nil
+	if err := xml.Unmarshal(data, &root); err == nil && len(root.Suites) > 0 {
+		return collectJUnitCases(root.Suites), nil
 	}
-
 	var single junitSuite
-	if xmlErr := xml.Unmarshal(data, &single); xmlErr != nil {
-		return nil, 0, nil, fmt.Errorf("parse junit: %w", xmlErr)
+	if err := xml.Unmarshal(data, &single); err != nil {
+		return RunnerFile{}, fmt.Errorf("parse junit: %w", err)
 	}
-	if len(single.TestCase) > 0 {
-		results, scanned, dropped = collectFromSuitesStats([]junitSuite{single})
-		return results, scanned, dropped, nil
+	if len(single.TestCase) == 0 {
+		return RunnerFile{}, nil
 	}
-
-	return nil, 0, nil, nil
+	return collectJUnitCases([]junitSuite{single}), nil
 }
 
-func collectFromSuites(suites []junitSuite) []TestResult {
-	r, _, _ := collectFromSuitesStats(suites)
-	return r
-}
-
-func collectFromSuitesStats(suites []junitSuite) (results []TestResult, scanned int, dropped []string) {
-	for _, s := range suites {
-		for _, tc := range s.TestCase {
-			scanned++
-			if r := testResultsFromCase(tc); len(r) > 0 {
-				results = append(results, r...)
-			} else {
-				dropped = append(dropped, tc.Name)
-			}
+func collectJUnitCases(suites []junitSuite) RunnerFile {
+	var file RunnerFile
+	for _, suite := range suites {
+		for _, tc := range suite.TestCase {
+			file.record(tc.Name, testResultsFromCase(tc))
 		}
-		for _, ns := range s.Nested {
-			for _, tc := range ns.TestCase {
-				scanned++
-				if r := testResultsFromCase(tc); len(r) > 0 {
-					results = append(results, r...)
-				} else {
-					dropped = append(dropped, tc.Name)
-				}
+		for _, nested := range suite.Nested {
+			for _, tc := range nested.TestCase {
+				file.record(tc.Name, testResultsFromCase(tc))
 			}
 		}
 	}
-	return results, scanned, dropped
+	return file
 }
 
 func testResultsFromCase(tc junitTC) []TestResult {
