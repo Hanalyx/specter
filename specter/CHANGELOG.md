@@ -27,6 +27,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `sync` and `explain` now select the same test files as `coverage` when a manifest sets `settings.tests_glob`. An explicit `--tests` pattern still takes precedence for `sync` and `coverage`.
+
 - The pre-push hook now reads annotation changes across the full repository even when Git colors its output or limits diffs to the current directory. The hook reads every changed file as text, even when Git attributes or the size threshold mark a file as binary. Classify includes committed submodule updates under every submodule ignore setting. See spec-manifest AC-86 and AC-88 and spec-classify AC-07.
 
 - In earlier releases, the pre-push hook ignored code files when Git quoted their names, including non-ASCII names such as `café.go`. An unannotated code change in such a file could pass the hook. The hook now reads raw paths from Git and checks those files. See spec-classify AC-04.

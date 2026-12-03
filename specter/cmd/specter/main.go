@@ -390,6 +390,29 @@ func discoverTestFiles(glob string, config ...discoveryConfig) []string {
 	return discoveryMatches(files, err, settings.walkErr)
 }
 
+// selectTestFiles applies the CLI override, manifest globs, or default test walk.
+func selectTestFiles(override string, discovery discoveryConfig) []string {
+	globs := discovery.manifest.Settings.TestsGlob
+	if override != "" || len(globs) == 0 {
+		return discoverTestFiles(override, discovery)
+	}
+	var files []string
+	seen := make(map[string]bool)
+	for _, glob := range globs {
+		matches := discoverTestFiles(glob, discovery)
+		if discovery.walkErr != nil && *discovery.walkErr != nil {
+			return nil
+		}
+		for _, path := range matches {
+			if !seen[path] {
+				seen[path] = true
+				files = append(files, path)
+			}
+		}
+	}
+	return files
+}
+
 func discoveryMatches(files []string, err error, walkErr *error) []string {
 	if walkErr != nil {
 		*walkErr = err
@@ -1234,32 +1257,7 @@ func coverageCmd() *cobra.Command {
 				return refuseCoverage(jsonOutput, showConstraints, coverage.StopManifestError, mErr.Error())
 			}
 
-			// C-25: when --tests is unset, fall back to settings.tests_glob.
-			// Manifest may carry multiple globs as a list; iterate and union
-			// the matches (deduped). Empty manifest list + no --tests falls
-			// through to discoverTestFiles("") which walks "." for known
-			// test-file extensions.
-			var testFiles []string
-			switch {
-			case testsGlob != "":
-				testFiles = discoverTestFiles(testsGlob, discovery)
-			case len(m.Settings.TestsGlob) > 0:
-				seen := map[string]bool{}
-				for _, g := range m.Settings.TestsGlob {
-					matches := discoverTestFiles(g, discovery)
-					if walkErr != nil {
-						break
-					}
-					for _, f := range matches {
-						if !seen[f] {
-							seen[f] = true
-							testFiles = append(testFiles, f)
-						}
-					}
-				}
-			default:
-				testFiles = discoverTestFiles("", discovery)
-			}
+			testFiles := selectTestFiles(testsGlob, discovery)
 			if walkErr != nil {
 				return refuseCoverageDiscovery(jsonOutput, showConstraints, walkErr, len(files))
 			}
@@ -1606,7 +1604,7 @@ func syncCmd() *cobra.Command {
 				fmt.Print(noSpecsMessageWithManifest(m, manifestRoot))
 				return errSilent
 			}
-			testFiles := discoverTestFiles(testsGlob, discovery)
+			testFiles := selectTestFiles(testsGlob, discovery)
 			if walkErr != nil {
 				return refuseSyncDiscovery(jsonOutput, walkErr)
 			}
@@ -3046,7 +3044,7 @@ func explainCmd() *cobra.Command {
 			}
 
 			// Discover test files and build coverage
-			testFiles := discoverTestFiles("")
+			testFiles := selectTestFiles("", discoveryConfig{manifest: m})
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
 				data, ok := readAnnotationFile(f)
