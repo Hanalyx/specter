@@ -100,12 +100,36 @@ func classifyCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return refuseCoverage(jsonOutput, false, coverage.StopInvalidFlag, err.Error())
+	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		// Cobra stops at the first error. Recover the format from the full
+		// command arguments, including options after the one it rejected.
+		_, args, _ := cmd.Root().Find(os.Args[1:])
+		return refuseCoverage(classifyJSONRequested(args), false, coverage.StopInvalidFlag, err.Error())
 	})
 	cmd.Flags().StringArrayVar(&forbid, "forbid", nil, "Refuse changes in these comma-separated buckets")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Write the range report as JSON")
 	return cmd
+}
+
+func classifyJSONRequested(args []string) bool {
+	enabled := false
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--":
+			return enabled
+		case "--forbid":
+			i++ // The next argument is the selector, even if it starts with "--".
+		case "--json":
+			enabled = true
+		default:
+			if value, ok := strings.CutPrefix(args[i], "--json="); ok {
+				if parsed, err := strconv.ParseBool(value); err == nil {
+					enabled = parsed
+				}
+			}
+		}
+	}
+	return enabled
 }
 
 func classifyCommit(rev string) (string, error) {
