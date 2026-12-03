@@ -7,6 +7,22 @@ import (
 	"testing"
 )
 
+// @ac AC-02
+func TestExplainMeasuredUnannotatedExample(t *testing.T) {
+	t.Run("spec-explain/AC-02/failed result without a source annotation", func(t *testing.T) {
+		dir := surfaceWorkspace(t)
+		path := "parcel_test.go"
+		test := surfaceRead(t, filepath.Join(dir, path))
+		writeRawFile(t, dir, path, strings.Replace(test, "// @ac AC-01\n", "", 1))
+
+		detail := surfaceRun(t, dir, 0, "explain", "parcel:AC-01")
+		oneLine(t, detail, "  Status: UNCOVERED")
+		checkDetailFiles(t, detail, nil)
+		oneLine(t, detail, "    // @spec parcel")
+		oneLine(t, detail, "    // @ac AC-01")
+	})
+}
+
 // @ac AC-14
 func TestExplainSurfaceNoTest(t *testing.T) {
 	t.Run("spec-explain/AC-14", func(t *testing.T) {
@@ -30,6 +46,9 @@ func TestExplainSurfaceFailedCriterion(t *testing.T) {
 		detail := surfaceRun(t, dir, 0, "explain", "parcel:AC-01")
 		oneLine(t, detail, "  Status: UNCOVERED")
 		checkDetailFiles(t, detail, p)
+		if strings.Contains(detail, "To cover this AC") || strings.Contains(detail, "// @spec parcel") || strings.Contains(detail, "// @ac AC-01") {
+			t.Errorf("annotated criterion includes an annotation example:\n%s", detail)
+		}
 	})
 }
 
