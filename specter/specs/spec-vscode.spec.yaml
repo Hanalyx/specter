@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "12.0.1"
+  version: "13.0.0"
   status: draft
   tier: 2
 
@@ -309,7 +309,11 @@ spec:
         Every JSON command invoked by the client MUST have an explicit entry
         in the normalization table. The table keys MUST exhaust the union of
         those command names at build time. Each entry declares a readonly list
-        of array fields, which may be empty. The common reader MUST reject an
+        of array fields, which may be empty. One typed helper MUST construct
+        the JSON argument list. It MUST use its command parameter for both
+        the CLI invocation and the common reader. Awaiting a result inside
+        the workspace queue MUST preserve the returned document and the
+        order of invocations. The common reader MUST reject an
         unregistered command at run time with an error naming that command.
 
         Before normalization, the parse half
@@ -2461,24 +2465,18 @@ spec:
 
     - id: AC-76
       description: >-
-        Normalization happens at one point, so a `--json` command added later
-        cannot skip it. A static test parses `vscode-extension/src/client.ts`
-        with the TypeScript compiler API, following the precedent of AC-58 and
-        AC-67. The scan is bounded to that one file. It finds every call
-        expression whose argument list contains the string literal `--json`,
-        walks to the handler that receives that invocation's result, and
-        collects the name of the callee that takes `stdout` as an argument.
-        The scan asserts two things. It finds at least three such `--json`
-        invocations, which is the positive control: a scan that matches
-        nothing must fail rather than pass. And the set of collected callee
-        names has exactly one member, so every `--json` document passes
-        through the same function on its way out. AC-74 kills a normalizer
-        moved into the existing converters. This kills a fourth command that
-        never reaches the normalizer at all, which is the shape that has bitten
-        this project three times as an unswept sweep.
+        Use the TypeScript compiler API to locate the single JSON flag literal
+        in client.ts, including literals in local argument arrays. Identify
+        the invocation helper that owns it. Derive the client commands from
+        calls to that helper. At least parse, check and coverage must reach
+        it. The helper passes process stdout to one common document reader.
+        A fourth call that constructs its own JSON arguments fails the check,
+        even if it uses the same process runner.
       inputs:
-        scan_target: "vscode-extension/src/client.ts, every call expression carrying the string literal --json"
+        scan_target: "vscode-extension/src/client.ts"
+        required_calls: [parse, check, coverage]
       expected_output:
+        json_flag_literals: 1
         json_invocations_found_at_least: 3
         distinct_stdout_consuming_callees: 1
       references_constraints: ["C-31"]
@@ -3884,8 +3882,12 @@ spec:
     - id: AC-117
       description: >-
         Every JSON command that SpecterClient invokes registers its array fields.
-        Scan client.ts for the actual command arguments passed with --json and
-        compare the resulting command names with the table keys. The command
+        Compare the commands passed to the typed invocation helper with the
+        table keys. Only runJson may contain a string literal equal to --json or
+        starting with --json=, or call runAllowingNonZero. Read each runJson
+        command argument's type with the TypeScript checker. Collect every
+        string literal in that type, including union members. Reject a widened
+        string type. The command
         passed to the common reader must match the command invoked. Type-check
         a copy with one required entry removed. In an isolated runtime control,
         supply a parseable document for a command absent from the table, then
@@ -3893,12 +3895,21 @@ spec:
       inputs:
         source: "vscode-extension/src/client.ts at build time; derive command names from the invocations."
         current_invocations: [parse, check, coverage]
+        bypass: "Add a fourth queued call. Store [explain, --json, parcel] in a local array, run it and send stdout to the parse reader. Omit explain from the table."
+        explicit_flag: "Repeat the fourth call with --json=true."
+        typed_constant: "In check(), pass const command: JsonCommand = 'check' to runJson."
+        await_control: "On the same client source, await the registered check result inside the queue. Request check, coverage and check together."
+        check_fixture: "Supply a nonzero exit with an error diagnostic carrying spec_id and constraint_id."
+        explain_fixture: "Supply a parcel document with spec_id and criteria but no errors key."
         incomplete_table: "Remove the coverage entry while retaining coverage in the command-name union."
         runtime_document: {label: sample}
         runtime_command: probe
       expected_output:
         invoked_commands_equal_registered_keys: true
         reader_command_matches_invocation: true
+        typed_constant_accepted: true
+        local_array_bypass: "The registration check rejects both spellings at the extra flag site. The wrong reader adds errors: [] to the explain document."
+        await_control: "The registration check accepts the queued await form. Both forms issue check, coverage, check in order, with one active process per workspace. Their arguments, working directory and returned documents agree."
         build_with_incomplete_table: "TypeScript rejects the table and names the missing coverage entry."
         unregistered: {returned_document: false, error: "Unregistered JSON command: probe"}
         registered_with_empty_list: {returned_document: true, document: {label: sample}}
@@ -3926,6 +3937,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "13.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Require one typed JSON invocation path and count its command callers in AC-76. AC-117 covers local argument arrays and queued await calls."
     - version: "12.0.1"
       date: "2026-12-03"
       author: "specter-team"
