@@ -4,17 +4,11 @@ package main
 import (
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 
 	"github.com/Hanalyx/specter/internal/coverage"
+	"github.com/Hanalyx/specter/internal/textfmt"
 )
-
-// Keep each record on one physical line in the human-readable report.
-func singleLine(value string) string {
-	quoted := strconv.Quote(value)
-	return quoted[1 : len(quoted)-1]
-}
 
 func missingEvidenceText(items []coverage.MissingEvidence) string {
 	if len(items) == 0 {
@@ -34,14 +28,14 @@ func missingEvidenceText(items []coverage.MissingEvidence) string {
 func printConstraintEvidence(w io.Writer, rows []coverage.ConstraintEvidence) {
 	fmt.Fprintln(w, "\nConstraint evidence")
 	for _, row := range rows {
-		fmt.Fprintf(w, "%s  %s  %s\n", row.SpecID, row.ConstraintID, singleLine(row.Description))
+		fmt.Fprintf(w, "%s  %s  %s\n", row.SpecID, row.ConstraintID, textfmt.SingleLine(row.Description))
 		switch row.Policy {
 		case coverage.PolicyUndeclared:
 			fmt.Fprintln(w, "  Policy: No policy declared")
 		case coverage.PolicyRequired:
 			fmt.Fprintln(w, "  Policy: Evidence required")
 		case coverage.PolicyWaived:
-			fmt.Fprintf(w, "  Policy: Waived (%s)\n", singleLine(row.EvidenceWaiverReason))
+			fmt.Fprintf(w, "  Policy: Waived (%s)\n", textfmt.SingleLine(row.EvidenceWaiverReason))
 		}
 		if len(row.CitedBy) == 0 {
 			fmt.Fprintln(w, "  Cited by: none")
@@ -52,13 +46,13 @@ func printConstraintEvidence(w io.Writer, rows []coverage.ConstraintEvidence) {
 				fmt.Fprintln(w, "    Annotation: none recorded")
 			}
 			for _, loc := range citation.Annotations {
-				fmt.Fprintf(w, "    Annotation: %s:%d\n", singleLine(loc.Path), loc.Line)
+				fmt.Fprintf(w, "    Annotation: %s:%d\n", textfmt.SingleLine(loc.Path), loc.Line)
 			}
 			if len(citation.RunResults) == 0 {
 				fmt.Fprintln(w, "    Run result: none recorded")
 			}
 			for _, run := range citation.RunResults {
-				fmt.Fprintf(w, "    Run result: %s (stream: %s)\n", singleLine(run.Status), singleLine(run.Stream))
+				fmt.Fprintf(w, "    Run result: %s (stream: %s)\n", textfmt.SingleLine(run.Status), textfmt.SingleLine(run.Stream))
 			}
 			switch citation.Approval.State {
 			case "dated":

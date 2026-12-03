@@ -16,6 +16,7 @@ import (
 
 	"github.com/Hanalyx/specter/internal/coverage"
 	"github.com/Hanalyx/specter/internal/manifest"
+	"github.com/Hanalyx/specter/internal/textfmt"
 	"github.com/spf13/cobra"
 )
 
@@ -182,17 +183,17 @@ func (r pushRangeReport) render(out io.Writer, jsonOutput bool) error {
 		row := r.Buckets[name]
 		fmt.Fprintf(w, "%s: %d\n", name, row.Count)
 		for _, path := range row.Files {
-			fmt.Fprintf(w, "  - %s\n", singleLine(path))
+			fmt.Fprintf(w, "  - %s\n", textfmt.SingleLine(path))
 		}
 	}
 	fmt.Fprintln(w, "formatting_only:")
 	for _, path := range r.FormattingOnly {
-		fmt.Fprintf(w, "  - %s\n", singleLine(path))
+		fmt.Fprintf(w, "  - %s\n", textfmt.SingleLine(path))
 	}
 	fmt.Fprintf(w, "forbidden_buckets: %s\n", strings.Join(r.ForbiddenBuckets, ", "))
 	fmt.Fprintln(w, "compare_failures:")
 	for _, f := range r.CompareFailures {
-		fmt.Fprintf(w, "  - %s: %s\n", singleLine(f.Path), singleLine(f.Reason))
+		fmt.Fprintf(w, "  - %s: %s\n", textfmt.SingleLine(f.Path), textfmt.SingleLine(f.Reason))
 	}
 	return w.Flush()
 }
