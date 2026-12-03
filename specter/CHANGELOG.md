@@ -27,6 +27,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- The pre-push hook now reads annotation changes across the full repository even when Git colors its output or limits diffs to the current directory. Classify includes committed submodule updates under every submodule ignore setting. See spec-manifest AC-86 and spec-classify AC-07.
+
 - In earlier releases, the pre-push hook ignored code files when Git quoted their names, including non-ASCII names such as `café.go`. An unannotated code change in such a file could pass the hook. The hook now reads raw paths from Git and checks those files. See spec-classify AC-04.
 
 - If writing the ingest summary to stdout returns an error after runner ingestion or merge, text mode now reports the error and exits 1, as JSON mode does. The results file stays written. See spec-ingest C-23 and AC-48.

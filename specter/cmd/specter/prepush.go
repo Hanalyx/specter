@@ -96,12 +96,20 @@ func pickDiffBase(p manifest.PushSpec) string {
 	return strings.TrimSpace(string(out))
 }
 
+// committedGit reads the same whole-repository diff or blob for the CLI and hook.
+// User diff drivers, display settings and submodule ignore rules cannot supply
+// or suppress the content that the classifier examines.
+func committedGit(operation string, args ...string) *exec.Cmd {
+	options := []string{operation, "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=none", "--submodule=short"}
+	return exec.Command("git", append(options, args...)...)
+}
+
 // gitDiffChanges lists the files changed between base and head with their
 // status letter, and reads both blobs of every modified implementation file
 // from the two commits. A rename contributes both its old and new paths.
 // --no-relative includes the whole repository when called from a subdirectory.
 func gitDiffChanges(base, head string) ([]manifest.FileChange, error) {
-	out, err := exec.Command("git", "diff", "--name-status", "-z", "--no-renames", "--no-relative", base, head, "--").Output()
+	out, err := committedGit("diff", "--no-renames", "--name-status", "-z", base, head, "--").Output()
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +148,7 @@ func readBlobPair(base, head, path string) (b, h []byte, readErr string) {
 // to the repository root. The git error text is kept, because
 // "unable to read" and "does not exist" are different facts to a reader.
 func gitShowBlob(rev, path string) ([]byte, error) {
-	cmd := exec.Command("git", "show", rev+":"+path, "--")
+	cmd := committedGit("show", rev+":"+path, "--")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -154,7 +162,7 @@ func gitShowBlob(rev, path string) ([]byte, error) {
 // `-U0` keeps the diff small (no surrounding context); we only care about
 // added/removed annotation lines.
 func gitDiffUnified(base, head string) (string, error) {
-	out, err := exec.Command("git", "diff", "-U0", base+".."+head).Output()
+	out, err := committedGit("diff", "--find-renames", "-U0", base, head, "--").Output()
 	if err != nil {
 		return "", err
 	}
