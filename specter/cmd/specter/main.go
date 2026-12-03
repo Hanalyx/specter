@@ -848,7 +848,7 @@ func checkCmd() *cobra.Command {
 			// --strict` exited 0. They join `extra` and the checker owns both
 			// the upgrade and the summary.
 			if testAnnotations {
-				testFiles := discoverTestFiles("", discovery)
+				testFiles := selectTestFiles("", discovery)
 				if walkErr != nil {
 					return refuseCheckDiscovery(jsonOutput, strict, walkErr)
 				}
