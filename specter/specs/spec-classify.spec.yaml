@@ -1,6 +1,6 @@
 spec:
   id: spec-classify
-  version: "3.0.0"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -98,13 +98,16 @@ spec:
       type: technical
       enforcement: error
       description: >-
-        Before file classification starts, an invalid range or selector, unresolved
-        endpoint, or failure to list the changed paths MUST exit 1 with the cause on
+        Before file classification starts, a flag parse error, invalid range or selector,
+        unresolved endpoint, or failure to list the changed paths MUST exit 1 with the cause on
         stderr. Text stdout is empty. For --json emit one spec-coverage C-10 stop
         document as used by explain and ingest: entries [], the zeroed coverage summary,
         spec_candidates_count 0, and stop_reason with kind and a message identifying
         the same cause. Omit bucket-report fields. Use invalid_flag for bad invocation
         syntax and unmet_precondition for an unavailable commit or unlistable range.
+        For a flag parse error, a --json option before or after the offending option
+        selects the JSON stop document. A --json token after the -- terminator or
+        consumed as another option's value does not select JSON.
         If any listed path is invalid UTF-8, both formats MUST refuse the range with
         unmet_precondition and exit 1. Stderr and the JSON stop message name the invalid
         paths in escaped ASCII form so distinct byte strings stay distinct. This
@@ -229,6 +232,8 @@ spec:
       description: Refuse each bad invocation before reporting any measured buckets. An empty valid range remains measurable.
       inputs:
         invalid_flag: [no range, two ranges, "A...B", "..B", "A..", "A..B..C", "A..B --forbid unknown", "A..B --forbid formatting_only", "A..B --forbid test,,doc", "A..B --forbid="]
+        json_flag_parse_errors: ["A..B --json --bad-option", "A..B --bad-option --json"]
+        text_flag_parse_errors: ["A..B --bad-option", "A..B --bad-option -- --json", "A..B --bad-option --forbid --json"]
         unmet_precondition: [missing base commit, missing head commit, valid commits with an unavailable tree so git cannot list changed paths, listed paths with invalid UTF-8]
         non_utf8_fixture: >-
           On Linux add two files named item-\xfe.bin and item-\xff.bin,
@@ -241,6 +246,7 @@ spec:
           in text and JSON, without --forbid.
       expected_output:
         each_refusal: {text_exit: 1, json_exit: 1, text_stdout: "", json_documents: 1, entries: [], summary: zeroed, spec_candidates_count: 0}
+        flag_parse_errors: Both groups exit 1 and name --bad-option on stderr. The JSON group emits one invalid_flag stop naming --bad-option. The text group emits no stdout.
         stop_kind: use the input group name
         diagnostic: stderr and stop_reason.message identify the same offending argument, endpoint, range or escaped paths
         non_utf8_paths: Both diagnostics distinguish the FE and FF paths in ASCII. The hook permits this other-only range.
@@ -276,6 +282,11 @@ spec:
       references_constraints: [C-01, C-02, C-04]
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: major
+      description: "AC-06 requires a single JSON stop document with an unknown option in either flag order."
     - version: "3.0.0"
       date: "2026-12-03"
       author: specter-team
