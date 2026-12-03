@@ -81,9 +81,23 @@ export function paymentsEntry(spec: SpecFixture): EntryFixture {
   };
 }
 
-/** The report the real CLI writes for the project with this text of `payments`. */
+/**
+ * The report the real CLI writes for the project with this text of
+ * `payments`. Each entry carries one criterion row per criterion: the files
+ * that annotate it, and no recorded result, since the project has none.
+ */
 export function projectReport(spec: SpecFixture): Record<string, unknown> {
-  return coverageDocument([paymentsEntry(spec)]);
+  const doc = coverageDocument([paymentsEntry(spec)]);
+  const entries = (doc.entries as Record<string, unknown>[]).map(entry => ({
+    ...entry,
+    criteria: spec.criteria.map(ac => ({
+      ac_id: ac.id,
+      files: [TEST_REL],
+      result_status: null,
+      status: 'covered',
+    })),
+  }));
+  return { ...doc, entries };
 }
 
 /**
