@@ -174,24 +174,25 @@ func sortedImports(src string) []string {
 	return paths
 }
 
+var c37SemanticChanges = []struct {
+	name string
+	head string
+}{
+	{"import added and used", strings.Replace(strings.Replace(c37Base,
+		"\t\"sync\"\n", "\t\"strings\"\n\t\"sync\"\n", 1),
+		"var _ sync.Mutex\n", "var _ sync.Mutex\nvar _ = strings.TrimSpace\n", 1)},
+	{"import removed", strings.Replace(strings.Replace(c37Base,
+		"\t\"sync\"\n", "", 1),
+		"var _ sync.Mutex\n", "", 1)},
+	{"condition flipped", c37ExecChange},
+	{"alias added", strings.Replace(strings.Replace(c37Base,
+		"\t\"example.com/x/compliance\"\n", "\tc \"example.com/x/compliance\"\n", 1),
+		"compliance.X", "c.X", 1)},
+}
+
 // @ac AC-69
 func TestPrePushCheck_C37_SemanticChangesStillBlock(t *testing.T) {
-	cases := []struct {
-		name string
-		head string
-	}{
-		{"import added and used", strings.Replace(strings.Replace(c37Base,
-			"\t\"sync\"\n", "\t\"strings\"\n\t\"sync\"\n", 1),
-			"var _ sync.Mutex\n", "var _ sync.Mutex\nvar _ = strings.TrimSpace\n", 1)},
-		{"import removed", strings.Replace(strings.Replace(c37Base,
-			"\t\"sync\"\n", "", 1),
-			"var _ sync.Mutex\n", "", 1)},
-		{"condition flipped", c37ExecChange},
-		{"alias added", strings.Replace(strings.Replace(c37Base,
-			"\t\"example.com/x/compliance\"\n", "\tc \"example.com/x/compliance\"\n", 1),
-			"compliance.X", "c.X", 1)},
-	}
-	for _, tc := range cases {
+	for _, tc := range c37SemanticChanges {
 		t.Run("spec-manifest/AC-69/"+tc.name+" exits non-zero", func(t *testing.T) {
 			if tc.head == c37Base {
 				t.Fatalf("AC-69: the %q fixture equals the base, so the substitution did not land", tc.name)

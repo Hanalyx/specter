@@ -220,16 +220,92 @@ func systemJSONCommands(t *testing.T, dir string, path []string) []string {
 	return commands
 }
 
+// Build the range once so both workspaces contain the same Git objects.
+func systemClassifyInvocation(t *testing.T, mode string) (dir string, args []string, witness string) {
+	t.Helper()
+	if mode == "non-UTF-8 path" {
+		dir, base, head := rawPathRange(t)
+		// The range stays in Git. Leave only portable names for os.CopyFS.
+		runGitInDir(t, dir, "checkout", "-q", "--detach", base)
+		return dir, []string{"classify", base + ".." + head}, `item-\xfe.bin`
+	}
+	if mode == "report-only selector" || mode == "forbidden other bucket" {
+		dir = t.TempDir()
+		base, head := classifyMixed(t, dir)
+		args = []string{"classify", base + ".." + head, "--forbid"}
+		if mode == "report-only selector" {
+			return dir, append(args, "formatting_only"), "formatting_only"
+		}
+		return dir, append(args, "other"), "other.bin"
+	}
+
+	dir, base := setupC37Repo(t)
+	files := map[string]string{"impl.go": c37ExecChange}
+	switch mode {
+	case "clean":
+		files = map[string]string{"note.md": "note\n"}
+	case "failed Go parse":
+		files["impl.go"] = classifyBrokenGo
+	case "failed comparison and forbidden hit":
+		files["impl.go"] = classifyBrokenGo
+		files["note.md"] = "note\n"
+	}
+	head := commitC37(t, dir, "head", files)
+	rev := base + ".." + head
+	args = []string{"classify", rev}
+	switch mode {
+	case "clean":
+		return dir, append(args, "--forbid", "implementation"), "note.md"
+	case "invalid range syntax":
+		bad := base + "..." + head
+		return dir, []string{"classify", bad}, bad
+	case "missing endpoint":
+		return dir, []string{"classify", base + "..missing-tip"}, "missing-tip"
+	case "invalid bucket":
+		return dir, append(args, "--forbid", "unknown"), "unknown"
+	case "cannot list changed files":
+		removeClassifyObject(t, dir, base+"^{tree}")
+		return dir, args, rev
+	case "forbidden bucket":
+		return dir, append(args, "--forbid", "implementation"), "impl.go"
+	case "failed blob read":
+		removeClassifyObject(t, dir, base+":impl.go")
+		return dir, args, "read"
+	case "failed Go parse":
+		return dir, args, "parse"
+	case "failed comparison and forbidden hit":
+		return dir, append(args, "--forbid", "doc"), "parse"
+	default:
+		t.Fatalf("no classify fixture for %q", mode)
+		return "", nil, ""
+	}
+}
+
 func systemParityCase(t *testing.T, command, mode string, want int) {
 	t.Helper()
+	var repo, witness string
+	var args []string
+	if command == "classify" {
+		repo, args, witness = systemClassifyInvocation(t, mode)
+	}
 	for _, format := range []string{"text", "json"} {
 		dir := t.TempDir()
-		args, witness := systemInvocation(t, dir, command, mode)
+		if command == "classify" {
+			if err := os.CopyFS(dir, os.DirFS(repo)); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			args, witness = systemInvocation(t, dir, command, mode)
+		}
 		if format == "json" {
 			args = append(args, "--json")
 		}
 		output, code := runCLI(t, dir, args...)
 		t.Logf("%s exit %d", format, code)
+		if command == "classify" && classifyDispatchError(output) {
+			t.Errorf("%s did not reach the classify fixture: %s", format, output)
+			continue
+		}
 		// Sync renders phase summaries. Verify each graph fixture's precise
 		// diagnostic independently before accepting that summary in either mode.
 		if command == "sync" {
@@ -278,8 +354,9 @@ func TestSystemCommandParity(t *testing.T) {
 					}
 					Expected struct {
 						Codes struct {
-							Default int
-							Gates   map[string]int `yaml:"coverage_and_sync"`
+							Default  int
+							Classify map[string]int `yaml:"classify"`
+							Gates    map[string]int `yaml:"coverage_and_sync"`
 						} `yaml:"failure_exit_codes_in_both_modes"`
 					} `yaml:"expected_output"`
 				} `yaml:"acceptance_criteria"`
@@ -315,6 +392,9 @@ func TestSystemCommandParity(t *testing.T) {
 			for _, mode := range ac.Inputs.Modes[cmd] {
 				want := ac.Expected.Codes.Default
 				if code, ok := ac.Expected.Codes.Gates[mode]; ok && (cmd == "coverage" || cmd == "sync") {
+					want = code
+				}
+				if code, ok := ac.Expected.Codes.Classify[mode]; ok && cmd == "classify" {
 					want = code
 				}
 				t.Run(cmd+"/"+mode, func(t *testing.T) { systemParityCase(t, cmd, mode, want) })

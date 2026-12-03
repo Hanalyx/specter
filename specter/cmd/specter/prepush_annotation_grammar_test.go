@@ -1,3 +1,4 @@
+// @spec spec-manifest
 package main
 
 import (
@@ -8,66 +9,77 @@ import (
 	"testing"
 )
 
-// @spec spec-manifest
-// @ac AC-79
-func TestPrePushAnnotationGrammarCommittedRanges(t *testing.T) {
-	const baseImpl = "package fixture\n\nfunc Value() int { return 1 }\n"
-	const semanticImpl = "package fixture\n\nfunc Value() int { return 2 }\n"
-	const ordinary = "package fixture\n\n// ordinary test text\n"
-	type fixture struct {
-		name, line    string
-		removal, docs bool
-		impl          string
-		exit          int
-	}
-	var cases []fixture
+const grammarBaseImpl = "package fixture\n\nfunc Value() int { return 1 }\n"
+const grammarSemanticImpl = "package fixture\n\nfunc Value() int { return 2 }\n"
+
+type pushGrammarFixture struct {
+	name, line    string
+	removal, docs bool
+	impl          string
+	exit          int
+}
+
+func pushGrammarFixtures() []pushGrammarFixture {
+	var cases []pushGrammarFixture
 	for i, line := range []string{"// @ac AC-01\n", "// @ac \n", "// @ac AC-1\n", "// @spec a\n", "// @ac \r\n"} {
 		for _, removal := range []bool{false, true} {
 			direction := "added"
 			if removal {
 				direction = "removed"
 			}
-			cases = append(cases, fixture{name: direction + "-" + string(rune('a'+i)), line: line, removal: removal, impl: semanticImpl})
+			cases = append(cases, pushGrammarFixture{name: direction + "-" + string(rune('a'+i)), line: line, removal: removal, impl: grammarSemanticImpl})
 		}
 	}
 	for i, line := range []string{"prefix // @ac AC-01\n", "//\f@ac AC-01\n", "// @ac\fAC-01\n", "// @ac\r\n", "a/AC-01\n"} {
-		cases = append(cases, fixture{name: "rejected-" + string(rune('a'+i)), line: line, impl: semanticImpl, exit: 1})
+		cases = append(cases, pushGrammarFixture{name: "rejected-" + string(rune('a'+i)), line: line, impl: grammarSemanticImpl, exit: 1})
 	}
-	cases = append(cases, fixture{name: "documentation", line: "// @ac AC-1\n", docs: true, impl: semanticImpl}, fixture{name: "semantic-no-delta", impl: semanticImpl, exit: 1}, fixture{name: "test-only", impl: baseImpl}, fixture{name: "formatting-plus-test", impl: "package fixture\n\nfunc Value() int {return 1}\n"})
-	for _, tc := range cases {
+	cases = append(cases, pushGrammarFixture{name: "documentation", line: "// @ac AC-1\n", docs: true, impl: grammarSemanticImpl}, pushGrammarFixture{name: "semantic-no-delta", impl: grammarSemanticImpl, exit: 1}, pushGrammarFixture{name: "test-only", impl: grammarBaseImpl}, pushGrammarFixture{name: "formatting-plus-test", impl: "package fixture\n\nfunc Value() int {return 1}\n"})
+	return cases
+}
+
+func (tc pushGrammarFixture) commits(t *testing.T) (dir, base, head, path string) {
+	t.Helper()
+	const ordinary = "package fixture\n\n// ordinary test text\n"
+	dir = setupBareGitRepo(t)
+	runGitInDir(t, dir, "config", "core.autocrlf", "false")
+	if err := os.MkdirAll(filepath.Join(dir, "docs"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	before := ordinary
+	after := ordinary + tc.line
+	if tc.line == "" {
+		after = ordinary + "// changed ordinary text\n"
+	}
+	if tc.removal {
+		before, after = after, before
+	}
+	path = "evidence_test.go"
+	if tc.docs {
+		path = "docs/notes.md"
+	}
+	base = commitC37(t, dir, "base", map[string]string{"impl.go": grammarBaseImpl, path: before})
+	head = commitC37(t, dir, "head", map[string]string{"impl.go": tc.impl, path: after})
+	// Read committed bytes back, independently checking that Git retained CRLF,
+	// form feeds, and trailing annotation spaces exactly as supplied.
+	for _, v := range []struct{ sha, body string }{{base, before}, {head, after}} {
+		cmd := exec.Command("git", "show", v.sha+":"+path)
+		cmd.Dir = dir
+		got, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != v.body {
+			t.Fatalf("committed bytes = %q, want %q", got, v.body)
+		}
+	}
+	return dir, base, head, path
+}
+
+// @ac AC-79
+func TestPrePushAnnotationGrammarCommittedRanges(t *testing.T) {
+	for _, tc := range pushGrammarFixtures() {
 		t.Run("spec-manifest/AC-79/"+tc.name, func(t *testing.T) {
-			dir := setupBareGitRepo(t)
-			runGitInDir(t, dir, "config", "core.autocrlf", "false")
-			if err := os.MkdirAll(filepath.Join(dir, "docs"), 0755); err != nil {
-				t.Fatal(err)
-			}
-			before := ordinary
-			after := ordinary + tc.line
-			if tc.line == "" {
-				after = ordinary + "// changed ordinary text\n"
-			}
-			if tc.removal {
-				before, after = after, before
-			}
-			path := "evidence_test.go"
-			if tc.docs {
-				path = "docs/notes.md"
-			}
-			base := commitC37(t, dir, "base", map[string]string{"impl.go": baseImpl, path: before})
-			head := commitC37(t, dir, "head", map[string]string{"impl.go": tc.impl, path: after})
-			// Read committed bytes back, independently checking that Git retained CRLF,
-			// form feeds, and trailing annotation spaces exactly as supplied.
-			for _, v := range []struct{ sha, body string }{{base, before}, {head, after}} {
-				cmd := exec.Command("git", "show", v.sha+":"+path)
-				cmd.Dir = dir
-				got, err := cmd.Output()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if string(got) != v.body {
-					t.Fatalf("committed bytes = %q, want %q", got, v.body)
-				}
-			}
+			dir, base, head, _ := tc.commits(t)
 			stdin := pushLine(head, base)
 			check := func(t *testing.T, out string, code int) {
 				t.Helper()
