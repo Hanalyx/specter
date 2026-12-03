@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "3.1.0"
+  version: "3.2.0"
   status: draft
   tier: 2
 
@@ -408,6 +408,24 @@ spec:
       references_constraints: [C-14]
       priority: high
 
+    - id: AC-21
+      description: Explain selects the same test files as coverage for measured cards and details.
+      inputs:
+        workspace: One parcel spec with AC-01 through AC-03, three passed results, threshold 100, and settings.tests_glob set to tests/**/*.py.
+        annotation_locations: [tests/test_parcel.py, parcel_test.go]
+        control: Keep both files present. Annotate all three criteria only in the named file.
+        commands: [coverage --json, explain parcel, explain --json parcel, "explain --json parcel:AC-01"]
+      expected_output:
+        card_covered_counts_in_order: [3, 0]
+        card_rows: Equal to the three measured coverage rows in declaration order.
+        detail_row: Equal to the measured coverage row for AC-01.
+        files_per_row_in_order: [[tests/test_parcel.py], []]
+        result_status_in_both_cases: passed
+        coverage_exits_in_order: [0, 1]
+        explain_exits_in_order: [0, 0]
+      references_constraints: [C-14]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
       version_range: ">=3.0.0 <5.0.0"
@@ -417,6 +435,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "3.2.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: Check measured card and detail rows against coverage when settings.tests_glob selects the annotations or excludes them.
     - version: "3.1.0"
       date: "2026-12-02"
       author: "specter-team"

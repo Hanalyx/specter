@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.5.0"
+  version: "4.6.0"
   status: draft
   tier: 2
 
@@ -1566,6 +1566,24 @@ spec:
         control_exit: 1
       references_constraints: [C-22, C-42]
 
+    - id: AC-89
+      description: Sync and coverage use the manifest test glob unless the caller supplies --tests.
+      inputs:
+        workspace: One parcel spec, three criteria with passed results, threshold 100, and settings.tests_glob set to tests/**/*.py.
+        annotation_locations: [tests/test_parcel.py, parcel_test.go]
+        control: Keep both files present. Annotate all three criteria only in the named file.
+        commands: [coverage, sync]
+        override: Run both commands again with --tests parcel_test.go.
+      expected_output:
+        covered_counts_in_order: [3, 0]
+        sync_coverage_phase_in_order: [PASS, FAIL]
+        exits_for_each_command: [0, 1]
+        override_covered_counts_in_order: [0, 3]
+        override_sync_coverage_phase_in_order: [FAIL, PASS]
+        override_exits_for_each_command: [1, 0]
+      references_constraints: [C-25]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1578,6 +1596,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.6.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: Check manifest and explicit test selection through the coverage and sync commands.
     - version: "4.5.0"
       date: "2026-12-03"
       type: minor
