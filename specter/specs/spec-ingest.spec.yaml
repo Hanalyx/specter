@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.2.0"
+  version: "8.3.0"
   status: approved
   tier: 1
 
@@ -296,7 +296,10 @@ spec:
         --json MUST preserve stderr byte for byte, exit code and output-file side
         effects, including --verbose and refusals. Keep C-09, C-10, C-21 and C-22.
         Reports are deterministic for identical inputs. Rows may gain fields.
-        Readers must tolerate additional keys.
+        Readers must tolerate additional keys. If the stdout write for the text line
+        or JSON report returns an error, both modes MUST exit 1 and give the write
+        error on stderr. This happens after the results file has been written. Keep
+        that file intact; a failed report write cannot deliver a stop document.
 
         For runners, totals is an object with integer scanned, extracted and dropped
         equal to the three numbers on the C-09 line. inputs lists every expanded file
@@ -1341,7 +1344,26 @@ spec:
         sole_saved_entry: {spec_id: parcel, ac_id: AC-01, status: failed, passed: false}
       references_constraints: [C-02, C-03, C-08, C-09, C-23]
 
+    - id: AC-48
+      priority: high
+      description: A stdout write failure after runner ingestion or merge leaves the completed artifact in place and returns the same verdict in text and JSON.
+      inputs:
+        junit: one passing testcase named parcel/AC-01
+        merge: one results file with a passed parcel/AC-01 entry
+        output: a fresh writable file path in each run
+        stdout: writable capture for the control; /dev/full for the failing run on Linux
+        formats: [text, json]
+      expected_output:
+        each_control: {exit: 0, saved_entries: 1, saved_status: passed}
+        each_stdout_failure: {exit: 1, stderr_names_stdout_write_and_os_error: true, saved_file_matches_control_bytes: true}
+      references_constraints: [C-23]
+
   changelog:
+    - version: "8.3.0"
+      date: "2026-12-02"
+      author: specter-team
+      type: minor
+      description: Pin the exit, diagnostic and saved artifact when writing the ingest report to stdout fails (C-23 and AC-48).
     - version: "8.2.0"
       date: "2026-12-02"
       author: specter-team
