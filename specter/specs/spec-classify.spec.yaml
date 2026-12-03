@@ -1,6 +1,6 @@
 spec:
   id: spec-classify
-  version: "2.0.0"
+  version: "3.0.0"
   status: draft
   tier: 2
 
@@ -30,7 +30,9 @@ spec:
       enforcement: error
       description: >-
         The classify command MUST accept one BASE..HEAD argument with two explicit endpoints
-        that resolve to commits. Compare the two committed trees directly, as the hook compares
+        that resolve to commits. Resolve each endpoint as written, including a Git commit
+        message search such as :/subject, then peel the resulting object ID to a commit.
+        Compare the two committed trees directly, as the hook compares
         the remote and local commits of an existing ref. Ignore the index and working tree.
         Both commands MUST read raw blobs and use a full-repository diff with color,
         external diff tools and text conversion disabled. Include changed submodule
@@ -233,6 +235,10 @@ spec:
           where each hex escape denotes one raw byte. Skip elsewhere because raw Unix
           filename bytes are part of this fixture.
         control: "A..A --forbid implementation"
+        subject_endpoints: >-
+          A has the unique subject "base". B changes impl.go and has the unique subject
+          "change code". Compare ":/base..:/change code" with the two full commit IDs
+          in text and JSON, without --forbid.
       expected_output:
         each_refusal: {text_exit: 1, json_exit: 1, text_stdout: "", json_documents: 1, entries: [], summary: zeroed, spec_candidates_count: 0}
         stop_kind: use the input group name
@@ -240,6 +246,7 @@ spec:
         non_utf8_paths: Both diagnostics distinguish the FE and FF paths in ASCII. The hook permits this other-only range.
         absent_on_refusal: [buckets, formatting_only, forbidden_buckets, compare_failures]
         control: {exit: 0, empty_buckets: 5, formatting_only: [], compare_failures: [], forbidden_buckets: []}
+        subject_endpoints: Both ranges exit 0 and produce byte-identical stdout within each format, with impl.go in implementation.
       references_constraints: [C-01, C-04, C-05, C-06]
 
     - id: AC-07
@@ -269,6 +276,11 @@ spec:
       references_constraints: [C-01, C-02, C-04]
 
   changelog:
+    - version: "3.0.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: major
+      description: "AC-06 compares commit search endpoints with the full commit IDs they name."
     - version: "2.0.0"
       date: "2026-12-03"
       author: specter-team
