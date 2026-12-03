@@ -17,7 +17,7 @@ export interface ClientOptions {
 }
 
 /**
- * The `parse --json` document. The CLI names the file once, on the document,
+ * The JSON document from parse. The CLI names the file once, on the document,
  * and `value` is the parsed spec on a successful run and null on a failed one.
  * The error shape is the one declared in types.ts, so the two declaration
  * sites cannot drift apart (C-32).
@@ -52,7 +52,7 @@ const BREAKING_EXIT_CODE = 10;
  */
 const STDERR_REASON_LIMIT = 4096;
 
-/** The `check --json` document, after key conversion. */
+/** The JSON document from check, after key conversion. */
 export interface CheckResult {
   diagnostics: SpecterCheckDiagnostic[];
   summary: {
@@ -109,75 +109,36 @@ export class SpecterClient {
     return result;
   }
 
-  /** Run `specter parse --json <file>`.
-   *
-   * v0.8.2: no --manifest flag (CLI doesn't support one). The CLI discovers
-   * the manifest by walking up from cwd, so we set cwd to the manifest's
-   * directory before invoking. Passing --manifest previously caused every
-   * parse/check/coverage invocation to fail with "unknown flag: --manifest"
-   * which surfaced to users as "no specter.yaml found in workspace" and
-   * an error-state status bar.
-   */
+  /** Resolve the saved file against the workspace. The CLI discovers its manifest from cwd. */
   parse(filePath: string): Promise<ParseResult> {
-    return this.enqueue(signal =>
-      this.runAllowingNonZero(
-        ['parse', '--json', path.resolve(this.opts.workspaceFolder, filePath)],
-        signal,
-      ).then(({ stdout }) => jsonDocumentFrom('parse', stdout) as ParseResult),
-    );
+    return this.enqueue(async signal => {
+      const file = path.resolve(this.opts.workspaceFolder, filePath);
+      return await this.runJson('parse', [file], signal) as ParseResult;
+    });
   }
 
-  /** Run `specter check --json`.
-   *
-   * C-30: the exit code is not an input to whether the document is kept.
-   * `check --json` exits non-zero whenever it reports an error-severity
-   * diagnostic (spec-check C-14), so the workspace that most needs its
-   * diagnostics is the workspace whose exit code is non-zero.
-   *
-   * C-32: the CLI emits `spec_id` and `constraint_id`, so the document's keys
-   * are converted here the way the coverage path converts its own. Before
-   * v0.15.0 the check path skipped the step, and every read of
-   * `diagnostic.specID` returned undefined.
-   */
+  /** An error diagnostic makes check exit nonzero. Keep the document and translate its wire keys. */
   check(): Promise<CheckResult> {
-    return this.enqueue(signal =>
-      this.runAllowingNonZero(['check', '--json'], signal).then(
-        ({ stdout }) => snakeToCamelCheck(jsonDocumentFrom('check', stdout)) as CheckResult,
-      ),
-    );
+    return this.enqueue(async signal => {
+      const doc = await this.runJson('check', [], signal);
+      return snakeToCamelCheck(doc) as CheckResult;
+    });
   }
 
-  /** Run `specter coverage --json`.
-   *
-   * v0.9.0+: the CLI emits a CoverageReport JSON on every run, including
-   * when specs fail parse (exit non-zero). Callers branch on
-   * `result.parseErrors` to distinguish success vs parse-failed vs
-   * no-specs-yet. Since v0.15.0 parse() and check() route the same way, and
-   * check() converts its own document's keys with its own map.
-   *
-   * The CLI emits snake_case field names (spec_id, coverage_pct, etc.);
-   * this method converts them to the camelCase shape the rest of the
-   * extension uses before returning. Prior versions skipped the
-   * conversion, which meant every access to `entry.specID`/`coveragePct`
-   * etc. silently read `undefined` — a latent bug that would have become
-   * a crash the moment any code iterated `coveredACs`.
-   */
+  /** Return the report for the whole workspace. Callers select the spec they display. */
   coverage(): Promise<CoverageReport> {
-    // The CLI has no per-spec filter — coverage() always returns the
-    // whole-workspace report. Callers filter the result if they need a
-    // single spec's entry (see findEntryBySpecFile, AC-55).
-    // --strictness annotation: the sidebar is a structural coverage view.
-    // Since spec-coverage 1.15.0 (C-31) the manifest default `threshold`
-    // routes plain `coverage` through the strict path, which hard-fails
-    // without .specter-results.json and emits no JSON. Annotation mode
-    // preserves the "JSON document on every run" contract this method is
-    // built on (and is byte-identical to the pre-1.15.0 default path,
-    // including Tier-1 pass-awareness when a results file exists).
-    return this.enqueue(signal =>
-      this.runAllowingNonZero(['coverage', '--json', '--strictness', 'annotation'], signal).then(
-        ({ stdout }) => snakeToCamelCoverage(jsonDocumentFrom('coverage', stdout)) as CoverageReport,
-      ),
-    );
+    return this.enqueue(async signal => {
+      // The editor needs structural coverage before ingest creates a results file.
+      // Threshold mode can stop without that report, so request annotation mode explicitly.
+      const doc = await this.runJson('coverage', ['--strictness', 'annotation'], signal);
+      return snakeToCamelCoverage(doc) as CoverageReport;
+    });
+  }
+
+  private async runJson(command: JsonCommand, args: readonly string[], signal: AbortSignal): Promise<unknown> {
+    const flag = '--json';
+    const { stdout } = await this.runAllowingNonZero([command, flag, ...args], signal);
+    return jsonDocumentFrom(command, stdout, `${command} ${flag}`);
   }
 
   /**
@@ -206,8 +167,8 @@ export class SpecterClient {
   /**
    * The one invocation that reads the exit code as its verdict rather than a
    * document. C-30 puts it out of scope on purpose, so a later sweep cannot
-   * break it by applying the tolerant rule everywhere. Nothing that passes
-   * `--json` may use this path (AC-58 fails the build if one does).
+   * break it by applying the tolerant rule everywhere. Nothing that requests
+   * a JSON document may use this path (AC-58 fails the build if one does).
    */
   private runForVerdict(args: string[], signal: AbortSignal): Promise<DiffVerdict> {
     return new Promise((resolve, reject) => {
@@ -254,14 +215,14 @@ export class SpecterClient {
   }
 
   /**
-   * The path every `--json` invocation takes (C-30). It treats a non-zero
+   * The process runner for JSON commands (C-30). It treats a non-zero
    * exit as data rather than an error and resolves with stdout, stderr, and
    * the exit code, because execFile otherwise rejects and discards stdout.
    * A process that never spawned produced no document, so a spawn failure
    * still rejects and carries its own errno.
    *
    * v0.13 moved coverage() here and left parse() and check() on run(). The
-   * v0.14 `check --json` exit-code fix then reached users while check() was
+   * v0.14 check JSON exit-code fix then reached users while check() was
    * still on the rejecting path, so a workspace with one error-severity
    * diagnostic lost its on-save diagnostics entirely.
    */
@@ -373,7 +334,7 @@ function oneLine(text: string): string {
 }
 
 /**
- * The array-valued fields of each `--json` document, under the names the CLI
+ * The array-valued fields of each JSON document, under the names the CLI
  * emits them by. Go marshals a nil slice as `null` and drops an `omitempty`
  * field entirely, so a workspace with nothing wrong in it is the shape most
  * likely to arrive with a field missing (C-31).
@@ -392,7 +353,7 @@ const ARRAY_FIELDS: Record<JsonCommand, readonly string[]> = {
 };
 
 /**
- * Read the JSON document a `--json` run wrote to stdout.
+ * Read the JSON document a command wrote to stdout.
  *
  * C-30: the failure predicate is the absence of a parseable document, not the
  * exit code. A run that wrote a document succeeded whatever it exited with,
@@ -410,13 +371,13 @@ const ARRAY_FIELDS: Record<JsonCommand, readonly string[]> = {
  * level: `value` on the parse document is null on a failed parse and is not
  * an array field, so normalizing it would fabricate a spec.
  */
-function jsonDocumentFrom(command: JsonCommand, stdout: string): unknown {
+function jsonDocumentFrom(command: JsonCommand, stdout: string, invocation: string = command): unknown {
   if (!Object.prototype.hasOwnProperty.call(ARRAY_FIELDS, command)) {
     throw new Error(`Unregistered JSON command: ${command}`);
   }
   const start = stdout.indexOf('{');
   if (start < 0) {
-    throw new Error(`specter ${command} --json did not emit a JSON document.\n${stdout}`);
+    throw new Error(`specter ${invocation} did not emit a JSON document.\n${stdout}`);
   }
   const doc: unknown = JSON.parse(stdout.slice(start));
   if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
@@ -535,7 +496,7 @@ export function snakeToCamelCoverage(value: unknown): unknown {
 }
 
 /**
- * The same rewrite for the `check --json` document. The parse document gets
+ * The same rewrite for the check document. The parse document gets
  * no converter: its keys are already the ones types.ts declares, and its
  * `value` member holds the parsed spec, whose keys are the spec schema's and
  * must not be rewritten.
