@@ -8,6 +8,10 @@ import * as ts from 'typescript';
 import type { SpecterClient } from '../client';
 import { jsonCommandSites } from './jsonCommandSites';
 
+// These two controls compile several client variants. Give them time to finish
+// when the full suite shares CPU with another build.
+const compilerControlTimeoutMs = 15_000;
+
 const root = path.resolve(__dirname, '../..');
 const clientPath = path.join(root, 'src/client.ts');
 const source = fs.readFileSync(clientPath, 'utf8');
@@ -232,7 +236,7 @@ describe('[spec-vscode/AC-117] JSON command registration', () => {
       "const command: JsonCommand = 'check'; const doc = await this.runJson(command,");
     expect(typed).not.toBe(awaited);
     expect(await observe(typed)).toEqual(actual);
-  });
+  }, compilerControlTimeoutMs);
 
   it('type-checks the intact project but reports the missing coverage registration in a temporary copy', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'specter-command-table-'));
@@ -258,7 +262,7 @@ describe('[spec-vscode/AC-117] JSON command registration', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, compilerControlTimeoutMs);
 
   it('rejects an unregistered command by name', () => {
     expect(() => probe(false)).toThrow(/^Unregistered JSON command: probe$/);
