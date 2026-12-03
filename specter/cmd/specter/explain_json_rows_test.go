@@ -168,3 +168,22 @@ func TestExplainJSONManifestWarning(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-21
+func TestExplainManifestTestSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name, annotated, selected, fraction string
+	}{
+		{"glob includes annotations", parcelPythonTest, parcelPythonTest, "100% (3/3 ACs)"},
+		{"glob excludes annotations", parcelGoTest, "", "0% (0/3 ACs)"},
+	} {
+		t.Run("spec-explain/AC-21/"+tc.name, func(t *testing.T) {
+			dir := selectionWorkspace(t, tc.annotated)
+			rows := selectionRows(t, dir, tc.selected)
+			card := surfaceRun(t, dir, 0, "explain", "parcel")
+			oneLine(t, card, "  Tier: 2    Coverage: "+tc.fraction)
+			sameEvidence(t, jsonObjects(t, explainRowDoc(t, dir, "parcel"), "criteria", 3), rows)
+			sameEvidence(t, jsonObjects(t, explainRowDoc(t, dir, "parcel:AC-01"), "criteria", 1), rows[:1])
+		})
+	}
+}
