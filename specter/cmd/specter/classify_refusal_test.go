@@ -152,6 +152,16 @@ func TestClassifyRefusals(t *testing.T) {
 		t.Run("empty range control", func(t *testing.T) {
 			assertClassifyReport(t, dir, "A..A", "implementation", 0, nil, nil, nil, nil)
 		})
+		for _, format := range []string{"text", "json"} {
+			t.Run("subject endpoints/"+format, func(t *testing.T) {
+				report, byID := readClassifyReport(t, dir, base+".."+head, "", format, 0)
+				report.check(t, map[string][]string{"implementation": {"impl.go"}}, nil, nil, nil)
+				_, bySubject := readClassifyReport(t, dir, ":/base..:/change code", "", format, 0)
+				if bySubject != byID {
+					t.Errorf("subject report = %q, full ID report = %q", bySubject, byID)
+				}
+			})
+		}
 		t.Run("non-UTF-8 paths", func(t *testing.T) {
 			dir, base, head := rawPathRange(t)
 			if out, code := runCLIWithStdin(t, dir, pushLine(head, base), "pre-push-check"); code != 0 {
