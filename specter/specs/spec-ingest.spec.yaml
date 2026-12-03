@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.1.0"
+  version: "8.2.0"
   status: approved
   tier: 1
 
@@ -52,7 +52,7 @@ spec:
       enforcement: error
 
     - id: C-02
-      description: "MUST parse go test -json newline-delimited output — each line is a JSON object with at least {Action, Package, Test}. Actions pass/fail/skip map to passed/failed/skipped; actions run/output/pause/cont are non-terminal and ignored for status determination. An event with an empty `Test` field is package-level rather than malformed, and from 1.6.0 it is read rather than discarded. A package whose terminal event arrives with no test event before it produced zero test events, which is the count C-16 records. Discarding these events is why that signal was unavailable: they are the only place a runner says anything about a package that emitted no test at all."
+      description: "MUST parse go test -json newline-delimited output — each line is a JSON object with at least {Action, Package, Test}. Process every record through the end of the input regardless of line length. Skip a malformed JSON line and continue with the next one. Actions pass/fail/skip map to passed/failed/skipped; actions run/output/pause/cont are non-terminal and ignored for status determination. An event with an empty `Test` field is package-level rather than malformed, and from 1.6.0 it is read rather than discarded. A package whose terminal event arrives with no test event before it produced zero test events, which is the count C-16 records. Discarding these events is why that signal was unavailable: they are the only place a runner says anything about a package that emitted no test at all."
       type: technical
       enforcement: error
 
@@ -1329,7 +1329,24 @@ spec:
         sentinel_preserved_or_absent_output_stays_absent_on_refusal: true
       references_constraints: [C-07, C-11, C-14, C-15, C-17, C-23]
 
+    - id: AC-47
+      priority: high
+      description: A long Go output record and a malformed line must not hide a later failure or its annotation.
+      inputs:
+        sequence: Package a passes TestFirst/parcel/AC-01. Insert a malformed JSON line. Package b emits one output record for TestSecond with body annotations for parcel/AC-01 after the padding, then a terminal fail without a trailing newline.
+        output_record_lengths_in_bytes_excluding_newline: [180, 4194384]
+        formats: [text, json]
+      expected_output:
+        each_run: {exit: 0, scanned: 2, extracted: 1, dropped: 0, entries_written: 1}
+        sole_saved_entry: {spec_id: parcel, ac_id: AC-01, status: failed, passed: false}
+      references_constraints: [C-02, C-03, C-08, C-09, C-23]
+
   changelog:
+    - version: "8.2.0"
+      date: "2026-12-02"
+      author: specter-team
+      type: minor
+      description: Require complete Go test input processing across long output records under C-02 and AC-47.
     - version: "8.1.0"
       date: "2026-12-02"
       author: "specter-team"
