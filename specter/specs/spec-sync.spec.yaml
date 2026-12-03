@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.2.2"
+  version: "3.2.3"
   status: approved
   tier: 2
 
@@ -156,7 +156,7 @@ spec:
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-check
-      version_range: "^8.0.0"
+      version_range: ">=8.0.0 <10.0.0"
       relationship: requires
     - spec_id: spec-coverage
       version_range: ">=3.0.0 <5.0.0"
@@ -587,6 +587,11 @@ spec:
       priority: high
 
   changelog:
+    - version: "3.2.3"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: patch
+      description: "Accept spec-check 9 with manifest-selected annotation scans."
     - version: "3.2.2"
       date: "2026-12-02"
       author: "specter-team"
