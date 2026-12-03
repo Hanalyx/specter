@@ -109,7 +109,9 @@ export class SpecterClient {
     return result;
   }
 
-  /** Resolve the saved file against the workspace. The CLI discovers its manifest from cwd. */
+  /** Run the CLI from the manifest directory so it discovers specter.yaml by walking up from cwd.
+   * Passing --manifest used to make the CLI reject the unknown flag before parsing the file.
+   */
   parse(filePath: string): Promise<ParseResult> {
     return this.enqueue(async signal => {
       const file = path.resolve(this.opts.workspaceFolder, filePath);
@@ -117,7 +119,9 @@ export class SpecterClient {
     });
   }
 
-  /** An error diagnostic makes check exit nonzero. Keep the document and translate its wire keys. */
+  /** Since v0.14, check exits nonzero when it reports an error diagnostic.
+   * Before v0.15 the client rejected that exit and discarded the document, hiding diagnostics on save.
+   */
   check(): Promise<CheckResult> {
     return this.enqueue(async signal => {
       const doc = await this.runJson('check', [], signal);
