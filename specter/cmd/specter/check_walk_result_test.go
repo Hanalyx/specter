@@ -9,9 +9,9 @@ import (
 	"github.com/Hanalyx/specter/internal/checker"
 )
 
-func checkWalkCase(t *testing.T, scenario string, exit, count int, testScan bool) {
+func checkWalkCase(t *testing.T, scenario string, exit, count int, testScan, manifestGlob bool) {
 	t.Helper()
-	f := newWalkFixture(t, scenario, false)
+	f := newWalkFixture(t, scenario, manifestGlob)
 	args := []string{"check"}
 	if testScan {
 		args = append(args, "--test")
@@ -66,7 +66,7 @@ func TestDiscoveryCheckSpecs(t *testing.T) {
 		}{
 			{"root", 78, 0}, {"child", 78, 0}, {"empty", 0, 0}, {"missing", 0, 0}, {"spec-excluded", 0, 1},
 		} {
-			t.Run(tc.name, func(t *testing.T) { checkWalkCase(t, tc.name, tc.exit, tc.count, false) })
+			t.Run(tc.name, func(t *testing.T) { checkWalkCase(t, tc.name, tc.exit, tc.count, false, false) })
 		}
 	})
 }
@@ -74,7 +74,8 @@ func TestDiscoveryCheckSpecs(t *testing.T) {
 // @ac AC-82
 func TestDiscoveryCheckTests(t *testing.T) {
 	t.Run("spec-check/AC-82/test walk", func(t *testing.T) {
-		t.Run("test-child", func(t *testing.T) { checkWalkCase(t, "test-child", 78, 1, true) })
-		t.Run("test-excluded", func(t *testing.T) { checkWalkCase(t, "test-excluded", 0, 1, true) })
+		t.Run("test-child", func(t *testing.T) { checkWalkCase(t, "test-child", 78, 1, true, false) })
+		t.Run("manifest-glob/test-child", func(t *testing.T) { checkWalkCase(t, "test-child", 78, 1, true, true) })
+		t.Run("test-excluded", func(t *testing.T) { checkWalkCase(t, "test-excluded", 0, 1, true, false) })
 	})
 }

@@ -98,7 +98,7 @@ func discoveredTestFilesIn(t *testing.T, dir, glob string) []string {
 	defer func() { _ = os.Chdir(orig) }()
 
 	var out []string
-	for _, p := range discoverTestFiles(glob) {
+	for _, p := range selectTestFiles(glob, discoverySettings(nil)) {
 		out = append(out, filepath.ToSlash(strings.TrimPrefix(p, "./")))
 	}
 	return out
