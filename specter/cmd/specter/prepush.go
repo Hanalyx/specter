@@ -162,7 +162,7 @@ func gitShowBlob(rev, path string) ([]byte, error) {
 // `-U0` keeps the diff small (no surrounding context); we only care about
 // added/removed annotation lines.
 func gitDiffUnified(base, head string) (string, error) {
-	out, err := committedGit("diff", "--find-renames", "-U0", base, head, "--").Output()
+	out, err := committedGit("diff", "--text", "--find-renames", "-U0", base, head, "--").Output()
 	if err != nil {
 		return "", err
 	}
