@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "3.2.0"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -59,7 +59,10 @@ spec:
       enforcement: error
 
     - id: C-03
-      description: "MUST show ready-to-paste annotation examples for uncovered ACs in language(s) detected from test file extensions"
+      description: >-
+        In text detail, explain MUST show a ready-to-paste annotation example in the detected
+        test languages when the criterion has no annotation paths. When paths exist, list them
+        and omit the example, including when a failed measured result makes the criterion UNCOVERED.
       type: technical
       enforcement: error
 
@@ -149,15 +152,15 @@ spec:
       priority: critical
 
     - id: AC-02
-      description: "`specter explain my-spec:AC-02` shows annotation example for uncovered AC"
+      description: A measured criterion without a source annotation shows the Go annotation example.
       inputs:
-        spec_id: "my-spec"
-        ac_id: "AC-02"
-        covered: false
+        command: "explain parcel:AC-01"
+        workspace: "Use AC-15's threshold workspace and failed AC-01 result. Remove only the AC-01 annotation from parcel_test.go."
       expected_output:
-        contains_annotation_example: true
-        contains_spec_annotation: "// @spec my-spec"
-        contains_ac_annotation: "// @ac AC-02"
+        detail_status: UNCOVERED
+        annotation_paths: []
+        example_comments: ["// @spec parcel", "// @ac AC-01"]
+        exit: 0
       references_constraints: ["C-01", "C-03"]
       priority: critical
 
@@ -302,7 +305,7 @@ spec:
       priority: high
 
     - id: AC-15
-      description: "The card and detail retain the annotated test path for a failed result."
+      description: "The card and detail retain the annotated path for a failed result. The detail omits the annotation example."
       inputs:
         workspace: "Tier 2 parcel with threshold 80. parcel_test.go annotates all three criteria. AC-01 failed, AC-02 and AC-03 passed."
         commands: ["explain parcel", "explain parcel:AC-01"]
@@ -310,8 +313,9 @@ spec:
         card_coverage: "66% (2/3 ACs)"
         card_covered_ids: [AC-02, AC-03]
         ac_01_in_both_views: {status: UNCOVERED, files: [parcel_test.go]}
+        ac_01_detail_annotation_example: absent
         exits: [0, 0]
-      references_constraints: [C-02, C-12]
+      references_constraints: [C-02, C-03, C-12]
       priority: high
 
     - id: AC-16
@@ -435,6 +439,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Clarify when a criterion detail shows an annotation example. AC-02 and AC-15 cover the same failed result with and without a source annotation."
     - version: "3.2.0"
       date: "2026-12-03"
       author: specter-team
