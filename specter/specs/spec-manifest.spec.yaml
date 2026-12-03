@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.3.0"
+  version: "4.4.0"
   status: draft
   tier: 2
 
@@ -152,7 +152,7 @@ spec:
       enforcement: error
 
     - id: C-22
-      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone."
+      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line."
       type: technical
       enforcement: error
 
@@ -1538,6 +1538,20 @@ spec:
         hook_exit_codes: [0, 0, 0]
       references_constraints: [C-22, C-37, C-42]
 
+    - id: AC-87
+      description: The installed pre-push hook blocks and prints distinct single-line names in its file list and comparison failures.
+      priority: high
+      inputs:
+        paths: One Go filename contains an LF between two and lines.go. A second contains a literal backslash and n in the same position.
+        range: Start with valid Go in the LF path. Break its Go syntax and add the second file with valid Go, with no annotation delta.
+        invocation: Feed the installed pre-push hook the two commits as an update to an existing ref on Unix.
+      expected_output:
+        exit_code: 1
+        implementation_names: ['two\nlines.go', 'two\\nlines.go']
+        comparison_failure: 'One line names two\nlines.go and gives the head parse error.'
+        raw_lf_inside_a_printed_name: false
+      references_constraints: [C-22, C-37]
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1550,6 +1564,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.4.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: "AC-87 requires one escaped line per path in a blocked push message."
     - version: "4.3.0"
       date: "2026-12-03"
       author: specter-team
