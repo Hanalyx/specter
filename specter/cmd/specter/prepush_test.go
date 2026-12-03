@@ -231,3 +231,56 @@ func TestPrePushHookEscapesFileNames(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-88
+func TestPrePushTextAnnotationDelta(t *testing.T) {
+	for _, state := range []string{"clean", "working", "staged", "committed", "threshold", "unannotated"} {
+		t.Run("spec-manifest/AC-88/"+state, func(t *testing.T) {
+			dir := setupBareGitRepo(t)
+			if out, code := runCLI(t, dir, "init", "--install-hook"); code != 0 {
+				t.Fatalf("install hook: %s", out)
+			}
+			const attributes = "qa/* -diff\n"
+			if state == "committed" {
+				writeRawFile(t, dir, ".gitattributes", attributes)
+			}
+			writeRawFile(t, dir, "qa/parcel_test.go", "package qa\n")
+			base := commitC37(t, dir, "base", map[string]string{"parcel.go": "package parcel\nconst Size = 1\n"})
+			changes := map[string]string{"parcel.go": "package parcel\nconst Size = 2\n"}
+			if state != "unannotated" {
+				changes["qa/parcel_test.go"] = "package qa\n// @ac AC-02\n"
+			}
+			head := commitC37(t, dir, "change", changes)
+			if state == "working" || state == "staged" {
+				writeRawFile(t, dir, ".gitattributes", attributes)
+			}
+			if state == "staged" {
+				runGitInDir(t, dir, "add", ".gitattributes")
+			}
+			if state == "threshold" {
+				runGitInDir(t, dir, "config", "core.bigFileThreshold", "1")
+			}
+			shim := t.TempDir()
+			self, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(self, filepath.Join(shim, "specter")); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("sh", filepath.Join(dir, ".git", "hooks", "pre-push"), "origin", "unused")
+			cmd.Dir = dir
+			cmd.Env = hermeticGitEnv(t, shim)
+			cmd.Stdin = strings.NewReader(pushLine(head, base))
+			output, err := cmd.CombinedOutput()
+			if state == "unannotated" {
+				exit, ok := err.(*exec.ExitError)
+				if !ok || exit.ExitCode() != 1 || !strings.Contains(string(output), "push blocked") {
+					t.Fatalf("want blocked, exit 1; got %v: %s", err, output)
+				}
+			} else if err != nil {
+				t.Fatalf("annotated range: %v: %s", err, output)
+			}
+		})
+	}
+}
