@@ -46,6 +46,7 @@ import * as path from 'path';
 // Used by the AC-76 static test only, to read the client module's call sites
 // without executing them. typescript is already a devDependency (ts-jest).
 import * as ts from 'typescript';
+import { jsonCommandSites } from './jsonCommandSites';
 
 // ---------------------------------------------------------------------------
 // Scripted CLI
@@ -748,33 +749,6 @@ function callsIn(fn: ts.Node): ts.CallExpression[] {
   return calls;
 }
 
-function enclosingFunction(node: ts.Node): ts.Node | undefined {
-  let cur: ts.Node | undefined = node.parent;
-  while (cur && !ts.isFunctionLike(cur)) {
-    cur = cur.parent;
-  }
-  return cur;
-}
-
-/**
- * The call expression that carries `literal` in its argument list, which is
- * the invocation the criterion counts. Walking up from the literal finds it
- * whether the flag sits directly in the argument list or inside an array
- * literal there.
- */
-function invocationCarrying(literal: ts.Node): ts.CallExpression | undefined {
-  let child: ts.Node = literal;
-  let cur: ts.Node | undefined = literal.parent;
-  while (cur) {
-    if (ts.isCallExpression(cur) && cur.arguments.some((a) => a === child)) {
-      return cur;
-    }
-    child = cur;
-    cur = cur.parent;
-  }
-  return undefined;
-}
-
 /**
  * True when `node` is stdout itself rather than something derived from it by a
  * call: the identifier, a `.stdout` member, or a method called on either. A
@@ -991,51 +965,9 @@ describe('C-31 the single point where stdout becomes a document', () => {
       return found;
     };
 
-    // Every `--json` literal in the module, with the call expression that
-    // carries it and the function that call sits in.
-    const literals: ts.Node[] = [];
-    eachDescendant(sf, (n) => {
-      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === '--json') {
-        literals.push(n);
-      }
-    });
-
-    const sites: Array<{ label: string; owner: ts.Node }> = [];
-    const unplaced: string[] = [];
-    for (const literal of literals) {
-      const invocation = invocationCarrying(literal);
-      const owner = invocation ? enclosingFunction(invocation) : undefined;
-      if (!invocation || !owner) {
-        unplaced.push(`line ${sf.getLineAndCharacterOfPosition(literal.getStart(sf)).line + 1}`);
-        continue;
-      }
-      sites.push({ label: functionName(owner) ?? 'anonymous', owner });
-    }
-
-    // Positive control for the one-member claim below. The locator found real
-    // invocations and placed every one of them. parse, check, and coverage each
-    // request a document, so three is the floor the criterion states. Zero
-    // sites would otherwise satisfy "they all share one callee" with nothing
-    // having been examined.
-    expect(sites.length).toBeGreaterThanOrEqual(3);
-    expect(unplaced).toEqual([]);
-
-    const union = new Set<string>();
-    for (const site of sites) {
-      const found = stdoutCallees(site.owner, new Set<ts.Node>());
-      // Per site, not only across the union. An invocation whose handler never
-      // hands stdout to anything contributes nothing to the union, so the
-      // union alone would let exactly the mutant this criterion exists to kill
-      // pass: a fourth command that never reaches the normalizer.
-      expect({ site: site.label, reachesAStdoutCallee: found.size > 0 })
-        .toEqual({ site: site.label, reachesAStdoutCallee: true });
-      found.forEach((name) => union.add(name));
-    }
-
-    // One member. Every `--json` document in this file passes through the same
-    // function on its way out, which is what "the single point where it parses
-    // stdout into a document" means in C-31.
-    expect([...union].sort()).toHaveLength(1);
+    const { method, commands } = jsonCommandSites(sf);
+    expect(commands).toEqual(expect.arrayContaining(['parse', 'check', 'coverage']));
+    expect([...stdoutCallees(method, new Set(), 0)]).toHaveLength(1);
   });
 });
 

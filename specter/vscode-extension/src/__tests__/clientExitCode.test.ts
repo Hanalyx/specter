@@ -31,6 +31,7 @@ import * as path from 'path';
 // Used by the AC-58 static test only, to read the client module's call sites
 // without executing it. typescript is already a devDependency (ts-jest).
 import * as ts from 'typescript';
+import { jsonCommandSites } from './jsonCommandSites';
 
 // ---------------------------------------------------------------------------
 // Scripted CLI
@@ -582,14 +583,6 @@ function callsIn(fn: ts.Node): ts.CallExpression[] {
   return calls;
 }
 
-function enclosingFunction(node: ts.Node): ts.Node | undefined {
-  let cur: ts.Node | undefined = node.parent;
-  while (cur && !ts.isFunctionLike(cur)) {
-    cur = cur.parent;
-  }
-  return cur;
-}
-
 /** `promisify(execFile)` and `util.promisify(cp.exec)`, in any spelling. */
 function isPromisifiedExec(node: ts.Node): boolean {
   if (!ts.isCallExpression(node) || calleeName(node) !== 'promisify') {
@@ -688,53 +681,18 @@ describe('C-30 routing of --json call sites', () => {
       return found;
     };
 
-    // Every `--json` argument in the module, with the function that passes it.
-    const jsonSites: Array<{ owner: ts.Node | undefined; text: string }> = [];
-    eachDescendant(sf, (n) => {
-      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === '--json') {
-        jsonSites.push({ owner: enclosingFunction(n), text: n.text });
-      }
-    });
-
-    // Positive control for the absence claims below: the locator found real
-    // call sites and placed each one. parse, check, and coverage each request
-    // a document, so three is the floor. Zero sites would otherwise satisfy
-    // "none of them rejects" without anything having been examined.
-    expect(jsonSites.length).toBeGreaterThanOrEqual(3);
-    expect(jsonSites.filter((s) => s.owner === undefined)).toEqual([]);
-    expect(runners.size).toBeGreaterThanOrEqual(1);
-
-    const routes = new Set<string>();
-    for (const site of jsonSites) {
-      const owner = site.owner!;
-      const label = functionName(owner) ?? 'anonymous';
-      const paths = reachable(owner);
-
-      // The site routes somewhere identifiable.
-      expect({ site: label, routes: paths.size > 0 }).toEqual({ site: label, routes: true });
-      // And nowhere that rejects on a non-zero exit, whether through a named
-      // binding or an inline `promisify(execFile)(…)`.
-      expect({ site: label, rejecting: [...paths].filter((p) => rejecting.has(p)) })
-        .toEqual({ site: label, rejecting: [] });
-      expect({
-        site: label,
-        inlinePromisify: callsIn(owner).some((c) => isPromisifiedExec(c.expression)),
-      }).toEqual({ site: label, inlinePromisify: false });
-
-      [...paths].filter((p) => runners.has(p)).forEach((p) => routes.add(p));
-    }
-
-    // All --json sites share one path. This is what closes the class: a new
-    // --json invocation added on a different path fails here even though no
-    // behavioral test knows the new command exists. A split is exactly what
-    // made extension diagnostics on failure possible, when v0.13 moved coverage and left parse and
-    // check where they were.
-    expect([...routes]).toHaveLength(1);
+    const { method, commands } = jsonCommandSites(sf);
+    expect(commands).toEqual(expect.arrayContaining(['parse', 'check', 'coverage']));
+    const paths = reachable(method);
+    expect([...paths].filter(name => rejecting.has(name))).toEqual([]);
+    expect(callsIn(method).some(call => isPromisifiedExec(call.expression))).toBe(false);
+    const routes = [...paths].filter(name => runners.has(name));
+    expect(routes).toHaveLength(1);
 
     // That shared path deals in all three of stdout, stderr, and the exit
     // code, rather than throwing the exit code and losing the document. Any
     // name, any shape.
-    const sharedName = [...routes][0];
+    const sharedName = routes[0];
     const shared = byName.get(sharedName)!.getText(sf);
     expect(shared).toMatch(/stdout/);
     expect(shared).toMatch(/stderr/);
