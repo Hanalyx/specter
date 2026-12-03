@@ -86,22 +86,27 @@ func checkClassifyRefusal(t *testing.T, dir, kind string, causes []string, args 
 				suffixEqual(t, "text stdout", out, "")
 				return
 			}
-			doc := evidenceDoc(t, out)
-			contributionFields(t, doc, `{"entries":[],"summary":{"total_specs":0,"fully_covered":0,"partially_covered":0,"uncovered":0,"passing":0,"failing":0},"spec_candidates_count":0}`)
-			reason := contributionObject(t, doc, "stop_reason")
-			rowFields(t, reason, map[string]any{"kind": kind})
-			message, _ := reason["message"].(string)
-			for _, cause := range causes {
-				if !strings.Contains(message, cause) {
-					t.Errorf("stop_reason.message = %q, want cause %q", message, cause)
-				}
-			}
-			for _, key := range []string{"buckets", "formatting_only", "forbidden_buckets", "compare_failures"} {
-				if _, present := doc[key]; present {
-					t.Errorf("refusal contains report field %s", key)
-				}
-			}
+			assertClassifyStop(t, out, kind, causes...)
 		})
+	}
+}
+
+func assertClassifyStop(t *testing.T, out, kind string, causes ...string) {
+	t.Helper()
+	doc := evidenceDoc(t, out)
+	contributionFields(t, doc, `{"entries":[],"summary":{"total_specs":0,"fully_covered":0,"partially_covered":0,"uncovered":0,"passing":0,"failing":0},"spec_candidates_count":0}`)
+	reason := contributionObject(t, doc, "stop_reason")
+	rowFields(t, reason, map[string]any{"kind": kind})
+	message, _ := reason["message"].(string)
+	for _, cause := range causes {
+		if !strings.Contains(message, cause) {
+			t.Errorf("stop_reason.message = %q, want cause %q", message, cause)
+		}
+	}
+	for _, key := range []string{"buckets", "formatting_only", "forbidden_buckets", "compare_failures"} {
+		if _, present := doc[key]; present {
+			t.Errorf("refusal contains report field %s", key)
+		}
 	}
 }
 
@@ -114,6 +119,37 @@ func rawPathRange(t *testing.T) (dir, base, head string) {
 	base = runGitInDir(t, dir, "rev-parse", "HEAD")
 	head = commitC37(t, dir, "two raw paths", map[string]string{"item-\xfe.bin": "one", "item-\xff.bin": "two"})
 	return dir, base, head
+}
+
+// @ac AC-06
+func TestClassifyFlagParseErrors(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name  string
+		flags []string
+		json  bool
+	}{
+		{"JSON first", []string{"--json", "--bad-option"}, true},
+		{"JSON last", []string{"--bad-option", "--json"}, true},
+		{"text", []string{"--bad-option"}, false},
+		{"after terminator", []string{"--bad-option", "--", "--json"}, false},
+		{"forbid value", []string{"--bad-option", "--forbid", "--json"}, false},
+		{"terminator as forbid value", []string{"--bad-option", "--forbid", "--", "--json"}, true},
+		{"explicit false", []string{"--json", "--bad-option", "--json=false"}, false},
+	} {
+		t.Run("spec-classify/AC-06/flag parse/"+tc.name, func(t *testing.T) {
+			args := append([]string{"classify", "A..B"}, tc.flags...)
+			out, stderr, code := runCLISplit(t, dir, args...)
+			if code != 1 || !strings.Contains(stderr, "--bad-option") {
+				t.Fatalf("exit %d, stderr %q; want exit 1 naming --bad-option", code, stderr)
+			}
+			if tc.json {
+				assertClassifyStop(t, out, "invalid_flag", "--bad-option")
+			} else if out != "" {
+				t.Errorf("text stdout = %q, want empty", out)
+			}
+		})
+	}
 }
 
 // @ac AC-06
