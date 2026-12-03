@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -178,6 +179,55 @@ func TestPrePushDisplaySettings(t *testing.T) {
 					t.Fatalf("annotated change: exit %d, want 0: %s", code, out)
 				}
 			})
+		}
+	})
+}
+
+// @ac AC-87
+func TestPrePushHookEscapesFileNames(t *testing.T) {
+	t.Run("spec-manifest/AC-87/installed hook names both paths on single lines", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("fixture requires Unix filenames")
+		}
+		const newline = "two\nlines.go"
+		const literal = `two\nlines.go`
+		dir := setupBareGitRepo(t)
+		base := commitC37(t, dir, "base", map[string]string{newline: "package p\n"})
+		head := commitC37(t, dir, "head", map[string]string{newline: "package p\nvar =\n", literal: "package p\n"})
+
+		if out, code := runCLI(t, dir, "init", "--install-hook"); code != 0 {
+			t.Fatalf("install hook: %s", out)
+		}
+		shim := t.TempDir()
+		self, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(self, filepath.Join(shim, "specter")); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(filepath.Join(dir, ".git", "hooks", "pre-push"), "origin", "unused")
+		cmd.Dir = dir
+		cmd.Env = hermeticGitEnv(t, shim)
+		cmd.Stdin = strings.NewReader(pushLine(head, base))
+		_, err = cmd.Output()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 1 {
+			t.Fatalf("expected the hook to block with exit 1, got %v", err)
+		}
+		message := string(exit.Stderr)
+		for _, row := range []string{
+			"specter pre-push: push blocked\n",
+			"\n    - " + `two\nlines.go` + "\n",
+			"\n    - " + `two\\nlines.go` + "\n",
+			"\n    could not compare " + `two\nlines.go: head does not parse`,
+		} {
+			if !strings.Contains(message, row) {
+				t.Errorf("missing %q in hook stderr: %q", row, message)
+			}
+		}
+		if strings.Contains(message, newline) {
+			t.Errorf("hook stderr contains the raw newline filename: %q", message)
 		}
 	})
 }
