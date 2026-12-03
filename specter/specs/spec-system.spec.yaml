@@ -1,6 +1,6 @@
 spec:
   id: spec-system
-  version: "3.0.0"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -60,12 +60,25 @@ spec:
             resolve: resolve
             resolve dependents: resolve dependents sample (empty dependent set)
             check: check
+            classify: classify BASE..HEAD for a committed docs-only change with --forbid implementation
             ingest: Run a passing JUnit file and separately merge its resulting artifact into a fresh output.
             explain: explain sample in the measured workspace
             coverage: coverage --strictness threshold
             sync: sync --strictness threshold
             reverse: reverse an isolated directory with a supported source and annotated test; use a
               writable output directory per run
+          classify:
+            invalid range syntax: valid A and B but pass A...B instead of A..B
+            missing endpoint: use a syntactically valid range with an unresolved commit
+            invalid bucket: pass --forbid unknown on a valid range
+            report-only selector: pass --forbid formatting_only on the spec-classify AC-03 mixed range
+            non-UTF-8 path: the Linux-only FE/FF fixture from spec-classify AC-06
+            cannot list changed files: two valid commit objects with an unavailable base tree
+            forbidden bucket: semantic change in impl.go with --forbid implementation
+            forbidden other bucket: run the spec-classify AC-03 mixed range with --forbid other
+            failed blob read: a modified impl.go whose base blob is unreadable, without --forbid
+            failed Go parse: a modified impl.go whose head cannot be parsed, without --forbid
+            failed comparison and forbidden hit: add note.md alongside that unparseable impl.go and forbid doc
           parse and discovery:
             no specs: empty specs directory
             file cannot be read: pass a missing file explicitly to parse
@@ -136,6 +149,18 @@ spec:
             cannot write output file: place a directory at the generated filename inside a writable
               output directory
         failure_modes:
+          classify:
+            - invalid range syntax
+            - missing endpoint
+            - invalid bucket
+            - report-only selector
+            - non-UTF-8 path
+            - cannot list changed files
+            - forbidden bucket
+            - forbidden other bucket
+            - failed blob read
+            - failed Go parse
+            - failed comparison and forbidden hit
           ingest:
             - no input flags
             - merge with junit
@@ -225,6 +250,12 @@ spec:
           - 0
         failure_exit_codes_in_both_modes:
           default: 1
+          classify:
+            forbidden bucket: 11
+            forbidden other bucket: 11
+            failed blob read: 12
+            failed Go parse: 12
+            failed comparison and forbidden hit: 12
           coverage_and_sync:
             mandatory annotation absent: 2
             non-passed result under zero tolerance: 2
@@ -360,6 +391,11 @@ spec:
       references_constraints: [C-01, C-03]
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-02"
+      author: specter-team
+      type: major
+      description: "Extend AC-01 to classify in both formats, including refusals, forbidden buckets and file comparison failures."
     - version: "3.0.0"
       date: "2026-12-02"
       author: "specter-team"

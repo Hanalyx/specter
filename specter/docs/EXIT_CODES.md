@@ -329,7 +329,7 @@ reachable, which `spec-sync` AC-18 enforces.
 | `0` | Success | Shipped |
 | `1` | Unclassified failure. Frozen. | Shipped |
 | `2` to `9` | Spec and coverage contract | `2` and `3` shipped. `4` to `9` free. |
-| `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` to `19` free. |
+| `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` and `12` planned for `classify`. `13` to `19` free. |
 | `20` to `29` | Evidence stream validation | `20` shipped (stream validation). `21` planned. `22` to `29` free. |
 | `30` to `63` | Unallocated | Reserved for a future track |
 | `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `70` shipped for a recovered panic and `78` for incomplete discovery. `64` planned. Rest free. |
@@ -359,10 +359,10 @@ indistinguishable from a failure to run it at all.
 Above 9, four codes are occupied. Code 10 reports a breaking diff, 20 reports
 a streams-block refusal, 70 reports a recovered panic, and 78 reports
 incomplete spec or test discovery.
-Nothing occupies 11 to 19 or 21 to 29. Code 21 is planned in the table below and
-emitted by nothing, which is why it has no Section 1 row: that row asserts a code
-is reachable and `spec-sync` AC-18 fails the build when it is not. Anyone reading
-21 from a released binary has found a bug or a stale build.
+Codes 11, 12 and 21 are planned. Each takes a Section 1 row in the commit
+that first emits it. A Section 1 row asserts that the code is reachable,
+which `spec-sync` AC-18 checks. Seeing any planned code (11, 12 or 21) from
+a released binary indicates a bug or a stale build.
 
 ### Where the planned gates belong
 
@@ -382,6 +382,8 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Planned gate | Roadmap | Band |
 |---|---|---|
 | Failing exit for `diff` on a breaking change | 2B3 | **Shipped as `10`** |
+| `classify --forbid` finds a nonempty selected bucket after a complete comparison | spec-classify C-05 | Orchestration, **`11` planned** |
+| `classify` cannot compare a listed file, including when a forbidden bucket is also nonempty | spec-classify C-05 | Orchestration, **`12` planned** |
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
 | Recovered main-goroutine panic | spec-system C-03 | **Shipped as `70`** |
