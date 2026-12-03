@@ -214,6 +214,7 @@ func main() {
 	root.AddCommand(parseCmd())
 	root.AddCommand(resolveCmd())
 	root.AddCommand(checkCmd())
+	root.AddCommand(classifyCmd())
 	root.AddCommand(coverageCmd())
 	root.AddCommand(syncCmd())
 	root.AddCommand(reverseCmd())

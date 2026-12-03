@@ -110,8 +110,8 @@ func HasAnnotationDelta(diff string) bool {
 // isSpecFile / isDocFile), the C-37 content rule, and HasAnnotationDelta
 // into one PushDiffSummary that ShouldBlockPush can consume directly.
 //
-// A modified implementation file leaves ImplFilesChanged when its base and
-// head are the same file after canonical formatting. It stays, with the
+// A modified implementation file goes in FormattingOnly when its base and
+// head are the same file after canonical formatting. It counts, with the
 // reason recorded in CompareFailures, when the comparison could not be
 // made: a blob that could not be read, or a side that does not parse. An
 // added or deleted file stays without a reason, and so does a file in a
@@ -129,20 +129,23 @@ func SummarizePushDiff(changes []FileChange, diff string) PushDiffSummary {
 		case isDocFile(f):
 			s.DocFilesChanged = append(s.DocFilesChanged, f)
 		case IsImplFile(f):
-			if c.ReadError != "" {
-				s.CompareFailures = append(s.CompareFailures, f+": "+c.ReadError)
-				s.ImplFilesChanged = append(s.ImplFilesChanged, f)
-				continue
-			}
-			if c.Status == 'M' {
+			reason := c.ReadError
+			if reason == "" && c.Status == 'M' {
 				same, err := formatOnly(f, c.Base, c.Head)
 				if err != nil {
-					s.CompareFailures = append(s.CompareFailures, f+": "+err.Error())
+					reason = err.Error()
 				} else if same {
+					s.FormattingOnly = append(s.FormattingOnly, f)
 					continue
 				}
 			}
+			if reason != "" {
+				s.FailureDetails = append(s.FailureDetails, PushCompareFailure{Path: f, Reason: reason})
+				s.CompareFailures = append(s.CompareFailures, f+": "+reason)
+			}
 			s.ImplFilesChanged = append(s.ImplFilesChanged, f)
+		default:
+			s.OtherFilesChanged = append(s.OtherFilesChanged, f)
 		}
 	}
 	s.AnnotationDelta = HasAnnotationDelta(diff)

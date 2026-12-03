@@ -10,6 +10,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Added
 
+- `specter classify BASE..HEAD` groups changed paths into five buckets and lists formatting-only Go edits separately. Build scripts can read the report with `--json` and select buckets with `--forbid`. After a complete comparison, the command exits 11 if any selected bucket contains a file. If a file comparison fails, the command exits 12 and reports the path and reason. See spec-classify AC-01 through AC-07.
+
 - `specter ingest --json` reports the counts and test names each runner file contributed. Merge reports list the input files for each stream and the counts those files recorded. An unlabeled Go run now exposes its zero-test-event package count on JSON stdout. See spec-ingest C-16, C-23 and AC-41 through AC-46.
 
 - `coverage --json` lists each criterion in declaration order with its coverage status, merged run status and annotating files. The run status is null when no run was recorded. `explain --json <spec-id>[:<ac-id>]` returns the same rows for measured coverage and includes the ingest hint when required results are missing.
@@ -24,6 +26,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 - A crash Specter recovers on the main goroutine now exits 70 instead of 2. Callers of `coverage` and `sync` can distinguish that crash from a zero-tolerance gate failure, which still exits 2. An unrecovered panic in another goroutine can still exit 2 through the Go runtime. See spec-system C-03, AC-08 and AC-09.
 
 ### Fixed
+
+- The pre-push hook now reads raw Git paths when comparing files. It permits a formatting-only edit to `café.go` and detects a code change in that same file even when Git quotes non-ASCII names. See spec-classify AC-04.
 
 - If writing the ingest summary to stdout returns an error after runner ingestion or merge, text mode now reports the error and exits 1, as JSON mode does. The results file stays written. See spec-ingest C-23 and AC-48.
 

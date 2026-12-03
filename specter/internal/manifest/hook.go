@@ -20,15 +20,25 @@ import (
 // including an empty payload or invalid candidate. Diff headers and context
 // lines do not count; recognition does not establish language comment syntax.
 type PushDiffSummary struct {
-	ImplFilesChanged []string
-	TestFilesChanged []string
-	DocFilesChanged  []string
-	SpecFilesChanged []string
-	AnnotationDelta  bool
+	ImplFilesChanged  []string
+	TestFilesChanged  []string
+	DocFilesChanged   []string
+	SpecFilesChanged  []string
+	OtherFilesChanged []string
+	FormattingOnly    []string
+	AnnotationDelta   bool
 	// CompareFailures names each implementation file whose base and head
 	// could not be compared, with the reason. Every entry is also in
 	// ImplFilesChanged: a comparison that cannot be made counts, C-37.
 	CompareFailures []string
+	// FailureDetails preserves the path and reason separately for reports.
+	FailureDetails []PushCompareFailure
+}
+
+// PushCompareFailure identifies a failed blob read or content comparison.
+type PushCompareFailure struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
 }
 
 // ShouldBlockPush decides whether the pre-push hook should reject the push.

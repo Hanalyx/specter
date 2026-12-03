@@ -54,7 +54,7 @@ that any number in it is in use.
 
 ## Section 1: the codes Specter emits today
 
-Specter emits eight distinct codes.
+Specter emits ten distinct codes.
 
 The count is stated as a number rather than
 left to the table because a reader who skims the table and miscounts is exactly
@@ -70,6 +70,8 @@ Stable row is reachable.
 | `2` | `coverage`, `sync` | A `settings.annotation` block is declared with `permissive: false`, and at least one acceptance criterion has no test at all. | Stable |
 | `3` | `coverage`, `sync` | At least one acceptance criterion carries `approval_gate: true` with an unset `approval_date`, under effective strictness `zero-tolerance` **or** under a declared `settings.annotation` block. | Stable |
 | `10` | `diff` | `--exit-code` was passed and the change class is `breaking`. Without the flag, `diff` exits 0. | Stable |
+| `11` | `classify` | All file comparisons succeeded and at least one bucket named by `--forbid` contains a file. | Stable |
+| `12` | `classify` | Specter could not read or parse a listed file for comparison. This takes precedence over exit 11. The report includes the path and reason. | Stable |
 | `20` | `coverage`, `sync` | The results file carries a `streams` block that breaks one of `spec-coverage` C-44's five consistency rules, and no gate that shipped earlier also failed. | Stable |
 | `70` | all | The CLI recovered a panic on the main goroutine. | Stable |
 | `78` | `check`, `coverage`, `sync` | A required spec or test-file discovery walk failed. The diagnostic identifies the path and OS error. | Stable |
@@ -329,7 +331,7 @@ reachable, which `spec-sync` AC-18 enforces.
 | `0` | Success | Shipped |
 | `1` | Unclassified failure. Frozen. | Shipped |
 | `2` to `9` | Spec and coverage contract | `2` and `3` shipped. `4` to `9` free. |
-| `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` and `12` planned for `classify`. `13` to `19` free. |
+| `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` and `12` shipped (`classify`). `13` to `19` free. |
 | `20` to `29` | Evidence stream validation | `20` shipped (stream validation). `21` planned. `22` to `29` free. |
 | `30` to `63` | Unallocated | Reserved for a future track |
 | `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `70` shipped for a recovered panic and `78` for incomplete discovery. `64` planned. Rest free. |
@@ -356,13 +358,13 @@ process killed by a signal. A binary that returns those numbers is
 indistinguishable from a failure to run it at all.
 
 **A band is not a promise, and a planned number is not an occupied one.**
-Above 9, four codes are occupied. Code 10 reports a breaking diff, 20 reports
-a streams-block refusal, 70 reports a recovered panic, and 78 reports
-incomplete spec or test discovery.
-Codes 11, 12 and 21 are planned. Each takes a Section 1 row in the commit
-that first emits it. A Section 1 row asserts that the code is reachable,
-which `spec-sync` AC-18 checks. Seeing any planned code (11, 12 or 21) from
-a released binary indicates a bug or a stale build.
+Above 9, six codes are occupied. Code 10 reports a breaking diff. For `classify`,
+11 reports a forbidden bucket and 12 reports an incomplete file comparison.
+Code 20 reports a streams-block refusal, 70 reports a recovered panic, and 78
+reports incomplete spec or test discovery. Codes 21 and 64 are planned. Each
+takes a Section 1 row in the commit that first emits it. A Section 1 row
+asserts that the code is reachable, which `spec-sync` AC-18 checks. Seeing
+either planned code from a released binary indicates a bug or a stale build.
 
 ### Where the planned gates belong
 
@@ -382,8 +384,8 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Planned gate | Roadmap | Band |
 |---|---|---|
 | Failing exit for `diff` on a breaking change | 2B3 | **Shipped as `10`** |
-| `classify --forbid` finds a nonempty selected bucket after a complete comparison | spec-classify C-05 | Orchestration, **`11` planned** |
-| `classify` cannot compare a listed file, including when a forbidden bucket is also nonempty | spec-classify C-05 | Orchestration, **`12` planned** |
+| `classify --forbid` finds a nonempty selected bucket after a complete comparison | spec-classify C-05 | **Shipped as `11`** |
+| `classify` cannot compare a listed file, including when a forbidden bucket is also nonempty | spec-classify C-05 | **Shipped as `12`** |
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
 | Recovered main-goroutine panic | spec-system C-03 | **Shipped as `70`** |

@@ -942,6 +942,15 @@ Without `--exit-code`, exit is 0 for both kinds: `diff` is a diagnostic surface 
 
 ---
 
+### `specter classify`
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--forbid <buckets>` | none | Select a comma-separated list from `test`, `spec`, `doc`, `implementation` and `other`. A nonempty selected bucket triggers exit 11 when all file comparisons succeed. |
+| `--json` | off | Write the report as JSON. |
+
+---
+
 ### `specter ingest`
 
 Convert CI-native test output (JUnit XML, `go test -json`) into `.specter-results.json`, the file `specter coverage --strict` reads to demote annotated-but-failing ACs. Added in v0.10.
