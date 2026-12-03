@@ -944,10 +944,114 @@ Without `--exit-code`, exit is 0 for both kinds: `diff` is a diagnostic surface 
 
 ### `specter classify`
 
+Use `specter classify BASE..HEAD` to list the files a push changes or to keep
+implementation changes out of a test-only phase. Pass exactly one range with
+two explicit ends. Each end must resolve to a commit. Specter compares the two
+committed trees directly, even when their histories diverge. Staged and
+unstaged edits have no effect. A deletion uses the old path. A rename counts
+as a deletion at the old path and an addition at the new path, so the two
+paths can land in different buckets.
+
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--forbid <buckets>` | none | Select a comma-separated list from `test`, `spec`, `doc`, `implementation` and `other`. A nonempty selected bucket triggers exit 11 when all file comparisons succeed. |
 | `--json` | off | Write the report as JSON. |
+
+#### Reading the report
+
+Text lists `test`, `spec`, `doc`, `implementation` and `other` in that order.
+The first four use the pre-push hook's rules. For example,
+`calc_test.go` is a test, `calc.spec.yaml` is a spec, and `README.md` is a
+doc. A new or deleted `calc.go` counts as implementation. A path outside the
+four categories, such as `go.mod`, goes in `other`. For a modified Go
+implementation file, Specter compares the committed versions after canonical
+formatting. If they match, the path goes in the separate `formatting_only`
+list. A whitespace edit to Python implementation code stays in `implementation`.
+
+JSON stdout holds one document. Read each bucket by name. Clients can ignore
+new fields on report rows.
+
+| Field | Contents |
+|-------|----------|
+| `buckets` | An object with all five keys. Each value has a `files` array of repository-relative paths in ascending byte order and a `count` equal to its length. An empty bucket has `count: 0` and `files: []`. |
+| `formatting_only` | Paths in ascending byte order. Every changed path occurs exactly once across the five file lists and this array. |
+| `forbidden_buckets` | Nonempty buckets selected by `--forbid`, in text bucket order. Read their paths from `buckets`. Repeated names count once. |
+| `compare_failures` | One row per failed file comparison, with `path` and `reason`, sorted by path in ascending byte order. The path also appears in `buckets.implementation.files`. |
+
+All three top-level arrays are present even when empty. Repeating a run with
+the same range, flags and repository state produces byte-identical stdout in
+the chosen format. Selecting buckets leaves their counts and paths intact.
+The hook ignores `other` and `formatting_only` when deciding whether to block
+a push. An annotation change can let a push through the hook. It does not
+clear a forbidden bucket in `classify`.
+
+#### Checking a build phase
+
+In a Git repository whose current commit has a parent, compare that commit
+with its first parent. Resolve the tip once so both commands use the same pair.
+
+```sh
+head=$(git rev-parse --verify 'HEAD^{commit}') &&
+base=$(git rev-parse --verify "${head}^1^{commit}") &&
+specter classify "$base..$head"
+```
+
+To enforce a phase rule, pass the forbidden buckets and keep the JSON report
+even when the command exits nonzero. For example, if the only change is
+`var X = 1` to `var X = 2` in `example.go`, this prints the report and then
+`classify exit 11`.
+
+```sh
+(
+    status=0
+    specter classify "$base..$head" --json --forbid implementation,other || status=$?
+    printf 'classify exit %s\n' "$status" >&2
+    exit "$status"
+)
+```
+
+For that change, `buckets.implementation` has `count: 1` and
+`files: ["example.go"]`. The `forbidden_buckets` array contains
+`"implementation"`. If Specter cannot read or parse the modified file, it
+finishes the other paths, reports the failure and exits 12 even if a forbidden
+bucket contains a file. With all comparisons complete and no forbidden hits,
+it exits 0. Both formats return the same codes.
+
+For an existing remote ref, use the old remote commit as the base and the
+pushed commit as the head. For a new branch, the hook uses the merge base of
+the pushed commit and `origin/HEAD`. A driver reads the local commit ID from
+the pre-push input line for that ref. For example, when pushing a new branch
+named `topic`, use its tip even if a different branch is checked out.
+
+```sh
+if head=$(git rev-parse --verify 'refs/heads/topic^{commit}') &&
+    base=$(git merge-base "$head" origin/HEAD); then
+    specter classify "$base..$head"
+fi
+```
+
+Skip the call when there is no merge base or the push deletes a branch. These
+hook cases supply no pair of trees. A zero SHA cannot serve as an endpoint.
+
+#### Refusals before classification
+
+Bad range or selector syntax exits 1 with stop kind `invalid_flag`. Examples
+include `HEAD...HEAD`, an omitted end, multiple ranges, an empty or unknown
+selector, and `--forbid formatting_only`. Only buckets can be forbidden.
+
+An unresolved commit, a range Git cannot list, or a listed path with invalid
+UTF-8 exits 1 with stop kind `unmet_precondition`. One invalid path refuses
+the whole range. Stderr and the decoded JSON `stop_reason.message` name
+every invalid path in escaped ASCII. Names that differ by a raw byte such as
+`0xfe` or `0xff` remain distinct. This rule applies only to `classify`. The
+hook still permits a push that changes only files in `other`.
+
+On these refusals stderr names the cause and text stdout is empty. With
+`--json`, stdout holds one stop document with `entries: []`, a zeroed
+`summary`, `spec_candidates_count: 0` and `stop_reason` with `kind` and
+`message`. It omits the four report fields. To see a measured empty range,
+run `specter classify HEAD..HEAD --json` in a repository with a commit. It
+exits 0 and returns all five empty buckets.
 
 ---
 
@@ -1251,10 +1355,4 @@ specs/generated/
 code, which command emits it, the condition, and its stability. No command may
 emit a code that is not allocated there.
 
-This page deliberately keeps no second registry. It carried one, listing two of
-the six codes the binary emits, and a reader who trusted it would not have known
-that `coverage` and `sync` can exit `2`, `3` or `20`, or that `diff --exit-code`
-exits `10`. Two registries drift, and the one nobody tests drifts first.
-
-Command sections below explain what a code means for that command. For the set
-itself, read the authority.
+The command sections above explain how to interpret each verdict.

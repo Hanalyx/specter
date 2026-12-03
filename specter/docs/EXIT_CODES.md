@@ -237,6 +237,28 @@ guarded: the assertion fails if anything ever calls `os.Exit(0)`.
 Adding a Stable row here for a code nothing emits now fails the build. That was
 verified by doing it, not by reading the assertion.
 
+### Codes 11 and 12 for `classify`
+
+A driver can read the same bucket report on exits 0, 11 and 12. Check the exit
+status before treating the report as a complete comparison. If the renderer
+returns a write error, either format exits 1 and reports it on stderr. On
+Unix, a closed output pipe can terminate the process with SIGPIPE before it
+prints a diagnostic.
+
+1. If Specter cannot compare a listed file's contents, it exits 12, even with
+   no `--forbid` option or with a forbidden hit. The file stays in
+   `implementation`. The report names the path and reason in `compare_failures`
+   and includes the other files and any forbidden hits.
+2. If all comparisons succeed and a selected bucket contains a file, Specter
+   exits 11. The report names each hit in `forbidden_buckets`.
+3. If all comparisons succeed and no selected bucket contains a file, it exits
+   0. This includes a valid empty range.
+
+An invalid range or selector, an unavailable commit or tree, or a listed path
+with invalid UTF-8 stops the command before classification. These refusals
+exit 1. See the [CLI reference](CLI_REFERENCE.md#specter-classify) for the
+stop document and worked commands.
+
 ### Code 70, a recovered panic
 
 If a command panics on the main goroutine, the CLI prints the diagnostic and a
@@ -251,17 +273,14 @@ Apart from process-wide panic exits, these commands return 0 or 1:
 
 `parse`, `resolve`, `resolve dependents`, `reverse`, `init`, `doctor`,
 `explain`, `watch`, `diff coverage`, `ingest`, `feedback`, and `pre-push-check`.
-`diff` is not on this list: it emits 10 under `--exit-code`, per the section
-above. Verify with
+`diff --exit-code` can also emit 10. `classify` can emit 11 or 12.
+To locate the exit sites, run
 `grep -rn "os.Exit" --include="*.go" cmd/ internal/ | grep -v _test.go`, which
-finds exit sites in `main.go` only. No package under `internal/` calls
+includes the two sites in `classify.go`. No package under `internal/` calls
 `os.Exit`, which is what keeps the internal packages usable as a library.
 
-The `_test.go` filter is not cosmetic. Without it the command returns
-`cli_test.go`, whose `TestMain` calls `os.Exit(0)` and `os.Exit(m.Run())`, plus
-three test files that only mention the string. Those are outside the shipped
-binary and outside the `spec-sync` AC-16 scan, which skips `_test.go` for the
-same reason.
+The filter excludes test harness exits and mentions of `os.Exit` in test
+source. The registry check in spec-sync AC-16 also skips `_test.go` files.
 
 ## Section 2: where the code and the output disagree
 
