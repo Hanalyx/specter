@@ -25,6 +25,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- If writing the ingest summary to stdout returns an error after runner ingestion or merge, text mode now reports the error and exits 1, as JSON mode does. The results file stays written. See spec-ingest C-23 and AC-48.
+
 - `ingest --go-test` now reads output records longer than 4 MiB and processes the test events that follow. A later failure for the same criterion is recorded in the results file. See spec-ingest C-02 and AC-47.
 
 - The VS Code coverage client exposes source-only hints and invalid result statuses as the typed arrays `diagnosticHints` and `invalidStatusWarnings`. Both are empty when the CLI omits them. See spec-vscode C-31 and AC-75.

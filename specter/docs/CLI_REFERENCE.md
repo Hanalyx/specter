@@ -996,6 +996,10 @@ The last field counts entries in the written file. Adding `--json` preserves
 the results-file bytes and stderr, including warnings and `--verbose` lines.
 Clients should allow additional fields on rows.
 
+If writing the text line or JSON report to stdout returns an error, ingest
+prints the write error on stderr and exits 1. The selected results file has
+already been written and keeps its contents.
+
 In **runner** mode, `inputs` has one row per file occurrence. It keeps
 argument order and expands each glob in place. Each row gives the expanded
 `file`, its `kind` (`junit` or `go-test`) and these counts:
@@ -1050,7 +1054,7 @@ Read `stop_reason.kind` for the category and `stop_reason.message` for the cause
 Missing input flags, conflicting flags, an empty stream name or a malformed
 glob give `invalid_flag`. An unmatched glob, a missing or unreadable input,
 malformed JUnit XML or merge JSON, or an oversized merge input gives
-`unmet_precondition`. A refused merge or a failed output write also gives
+`unmet_precondition`. A refused merge or a failed results-file write also gives
 `unmet_precondition`. The Go reader skips malformed JSON lines. For example,
 `specter ingest --json` exits 1 with `invalid_flag`. If validation refuses
 a prospective merge, an existing output file keeps its original bytes.

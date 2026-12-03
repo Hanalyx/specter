@@ -115,8 +115,8 @@ type ingestReport struct {
 
 func (report ingestReport) render(jsonOutput bool) error {
 	if !jsonOutput {
-		fmt.Printf("Wrote %d result entries to %s\n", report.EntriesWritten, report.OutputFile)
-		return nil
+		_, err := fmt.Printf("Wrote %d result entries to %s\n", report.EntriesWritten, report.OutputFile)
+		return err
 	}
 	report.OK = true
 	return json.NewEncoder(os.Stdout).Encode(report)
