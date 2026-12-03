@@ -1,6 +1,6 @@
 spec:
   id: spec-classify
-  version: "1.0.0"
+  version: "2.0.0"
   status: draft
   tier: 2
 
@@ -32,6 +32,9 @@ spec:
         The classify command MUST accept one BASE..HEAD argument with two explicit endpoints
         that resolve to commits. Compare the two committed trees directly, as the hook compares
         the remote and local commits of an existing ref. Ignore the index and working tree.
+        Both commands MUST read raw blobs and use a full-repository diff with color,
+        external diff tools and text conversion disabled. Include changed submodule
+        pointers even if Git configuration or .gitmodules asks to ignore them.
         Reject A...B, a missing endpoint, or multiple ranges. List changes with rename detection
         off. A deletion uses the old path. A rename contributes a deletion at the old path and
         an addition at the new path, each classified separately. This preserves the hook's
@@ -244,7 +247,9 @@ spec:
       description: Account for every path in an independent Git listing exactly once, including both sides of a rename.
       inputs:
         ranges: [AC-01 diverged tips, AC-01 empty range, AC-03 mixed range]
-        oracle: Run git diff --no-renames --name-only -z BASE HEAD -- for each range. Split stdout at NUL and retain each occurrence.
+        oracle: Run git diff --no-color --no-ext-diff --no-textconv --no-relative --ignore-submodules=none --no-renames --name-only -z BASE HEAD -- for each range. Split stdout at NUL and retain each occurrence.
+        submodule: Change only the commit stored at component and run with --forbid other.
+        submodule_checkouts: [clean, ignore = all in the working .gitmodules, same edit staged]
         observations: >-
           In each format collect the five bucket file lists and the separate formatting_only
           list. Concatenate them without deduplication and compare the sorted result with
@@ -259,9 +264,16 @@ spec:
         formatting_only_per_range: [[], [], [fmt.go]]
         renamed_paths_in_first_range: {implementation: [k.go], test: [k_test.go]}
         shared_summary_and_report_lists_match: true
+        submodule_other_files_each_time: [component]
+        submodule_exit_codes: [11, 11, 11]
       references_constraints: [C-01, C-02, C-04]
 
   changelog:
+    - version: "2.0.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: major
+      description: "AC-07 binds path accounting to the committed submodule pointer under all three checkout states."
     - version: "1.0.0"
       date: "2026-12-02"
       author: specter-team

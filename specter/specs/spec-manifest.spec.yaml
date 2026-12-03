@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.2.0"
+  version: "4.3.0"
   status: draft
   tier: 2
 
@@ -250,7 +250,9 @@ spec:
     - id: C-42
       description: >
         Pre-push annotation-delta recognition MUST consume the shared Source
-        grammar defined by spec-annotation C-01, C-02 and C-05. For each unified
+        grammar defined by spec-annotation C-01, C-02 and C-05. The hook MUST read
+        an uncolored diff of the whole committed range, including annotations outside
+        its current directory, regardless of Git display settings. For each unified
         diff line, ignore file headers beginning +++ or --- and lines without
         a leading + or -. Remove exactly that one diff prefix, preserving the
         source indentation and spacing, and recognize the remaining source line.
@@ -1526,6 +1528,16 @@ spec:
       references_constraints: [C-29, C-44]
       priority: high
 
+    - id: AC-86
+      priority: high
+      description: The same annotated code change passes the pre-push hook under each Git display setting.
+      inputs:
+        range: Change impl.go under src and add a source annotation in a test at the root.
+        invocations: [default at root, color.diff=always at root, diff.relative=true from src]
+      expected_output:
+        hook_exit_codes: [0, 0, 0]
+      references_constraints: [C-22, C-37, C-42]
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1538,6 +1550,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.3.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: Require the same hook verdict across diff display settings.
     - version: "4.2.0"
       date: "2026-11-30"
       author: "specter-team"
