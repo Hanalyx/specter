@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -318,7 +319,7 @@ func TestClassifyPathAccounting(t *testing.T) {
 			{"mixed", mixed, base, head, 7, classifyMixedBuckets, []string{"fmt.go"}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				out := mustGit(t, tc.dir, hermeticGitEnv(t), "diff", "--no-renames", "--name-only", "-z", tc.base, tc.head, "--")
+				out := independentRangePaths(t, tc.dir, tc.base, tc.head)
 				var oracle []string
 				if out != "" {
 					oracle = strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
@@ -377,6 +378,48 @@ func TestClassifyPathAccounting(t *testing.T) {
 						checkPaths(t, paths)
 					})
 				}
+			})
+		}
+	})
+}
+
+func independentRangePaths(t *testing.T, dir, base, head string) string {
+	t.Helper()
+	return mustGit(t, dir, hermeticGitEnv(t), "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=none", "--no-renames", "--name-only", "-z", base, head, "--")
+}
+
+// @ac AC-07
+func TestClassifyCommittedSubmodule(t *testing.T) {
+	t.Run("spec-classify/AC-07", func(t *testing.T) {
+		source := setupBareGitRepo(t)
+		first := runGitInDir(t, source, "rev-parse", "HEAD")
+		second := commitC37(t, source, "change component", map[string]string{"README.md": "new component version"})
+		dir := setupBareGitRepo(t)
+		runGitInDir(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", source, "component")
+		component := filepath.Join(dir, "component")
+		runGitInDir(t, component, "checkout", "-q", first)
+		runGitInDir(t, dir, "add", "component")
+		runGitInDir(t, dir, "commit", "-qm", "first pointer")
+		base := runGitInDir(t, dir, "rev-parse", "HEAD")
+		runGitInDir(t, component, "checkout", "-q", second)
+		runGitInDir(t, dir, "add", "component")
+		runGitInDir(t, dir, "commit", "-qm", "second pointer")
+		head := runGitInDir(t, dir, "rev-parse", "HEAD")
+		if status := runGitInDir(t, dir, "status", "--porcelain"); status != "" {
+			t.Fatalf("expected clean checkout, got %q", status)
+		}
+		for _, stage := range []string{"clean", "working", "staged"} {
+			t.Run(stage, func(t *testing.T) {
+				if stage != "clean" {
+					runGitInDir(t, dir, "config", "--file", ".gitmodules", "submodule.component.ignore", "all")
+				}
+				if stage == "staged" {
+					runGitInDir(t, dir, "add", ".gitmodules")
+				}
+				if got := independentRangePaths(t, dir, base, head); got != "component\x00" {
+					t.Fatalf("independent Git listing = %q", got)
+				}
+				assertClassifyReport(t, dir, base+".."+head, "other", 11, map[string][]string{"other": {"component"}}, nil, []string{"other"}, nil)
 			})
 		}
 	})

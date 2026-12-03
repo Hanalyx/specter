@@ -157,3 +157,27 @@ func TestPrePushCheck_DeletedBranch_Allows(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-86
+func TestPrePushDisplaySettings(t *testing.T) {
+	t.Run("spec-manifest/AC-86", func(t *testing.T) {
+		dir := setupBareGitRepo(t)
+		writeRawFile(t, dir, "src/impl.go", "package p\nconst X = 1\n")
+		runGitInDir(t, dir, "add", "src")
+		runGitInDir(t, dir, "commit", "-qm", "baseline")
+		base := runGitInDir(t, dir, "rev-parse", "HEAD")
+		head := commitC37(t, dir, "annotated code change", map[string]string{"src/impl.go": "package p\nconst X = 2\n", "sample_test.go": "package p\n// @ac AC-02\n"})
+		for _, tc := range []struct{ name, color, relative, subdir string }{
+			{"defaults", "false", "false", "."}, {"color", "always", "false", "."}, {"relative", "false", "true", "src"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				runGitInDir(t, dir, "config", "color.diff", tc.color)
+				runGitInDir(t, dir, "config", "diff.relative", tc.relative)
+				out, code := runCLIWithStdin(t, filepath.Join(dir, tc.subdir), pushLine(head, base), "pre-push-check")
+				if code != 0 {
+					t.Fatalf("annotated change: exit %d, want 0: %s", code, out)
+				}
+			})
+		}
+	})
+}
