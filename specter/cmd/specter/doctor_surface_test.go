@@ -28,3 +28,22 @@ func TestDoctorSurfaceNoResults(t *testing.T) {
 		})
 	})
 }
+
+// @ac AC-39
+func TestDoctorManifestTestSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name, annotated, coverageLine, annotationStatus string
+		exit                                            int
+	}{
+		{"inside glob", parcelPythonTest, "  coverage     [PASS]  All 1 spec(s) meet coverage thresholds (3/3 ACs covered)", "PASS", 0},
+		{"outside glob", parcelGoTest, "  coverage     [FAIL]  1 spec(s) below tier coverage threshold (0/3 ACs covered)", "WARN", 1},
+	} {
+		t.Run("spec-doctor/AC-39/"+tc.name, func(t *testing.T) {
+			out := surfaceRun(t, selectionWorkspace(t, tc.annotated), tc.exit, "doctor")
+			oneLine(t, out, tc.coverageLine)
+			if !strings.Contains(out, "\n  annotations  ["+tc.annotationStatus+"]") {
+				t.Errorf("want annotation status %s:\n%s", tc.annotationStatus, out)
+			}
+		})
+	}
+}

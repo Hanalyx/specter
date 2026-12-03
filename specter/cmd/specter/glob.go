@@ -22,7 +22,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"syscall"
 
 	"github.com/Hanalyx/specter/internal/pathmatch"
@@ -32,15 +31,25 @@ import (
 // Returns paths in sorted order. Empty result is a valid outcome —
 // callers (e.g. coverage --strict) detect it and surface a warning.
 func globMatchWalk(pattern string, excluded func(string, string) bool) ([]string, error) {
-	skipDirs := map[string]bool{
-		".git": true, "node_modules": true, "dist": true,
-		".venv": true, "venv": true, "__pycache__": true,
-	}
-	files, err := walkMatchingFiles(".", func(_, name string) bool { return skipDirs[name] }, excluded, func(path string, isDir bool) bool {
-		return !isDir && matchGlob(pattern, strings.TrimPrefix(path, "./"))
+	files, err := walkMatchingFiles(".", func(_, name string) bool { return skipGlobDir(name) }, excluded, func(path string, isDir bool) bool {
+		return !isDir && matchTestGlob(pattern, path)
 	})
 	slices.Sort(files)
 	return files, err
+}
+
+func skipGlobDir(name string) bool {
+	switch name {
+	case ".git", "node_modules", "dist", ".venv", "venv", "__pycache__":
+		return true
+	default:
+		return false
+	}
+}
+
+// Watch events and discovery both match workspace-relative paths.
+func matchTestGlob(pattern, path string) bool {
+	return matchGlob(pattern, filepath.ToSlash(filepath.Clean(path)))
 }
 
 // Walk supplies directory metadata even when enumerating that directory failed.
