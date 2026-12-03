@@ -1,6 +1,6 @@
 spec:
   id: spec-watch
-  version: "3.0.1"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -41,7 +41,19 @@ spec:
       description: >-
         After its startup cycle, watch MUST start cycles only on spec or test file changes under the
         existing event and debounce rules. Saving the manifest or the results file alone MUST leave the
-        cycle count unchanged.
+        cycle count unchanged. Watch MUST register directories created or moved in after startup,
+        using coverage's test selection for directories and files. An explicit tests_glob selects
+        readable matches even under a manifest exclusion. Default discovery prunes excluded
+        directories, and each mode keeps its built-in directory skips (spec-manifest C-29).
+        The workspace root stays watched for spec events. Each test pattern applies its directory
+        predicate at the root as well as below it. On every create or rename, watch MUST first
+        forget cached files and directories at and below the event path. It then registers the
+        directory or classifies the file now there, if any. A lost or newly found spec or selected test starts one debounced
+        cycle. If neither is present, watch stays quiet.
+        Subsequent selected file saves in that tree trigger the same cycle as in a startup directory.
+        Watch MUST register settings.specs_dir as a second root for spec saves, even if that
+        directory or an ancestor is excluded or skipped by the test walk. This affects which
+        saves start a cycle. Spec discovery still applies the exclusions in spec-manifest C-29.
       type: technical
       enforcement: error
 
@@ -58,6 +70,10 @@ spec:
         with the ingest remedy and keep watching. Offer settings.strictness: annotation in specter.yaml
         only when settings.annotation is absent. Omit the fraction on this failed precondition. Test
         evidence can change between two edits to a spec.
+        Each cycle MUST select test files from that cycle’s manifest using the same function as
+        coverage, sync and explain. After each manifest reload the event filter MUST use the current
+        tests_glob matcher for test saves. With no glob, the default test suffixes apply.
+        A spec save still starts a cycle. Saving only the manifest or results file does not.
       type: technical
       enforcement: error
 
@@ -120,26 +136,46 @@ spec:
         results_file: "absent"
         workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
         change: "after the initial run line, rewrite specs/user-auth.spec.yaml to add AC-03"
+        root_control: "Use the AC-12 parcel fixture with exclude: [ignored]. Move the spec to each configured root in turn: dist, ignored, and ignored/contracts. Save only that spec after startup."
       expected_output:
         new_run_lines: 1
         run_line_within_ms: 500
         run_line_contains: "1/3 ACs covered"
+        root_saves: "Each save starts one cycle within 500 ms. For dist and ignored/contracts it reports PASS 3/3. For ignored it repeats the no-spec warning because discovery excludes that root."
       references_constraints: ["C-01", "C-02", "C-05"]
       priority: critical
 
     - id: AC-03
-      description: "Modifying a test file triggers a re-run within 500ms"
+      description: "Saving a test selected by coverage triggers a re-run within 500 ms"
       inputs:
         command: "specter watch"
         manifest: "specter.yaml with settings.strictness annotation"
         results_file: "absent"
         workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
         change: "after the initial run line, rewrite tests/auth_test.go to add // @ac AC-02"
+        glob_control: "Use the AC-12 inside-glob workspace. Save only tests/test_parcel.py after removing its AC-03 annotation. Save an outside file and expect no cycle. Switch the glob to that outside file, touch the spec to reload, and save the old and new test files separately."
+        created_tree: "After startup, move AC-03 to tests/new/test_extra.py. Once watch shows PASS 3/3, remove AC-03 there and save only that test."
+        moved_tree: "Move a directory with a nested selected test into tests/ while watch runs. The test supplies the missing AC-03. Save only that file again after removing AC-03."
+        quiet_tree: "With tests_glob set to tests/**/* create tests/empty/. Also move in a tree whose only test is in a built-in skipped directory. Under default discovery, save a test inside a manifest exclusion."
+        readable_exclusion: "Set tests_glob to tests/**/*.py and exclude ignored. Remove AC-03 from tests/ignored/test_parcel.py and save only that file."
+        reused_path: "Move tests/group with the only selected test outside the workspace and immediately create an empty group or an ordinary file at its old path. Also deliver the rename and create events in order after both operations finish."
+        path_transitions: "Replace each of five states (absent, unselected file, selected file, empty directory, directory containing a selected test) with each state. Deliver events after each operation and again after all operations. Save selected and unselected files."
+        excluded_root: "With exclude set to ['.'], save root_test.py under default discovery. Repeat with an explicit glob selecting it."
       expected_output:
+        path_transitions: "Start a debounced cycle when a selected file is lost, arrives, or is saved. Transitions containing no such change stay quiet."
+        excluded_root: "The default save stays quiet at 0/3. With the explicit glob, removing AC-03 and saving gives FAIL 2/3 within 500 ms. Spec saves can still start a cycle."
+        readable_exclusion_save: "FAIL 2/3 within 500 ms"
+        reused_path: "FAIL 0/3 within 500 ms. The delayed rename reports the loss, and the subsequent empty create stays quiet."
         new_run_lines: 1
         run_line_within_ms: 500
         run_line_contains: "2/2 ACs covered"
-      references_constraints: ["C-01", "C-02", "C-05"]
+        created_tree_last_save: "FAIL 2/3 within 500 ms"
+        moved_tree: "One PASS 3/3 cycle within 500 ms of the move, then FAIL 2/3 within 500 ms of the save."
+        empty_or_excluded_tree_cycles: 0
+        selected_save: "PASS 3/3 at startup, then FAIL 2/3 within 500 ms of the selected test save."
+        outside_save_cycles: 0
+        after_reload: "Only the newly selected test save starts a test cycle."
+      references_constraints: ["C-01", "C-02", "C-03", "C-05"]
       priority: high
 
     - id: AC-04
@@ -286,6 +322,23 @@ spec:
       references_constraints: [C-03, C-04, C-07]
       priority: high
 
+    - id: AC-12
+      description: Watch uses the current test glob at startup and after a spec change in the same process.
+      inputs:
+        workspace: One approved Tier 2 parcel with three passed results, threshold 100 and settings.tests_glob set to tests/**/*.py.
+        files: Keep tests/test_parcel.py and parcel_test.go present. Annotate all three criteria only in the named file.
+        annotated_files: [tests/test_parcel.py, parcel_test.go]
+        actions: After startup, change only the glob to parcel_test.go, then restore tests/**/*.py. After each manifest edit wait two debounce windows, touch the spec and wait for one cycle. End with SIGINT.
+      expected_output:
+        python_annotated_verdicts: [PASS, FAIL, PASS]
+        python_annotated_fractions: ["3/3", "0/3", "3/3"]
+        go_annotated_verdicts: [FAIL, PASS, FAIL]
+        go_annotated_fractions: ["0/3", "3/3", "0/3"]
+        extra_cycles_before_each_touch: 0
+        sigint_exit: 0
+      references_constraints: [C-01, C-03, C-04, C-07]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
       version_range: ">=3.0.0 <5.0.0"
@@ -295,6 +348,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Require watch to honor the current manifest test glob for file selection and test saves. A workspace with a test glob can receive a different verdict."
     - version: "3.0.1"
       date: "2026-12-02"
       author: "specter-team"

@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "4.0.1"
+  version: "5.0.0"
   status: draft
   tier: 2
 
@@ -67,6 +67,8 @@ spec:
         per-spec percentage through FormatCoveragePct. When threshold mode lacks results, offer ingest.
         Also offer settings.strictness: annotation in specter.yaml only when settings.annotation is
         absent. Finish the remaining checks and exit 1 under C-06.
+        The annotation and coverage checks MUST use the same test files, selected by the function
+        shared with coverage, sync and explain. This applies settings.tests_glob when declared.
       type: technical
       enforcement: error
 
@@ -647,6 +649,20 @@ spec:
       references_constraints: [C-05, C-06]
       priority: high
 
+    - id: AC-39
+      description: Doctor reports coverage using the files selected by the manifest test glob.
+      inputs:
+        workspace: One approved Tier 2 parcel with three passed results, threshold 100 and settings.tests_glob set to tests/**/*.py.
+        files: Keep tests/test_parcel.py and parcel_test.go present. Put all three annotations only in the first file, then only in the second.
+        command: doctor
+      expected_output:
+        coverage_verdicts: [PASS, FAIL]
+        covered_fractions: ["3/3", "0/3"]
+        annotation_verdicts: [PASS, WARN]
+        exit_codes: [0, 1]
+      references_constraints: [C-04, C-05, C-06]
+      priority: high
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
@@ -659,6 +675,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "5.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Require doctor to honor manifest test selection in the annotation and coverage checks. Workspaces with a test glob can receive a different verdict and exit code."
     - version: "4.0.1"
       date: "2026-12-02"
       author: "specter-team"
