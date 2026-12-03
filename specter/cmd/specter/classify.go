@@ -109,7 +109,12 @@ func classifyCmd() *cobra.Command {
 }
 
 func classifyCommit(rev string) (string, error) {
-	out, err := exec.Command("git", "rev-parse", "--verify", "--end-of-options", rev+"^{commit}").Output()
+	out, err := exec.Command("git", "rev-parse", "--verify", "--end-of-options", rev).Output()
+	if err == nil {
+		// A :/message search would treat the peel suffix as part of its pattern.
+		id := strings.TrimSpace(string(out))
+		out, err = exec.Command("git", "rev-parse", "--verify", "--end-of-options", id+"^{commit}").Output()
+	}
 	if err != nil {
 		return "", fmt.Errorf("cannot resolve commit %q: %w", rev, err)
 	}
