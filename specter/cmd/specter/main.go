@@ -368,25 +368,15 @@ func discoverSpecs(config ...discoveryConfig) []string {
 func discoverTestFiles(glob string, config ...discoveryConfig) []string {
 	settings := discoverySettings(config)
 	patterns := settings.manifest.ExcludePatterns()
-	excluded := func(path, name string) bool {
-		return manifestExcludesDir(patterns, path, name)
-	}
-	if glob != "" {
-		files, err := globMatchWalk(glob, excluded)
-		return discoveryMatches(files, err, settings.walkErr)
-	}
-	// A custom settings.exclude replaces the defaults. The default test walk still skips these three directories.
-	skip := func(path, name string) bool {
-		return name == "node_modules" || name == "dist" || name == ".git" || excluded(path, name)
-	}
-	files, err := walkMatchingFiles(".", skip, nil, func(path string, _ bool) bool {
-		for _, suffix := range testFileExts {
-			if strings.HasSuffix(path, suffix) {
-				return true
-			}
-		}
-		return false
+	selection := testSelection{pattern: glob, excluded: func(path, name string) bool {
+		return manifestExcludesDir(patterns, filepath.ToSlash(path), name)
+	}}
+	files, err := walkMatchingFiles(".", selection.skipDir, selection.excluded, func(path string, isDir bool) bool {
+		return !isDir && selection.matches(path)
 	})
+	if glob != "" {
+		slices.Sort(files)
+	}
 	return discoveryMatches(files, err, settings.walkErr)
 }
 
@@ -2643,7 +2633,7 @@ func doctorCmd() *cobra.Command {
 			}
 
 			// --- Check 4: @spec/@ac annotations in test files (C-04, AC-05) ---
-			testFiles := discoverTestFiles("")
+			testFiles := selectTestFiles("", discoveryConfig{manifest: m})
 			annotationCount := 0
 			for _, f := range testFiles {
 				data, ok := readAnnotationFile(f)
@@ -3307,21 +3297,8 @@ func watchCmd() *cobra.Command {
 			}
 			defer func() { _ = watcher.Close() }()
 
-			// Watch the specs directory and current directory (for test files).
-			for _, dir := range []string{specsDir, "."} {
-				_ = filepath.Walk(dir, func(path string, info os.FileInfo, walkErr error) error {
-					if walkErr != nil || !info.IsDir() {
-						return nil
-					}
-					if info.Name() == "node_modules" || info.Name() == ".git" || info.Name() == "dist" {
-						return filepath.SkipDir
-					}
-					if addErr := watcher.Add(path); addErr != nil {
-						fmt.Fprintf(os.Stderr, "warn: could not watch %s: %v\n", path, addErr)
-					}
-					return nil
-				})
-			}
+			tree := watchTree{watcher: watcher}
+			tree.configure(m)
 
 			sig := make(chan os.Signal, 1)
 			signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -3342,16 +3319,7 @@ func watchCmd() *cobra.Command {
 					if !ok {
 						return nil
 					}
-					name := event.Name
-					isSpec := strings.HasSuffix(name, specFileExt)
-					isTest := false
-					for _, ext := range testFileExts {
-						if strings.HasSuffix(name, ext) {
-							isTest = true
-							break
-						}
-					}
-					if isSpec || isTest {
+					if tree.changed(event) {
 						debounce = time.After(watchDebounce)
 					}
 				case err, ok := <-watcher.Errors:
@@ -3366,7 +3334,12 @@ func watchCmd() *cobra.Command {
 						fmt.Printf("[%s] FAIL  manifest  (%s)\n", time.Now().Format("15:04:05"), err)
 						continue
 					}
-					runWatchCycle(next)
+					if m.SpecsDir() != next.SpecsDir() || !slices.Equal(m.Settings.TestsGlob, next.Settings.TestsGlob) ||
+						!slices.Equal(m.ExcludePatterns(), next.ExcludePatterns()) {
+						tree.configure(next)
+					}
+					m = next
+					runWatchCycle(m)
 				}
 			}
 		},
@@ -3379,7 +3352,7 @@ func watchCmd() *cobra.Command {
 // C-03: timestamped summary, C-07: continues on FAIL.
 func runWatchCycle(m *manifest.Manifest) {
 	specFiles := discoverSpecs()
-	testFiles := discoverTestFiles("")
+	testFiles := selectTestFiles("", discoveryConfig{manifest: m})
 
 	timestamp := time.Now().Format("15:04:05")
 

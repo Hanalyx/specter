@@ -4,10 +4,6 @@
 // natural form users write — `tests/**/*.py`, `internal/**/*_test.go` —
 // silently fell through to walking the entire repo before this helper.
 //
-// globMatchWalk walks `.` once, applying matchGlob to each file's relative
-// path. Returns the sorted list of matching files. Skips standard noise
-// dirs (.git, node_modules, dist, .venv).
-//
 // matchGlob handles three wildcard forms:
 //   - `*` matches any sequence within ONE path component (excluding `/`).
 //   - `**` matches any number of path components (including zero).
@@ -21,35 +17,42 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"slices"
+	"strings"
 	"syscall"
 
 	"github.com/Hanalyx/specter/internal/pathmatch"
 )
 
-// globMatchWalk walks `.` and returns paths matching the given glob.
-// Returns paths in sorted order. Empty result is a valid outcome —
-// callers (e.g. coverage --strict) detect it and surface a warning.
-func globMatchWalk(pattern string, excluded func(string, string) bool) ([]string, error) {
-	files, err := walkMatchingFiles(".", func(_, name string) bool { return skipGlobDir(name) }, excluded, func(path string, isDir bool) bool {
-		return !isDir && matchTestGlob(pattern, path)
-	})
-	slices.Sort(files)
-	return files, err
+// testSelection is shared by the discovery walk and the watch event filter.
+type testSelection struct {
+	pattern  string
+	excluded func(string, string) bool
 }
 
-func skipGlobDir(name string) bool {
+func (s testSelection) skipDir(path, name string) bool {
 	switch name {
-	case ".git", "node_modules", "dist", ".venv", "venv", "__pycache__":
+	case ".git", "node_modules", "dist":
 		return true
-	default:
+	}
+	if s.pattern == "" {
+		// A custom exclusion list replaces the defaults, but not the three skips above.
+		return s.excluded(path, name)
+	}
+	// Explicit globs keep readable matches even under a manifest exclusion.
+	return name == ".venv" || name == "venv" || name == "__pycache__"
+}
+
+func (s testSelection) matches(path string) bool {
+	if s.pattern == "" {
+		for _, suffix := range testFileExts {
+			if strings.HasSuffix(path, suffix) {
+				return true
+			}
+		}
 		return false
 	}
-}
-
-// Watch events and discovery both match workspace-relative paths.
-func matchTestGlob(pattern, path string) bool {
-	return matchGlob(pattern, filepath.ToSlash(filepath.Clean(path)))
+	path = filepath.ToSlash(filepath.Clean(path))
+	return matchGlob(s.pattern, path)
 }
 
 // Walk supplies directory metadata even when enumerating that directory failed.
