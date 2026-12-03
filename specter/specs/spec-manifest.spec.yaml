@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.4.0"
+  version: "4.5.0"
   status: draft
   tier: 2
 
@@ -252,7 +252,9 @@ spec:
         Pre-push annotation-delta recognition MUST consume the shared Source
         grammar defined by spec-annotation C-01, C-02 and C-05. The hook MUST read
         an uncolored diff of the whole committed range, including annotations outside
-        its current directory, regardless of Git display settings. For each unified
+        its current directory, regardless of Git display settings. For annotation deltas,
+        treat every file in the committed range as text regardless of local, staged or
+        committed attributes and Git configuration. For each unified
         diff line, ignore file headers beginning +++ or --- and lines without
         a leading + or -. Remove exactly that one diff prefix, preserving the
         source indentation and spacing, and recognize the remaining source line.
@@ -1552,6 +1554,18 @@ spec:
         raw_lf_inside_a_printed_name: false
       references_constraints: [C-22, C-37]
 
+    - id: AC-88
+      priority: high
+      description: Git binary summaries cannot hide a source annotation in the committed range.
+      inputs:
+        change: A Go constant changes and qa/parcel_test.go gains a source annotation.
+        settings: [clean, working qa/* -diff, staged qa/* -diff, committed qa/* -diff, core.bigFileThreshold=1]
+        control: The constant changes without an annotation delta.
+      expected_output:
+        hook_exits: [0, 0, 0, 0, 0]
+        control_exit: 1
+      references_constraints: [C-22, C-42]
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1564,6 +1578,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.5.0"
+      date: "2026-12-03"
+      type: minor
+      author: specter-team
+      description: "AC-88 checks the annotation delta when Git would otherwise treat a test file as binary."
     - version: "4.4.0"
       date: "2026-12-03"
       author: specter-team

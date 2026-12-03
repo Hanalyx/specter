@@ -1,6 +1,6 @@
 spec:
   id: spec-classify
-  version: "4.0.0"
+  version: "4.0.1"
   status: draft
   tier: 2
 
@@ -37,6 +37,7 @@ spec:
         Both commands MUST read raw blobs and use a full-repository diff with color,
         external diff tools and text conversion disabled. Include changed submodule
         pointers even if Git configuration or .gitmodules asks to ignore them.
+        For annotation deltas, treat every file as text regardless of Git attributes or configuration.
         Reject A...B, a missing endpoint, or multiple ranges. List changes with rename detection
         off. A deletion uses the old path. A rename contributes a deletion at the old path and
         an addition at the new path, each classified separately. This preserves the hook's
@@ -282,6 +283,11 @@ spec:
       references_constraints: [C-01, C-02, C-04]
 
   changelog:
+    - version: "4.0.1"
+      date: "2026-12-03"
+      type: patch
+      author: specter-team
+      description: "Clarify how the shared reader treats files when scanning a committed annotation delta."
     - version: "4.0.0"
       date: "2026-12-03"
       author: specter-team
