@@ -25,6 +25,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- `ingest --go-test` now reads output records longer than 4 MiB and processes the test events that follow. A later failure for the same criterion is recorded in the results file. See spec-ingest C-02 and AC-47.
+
 - The VS Code coverage client exposes source-only hints and invalid result statuses as the typed arrays `diagnosticHints` and `invalidStatusWarnings`. Both are empty when the CLI omits them. See spec-vscode C-31 and AC-75.
 
 - `sync` and `coverage` print the same deprecated manifest key warnings as `check`, once per key. Valid manifest notices appear even when discovery or parsing stops the command. Sync also shows domain tier conflicts in its check phase and includes them in the text and JSON warning counts. Like `check --strict`, `sync --strict` now exits 1 at the check phase on a domain tier conflict. Setting `settings.strict` also promotes the conflict. See spec-sync C-15 and AC-25 through AC-30.
