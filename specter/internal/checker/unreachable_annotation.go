@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Hanalyx/specter/internal/annotation"
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 // MaxTestFileBytes caps the on-disk size of any test file the CLI
@@ -158,7 +159,7 @@ func findAcSourceComments(content string) []acComment {
 	for i, line := range lines {
 		// Update multi-line string state. Annotations inside string
 		// literals are payload (e.g., docs strings), not directives.
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if inBacktick || inTripleDouble || inTripleSingle {
 			continue
 		}

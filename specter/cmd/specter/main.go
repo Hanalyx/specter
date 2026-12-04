@@ -1257,7 +1257,15 @@ func coverageCmd() *cobra.Command {
 				if !ok {
 					continue
 				}
-				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
+				// spec-coverage C-53: a Go test file whose scan ends inside a raw
+				// string returns no annotations, and the warning says why.
+				matches, open := coverage.ExtractAnnotationsChecked(string(data), f)
+				if open != nil {
+					fmt.Fprintf(os.Stderr,
+						"warning: %s:%d: raw string opens here and does not close before the end of the file; no annotation from %s counts\n",
+						open.File, open.Line, open.File)
+				}
+				allAnnotations = append(allAnnotations, matches...)
 			}
 
 			// Validate the CLI flag against the same enum as settings.strictness.

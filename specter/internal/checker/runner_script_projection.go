@@ -3,6 +3,8 @@ package checker
 import (
 	"regexp"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 var tsOutputStart = regexp.MustCompile(`\bconsole\.(?:log|info|debug|warn|error)\s*\(`)
@@ -35,7 +37,7 @@ func projectTsEntry(entries tsTestEntries, e *tsTestEntry, lines []string) *runn
 	for i := e.headerLine - 1; i < e.endLine && i < len(lines); i++ {
 		line := lines[i]
 		pre := inBacktick || inDouble || inSingle
-		inBacktick, inDouble, inSingle = updateMultilineStringState(line, inBacktick, inDouble, inSingle)
+		inBacktick, inDouble, inSingle = textscan.Advance(line, inBacktick, inDouble, inSingle)
 		if pre {
 			continue
 		}
@@ -74,7 +76,7 @@ func projectPyDef(d *pyTestDef, lines []string) *runnerRecord {
 	for i := d.headerLine; i < d.endLine && i < len(lines); i++ {
 		line := lines[i]
 		pre := inBacktick || inDouble || inSingle
-		inBacktick, inDouble, inSingle = updateMultilineStringState(line, inBacktick, inDouble, inSingle)
+		inBacktick, inDouble, inSingle = textscan.Advance(line, inBacktick, inDouble, inSingle)
 		if pre {
 			continue
 		}
@@ -153,7 +155,7 @@ func tsRegistrationNested(e *tsTestEntry, entries tsTestEntries, lines []string)
 	for i := 0; i < e.headerLine && i < len(lines); i++ {
 		line := lines[i]
 		pre := inBacktick || inDouble || inSingle
-		inBacktick, inDouble, inSingle = updateMultilineStringState(line, inBacktick, inDouble, inSingle)
+		inBacktick, inDouble, inSingle = textscan.Advance(line, inBacktick, inDouble, inSingle)
 		if pre {
 			continue
 		}
@@ -363,7 +365,7 @@ func pyRegistrationConditional(d *pyTestDef, lines []string) bool {
 	for i := 0; i < d.headerLine && i < len(lines); i++ {
 		line := lines[i]
 		pre := inBacktick || inDouble || inSingle
-		inBacktick, inDouble, inSingle = updateMultilineStringState(line, inBacktick, inDouble, inSingle)
+		inBacktick, inDouble, inSingle = textscan.Advance(line, inBacktick, inDouble, inSingle)
 		if pre {
 			continue
 		}

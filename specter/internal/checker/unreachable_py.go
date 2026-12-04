@@ -4,6 +4,8 @@ package checker
 import (
 	"regexp"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 // rePyTestDef matches a Python test function definition. Captures the
@@ -100,7 +102,7 @@ func collectPyTestDefs(lines []string) pyTestDefs {
 
 	for i, line := range lines {
 		preD, preS, preB := inTripleDouble, inTripleSingle, inBacktick
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if preD || preS || preB {
 			continue
 		}
@@ -133,7 +135,7 @@ func findPyDefEnd(lines []string, headerIndex, defIndent int) int {
 	for i := headerIndex + 1; i < len(lines); i++ {
 		line := lines[i]
 		preD, preS, preB := inTripleDouble, inTripleSingle, inBacktick
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if preD || preS || preB {
 			continue
 		}
@@ -191,7 +193,7 @@ func collectPyAnnotations(lines []string) pyAnnotations {
 	var inTripleDouble, inTripleSingle, inBacktick bool
 	for i, line := range lines {
 		preD, preS, preB := inTripleDouble, inTripleSingle, inBacktick
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if preD || preS || preB {
 			continue
 		}

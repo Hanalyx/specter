@@ -24,6 +24,7 @@ import (
 
 	"github.com/Hanalyx/specter/internal/annotation"
 	"github.com/Hanalyx/specter/internal/schema"
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 // Keep the diagnostic policy for malformed AC-like candidates separate from
@@ -74,23 +75,38 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 
 	// Multi-line string state. Annotations appearing inside a backtick template
 	// literal (TS/JS/Go raw string) or a Python triple-quoted string are
-	// payload, not real annotations — skip them. Mirrors the scanner in
-	// internal/coverage.ExtractAnnotations.
-	var inBacktick, inTripleDouble, inTripleSingle bool
+	// payload, not real annotations — skip them. The scanners are the ones
+	// internal/coverage.ExtractAnnotations uses, so both scans agree on
+	// where a string ends (spec-check C-09).
+	var state textscan.State
+	// A Go file is read with Go's raw string and block comment rules, as
+	// coverage reads it.
+	goSource := textscan.IsGoSource(path)
+
+	// annotated marks the 1-based lines that hold a recognized annotation.
+	annotated := map[int]bool{}
+	if goSource {
+		for _, record := range annotation.Source(content).Records {
+			annotated[record.Line] = true
+		}
+	}
 
 	lines := strings.Split(content, "\n")
 	for lineIdx, line := range lines {
-		lineStartsInString := inBacktick || inTripleDouble || inTripleSingle
-
 		trimmed := strings.TrimSpace(line)
-		isCommentLine := !lineStartsInString && (strings.HasPrefix(trimmed, "//") ||
+		isCommentLine := !state.InString() && (strings.HasPrefix(trimmed, "//") ||
 			strings.HasPrefix(trimmed, "#") ||
 			strings.HasPrefix(trimmed, "*"))
-
+		// Go comment lines are walked too, so a block comment's end is seen
+		// and a `*` line of code can open a raw string. A recognized
+		// annotation line is comment text and opens nothing.
+		switch {
+		case goSource && isCommentLine && annotated[lineIdx+1]:
+			state = textscan.AfterComment(line, state)
+		case goSource || !isCommentLine:
+			state = textscan.Scan(line, goSource, state)
+		}
 		if !isCommentLine {
-			inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(
-				line, inBacktick, inTripleDouble, inTripleSingle,
-			)
 			// Mask payload without changing the original source coordinates.
 			lines[lineIdx] = ""
 		}
@@ -186,92 +202,4 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 		}
 	}
 	return diags
-}
-
-// updateMultilineStringState mirrors internal/coverage.updateMultilineStringState.
-// Duplicated rather than imported because internal/coverage already imports
-// internal/checker (cycle). Candidate to extract to internal/textscan.
-func updateMultilineStringState(line string, inBacktick, inTripleDouble, inTripleSingle bool) (bool, bool, bool) {
-	inSingle := false
-	inDouble := false
-	n := len(line)
-	for i := 0; i < n; {
-		if inBacktick {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '`' {
-				inBacktick = false
-			}
-			i++
-			continue
-		}
-		if inTripleDouble {
-			if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-				inTripleDouble = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		if inTripleSingle {
-			if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-				inTripleSingle = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		if inSingle {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '\'' {
-				inSingle = false
-			}
-			i++
-			continue
-		}
-		if inDouble {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '"' {
-				inDouble = false
-			}
-			i++
-			continue
-		}
-		if i+1 < n && line[i] == '/' && line[i+1] == '/' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		if line[i] == '#' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-			inTripleDouble = true
-			i += 3
-			continue
-		}
-		if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-			inTripleSingle = true
-			i += 3
-			continue
-		}
-		switch line[i] {
-		case '`':
-			inBacktick = true
-		case '"':
-			inDouble = true
-		case '\'':
-			inSingle = true
-		}
-		i++
-	}
-	return inBacktick, inTripleDouble, inTripleSingle
 }

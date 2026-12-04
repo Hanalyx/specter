@@ -13,6 +13,7 @@ import (
 
 	"github.com/Hanalyx/specter/internal/annotation"
 	"github.com/Hanalyx/specter/internal/schema"
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 // ErrMissingResults is returned by BuildCoverageReportStrict when strict mode
@@ -382,7 +383,43 @@ type CoverageSummary struct {
 // real annotation. Previously, any line whose trimmed text began with //
 // was parsed as a comment, which caused annotation bleed in any test file
 // containing an example payload that happened to start with `//`.
+//
+// A Go file follows the Go raw string rule (C-11): a raw string ends at the
+// next backtick, and a backslash inside it is ordinary text. A Go file whose
+// scan ends inside a raw string still returns the annotations read before
+// the string. Only specter coverage drops them, through
+// ExtractAnnotationsChecked (C-53).
 func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
+	matches, _ := scanAnnotations(fileContent, filePath)
+	return matches
+}
+
+// UnclosedRawString names a Go test file whose annotation scan reached the
+// end of the file inside a raw string, and the 1-based line where that raw
+// string opens.
+type UnclosedRawString struct {
+	File string
+	Line int
+}
+
+// ExtractAnnotationsChecked is ExtractAnnotations for specter coverage
+// (C-53). When the scan of a Go file ends inside a raw string, it returns no
+// annotations and names the line where the raw string opens, because a scan
+// that lost its place gives no reliable evidence. An unclosed TypeScript
+// template literal or Python triple-quoted string is outside C-53 and
+// returns its annotations as before.
+func ExtractAnnotationsChecked(fileContent, filePath string) ([]AnnotationMatch, *UnclosedRawString) {
+	matches, open := scanAnnotations(fileContent, filePath)
+	if open != nil {
+		return nil, open
+	}
+	return matches, nil
+}
+
+// scanAnnotations reads the annotations in one test file. For a Go file
+// whose scan ends inside a raw string, it also reports where that string
+// opens.
+func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *UnclosedRawString) {
 	matchMap := make(map[string]map[string]bool)
 	// lineMap[spec_id][ac_id] → 1-based line number of the first @ac
 	// occurrence for that pair. Spec-coverage C-28 (v0.12 / GH #80) uses
@@ -396,7 +433,12 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 	lines := strings.Split(fileContent, "\n")
 	var currentSpecID string
 
-	var inBacktick, inTripleDouble, inTripleSingle bool
+	// A Go file is read with Go's raw string and block comment rules
+	// (C-11). rawOpenLine is the line where the open Go raw string starts
+	// (C-53).
+	var state textscan.State
+	goSource := textscan.IsGoSource(filePath)
+	rawOpenLine := 0
 
 	for i, line := range lines {
 		lineNum := i + 1
@@ -405,10 +447,8 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 			record = records[recordIndex]
 			recordIndex++
 		}
-		lineStartsInString := inBacktick || inTripleDouble || inTripleSingle
-
 		trimmed := strings.TrimSpace(line)
-		isCommentLine := !lineStartsInString && (strings.HasPrefix(trimmed, "//") ||
+		isCommentLine := !state.InString() && (strings.HasPrefix(trimmed, "//") ||
 			strings.HasPrefix(trimmed, "#") ||
 			strings.HasPrefix(trimmed, "*"))
 
@@ -439,16 +479,33 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 					}
 				}
 			}
-			// Line comments consume the rest of the line in all supported
-			// languages (//, #) and we don't flip multi-line string state
-			// inside JSDoc (*) blocks — so the string-literal scanner can
-			// skip this line entirely.
-			continue
 		}
 
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(
-			line, inBacktick, inTripleDouble, inTripleSingle,
-		)
+		if goSource {
+			// Go comment lines are walked too. A block comment's end must be
+			// seen, and a line that starts with `*` may be code, such as a
+			// pointer assignment that opens a raw string. A recognized
+			// annotation line is comment text and opens nothing. In Go any
+			// backtick inside a raw string closes it, so a raw string still
+			// open after a line that has a backtick opened on that line.
+			wasRaw := state.Backtick
+			if isCommentLine && record.Tag != "" {
+				state = textscan.AfterComment(line, state)
+			} else {
+				state = textscan.Scan(line, true, state)
+			}
+			if state.Backtick && (!wasRaw || strings.Contains(line, "`")) {
+				rawOpenLine = lineNum
+			}
+			continue
+		}
+		// Line comments consume the rest of the line in all supported
+		// languages (//, #) and we don't flip multi-line string state
+		// inside JSDoc (*) blocks — so the string-literal scanner can
+		// skip this line entirely.
+		if !isCommentLine {
+			state = textscan.Scan(line, false, state)
+		}
 	}
 
 	var results []AnnotationMatch
@@ -474,7 +531,10 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 		})
 	}
 
-	return results
+	if goSource && state.Backtick {
+		return results, &UnclosedRawString{File: filePath, Line: rawOpenLine}
+	}
+	return results, nil
 }
 
 // BuildCoverageReport creates a coverage report from specs and test annotations.
@@ -728,114 +788,6 @@ func CheckDependencyCoverage(edges []DepEdge, report *CoverageReport) []Dependen
 		})
 	}
 	return warnings
-}
-
-// updateMultilineStringState walks one non-comment line and reports whether a
-// TypeScript/JS/Go backtick template/raw string, a Python triple-double, or a
-// Python triple-single string is open at end of line. Single-line strings
-// ('...', "...") and Go/TS/JS line comments (//...) are handled locally: they
-// cannot cross line boundaries, so we don't propagate their state.
-//
-// This is a deliberately small scanner — the aim is "don't mis-detect a `//`
-// inside a template literal," not full lexical analysis. Edge cases it
-// doesn't handle (and doesn't need to for annotation extraction):
-//   - JSDoc /* ... */ block comments: the existing extractor already treats
-//     lines starting with `*` as comment-like, and block comments don't bleed
-//     annotations into string literals.
-//   - Template literal interpolations ${...}: strings inside interpolations
-//     are treated as independent single-line strings, which is fine.
-//   - Escape sequences inside template literals: \` is respected; other
-//     escapes are skipped without interpretation.
-func updateMultilineStringState(line string, inBacktick, inTripleDouble, inTripleSingle bool) (bool, bool, bool) {
-	inSingle := false
-	inDouble := false
-	n := len(line)
-	for i := 0; i < n; {
-		// Multi-line string closers take priority — nothing else inside matters.
-		if inBacktick {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '`' {
-				inBacktick = false
-			}
-			i++
-			continue
-		}
-		if inTripleDouble {
-			if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-				inTripleDouble = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		if inTripleSingle {
-			if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-				inTripleSingle = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		// Single-line string closers.
-		if inSingle {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '\'' {
-				inSingle = false
-			}
-			i++
-			continue
-		}
-		if inDouble {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '"' {
-				inDouble = false
-			}
-			i++
-			continue
-		}
-		// Not in any string — check for line-comment and string openers.
-		// A `//` line comment consumes the rest of the line; a `#` line
-		// comment does the same in Python / shell. JSDoc `*` prefixes only
-		// appear on comment lines (handled by the caller).
-		if i+1 < n && line[i] == '/' && line[i+1] == '/' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		if line[i] == '#' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		// Triple-quote openers before single-quote openers.
-		if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-			inTripleDouble = true
-			i += 3
-			continue
-		}
-		if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-			inTripleSingle = true
-			i += 3
-			continue
-		}
-		switch line[i] {
-		case '`':
-			inBacktick = true
-		case '"':
-			inDouble = true
-		case '\'':
-			inSingle = true
-		}
-		i++
-	}
-	return inBacktick, inTripleDouble, inTripleSingle
 }
 
 // ---------------------------------------------------------------------------

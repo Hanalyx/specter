@@ -4,6 +4,8 @@ package checker
 import (
 	"regexp"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 // Match an it()/test()/describe() call on a single line whose first
@@ -205,7 +207,7 @@ func collectTsTestEntries(lines []string) tsTestEntries {
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
 		preBacktick, preTripleD, preTripleS := inBacktick, inTripleDouble, inTripleSingle
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if preBacktick || preTripleD || preTripleS {
 			// Line started fully inside a multi-line string; skip.
 			continue
@@ -353,7 +355,7 @@ func findTsEntryEnd(lines []string, headerIndex int) int {
 	for i := headerIndex; i < len(lines); i++ {
 		line := lines[i]
 		preBacktick, preTripleD, preTripleS := inBacktick, inTripleDouble, inTripleSingle
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if preBacktick || preTripleD || preTripleS {
 			continue
 		}
@@ -418,7 +420,7 @@ func stripBlockCommentAndReturnState(line string, inBlock bool) (string, bool) {
 // brace counter.
 //
 // Limitations: doesn't handle multi-line strings (caller's
-// updateMultilineStringState handles those). Doesn't handle escaped
+// textscan.Advance handles those). Doesn't handle escaped
 // quotes inside backtick strings; the false-positive risk there is
 // low for braces.
 func stripTsStringsAndComments(line string) string {
@@ -505,7 +507,7 @@ func collectTsAnnotations(lines []string) tsAnnotations {
 	var inBacktick, inTripleDouble, inTripleSingle bool
 	for i, line := range lines {
 		preBacktick, preTripleD, preTripleS := inBacktick, inTripleDouble, inTripleSingle
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if preBacktick || preTripleD || preTripleS {
 			continue
 		}

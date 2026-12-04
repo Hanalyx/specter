@@ -27,6 +27,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Fixed
 
+- A backslash inside a Go raw string no longer hides later annotations. A Go raw string has no escapes, so `coverage` and `check --test` now end it at the next backtick. In earlier releases, a raw string such as the single backslash in `` `\` `` kept the scan inside the string, and every annotation after it was lost. A backtick inside a Go block comment no longer opens a string either. Template literals in TypeScript and JavaScript keep their escapes. When a Go test file ends inside a raw string, `coverage` writes a warning to stderr that names the file and the line where the string opens, and it counts no annotation from that file. See spec-coverage C-11, C-53 and AC-101 through AC-103, and spec-check AC-84.
+
 - `check --test`, `sync`, `explain`, `doctor` and `watch` now select the same test files as `coverage` when a manifest sets `settings.tests_glob`. An explicit `--tests` pattern still takes precedence for `sync` and `coverage`.
 
 - The pre-push hook now reads annotation changes across the full repository even when Git colors its output or limits diffs to the current directory. The hook reads every changed file as text, even when Git attributes or the size threshold mark a file as binary. Classify includes committed submodule updates under every submodule ignore setting. See spec-manifest AC-86 and AC-88 and spec-classify AC-07.
