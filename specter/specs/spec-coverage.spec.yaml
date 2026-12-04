@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "4.1.0"
+  version: "4.2.0"
   status: approved
   tier: 2
 
@@ -122,7 +122,7 @@ spec:
       enforcement: error
 
     - id: C-11
-      description: "ExtractAnnotations MUST NOT treat comment-like lines appearing inside multi-line string literals as real annotations. Applies to backtick-delimited strings (TypeScript/JavaScript template literals, Go raw strings) and Python triple-quoted strings (''' and \"\"\"). Rationale: example fixtures and inline payloads frequently contain strings like \\`// @spec foo\\`; interpreting these as annotations produces phantom coverage entries. A Go raw string has no escapes: in a `.go` file, a raw string ends at the next backtick, and a backslash inside it is ordinary text. In a TypeScript or JavaScript file, a backslash inside a template literal still escapes the next character, so an escaped backtick does not end it. Measured at b922e3d: a Go test file that passed the raw string `\\` to `strings.HasPrefix` reported 50 percent, because the scanner read the backslash as escaping the closing backtick and lost every annotation after it, while the same value written as an interpreted string reported 100 percent."
+      description: "ExtractAnnotations MUST NOT treat comment-like lines appearing inside multi-line string literals as real annotations. Applies to backtick-delimited strings (TypeScript/JavaScript template literals, Go raw strings) and Python triple-quoted strings (''' and \"\"\"). Rationale: example fixtures and inline payloads frequently contain strings like \\`// @spec foo\\`; interpreting these as annotations produces phantom coverage entries. A Go raw string has no escapes: in a `.go` file, a raw string ends at the next backtick, and a backslash inside it is ordinary text. In a TypeScript or JavaScript file, a backslash inside a template literal still escapes the next character, so an escaped backtick does not end it. Measured at b922e3d: a Go test file that passed the raw string `\\` to `strings.HasPrefix` reported 50 percent, because the scanner read the backslash as escaping the closing backtick and lost every annotation after it, while the same value written as an interpreted string reported 100 percent. In a TypeScript or JavaScript file (.ts, .tsx, .js, .jsx, .mjs or .cjs), a regex literal is data, like a string: a backtick, quote or triple quote inside it opens no string. A slash starts a regex literal where the ECMAScript lexical grammar reads one, and is division where the grammar reads division. The scanner need not implement that grammar in full, but it MUST give the grammar's answer in these contexts. A slash after the keyword return, or after the closing parenthesis of an if condition, starts a regex literal. A slash after a property name spelled like a keyword, such as obj.return, is division. At the start of a line, a slash continues the expression on the line before: after an operand such as total it is division, and after an operator such as && it starts a regex literal. Outside a string or regex literal, `//` and `/*` start comments, and a comment takes priority over a regex start. A backtick, quote or triple quote inside a `/* */` block comment opens no string, whether the comment ends on its own line or a later one, and scanning resumes after `*/`. The existing rules for source annotations in comments are unchanged: a line inside a block comment that starts with `*` is still read as a comment line. A regex literal ends at its closing slash. A slash escaped by a backslash, or inside a character class, does not end it. Measured at 83bff24: a TypeScript test file with `const re = /`/;` between two annotated tests reported 50 percent, because the scanner read the backtick as opening a template literal that never closed, and every annotation after it was lost. A line holding a block comment with one backtick inside, between `/*` and `*/`, gave the same 50 percent."
       type: technical
       enforcement: error
 
@@ -2026,7 +2026,40 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-53]
       priority: high
 
+    - id: AC-104
+      description: A backtick, quote or triple quote inside a TypeScript or JavaScript regex literal opens no string, a block comment opens no string, and a division slash starts no regex literal.
+      inputs:
+        workspace: "Same spec and manifest as AC-101, with no Go file."
+        file_a_test_ts: "Line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01') with a one-line body, line 4 'const re = ' followed by the variant and ';', line 5 '// @ac AC-02', line 6 test('demo/AC-02') with a one-line body."
+        variants_in_order: ["/`/", "/[`]/", "/\\`/", "/\"\"\"/", "/'''/", "/[/`]/", "/\\/`/", "/['\"]/"]
+        return_file: "The same file without line 4, where the body of test('demo/AC-01') is \"return /`/.test('a');\"."
+        if_file: "The same file with line 4 \"const ok = true, s = 'a'; if (ok) /`/.test(s);\"."
+        javascript_file: "The file with the first variant, named a.test.js instead of a.test.ts."
+        comment_file: "The same file with line 4 'const n = 2; // a slash / and a backtick ` here'."
+        block_comment_files_in_order:
+          - "The same file with line 4 'const m = /* a ` */ 3;'."
+          - "Lines 1 to 3, line 4 '/* a backtick ` in', line 5 '   a comment */ const m = 3;', line 6 '// @ac AC-02', line 7 test('demo/AC-02')."
+        continued_line_file: "Lines 1 to 3, line 4 \"const s = 'a'; const ok = true &&\", line 5 '  /`/.test(s);', line 6 '// @ac AC-02', line 7 test('demo/AC-02')."
+        star_comment_file: "Lines 1 to 3, line 4 '/*', line 5 ' * @ac AC-02 see the ` mark', line 6 ' */', line 7 test('demo/AC-02'). The only AC-02 annotation is on line 5."
+        division_files_in_order:
+          - "Line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01'), line 4 'const total = 4;', line 5 'const half = total / 2; const t = `a/', line 6 '// @ac AC-02', line 7 a line holding '`;', line 8 test('demo/AC-02') whose body uses half."
+          - "The first division file with line 4 'const obj = { return: 4 };' and line 5 'const half = obj.return / 2; const t = `a/'."
+          - "Lines 1 to 4 of the first division file, line 5 'const half = total', line 6 '  / 2; const t = `a/', line 7 '// @ac AC-02', line 8 a line holding '`;', line 9 test('demo/AC-02') whose body uses half."
+        command: coverage --json, once per file
+      expected_output:
+        each_variant_and_the_return_if_javascript_comment_block_comment_and_continued_line_files: "exit 0, demo 100 percent, uncovered_acs []"
+        star_comment_file: "exit 0, demo 100 percent, uncovered_acs []: the annotation on the star line still counts, and the backtick on it opens nothing"
+        each_division_file: "exit 1, demo 50 percent, uncovered_acs [AC-02]: the slash is division, so the backtick opens a template literal and the AC-02 line is payload"
+        measured_before_this_criterion: "At 83bff24 the first seven variants and the return, if, JavaScript, both block comment and continued-line files gave exit 1 and 50 percent with uncovered_acs [AC-02]. The eighth variant, the comment, star comment and three division files already gave the expected results."
+      references_constraints: [C-11]
+      priority: high
+
   changelog:
+    - version: "4.2.0"
+      date: "2026-12-04"
+      author: "specter-team"
+      type: minor
+      description: "Read a TypeScript or JavaScript regex literal as data. C-11 now says a slash starts a regex literal where the ECMAScript grammar reads one and names the contexts the scanner must get right, and that a block comment opens no string. AC-104 binds a backtick, quote or triple quote inside one, and a backtick inside a block comment, with return, if, continued-line, JavaScript, comment and division controls."
     - version: "4.1.0"
       date: "2026-12-03"
       author: "specter-team"
