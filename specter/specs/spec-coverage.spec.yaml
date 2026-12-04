@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "4.0.0"
+  version: "4.1.0"
   status: approved
   tier: 2
 
@@ -122,7 +122,7 @@ spec:
       enforcement: error
 
     - id: C-11
-      description: "ExtractAnnotations MUST NOT treat comment-like lines appearing inside multi-line string literals as real annotations. Applies to backtick-delimited strings (TypeScript/JavaScript template literals, Go raw strings) and Python triple-quoted strings (''' and \"\"\"). Rationale: example fixtures and inline payloads frequently contain strings like \\`// @spec foo\\`; interpreting these as annotations produces phantom coverage entries."
+      description: "ExtractAnnotations MUST NOT treat comment-like lines appearing inside multi-line string literals as real annotations. Applies to backtick-delimited strings (TypeScript/JavaScript template literals, Go raw strings) and Python triple-quoted strings (''' and \"\"\"). Rationale: example fixtures and inline payloads frequently contain strings like \\`// @spec foo\\`; interpreting these as annotations produces phantom coverage entries. A Go raw string has no escapes: in a `.go` file, a raw string ends at the next backtick, and a backslash inside it is ordinary text. In a TypeScript or JavaScript file, a backslash inside a template literal still escapes the next character, so an escaped backtick does not end it. Measured at b922e3d: a Go test file that passed the raw string `\\` to `strings.HasPrefix` reported 50 percent, because the scanner read the backslash as escaping the closing backtick and lost every annotation after it, while the same value written as an interpreted string reported 100 percent."
       type: technical
       enforcement: error
 
@@ -429,6 +429,24 @@ A shape is required rather than left to the implementation because asserting onl
         result_status reports the worst recorded result across streams for this spec and AC under
         C-33. Emit JSON null when there is no matching record. Evidence and coverage can differ:
         a passed result on an unsigned approval gate still reads uncovered under zero-tolerance.
+      type: technical
+      enforcement: error
+
+    - id: C-53
+      description: >-
+        When the annotation scan of a Go test file reaches the end of the file inside a raw
+        string, specter coverage MUST write a warning to stderr that names the file and the
+        line where the raw string opens, and MUST count no annotation from that file.
+        Annotations from other test files count as usual, and the coverage verdict is computed
+        from them under the usual rules. Under --json the warning still goes to stderr, and
+        stdout stays one JSON document. This clause covers Go raw strings only. An unclosed
+        TypeScript template literal or Python triple-quoted string is outside it. Rationale: a
+        scan that ends inside a string has lost its place, so the annotations it read before
+        the string are not reliable evidence, and counting them hides the fault. Measured at
+        b922e3d: a Go test file annotating AC-01 and AC-02 above a raw string with no closing
+        backtick gave 100 percent, exit 0 and an empty stderr, the same as the file with the
+        backtick closed. Named gap: this clause binds coverage only. Other commands that read
+        the same annotations have no criterion for the warning here.
       type: technical
       enforcement: error
 
@@ -1963,7 +1981,57 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-38, C-52]
       priority: high
 
+    - id: AC-101
+      description: A Go raw string that ends in a backslash does not hide the annotations after it.
+      inputs:
+        workspace: "Tier 1 spec demo declaring AC-01 and AC-02. Manifest with settings.strictness annotation and no tests_glob."
+        file_x_test_go: "Line 3 '// @spec demo', line 4 '// @ac AC-01', line 5 a TestA whose subtest named demo/AC-01 calls strings.HasPrefix(\"a\", `\\`), line 6 '// @ac AC-02', line 7 a TestB with a subtest named demo/AC-02. The raw string on line 5 holds one backslash."
+        variants_in_order: ["the raw string `\\` on line 5", "the interpreted string \"\\\\\" on line 5, the same one-byte value"]
+        command: coverage --json
+      expected_output:
+        exit_codes_in_order: [0, 0]
+        demo_coverage_pct_in_order: [100, 100]
+        demo_uncovered_acs_in_order: [[], []]
+        demo_covered_acs_in_order: [[AC-01, AC-02], [AC-01, AC-02]]
+      references_constraints: [C-11]
+      priority: high
+
+    - id: AC-102
+      description: Quotes and backticks that already scan correctly keep their verdicts.
+      inputs:
+        workspace: "Same workspace and file as AC-101. Each Go variant puts the listed literal where the raw string stood on line 5. The file need not compile, because coverage reads it as text."
+        go_variants_in_order: ["\"\\\"\" (an escaped double quote)", "'\\'' (an escaped single-quote rune)", "\"`\" (a backtick in an interpreted string)", "'`' (a backtick rune)", "\"a\" with the comment line '// a comment with a ` backtick' inserted after line 5"]
+        go_payload_file: "Line 3 '// @spec demo', line 4 '// @ac AC-01', line 5 a TestA whose subtest named demo/AC-01 assigns a raw string that opens on line 5, holds '// @ac AC-02' alone on line 6, and closes on line 7. No other line annotates AC-02."
+        typescript_file_a_test_ts: "Line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01') whose body assigns the template literal `a\\`b` (an escaped backtick), line 4 '// @ac AC-02', line 5 test('demo/AC-02')."
+        command: coverage --json, once per file
+      expected_output:
+        each_go_variant: "exit 0, demo 100 percent, uncovered_acs []"
+        go_payload_file: "exit 1, demo 50 percent, uncovered_acs [AC-02]: the annotation inside the raw string is still payload"
+        typescript_file: "exit 0, demo 100 percent, uncovered_acs []: the escaped backtick does not end the template literal"
+      references_constraints: [C-11]
+      priority: high
+
+    - id: AC-103
+      description: A Go test file whose raw string never closes is named, and only its evidence is dropped.
+      inputs:
+        workspace: "Tier 1 spec demo declaring AC-01 and AC-02. Manifest with settings.strictness annotation and no tests_glob."
+        file_x_test_go: "Line 5 '// @spec demo', line 6 '// @ac AC-01', line 7 a TestA with a subtest named demo/AC-01, line 9 '// @ac AC-02', line 10 a TestB with a subtest named demo/AC-02, line 12 'var payload = `first line', line 13 'second line'. The file ends after line 13 with no closing backtick."
+        file_y_test_go: "Line 5 '// @spec demo', line 6 '// @ac AC-02', line 7 a TestC with a subtest named demo/AC-02."
+        variants_in_order: ["x_test.go as described", "x_test.go with a line holding one closing backtick appended after line 13"]
+        commands: ["coverage --json", "coverage"]
+      expected_output:
+        open_raw_string_both_commands: "exit 1. stderr has a line that starts with 'warning:' and contains x_test.go:12. The --json stdout parses as one JSON document. demo reads 50 percent with covered_acs [AC-02] and uncovered_acs [AC-01]."
+        closed_raw_string_both_commands: "exit 0. stderr is empty. demo reads 100 percent with uncovered_acs []."
+        measured_before_this_criterion: "At b922e3d both variants gave exit 0, 100 percent and an empty stderr in both commands."
+      references_constraints: [C-53]
+      priority: high
+
   changelog:
+    - version: "4.1.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: minor
+      description: "End a Go raw string at the next backtick. C-11 now says a backslash in a Go raw string is ordinary text, and AC-101 and AC-102 bind the fix and its controls. C-53 and AC-103 name a Go test file whose raw string never closes and drop only that file's evidence."
     - version: "4.0.0"
       date: "2026-12-02"
       author: "specter-team"
