@@ -170,3 +170,34 @@ func TestCheckTSMemberKeywordAfterSpace(t *testing.T) {
 		})
 	}
 }
+
+// regexFlagsLine is line 4 of the regex flag fixtures: a regex with the
+// flag i, a no-break space, instanceof, then a regex holding a backtick.
+const regexFlagsLine = "const kind = /x/i\u00a0instanceof /`/.constructor;"
+
+// regexFlagsName is the subtest name both criteria share.
+const regexFlagsName = "regex after instanceof following regex flags and a no-break space"
+
+// @spec spec-coverage
+// @ac AC-104
+func TestCoverageTSRegexFlagsBeforeSpace(t *testing.T) {
+	// The no-break space is white space, not a flag, so it ends the flags
+	// of /x/i. instanceof is then an operator, the next slash starts a
+	// regex, and the backtick in it opens nothing, so line 5 counts.
+	t.Run("spec-coverage/AC-104/"+regexFlagsName, func(t *testing.T) {
+		dir := rawStringWorkspace(t)
+		writeRawFile(t, dir, "a.test.ts", fixtureLines(regexFixture(regexFlagsLine)...))
+		requireAnnotationCoverage(t, dir, 0, 100, []string{"AC-01", "AC-02"}, []string{})
+	})
+}
+
+// @spec spec-check
+// @ac AC-85
+func TestCheckTSRegexFlagsBeforeSpaceReference(t *testing.T) {
+	// The reference on line 5 is read and reported.
+	t.Run("spec-check/AC-85/"+regexFlagsName, func(t *testing.T) {
+		dir := rawStringWorkspace(t)
+		writeRawFile(t, dir, "a.test.ts", fixtureLines(asNosuchFixture(regexFixture(regexFlagsLine))...))
+		requireOneNosuchRef(t, dir, "a.test.ts", 5)
+	})
+}
