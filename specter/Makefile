@@ -12,10 +12,10 @@ test:
 test-verbose:
 	go test -v ./...
 
-# Race condition detector, slower but catches concurrency bugs. The CLI tests
-# start the race-built test binary once per command, and each exit waits the
-# detector's default second, so cmd/specter runs past Go's 10 minute default.
-# The timeout is a cap per package, not a wait.
+# Under -race, the CLI tests run the race-built test binary once per command.
+# If GORACE is unset, TestMain sets atexit_sleep_ms=0 for subprocesses.
+# Race-instrumented descendants inherit it. The parent keeps its startup setting.
+# Allow 40 minutes per package for slower runs and caller-supplied settings.
 test-race:
 	go test -race -timeout 40m ./...
 

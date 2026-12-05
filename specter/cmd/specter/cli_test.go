@@ -23,6 +23,17 @@ func TestMain(m *testing.M) {
 		main()
 		os.Exit(0) // reached only if main() returns without os.Exit
 	}
+	// Under -race, each re-invoked CLI would wait the detector's default
+	// second at exit. This process has already read GORACE, so it keeps its
+	// own exit wait. Subprocesses launched by these tests inherit the
+	// setting, and it affects any race-instrumented descendant. A GORACE
+	// the caller set, even to an empty value, is left alone.
+	if _, set := os.LookupEnv("GORACE"); !set {
+		if err := os.Setenv("GORACE", "atexit_sleep_ms=0"); err != nil {
+			fmt.Fprintln(os.Stderr, "TestMain: set GORACE:", err)
+			os.Exit(2)
+		}
+	}
 	os.Exit(m.Run())
 }
 
