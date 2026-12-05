@@ -438,3 +438,63 @@ func TestCheckTSIfBodyBoundary(t *testing.T) {
 		}
 	}
 }
+
+// callbackBraceLines returns the 16-line fixture whose describe callback
+// opens its brace at the start of line 11, where an if block also opens.
+// The if block closes on line 13, the AC-02 annotation is on line 14, and
+// the test registered on line 15 is in the callback after the block.
+func callbackBraceLines(control bool) []string {
+	return []string{
+		"// @spec demo",
+		"import { test, expect, describe } from 'vitest';",
+		"",
+		"// @ac AC-01",
+		"test('demo/AC-01 before', () => {",
+		"  expect(1).toBe(1);",
+		"});",
+		"",
+		"let y = 0;",
+		"describe('group', () =>",
+		"{ if (y) {",
+		"  y = 1",
+		"}",
+		"// @ac AC-02",
+		ifEndTest(control) + ";",
+		"});",
+	}
+}
+
+// @spec spec-check
+// @ac AC-86
+func TestCheckTSIfBlockAfterCallbackBrace(t *testing.T) {
+	// The if keyword takes the brace depth at its own position on line 11,
+	// after the callback's brace, so its block ends on line 13 and the test
+	// on line 15 is unconditional.
+	for _, control := range []bool{false, true} {
+		name := "spec-check/AC-86/registration after an if block opened after a callback brace"
+		if control {
+			name += "/negative control"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := reachWorkspace(t)
+			writeRawFile(t, dir, "a.test.ts", fixtureLines(callbackBraceLines(control)...))
+			if !control {
+				requireNoDiagnostic(t, dir)
+				return
+			}
+			code, report := runCheckJSON(t, dir)
+			if code != 1 {
+				t.Errorf("want exit 1, got %d", code)
+			}
+			if len(report.Diagnostics) != 1 {
+				t.Errorf("want exactly one diagnostic, got %+v", report.Diagnostics)
+				return
+			}
+			d := report.Diagnostics[0]
+			if d.Kind != "unreachable_annotation" || d.Severity != "error" ||
+				!reportsLocation(dir, d.Message, "a.test.ts", 14) || !namesPair(d.Message, "demo/AC-02") {
+				t.Errorf("want an unreachable_annotation error naming a.test.ts:14 and demo/AC-02, got %+v", d)
+			}
+		})
+	}
+}
