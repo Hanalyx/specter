@@ -146,3 +146,27 @@ func TestCheckTSUnicodeSpaceReachability(t *testing.T) {
 		}
 	}
 }
+
+// @ac AC-86
+func TestCheckTSMemberKeywordAfterSpace(t *testing.T) {
+	// A keyword after a member dot and a no-break space is a property, so
+	// o.<nbsp>while (y) calls a method named while. It is not a loop, so
+	// the test on the next line is unconditional.
+	for _, control := range []bool{false, true} {
+		name := "spec-check/AC-86/registration after a method named while called after a no-break space"
+		if control {
+			name += "/negative control"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := reachWorkspace(t)
+			writeRawFile(t, dir, "a.test.ts", fixtureLines(doWhileLines(doWhileImport,
+				"const o = { while: (v) => v }; let y = 0;", "",
+				"// @ac AC-02", "o.\u00a0while (y)", ifEndTest(control)+";")...))
+			if control {
+				requireOnlyUnreachable(t, dir)
+			} else {
+				requireNoDiagnostic(t, dir)
+			}
+		})
+	}
+}
