@@ -352,3 +352,89 @@ func TestCheckTSIfBodyEnd(t *testing.T) {
 		})
 	}
 }
+
+// @spec spec-coverage
+// @ac AC-104
+func TestCoverageTSSlashStatementStart(t *testing.T) {
+	// Inside a function passed to a call, a variable named of starts a
+	// statement after a call with no semicolon. of is a keyword only in a
+	// for head, so the slash on the next line is division and the backtick
+	// after it opens a template literal that hides the AC-02 annotation.
+	t.Run("spec-coverage/AC-104/division of a variable named of inside a callback", func(t *testing.T) {
+		dir := reachWorkspace(t)
+		writeRawFile(t, dir, "a.test.ts", fixtureLines(regressionPayload([]string{
+			"wrap(function () { const of = 4; Math.abs(2)",
+			"of",
+			" / 2; const t=`a/",
+		}, []string{"`; })"})...))
+		requireAnnotationCoverage(t, dir, 1, 50, []string{"AC-01"}, []string{"AC-02"})
+	})
+
+	// An async function declaration is not an expression, so the slash on
+	// the line after its body starts a regex.
+	t.Run("spec-coverage/AC-104/regex on the line after an async function declaration", func(t *testing.T) {
+		dir := reachWorkspace(t)
+		writeRawFile(t, dir, "a.test.ts", fixtureLines(regexFixture(
+			"async function load() {}",
+			" /`/.test(\"x\");",
+		)...))
+		requireAnnotationCoverage(t, dir, 0, 100, []string{"AC-01", "AC-02"}, []string{})
+	})
+}
+
+// ifEndTest returns the one-line registration call with the pair title or,
+// for the negative control, the title that carries no pair.
+func ifEndTest(control bool) string {
+	title := reachTitle
+	if control {
+		title = reachNoPairTitle
+	}
+	return "test('" + title + "', () => {})"
+}
+
+// @spec spec-check
+// @ac AC-86
+func TestCheckTSIfBodyBoundary(t *testing.T) {
+	// Each case is a pair whose only difference is the registration title.
+	for _, tc := range []struct {
+		name            string
+		tail            func(control bool) []string
+		paired, control statementVerdict
+	}{
+		// The if body is still inside the open call and array when the 1
+		// line ends, so the registration is an argument of the body.
+		{"registration in an if body call after an array spanning lines", func(c bool) []string {
+			return []string{"if (true) wrap([", "  1", "], " + ifEndTest(c) + ");"}
+		}, statementUnknown, statementUnknown},
+		// A line starting with ++ starts a new statement, so the if body
+		// ended and the registration is unconditional.
+		{"registration after a comma on a line starting with an increment", func(c bool) []string {
+			return []string{"if (true) y", "++y, " + ifEndTest(c) + ";"}
+		}, statementClean, statementUnreachable},
+		// The closing brace of the enclosing function ends the if body.
+		{"registration after an if body ended by the enclosing block", func(c bool) []string {
+			return []string{"function set() { if (true) y = 1 }", ifEndTest(c) + ";"}
+		}, statementClean, statementUnreachable},
+	} {
+		for _, control := range []bool{false, true} {
+			name := "spec-check/AC-86/" + tc.name
+			want := tc.paired
+			if control {
+				name += "/negative control"
+				want = tc.control
+			}
+			t.Run(name, func(t *testing.T) {
+				dir := reachWorkspace(t)
+				writeRawFile(t, dir, "a.test.ts", fixtureLines(ifBodyLines(ifEndLine9, tc.tail(control)...)...))
+				switch want {
+				case statementClean:
+					requireNoDiagnostic(t, dir)
+				case statementUnreachable:
+					requireOnlyUnreachable(t, dir)
+				case statementUnknown:
+					requireOneUnknownAt11(t, dir)
+				}
+			})
+		}
+	}
+}
