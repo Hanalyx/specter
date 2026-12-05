@@ -79,13 +79,15 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 	// internal/coverage.ExtractAnnotations uses, so both scans agree on
 	// where a string ends (spec-check C-09).
 	var state textscan.State
-	// A Go file is read with Go's raw string and block comment rules, as
-	// coverage reads it.
-	goSource := textscan.IsGoSource(path)
+	// A Go file is read with Go's raw string and block comment rules, and a
+	// TypeScript or JavaScript file with its regex literal and block comment
+	// rules, as coverage reads them.
+	lang := textscan.LangOf(path)
+	walk := lang != textscan.Neutral
 
 	// annotated marks the 1-based lines that hold a recognized annotation.
 	annotated := map[int]bool{}
-	if goSource {
+	if walk {
 		for _, record := range annotation.Source(content).Records {
 			annotated[record.Line] = true
 		}
@@ -97,14 +99,14 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 		isCommentLine := !state.InString() && (strings.HasPrefix(trimmed, "//") ||
 			strings.HasPrefix(trimmed, "#") ||
 			strings.HasPrefix(trimmed, "*"))
-		// Go comment lines are walked too, so a block comment's end is seen
-		// and a `*` line of code can open a raw string. A recognized
-		// annotation line is comment text and opens nothing.
+		// Go and TS/JS comment lines are walked too, so a block comment's
+		// end is seen and a `*` or `#` line of code can open a string. A
+		// recognized annotation line is comment text and opens nothing.
 		switch {
-		case goSource && isCommentLine && annotated[lineIdx+1]:
-			state = textscan.AfterComment(line, state)
-		case goSource || !isCommentLine:
-			state = textscan.Scan(line, goSource, state)
+		case walk && isCommentLine && annotated[lineIdx+1]:
+			state = textscan.AfterComment(line, lang, state)
+		case walk || !isCommentLine:
+			state = textscan.Scan(line, lang, state)
 		}
 		if !isCommentLine {
 			// Mask payload without changing the original source coordinates.

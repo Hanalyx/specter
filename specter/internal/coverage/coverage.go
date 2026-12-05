@@ -433,11 +433,12 @@ func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *Unclosed
 	lines := strings.Split(fileContent, "\n")
 	var currentSpecID string
 
-	// A Go file is read with Go's raw string and block comment rules
-	// (C-11). rawOpenLine is the line where the open Go raw string starts
-	// (C-53).
+	// A Go file is read with Go's raw string and block comment rules, and a
+	// TypeScript or JavaScript file with its regex literal and block comment
+	// rules (C-11). rawOpenLine is the line where the open Go raw string
+	// starts (C-53).
 	var state textscan.State
-	goSource := textscan.IsGoSource(filePath)
+	lang := textscan.LangOf(filePath)
 	rawOpenLine := 0
 
 	for i, line := range lines {
@@ -481,20 +482,21 @@ func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *Unclosed
 			}
 		}
 
-		if goSource {
-			// Go comment lines are walked too. A block comment's end must be
-			// seen, and a line that starts with `*` may be code, such as a
-			// pointer assignment that opens a raw string. A recognized
-			// annotation line is comment text and opens nothing. In Go any
-			// backtick inside a raw string closes it, so a raw string still
-			// open after a line that has a backtick opened on that line.
+		if lang != textscan.Neutral {
+			// Go and TS/JS comment lines are walked too. A block comment's
+			// end must be seen, and a line that starts with `*` or `#` may be
+			// code: a Go pointer assignment, a TS/JS multiplication or a
+			// private field. A recognized annotation line is comment text and
+			// opens nothing. In Go any backtick inside a raw string closes it,
+			// so a raw string still open after a line that has a backtick
+			// opened on that line.
 			wasRaw := state.Backtick
 			if isCommentLine && record.Tag != "" {
-				state = textscan.AfterComment(line, state)
+				state = textscan.AfterComment(line, lang, state)
 			} else {
-				state = textscan.Scan(line, true, state)
+				state = textscan.Scan(line, lang, state)
 			}
-			if state.Backtick && (!wasRaw || strings.Contains(line, "`")) {
+			if lang == textscan.Go && state.Backtick && (!wasRaw || strings.Contains(line, "`")) {
 				rawOpenLine = lineNum
 			}
 			continue
@@ -504,7 +506,7 @@ func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *Unclosed
 		// inside JSDoc (*) blocks — so the string-literal scanner can
 		// skip this line entirely.
 		if !isCommentLine {
-			state = textscan.Scan(line, false, state)
+			state = textscan.Scan(line, lang, state)
 		}
 	}
 
@@ -531,7 +533,7 @@ func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *Unclosed
 		})
 	}
 
-	if goSource && state.Backtick {
+	if lang == textscan.Go && state.Backtick {
 		return results, &UnclosedRawString{File: filePath, Line: rawOpenLine}
 	}
 	return results, nil

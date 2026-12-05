@@ -4,6 +4,8 @@ package checker
 import (
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Hanalyx/specter/internal/textscan"
 )
@@ -40,9 +42,9 @@ var reTsTestCallHeader = regexp.MustCompile(`\b(?:it|test|describe)(?:\.\w+)?\s*
 // Inherited describe titles precede the test title; unsupported registrations
 // are unknown, while known name selection wins over uncertain body emissions.
 func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
-	lines := strings.Split(content, "\n")
-	entries := collectTsTestEntries(lines)
-	comments := collectTsAnnotations(lines)
+	src := newTsSource(content)
+	entries := collectTsTestEntries(src)
+	comments := collectTsAnnotations(src)
 
 	var diags []CheckDiagnostic
 	for _, ac := range comments.acs {
@@ -57,7 +59,7 @@ func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
 			})
 			continue
 		}
-		verdict := projectTsEntry(entries, entry, lines).verdict(specID, ac.id)
+		verdict := projectTsEntry(entries, entry, src).verdict(specID, ac.id)
 		if specID == "" {
 			verdict = ambiguous
 		}
@@ -81,6 +83,113 @@ func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
 	}
 
 	return diags
+}
+
+// tsSource is a TS/JS file split into lines. code holds each line with its
+// strings, template literals, regex literals and comments blanked by the
+// shared scanner, so registrations, test bodies, callbacks and control
+// scopes are found from code only (C-23). text holds each line with only
+// its comments blanked, for reading a registration's literal title at the
+// position code found. start holds the scanner state at the start of each
+// line.
+type tsSource struct {
+	lines []string
+	code  []string
+	text  []string
+	start []textscan.State
+}
+
+func newTsSource(content string) *tsSource {
+	src := &tsSource{lines: strings.Split(content, "\n")}
+	src.code = make([]string, len(src.lines))
+	src.text = make([]string, len(src.lines))
+	src.start = make([]textscan.State, len(src.lines))
+	var state textscan.State
+	for i, line := range src.lines {
+		src.start[i] = state
+		src.code[i], src.text[i], state = textscan.Mask(line, state)
+	}
+	return src
+}
+
+// endsOperand reports that line i ends an operand, so a line break after
+// it can end the statement.
+func (src *tsSource) endsOperand(i int) bool {
+	if i+1 < len(src.start) {
+		return src.start[i+1].Operand
+	}
+	_, _, end := textscan.Mask(src.lines[i], src.start[i])
+	return end.Operand
+}
+
+// continues reports that the next line after line i with code on it
+// starts with a token that continues an expression, such as a call's
+// open parenthesis or a binary operator, so no semicolon is inserted
+// at the line break. A ++ or -- there starts a new statement.
+func (src *tsSource) continues(i int) bool {
+	for k := i + 1; k < len(src.text); k++ {
+		t := strings.TrimLeftFunc(src.text[k], textscan.IsSpace)
+		if t == "" {
+			continue
+		}
+		if strings.HasPrefix(t, "++") || strings.HasPrefix(t, "--") {
+			return false
+		}
+		if strings.ContainsRune("([`.,?:=+-*/%&|^<>", rune(t[0])) || strings.HasPrefix(t, "!=") {
+			return true
+		}
+		return reTsContinuingWord.MatchString(t)
+	}
+	return false
+}
+
+// reTsContinuingWord matches a binary operator word at the start of a line.
+var reTsContinuingWord = regexp.MustCompile(`^(?:in|instanceof)\b`)
+
+// reTsTestCallAt is reTsTestCall anchored at a registration's start.
+var reTsTestCallAt = regexp.MustCompile(`^(?:it|test|describe)(?:\.\w+)?\s*\(\s*(?:"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)')\s*,`)
+
+// tsHeaderAt returns the start and end of the first registration header in
+// code, a masked line: it, test or describe, an optional .name, and the
+// opening parenthesis. A call on a member, such as /a/.test('a') or
+// obj.it(), is not a registration. member reports that the line starts
+// after a member dot, so a header with only blanks before it on the line
+// is a member call too. A name joined to the bytes before it, such as
+// πtest, is a different name.
+func tsHeaderAt(code string, member bool) []int {
+	for _, m := range reTsTestCallHeader.FindAllStringIndex(code, -1) {
+		if tsJoinsBefore(code[:m[0]]) {
+			continue
+		}
+		before := strings.TrimRightFunc(code[:m[0]], textscan.IsSpace)
+		if before == "" && member || strings.HasSuffix(before, ".") || strings.HasSuffix(before, "$") || strings.HasSuffix(before, "#") {
+			continue
+		}
+		return m
+	}
+	return nil
+}
+
+// tsNameJoin reports that r, next to a word that \b bounds, continues
+// the same JavaScript name: $, # for a private name, \ for a Unicode
+// escape, a zero-width joiner or non-joiner, or a letter, digit, mark or
+// connector that an identifier may hold. Go's \b knows only ASCII word
+// bytes. White space, such as a no-break space, is not part of a name.
+func tsNameJoin(r rune) bool {
+	return r == '$' || r == '#' || r == '\\' || r == 0x200c || r == 0x200d ||
+		unicode.In(r, unicode.L, unicode.Nl, unicode.Mn, unicode.Mc, unicode.Nd, unicode.Pc, unicode.Other_ID_Start, unicode.Other_ID_Continue)
+}
+
+// tsJoinsBefore reports that the last character of s continues a name.
+func tsJoinsBefore(s string) bool {
+	r, w := utf8.DecodeLastRuneInString(s)
+	return w > 0 && tsNameJoin(r)
+}
+
+// tsJoinsAfter reports that the first character of s continues a name.
+func tsJoinsAfter(s string) bool {
+	r, w := utf8.DecodeRuneInString(s)
+	return w > 0 && tsNameJoin(r)
 }
 
 // tsTestEntry captures one it()/test()/describe() block.
@@ -162,216 +271,67 @@ func (es tsTestEntries) attributeAc(line int) *tsTestEntry {
 	return nil
 }
 
-// extractTsEntryKind returns "it", "test", or "describe" based on
-// the header line. The reTsTestCallHeader pattern guarantees one of
-// these starts the call.
-func extractTsEntryKind(line string) string {
-	// Find the call shape in the line; the matcher captures
-	// (?:it|test|describe)(?:\.\w+)? as part of the header pattern.
-	idx := strings.Index(line, "describe")
-	if idx >= 0 && isWordStart(line, idx) {
-		return "describe"
-	}
-	idx = strings.Index(line, "test")
-	if idx >= 0 && isWordStart(line, idx) {
-		return "test"
-	}
-	idx = strings.Index(line, "it")
-	if idx >= 0 && isWordStart(line, idx) {
-		return "it"
-	}
-	return "it" // default; reTsTestCallHeader matched something
-}
-
-// isWordStart reports whether the position `idx` in `s` is the start
-// of a word (preceded by non-identifier character or string start).
-func isWordStart(s string, idx int) bool {
-	if idx == 0 {
-		return true
-	}
-	c := s[idx-1]
-	return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '$')
-}
-
 // collectTsTestEntries scans the lines and returns one entry per
-// recognized it/test/describe call. Body spans are computed via brace
-// counting starting from the header's opening paren/brace, with the
-// existing multi-line string state machine to skip braces inside
-// template literals or multi-line strings, plus a block-comment state
-// machine to skip `/* ... */` content (closes B1 from agent review).
-func collectTsTestEntries(lines []string) tsTestEntries {
+// recognized it/test/describe call. The registration is found in code, so
+// a header-shaped string, regex or comment is not one, and a registration
+// after the end of a multi-line comment or string on its line is found.
+// Its kind and literal title are read at that position. Body spans are
+// computed by brace counting over code from the header line.
+func collectTsTestEntries(src *tsSource) tsTestEntries {
 	var out tsTestEntries
-	var inBacktick, inTripleDouble, inTripleSingle bool
-	var inBlockComment bool
-
-	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		preBacktick, preTripleD, preTripleS := inBacktick, inTripleDouble, inTripleSingle
-		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
-		if preBacktick || preTripleD || preTripleS {
-			// Line started fully inside a multi-line string; skip.
+	for i := range src.lines {
+		m := tsHeaderAt(src.code[i], src.start[i].Member())
+		if m == nil {
 			continue
 		}
-
-		// Update block-comment state. A line that begins fully inside
-		// a `/* ... */` block (started on a prior line, not yet closed)
-		// cannot register a test-entry header — `it()` inside a
-		// docblock example is documentation, not a real test (B1).
-		preBlock := inBlockComment
-		inBlockComment = updateBlockCommentState(line, inBlockComment)
-		if preBlock {
-			continue
-		}
-
-		// Strip in-line `/* ... */` regions before header detection
-		// (closes the variant where a docblock + a real `it()` share
-		// a line, e.g., `/* old */ it("new", ...)`).
-		cleanedHeader := stripInlineBlockComments(line)
-
-		// Is this a test-entry header line?
-		headerMatch := reTsTestCallHeader.FindStringSubmatch(cleanedHeader)
-		if headerMatch == nil {
-			continue
-		}
-
-		entry := tsTestEntry{headerLine: i + 1, kind: extractTsEntryKind(cleanedHeader)}
-
-		// Try to extract a string-literal title from the cleaned line.
-		if m := reTsTestCall.FindStringSubmatch(cleanedHeader); m != nil {
-			if m[1] != "" {
-				entry.title = m[1]
-			} else {
-				entry.title = m[2]
+		header := src.code[i][m[0]:m[1]]
+		entry := tsTestEntry{headerLine: i + 1, kind: tsEntryKind(header)}
+		// A title that is not one string literal, such as a variable, a
+		// template literal or a title on a later line, makes the entry
+		// ambiguous, and so does a modifier such as .skip or .each.
+		entry.ambiguous = true
+		rest := src.text[i][m[0]:]
+		if t := reTsTestCallAt.FindStringSubmatchIndex(rest); t != nil {
+			start, end := t[2], t[3]
+			if start < 0 {
+				start, end = t[4], t[5]
 			}
-		} else {
-			// The header line has it/test/describe( but no extractable
-			// literal title — either ambiguous (variable/template) or
-			// multi-line (title on a later line). Either way, mark
-			// ambiguous to route the corresponding @ac to _unknown.
-			entry.ambiguous = true
+			if value, ok := decodeQuoted(rest[start-1:end+1], false); ok {
+				entry.title = value
+				entry.ambiguous = false
+			}
 		}
-
-		// Find the body's closing brace via paren/brace tracking.
-		entry.endLine = findTsEntryEnd(lines, i)
-		header := reTsTestCallHeader.FindString(cleanedHeader)
 		if strings.Contains(header, ".") {
 			entry.ambiguous = true
 		}
-		if m := reTsTestCall.FindStringSubmatchIndex(cleanedHeader); m != nil {
-			start := m[2]
-			end := m[3]
-			if start < 0 {
-				start = m[4]
-				end = m[5]
-			}
-			if start >= 1 {
-				value, ok := decodeQuoted(cleanedHeader[start-1:end+1], false)
-				if ok {
-					entry.title = value
-				} else {
-					entry.ambiguous = true
-				}
-			}
-		}
+		entry.endLine = findTsEntryEnd(src, i)
 		out = append(out, entry)
 	}
 	return out
 }
 
-// updateBlockCommentState walks the line tracking `/* */` block-comment
-// state. Returns the state at end-of-line. Handles the common case of
-// single-line `/* ... */` and multi-line spans.
-//
-// Does NOT track string state — caller must skip lines that start
-// inside a multi-line string before calling this. For mixed lines
-// (`/* */ "foo /* not a comment */" /* */`), this overcounts in rare
-// cases; the BLOCKER classes (B1/M1) are the dominant target.
-func updateBlockCommentState(line string, inBlock bool) bool {
-	i := 0
-	for i < len(line) {
-		if inBlock {
-			j := strings.Index(line[i:], "*/")
-			if j < 0 {
-				return true // still inside at EOL
-			}
-			i += j + 2
-			inBlock = false
-			continue
+// tsEntryKind returns "it", "test" or "describe" for a registration
+// header that tsHeaderAt found.
+func tsEntryKind(header string) string {
+	for _, kind := range []string{"describe", "test"} {
+		if strings.HasPrefix(header, kind) {
+			return kind
 		}
-		// Not in block — find next `/*` or string-literal start.
-		// We deliberately ignore single-line strings here; combined
-		// with the multi-line string state in the caller, the typical
-		// false positives (`"http://"` containing `*/`) don't trigger
-		// because `*/` requires a preceding `/*` to enter the state.
-		j := strings.Index(line[i:], "/*")
-		if j < 0 {
-			return false
-		}
-		i += j + 2
-		inBlock = true
 	}
-	return inBlock
-}
-
-// stripInlineBlockComments removes single-line `/* ... */` regions
-// from a line. Used to clean header-detection lines so `/* old */ it("new", ...)`
-// extracts the real `it()` title rather than seeing the comment's
-// content. Multi-line block comments are handled by the caller's
-// state machine and are not stripped here.
-func stripInlineBlockComments(line string) string {
-	var out strings.Builder
-	out.Grow(len(line))
-	i := 0
-	for i < len(line) {
-		j := strings.Index(line[i:], "/*")
-		if j < 0 {
-			out.WriteString(line[i:])
-			break
-		}
-		out.WriteString(line[i : i+j])
-		k := strings.Index(line[i+j+2:], "*/")
-		if k < 0 {
-			// Unterminated on this line — leave it to the multi-line
-			// state machine. Don't write the rest.
-			break
-		}
-		i += j + 2 + k + 2
-	}
-	return out.String()
+	return "it"
 }
 
 // findTsEntryEnd returns the 1-indexed line where the test entry
-// starting at headerIndex (0-indexed) ends, via brace counting. If
-// braces never balance, returns the file's last line.
-//
-// Strips single-line and multi-line block-comment content from the
-// line before counting braces (closes M1). A `/* } */` in source
-// would otherwise over-close the entry.
-func findTsEntryEnd(lines []string, headerIndex int) int {
+// starting at headerIndex (0-indexed) ends, via brace counting over code.
+// A brace inside a string, template literal, regex literal or comment is
+// data and does not count. If braces never balance, returns the file's
+// last line.
+func findTsEntryEnd(src *tsSource, headerIndex int) int {
 	depth := 0
 	started := false
-	var inBacktick, inTripleDouble, inTripleSingle bool
-	var inBlockComment bool
-	for i := headerIndex; i < len(lines); i++ {
-		line := lines[i]
-		preBacktick, preTripleD, preTripleS := inBacktick, inTripleDouble, inTripleSingle
-		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
-		if preBacktick || preTripleD || preTripleS {
-			continue
-		}
-		// Strip block-comment content (single-line `/* ... */` and
-		// continuation of multi-line) and update block state.
-		cleanedBlock, blockNext := stripBlockCommentAndReturnState(line, inBlockComment)
-		preBlock := inBlockComment
-		inBlockComment = blockNext
-		if preBlock && cleanedBlock == "" {
-			// Entire line was inside a block comment.
-			continue
-		}
-		// Strip line comments and single-line strings before counting.
-		clean := stripTsStringsAndComments(cleanedBlock)
-		opens := strings.Count(clean, "{")
-		closes := strings.Count(clean, "}")
+	for i := headerIndex; i < len(src.code); i++ {
+		opens := strings.Count(src.code[i], "{")
+		closes := strings.Count(src.code[i], "}")
 		if opens > 0 || closes > 0 {
 			started = true
 		}
@@ -380,104 +340,7 @@ func findTsEntryEnd(lines []string, headerIndex int) int {
 			return i + 1
 		}
 	}
-	return len(lines)
-}
-
-// stripBlockCommentAndReturnState removes block-comment content from
-// a line and returns (cleanedLine, isInsideBlockAtEOL). Handles:
-//   - Continuation of a multi-line block (`inBlock` true on entry)
-//   - Inline single-line `/* ... */` regions
-//   - A `/*` that opens but doesn't close on this line
-func stripBlockCommentAndReturnState(line string, inBlock bool) (string, bool) {
-	var out strings.Builder
-	out.Grow(len(line))
-	i := 0
-	for i < len(line) {
-		if inBlock {
-			j := strings.Index(line[i:], "*/")
-			if j < 0 {
-				return out.String(), true // still inside
-			}
-			i += j + 2
-			inBlock = false
-			continue
-		}
-		j := strings.Index(line[i:], "/*")
-		if j < 0 {
-			out.WriteString(line[i:])
-			break
-		}
-		out.WriteString(line[i : i+j])
-		i += j + 2
-		inBlock = true
-	}
-	return out.String(), inBlock
-}
-
-// stripTsStringsAndComments returns the line with single-line string
-// literals (single/double/backtick), line comments (// ...) replaced
-// by spaces. Used to remove braces inside strings/comments from the
-// brace counter.
-//
-// Limitations: doesn't handle multi-line strings (caller's
-// textscan.Advance handles those). Doesn't handle escaped
-// quotes inside backtick strings; the false-positive risk there is
-// low for braces.
-func stripTsStringsAndComments(line string) string {
-	var out strings.Builder
-	out.Grow(len(line))
-
-	state := 0 // 0=code, 1=double, 2=single, 3=backtick, 4=lineComment, 5=blockComment(approx)
-	for i := 0; i < len(line); i++ {
-		c := line[i]
-		switch state {
-		case 0:
-			if c == '"' {
-				state = 1
-				out.WriteByte(' ')
-				continue
-			}
-			if c == '\'' {
-				state = 2
-				out.WriteByte(' ')
-				continue
-			}
-			if c == '`' {
-				state = 3
-				out.WriteByte(' ')
-				continue
-			}
-			if c == '/' && i+1 < len(line) && line[i+1] == '/' {
-				return out.String() // rest is a line comment
-			}
-			out.WriteByte(c)
-		case 1:
-			if c == '\\' && i+1 < len(line) {
-				i++ // skip escaped char
-				continue
-			}
-			if c == '"' {
-				state = 0
-			}
-		case 2:
-			if c == '\\' && i+1 < len(line) {
-				i++
-				continue
-			}
-			if c == '\'' {
-				state = 0
-			}
-		case 3:
-			if c == '\\' && i+1 < len(line) {
-				i++
-				continue
-			}
-			if c == '`' {
-				state = 0
-			}
-		}
-	}
-	return out.String()
+	return len(src.lines)
 }
 
 // tsAnnotations is the same shape as astAnnotations from
@@ -500,15 +363,12 @@ func (a *tsAnnotations) activeSpecAt(line int) string {
 
 // collectTsAnnotations scans lines for `// @spec <id>` and
 // `// @ac AC-NN` markers (and the /* ... */ block-comment equivalents),
-// returning their line positions. Skips lines fully inside multi-line
-// string literals.
-func collectTsAnnotations(lines []string) tsAnnotations {
+// returning their line positions. Skips lines that start inside a
+// multi-line string literal.
+func collectTsAnnotations(src *tsSource) tsAnnotations {
 	var out tsAnnotations
-	var inBacktick, inTripleDouble, inTripleSingle bool
-	for i, line := range lines {
-		preBacktick, preTripleD, preTripleS := inBacktick, inTripleDouble, inTripleSingle
-		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
-		if preBacktick || preTripleD || preTripleS {
+	for i, line := range src.lines {
+		if src.start[i].InString() {
 			continue
 		}
 		appendSource(&out.specs, &out.acs, i+1, line)
