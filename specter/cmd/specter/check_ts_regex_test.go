@@ -380,7 +380,7 @@ var (
 	// textDiagnostic matches one text diagnostic line: the severity word, the
 	// kind in brackets, then the rest of the line. The rest holds the spec id
 	// and the message, and no separator between them is assumed.
-	textDiagnostic = regexp.MustCompile("^(error|warn|info) \\[([a-z_]+)\\] (.*)$")
+	textDiagnostic = regexp.MustCompile(`^(error|warn|info) \[([a-z_]+)\] (.*)$`)
 )
 
 // keyOf builds the comparison key from a kind, a JSON severity and the text
