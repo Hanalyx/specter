@@ -41,6 +41,14 @@ var ofCallbackHidden = []struct {
 		"  of",
 		"  / 2; const t=`a/",
 	}, []string{"`;", "}];"}},
+	// The function body wraps the code in a block. A block nested in the
+	// function is still not in the for head, so of is a name.
+	{"division of a variable named of in a block in a function in a for-of head", []string{
+		"for (const fn of [function () { if (true) {",
+		"  const of=4; Math.abs(2)",
+		"  of",
+		"  / 2; const t=`a/",
+	}, []string{"`;", "} }]) {}"}},
 }
 
 // @ac AC-104
@@ -85,6 +93,28 @@ type loopElseCase struct {
 // registered on the last of them.
 func withRest(lines ...string) []string {
 	return append(lines, reachRest...)
+}
+
+// doKeyLines returns the 14-line fixture with an object holding a key
+// named do on line 9 and a describe callback whose while loop has the test
+// as its body.
+func doKeyLines(control bool) []string {
+	return []string{
+		"// @spec demo",
+		"import { test, expect, describe } from 'vitest';",
+		"",
+		"// @ac AC-01",
+		"test('demo/AC-01 before', () => {",
+		"  expect(1).toBe(1);",
+		"});",
+		"",
+		"let z = 0; const o = { do: 1 };",
+		"describe('group', () => {",
+		"// @ac AC-02",
+		"while (z)",
+		"  " + ifEndTest(control) + ";",
+		"});",
+	}
 }
 
 // @ac AC-86
@@ -136,6 +166,12 @@ func TestCheckTSLoopAndElseReachability(t *testing.T) {
 		{"registration whose one-line body holds an if", func(c bool) []string {
 			return ifBodyLines(loopElseLine9, reachPair("", c)+" if (y) wrap(1) });")
 		}, true, statementClean, statementUnreachable},
+
+		// A key named do is not a do statement, so the while inside the
+		// describe callback is a loop whose body is the test, and the AC-02
+		// annotation on line 11, inside the callback, is unknown.
+		{"registration as a while body in a callback after an object with a key named do", doKeyLines,
+			true, statementUnknown, statementUnknown},
 
 		// An else after a comment line is still a keyword, so the test is its
 		// body and is unknown.
