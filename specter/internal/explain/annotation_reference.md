@@ -221,10 +221,13 @@ path before running ingest. See `CLI_REFERENCE.md` for ingest, coverage,
 ### Test discovery
 
 The coverage `--tests` option does not change `check --test` discovery.
-The checker currently uses built-in filename suffixes and ignores
-`settings.tests_glob`. A file named `test_registration.py` is not selected,
-while `registration_test.py` is. A clean checker result does not establish
-that the pytest file was scanned.
+When the manifest sets `settings.tests_glob`, `check --test` selects the
+files that match it, as coverage does. A file outside the glob is not
+scanned, even when its name ends in a built-in test suffix. Without
+`settings.tests_glob`, the checker uses its built-in filename suffixes. A
+file named `test_registration.py` is then not selected, while
+`registration_test.py` is. In either case, a clean checker result does not
+establish that a given file was scanned.
 
 ## Reachability diagnostics
 
