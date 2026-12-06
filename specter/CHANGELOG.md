@@ -8,6 +8,12 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ## Unreleased
 
+---
+
+## v0.16.0 - 2026-12-05
+
+The CLI and the VS Code extension ship together at v0.16.0. With `specter.version` empty, the extension fetches CLI v0.16.0 by default, and it uses a CLI already on PATH when that CLI is at least v0.16.0 and older than v0.17.0.
+
 ### Added
 
 - `specter classify BASE..HEAD` groups changed paths into five buckets and lists formatting-only Go edits separately. Build scripts can read the report with `--json` and select buckets with `--forbid`. After a complete comparison, the command exits 11 if any selected bucket contains a file. If a file comparison fails, the command exits 12 and reports the path and reason. See spec-classify AC-01 through AC-07.
