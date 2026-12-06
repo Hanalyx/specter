@@ -515,9 +515,9 @@ Once `specter sync` passes locally, add it to your CI pipeline. This is the gate
 
 **GitHub Actions (composite action, pinned version, preferred):**
 ```yaml
-- uses: Hanalyx/specter/specter/.github/actions/specter-sync@v0.15.3
+- uses: Hanalyx/specter/specter/.github/actions/specter-sync@v0.16.0
   with:
-    version: 0.15.3
+    version: 0.16.0
 ```
 
 The action lives in the `specter/` subdirectory of the `Hanalyx/specter` repository, so the path
@@ -536,7 +536,7 @@ v0.15.3 do not run that check.
     set -euo pipefail
     case "${{ runner.os }}" in Linux) OS=linux ;; macOS) OS=darwin ;; *) echo "Unsupported OS: ${{ runner.os }}. Linux and macOS only." >&2; exit 1 ;; esac
     case "${{ runner.arch }}" in X64) ARCH=amd64 ;; ARM64) ARCH=arm64 ;; esac
-    VERSION=0.15.3   # pin a version; don't rely on "latest" in CI
+    VERSION=0.16.0   # pin a version; don't rely on "latest" in CI
     FILE="specter_${VERSION}_${OS}_${ARCH}.tar.gz"
     BASE="https://github.com/Hanalyx/specter/releases/download/v${VERSION}"
     curl -fsSLO "${BASE}/${FILE}"
