@@ -292,9 +292,6 @@ another. They are recorded as current behavior, not as allocations.
 |---|---|---|
 | `diff` on a change it labels `[breaking]`, without `--exit-code` | The classification is printed and correct. Exit 0. Intended, per `spec-diff` C-10. With `--exit-code` the same run exits 10. | breaking-change exit status, resolved in v0.15.0 |
 | `diff coverage` on any delta | Exit 0 by design. Documented as a diagnostic surface, not a gate. | Intended |
-| `check` and `coverage` on an unreadable specs directory | Reported as a clean workspace with zero specs. Exit 0. `sync` exits 1, but names the wrong cause. | unreadable spec directories, open |
-| `check --json` when a spec fails to parse, the resolver errors, or the manifest is rejected | Exit 1 with an empty stdout. No document at all. | missing JSON diagnostics, open |
-| `coverage --json` when the manifest is rejected | Exit 1 with an empty stdout. | missing JSON diagnostics, open |
 | A rejected `specter.yaml` | `check`, `coverage`, `sync`, `doctor`, and `watch` exit 1. `parse`, `resolve`, `resolve dependents`, and `explain` warn on stderr and exit 0, through the four `warnManifestRejected()` call sites. | manifest rejection, open |
 
 `check --json` was the same defect until this cycle. It was fixed by
@@ -569,11 +566,6 @@ The integers agree and the diagnosis does not. A parity assertion that binds on
 the message, which 1A4 requires, fails here today. Whether the fix is to give
 `sync` the specific message or to accept a documented exception is not settled by
 this document.
-
-An unreadable specs directory makes
-`sync` exit 1 and report that no spec files were found, which is the message an
-empty workspace produces. The code is right and the diagnosis points away from
-the cause.
 
 ### 5.4 Two cases where propagation does not apply
 
