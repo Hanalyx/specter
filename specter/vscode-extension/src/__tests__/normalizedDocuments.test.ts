@@ -6,8 +6,8 @@
 // expected value below is read from that spec's `expected_output` blocks and
 // from nothing else.
 //
-// The five criteria close what the phase 4 mutation review of SP-SP-025 found
-// unpinned (SP-SP-033) and the range end no criterion stated (SP-SP-034):
+// The five criteria close what the phase 4 mutation review of the report on null diagnostic lists found
+// unpinned and the range end no criterion stated:
 //
 //   - AC-74: `client.parse()` on the document a clean parse produces returns
 //     `errors` as an empty array. Deleting the parse entry from the client's
@@ -46,6 +46,7 @@ import * as path from 'path';
 // Used by the AC-76 static test only, to read the client module's call sites
 // without executing them. typescript is already a devDependency (ts-jest).
 import * as ts from 'typescript';
+import { jsonCommandSites } from './jsonCommandSites';
 
 // ---------------------------------------------------------------------------
 // Scripted CLI
@@ -310,6 +311,9 @@ const COVERAGE_DOC_EVERY_ARRAY_EMPTY = `{"entries": null,
 const COVERAGE_DOC_VALIDATION_ERRORS_POPULATED = `{"entries": [],
  "summary": {"total_specs": 1, "fully_covered": 0, "partially_covered": 0,
              "uncovered": 1, "passing": 0, "failing": 1},
+ "diagnostic_hints": [{"spec_id":"user-create","ac_id":"AC-03","file":"dup_test.go","line":6}],
+ "invalid_status_warnings": [{"status":"pass","count":1}],
+ "constraints": [{"missing":[{"ac_id":"AC-03","kind":"run_result"}]}],
  "results_validation_errors": [
    {"kind": "empty_stream_name", "stream": "", "stream_index": 0,
     "message": "streams[0] declares an empty name"},
@@ -321,7 +325,7 @@ const COVERAGE_DOC_VALIDATION_ERRORS_POPULATED = `{"entries": [],
  * convertible keys.
  *
  * This carried a fourth, `change_type`, under `kind: breaking_change`, until
- * spec-check 2.0.0 retracted version-change classification (bugs/SP-SP-018).
+ * spec-check 2.0.0 retracted version-change classification.
  * Neither the kind nor the key can be produced any more, so the fixture would
  * have been asserting a document the CLI cannot emit.
  */
@@ -481,7 +485,7 @@ const makeClient = () =>
   });
 
 // ---------------------------------------------------------------------------
-// AC-74: the field whose absence caused SP-SP-025, at the layer the fix lives.
+// AC-74: the field whose absence caused null diagnostic lists, at the layer the fix lives.
 //
 // AC-62 and AC-63 feed a document straight to the builder and never reach the
 // client, so an implementation that normalizes nothing on the parse path
@@ -524,10 +528,7 @@ describe('C-31 parse --json for a spec that passes validation', () => {
 // AC-75: every array field C-31 names on the coverage document, in one
 // document that exercises both branches of the normalizer.
 //
-// The names asserted are the ones the criterion names: `entries`,
-// `parseErrors`, and `parseErrorPatterns` after conversion, and
-// `diagnostic_hints` and `invalid_status_warnings` in their CLI spelling,
-// because the coverage key map does not name them.
+// The returned arrays use the names on the client report.
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
@@ -567,26 +568,47 @@ describe('C-31 coverage --json with three null array fields and three absent', (
 
     const report = coverageDocOf(outcome.value);
 
-    // One labeled comparison over all five, so a failure names which fields
+    // One labeled comparison over all six, so a failure names which fields
     // broke and how each one broke: still null, still absent, or not an array.
     expect({
       entries: arrayShape(report.entries),
       parseErrors: arrayShape(report.parseErrors),
       parseErrorPatterns: arrayShape(report.parseErrorPatterns),
-      diagnostic_hints: arrayShape(report.diagnostic_hints),
-      invalid_status_warnings: arrayShape(report.invalid_status_warnings),
+      diagnosticHints: arrayShape(report.diagnosticHints),
+      invalidStatusWarnings: arrayShape(report.invalidStatusWarnings),
       resultsValidationErrors: arrayShape(report.resultsValidationErrors),
     }).toEqual({
       entries: 'array(0)',
       parseErrors: 'array(0)',
       parseErrorPatterns: 'array(0)',
-      diagnostic_hints: 'array(0)',
-      invalid_status_warnings: 'array(0)',
+      diagnosticHints: 'array(0)',
+      invalidStatusWarnings: 'array(0)',
       resultsValidationErrors: 'array(0)',
     });
 
+    expect(report).not.toHaveProperty('diagnostic_hints');
+    expect(report).not.toHaveProperty('invalid_status_warnings');
+
     // Control: the report came from an actual invocation.
     expect(mockCli.jsonInvocations('coverage')).toHaveLength(1);
+  });
+
+  it('[spec-vscode/AC-75] maps populated hints and warnings at the client boundary', async () => {
+    mockCli.script('coverage', { exitCode: 0, stdout: COVERAGE_DOC_VALIDATION_ERRORS_POPULATED });
+    const report = coverageDocOf(await makeClient().coverage());
+    expect({
+      hints: report.diagnosticHints,
+      warnings: report.invalidStatusWarnings,
+      rawHints: 'diagnostic_hints' in report,
+      rawWarnings: 'invalid_status_warnings' in report,
+      constraints: report.constraints,
+    }).toStrictEqual({
+      hints: [{ specID: 'user-create', acID: 'AC-03', file: 'dup_test.go', line: 6 }],
+      warnings: [{ status: 'pass', count: 1 }],
+      rawHints: false,
+      rawWarnings: false,
+      constraints: [{ missing: [{ ac_id: 'AC-03', kind: 'run_result' }] }],
+    });
   });
 
   it('[spec-vscode/AC-75] a populated validation array converts its own element keys', async () => {
@@ -725,33 +747,6 @@ function callsIn(fn: ts.Node): ts.CallExpression[] {
     }
   });
   return calls;
-}
-
-function enclosingFunction(node: ts.Node): ts.Node | undefined {
-  let cur: ts.Node | undefined = node.parent;
-  while (cur && !ts.isFunctionLike(cur)) {
-    cur = cur.parent;
-  }
-  return cur;
-}
-
-/**
- * The call expression that carries `literal` in its argument list, which is
- * the invocation the criterion counts. Walking up from the literal finds it
- * whether the flag sits directly in the argument list or inside an array
- * literal there.
- */
-function invocationCarrying(literal: ts.Node): ts.CallExpression | undefined {
-  let child: ts.Node = literal;
-  let cur: ts.Node | undefined = literal.parent;
-  while (cur) {
-    if (ts.isCallExpression(cur) && cur.arguments.some((a) => a === child)) {
-      return cur;
-    }
-    child = cur;
-    cur = cur.parent;
-  }
-  return undefined;
 }
 
 /**
@@ -970,51 +965,9 @@ describe('C-31 the single point where stdout becomes a document', () => {
       return found;
     };
 
-    // Every `--json` literal in the module, with the call expression that
-    // carries it and the function that call sits in.
-    const literals: ts.Node[] = [];
-    eachDescendant(sf, (n) => {
-      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === '--json') {
-        literals.push(n);
-      }
-    });
-
-    const sites: Array<{ label: string; owner: ts.Node }> = [];
-    const unplaced: string[] = [];
-    for (const literal of literals) {
-      const invocation = invocationCarrying(literal);
-      const owner = invocation ? enclosingFunction(invocation) : undefined;
-      if (!invocation || !owner) {
-        unplaced.push(`line ${sf.getLineAndCharacterOfPosition(literal.getStart(sf)).line + 1}`);
-        continue;
-      }
-      sites.push({ label: functionName(owner) ?? 'anonymous', owner });
-    }
-
-    // Positive control for the one-member claim below. The locator found real
-    // invocations and placed every one of them. parse, check, and coverage each
-    // request a document, so three is the floor the criterion states. Zero
-    // sites would otherwise satisfy "they all share one callee" with nothing
-    // having been examined.
-    expect(sites.length).toBeGreaterThanOrEqual(3);
-    expect(unplaced).toEqual([]);
-
-    const union = new Set<string>();
-    for (const site of sites) {
-      const found = stdoutCallees(site.owner, new Set<ts.Node>());
-      // Per site, not only across the union. An invocation whose handler never
-      // hands stdout to anything contributes nothing to the union, so the
-      // union alone would let exactly the mutant this criterion exists to kill
-      // pass: a fourth command that never reaches the normalizer.
-      expect({ site: site.label, reachesAStdoutCallee: found.size > 0 })
-        .toEqual({ site: site.label, reachesAStdoutCallee: true });
-      found.forEach((name) => union.add(name));
-    }
-
-    // One member. Every `--json` document in this file passes through the same
-    // function on its way out, which is what "the single point where it parses
-    // stdout into a document" means in C-31.
-    expect([...union].sort()).toHaveLength(1);
+    const { method, commands } = jsonCommandSites(sf);
+    expect(commands).toEqual(expect.arrayContaining(['parse', 'check', 'coverage']));
+    expect([...stdoutCallees(method, new Set(), 0)]).toHaveLength(1);
   });
 });
 
@@ -1027,7 +980,7 @@ describe('C-31 the single point where stdout becomes a document', () => {
 // that map also carries `spec_id` and would leave the other two untouched.
 //
 // There were four until spec-check 2.0.0 retracted version-change
-// classification (bugs/SP-SP-018). `change_type` was the fourth. C-32 forbids
+// classification. `change_type` was the fourth. C-32 forbids
 // declaring a member no document carries, so once no check diagnostic can carry
 // the key, `changeType` has to leave `types.ts`.
 //
@@ -1594,5 +1547,49 @@ describe('C-31 the validation error type is declared once and shared', () => {
       client_imports_CoverageReport: true,
       extension_bridges_with_an_unknown_cast: false,
     });
+  });
+});
+
+// Compare the two client arrays with the Go slices that actually produce them.
+// Read JSON tags as well as field types: changing a tag leaves Go compilation green.
+describe('[spec-vscode/AC-75] diagnostic array type parity', () => {
+  const go = fs.readFileSync(path.resolve(__dirname, '../../../internal/coverage/coverage.go'), 'utf8');
+  function structBody(name: string): string {
+    const match = go.match(new RegExp('^type ' + name + ' struct \\{([\\s\\S]*?)^\\}', 'm'));
+    if (!match) throw new Error('missing Go struct ' + name);
+    return match[1];
+  }
+
+  it.each([
+    ['DiagnosticHints', 'diagnostic_hints', 'diagnosticHints'],
+    ['InvalidStatusWarnings', 'invalid_status_warnings', 'invalidStatusWarnings'],
+  ])('%s has the Go element fields under their client names', (goField, wireName, clientName) => {
+    const slice = structBody('CoverageReport').match(new RegExp(
+      '^\\s*' + goField + '\\s+\\[\\](\\w+)\\s+`json:"([^",]+)', 'm',
+    ));
+    expect(slice?.[2]).toBe(wireName);
+    const expected: Record<string, string> = {};
+    for (const line of structBody(slice![1]).split('\n').map(l => l.trim())) {
+      if (!line || line.startsWith('//')) continue;
+      const field = line.match(/^\w+\s+(string|int)\s+`json:"([^",]+)"`/);
+      if (!field) throw new Error('unhandled Go diagnostic field: ' + line);
+      const key = field[2] === 'spec_id' ? 'specID' : field[2] === 'ac_id' ? 'acID' : field[2];
+      expected[key] = field[1] === 'int' ? 'number' : 'string';
+    }
+
+    const report = declaredInterface('CoverageReport')!;
+    expect(report.getProperties().map(p => p.name)).toContain(clientName);
+    const prop = propertyOf(report, clientName)!;
+    const checker = typesWorld().checker;
+    expect(checker.isTypeAssignableTo(checker.getNullType(), prop.type)).toBe(false);
+    const element = arrayElement(prop.type);
+    expect(element).toBeDefined();
+    const actual: Record<string, string> = {};
+    for (const member of checker.getPropertiesOfType(element!)) {
+      const info = propertyOf(element!, member.name)!;
+      expect(isSolid(info)).toBe(true);
+      actual[member.name] = checker.typeToString(info.type);
+    }
+    expect(actual).toEqual(expected);
   });
 });

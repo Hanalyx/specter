@@ -1,0 +1,30 @@
+{"Time":"2026-11-11T18:03:52.56863528-05:00","Action":"start","Package":"transportfixture"}
+{"Time":"2026-11-11T18:03:52.57211055-05:00","Action":"run","Package":"transportfixture","Test":"TestComplete"}
+{"Time":"2026-11-11T18:03:52.572235368-05:00","Action":"output","Package":"transportfixture","Test":"TestComplete","Output":"=== RUN   TestComplete\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572301243-05:00","Action":"output","Package":"transportfixture","Test":"TestComplete","Output":"    transport_test.go:8: // @spec transport-spec\n"}
+{"Time":"2026-11-11T18:03:52.572327563-05:00","Action":"output","Package":"transportfixture","Test":"TestComplete","Output":"    transport_test.go:9: // @ac AC-01\n"}
+{"Time":"2026-11-11T18:03:52.572347461-05:00","Action":"output","Package":"transportfixture","Test":"TestComplete","Output":"--- PASS: TestComplete (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572368301-05:00","Action":"pass","Package":"transportfixture","Test":"TestComplete","Elapsed":0}
+{"Time":"2026-11-11T18:03:52.572396344-05:00","Action":"run","Package":"transportfixture","Test":"TestSplit"}
+{"Time":"2026-11-11T18:03:52.572410802-05:00","Action":"output","Package":"transportfixture","Test":"TestSplit","Output":"=== RUN   TestSplit\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572432824-05:00","Action":"output","Package":"transportfixture","Test":"TestSplit","Output":"    transport_test.go:14: // @spec transport-spec\n"}
+{"Time":"2026-11-11T18:03:52.572452341-05:00","Action":"run","Package":"transportfixture","Test":"TestSplit/child"}
+{"Time":"2026-11-11T18:03:52.572467359-05:00","Action":"output","Package":"transportfixture","Test":"TestSplit/child","Output":"=== RUN   TestSplit/child\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572484783-05:00","Action":"output","Package":"transportfixture","Test":"TestSplit/child","Output":"    transport_test.go:18: // @ac AC-01\n"}
+{"Time":"2026-11-11T18:03:52.572500583-05:00","Action":"output","Package":"transportfixture","Test":"TestSplit/child","Output":"--- PASS: TestSplit/child (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572515782-05:00","Action":"pass","Package":"transportfixture","Test":"TestSplit/child","Elapsed":0}
+{"Time":"2026-11-11T18:03:52.572531432-05:00","Action":"output","Package":"transportfixture","Test":"TestSplit","Output":"--- PASS: TestSplit (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572549696-05:00","Action":"pass","Package":"transportfixture","Test":"TestSplit","Elapsed":0}
+{"Time":"2026-11-11T18:03:52.572563753-05:00","Action":"run","Package":"transportfixture","Test":"TestName"}
+{"Time":"2026-11-11T18:03:52.572576858-05:00","Action":"output","Package":"transportfixture","Test":"TestName","Output":"=== RUN   TestName\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.57259354-05:00","Action":"run","Package":"transportfixture","Test":"TestName/transport-spec/AC-01"}
+{"Time":"2026-11-11T18:03:52.572607957-05:00","Action":"output","Package":"transportfixture","Test":"TestName/transport-spec/AC-01","Output":"=== RUN   TestName/transport-spec/AC-01\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572624779-05:00","Action":"output","Package":"transportfixture","Test":"TestName/transport-spec/AC-01","Output":"    transport_test.go:25: // @spec other-spec\n"}
+{"Time":"2026-11-11T18:03:52.572639297-05:00","Action":"output","Package":"transportfixture","Test":"TestName/transport-spec/AC-01","Output":"    transport_test.go:26: // @ac AC-02\n"}
+{"Time":"2026-11-11T18:03:52.572656089-05:00","Action":"output","Package":"transportfixture","Test":"TestName/transport-spec/AC-01","Output":"--- PASS: TestName/transport-spec/AC-01 (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572676458-05:00","Action":"pass","Package":"transportfixture","Test":"TestName/transport-spec/AC-01","Elapsed":0}
+{"Time":"2026-11-11T18:03:52.572691046-05:00","Action":"output","Package":"transportfixture","Test":"TestName","Output":"--- PASS: TestName (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572707767-05:00","Action":"pass","Package":"transportfixture","Test":"TestName","Elapsed":0}
+{"Time":"2026-11-11T18:03:52.572739538-05:00","Action":"output","Package":"transportfixture","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:03:52.572820733-05:00","Action":"output","Package":"transportfixture","Output":"ok  \ttransportfixture\t0.004s\n"}
+{"Time":"2026-11-11T18:03:52.572849467-05:00","Action":"pass","Package":"transportfixture","Elapsed":0.004}

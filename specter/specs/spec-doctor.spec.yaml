@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "1.11.0"
+  version: "5.0.0"
   status: draft
   tier: 2
 
@@ -13,6 +13,8 @@ spec:
       so developers understand exactly what needs attention. Designed for
       first-run experience and ongoing project hygiene.
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse"
       - "spec-sync"
       - "spec-coverage"
@@ -59,7 +61,14 @@ spec:
       enforcement: error
 
     - id: C-05
-      description: "MUST check coverage against tier thresholds and report FAIL if any spec is below threshold"
+      description: >-
+        The coverage check MUST use the gate’s shared mode and verdict and report FAIL if a spec falls
+        below threshold or required results are missing. Name each spec below threshold and display its
+        per-spec percentage through FormatCoveragePct. When threshold mode lacks results, offer ingest.
+        Also offer settings.strictness: annotation in specter.yaml only when settings.annotation is
+        absent. Finish the remaining checks and exit 1 under C-06.
+        The annotation and coverage checks MUST use the same test files, selected by the function
+        shared with coverage, sync and explain. This applies settings.tests_glob when declared.
       type: technical
       enforcement: error
 
@@ -114,7 +123,28 @@ spec:
       enforcement: error
 
     - id: C-16
-      description: "`specter doctor --fix` is a BETA feature in v0.12. Before applying any rewrite or canonicalization, `--fix` MUST print a clearly-marked `[BETA]` warning to stderr describing (a) that `--fix` rewrites spec files in place and that the source repository should be committed first so changes can be diffed and reverted, and (b) `--dry-run` as a safe preview path. After the warning, `--fix` MUST prompt the operator on stdin with `Continue? (y/N): ` and MUST require an affirmative response (`y` or `yes`, case-insensitive) to proceed. Any other input — empty/Enter, `n`/`no`, or any non-affirmative string — MUST exit 0 with a `Aborted. No files modified.` line and no on-disk changes. The `--yes` (or `-y`) CLI flag MUST bypass both the warning and the prompt for non-interactive use (CI, scripted migrations). When stdin is not a terminal AND `--yes` is not set, `--fix` MUST refuse with an explicit error directing the operator to either run interactively or pass `--yes` — and the refusal MUST happen BEFORE reading any stdin content (i.e., piping `y\\n` from a non-TTY does NOT bypass the gate; the gate is keyed on the terminal capability of stdin, not on what content arrives). TTY detection MUST use a stdin filedescriptor mode check (e.g., `os.Stdin.Stat()` returning a character-device mode) rather than EOF-on-empty heuristics. `--dry-run` MUST be exempt from the prompt — preview mode is read-only. Rationale (v1.9.0+): the v0.12 string-literal corruption gap was closed by C-17 (line-targeted deletion via yaml.v3 `Node.Line`). The BETA prompt is retained for v0.13 as soak-time conservatism on a destructive operation; retirement is scheduled for v0.14 once the new mechanism has user-visible track record. The TTY-not-EOF clarification (v1.7.0) closes a regression where `echo y | specter doctor --fix` would silently rewrite files."
+      description: >-
+        Before any rewrite or canonicalization, doctor --fix MUST print a [BETA]
+        warning to stderr. It MUST say that --fix rewrites spec files in place,
+        recommend committing first so changes can be diffed and reverted, and name
+        --dry-run as the preview. It MUST then prompt on stderr with
+        `Continue? (y/N): ` and require an affirmative answer on stdin.
+        --yes (or -y) MUST bypass the warning and prompt. --dry-run MUST also
+        bypass them because it only previews the changes.
+        When prompting, --fix MUST check the stdin file descriptor for character-device
+        mode before reading. If the check fails, it MUST refuse before reading any
+        bytes, even when a pipe supplies an affirmative answer.
+        If a character device yields EOF before the first byte, --fix MUST also
+        refuse. Both refusals MUST exit 1, direct the operator on stderr to pass
+        --yes or run interactively, and leave all workspace files byte-identical.
+        On a character device, a newline completes an answer. EOF after one or
+        more bytes also completes an answer. Compare the trimmed answer with y
+        and yes, ignoring case. Any other answer, including Enter alone and n
+        followed by EOF, MUST print `Aborted. No files modified.` on stdout,
+        exit 0 and leave all files byte-identical.
+        C-17 addresses the string-literal corruption risk with line-targeted
+        deletion. The confirmation prompt stays while --fix is in beta.
+        Retiring it belongs to --fix leaving beta in v1.0.
       type: business
       enforcement: error
 
@@ -126,6 +156,16 @@ spec:
     - id: C-18
       description: "When `specter.yaml` exists but ParseManifest rejects it, the `manifest` health check MUST report FAIL and name the parser's reason, and `doctor` MUST run its remaining checks against default settings and then exit non-zero. The three manifest states are distinct and each has its own verdict: absent is WARN (C-01), present and valid is PASS, present and rejected is FAIL. Reporting PASS for a file the same command later rejects is the defect this closes, and stopping the run before the later checks print is the second half of it. Rationale: the check line is the one place an operator looks to learn whether their configuration was read, and a report that says PASS above and errors below tells them the opposite thing twice."
       type: business
+      enforcement: error
+
+    - id: C-19
+      description: >
+        Doctor's annotation count and coverage calculation MUST check each discovered test
+        file's on-disk size before reading its contents. Apply the cap from spec-check C-12.
+        Scan a file exactly at the cap. Skip a file already over the cap without a content
+        read. Apply spec-security C-01 to non-regular targets, growth during the read and
+        skip warnings, and continue scanning the remaining files.
+      type: security
       enforcement: error
 
   acceptance_criteria:
@@ -179,7 +219,9 @@ spec:
       priority: high
 
     - id: AC-06
-      description: "Project with a spec below its tier coverage threshold reports coverage check as FAIL"
+      description: >-
+        A spec below its tier threshold on the shared coverage verdict fails the coverage check and
+        doctor exits 1.
       inputs:
         project: "Tier 1 spec with 0% coverage"
       expected_output:
@@ -199,6 +241,14 @@ spec:
 
     - id: AC-08
       description: "doctor produces no file writes — project directory is unchanged after running"
+      inputs:
+        command: "specter doctor"
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01), tests/auth_test.go annotating user-auth AC-01, .specter-results.json, no specter.yaml"
+        compared: "path, size, modification time and sha256 of every file, before and after the run"
+      expected_output:
+        files_created: 0
+        files_deleted: 0
+        files_modified: 0
       references_constraints: ["C-07"]
       priority: high
 
@@ -258,7 +308,7 @@ spec:
       priority: high
 
     - id: AC-34
-      description: "`specter doctor --fix` in a workspace whose one spec carries `trust_level: high` and one other unknown field under `spec:` applies `strip-trust-level` on every run, and `--fix --dry-run` reports the rewrite on every run. The other unknown field stays in the file and `specter parse` still reports it. Rationale: the rewrite matches a parse error that names `trust_level`. Before `bugs/SP-SP-091` was fixed, parse named one unknown field chosen by map order, so the rewrite fired on about half of runs."
+      description: "`specter doctor --fix` in a workspace whose one spec carries `trust_level: high` and one other unknown field under `spec:` applies `strip-trust-level` on every run, and `--fix --dry-run` reports the rewrite on every run. The other unknown field stays in the file and `specter parse` still reports it. Rationale: the rewrite matches a parse error that names `trust_level`. Before unknown field ordering was fixed, parse named one unknown field chosen by map order, so the rewrite fired on about half of runs."
       inputs:
         file_before: "spec with trust_level: high and legacy_owner: payments-team under spec:"
         commands: ["specter doctor --fix --dry-run", "specter doctor --fix --yes"]
@@ -402,43 +452,54 @@ spec:
       priority: critical
 
     - id: AC-25
-      description: "Interactive `specter doctor --fix` where the operator declines the prompt. Any of: empty input (Enter), `n`, `N`, `no`, `NO`, or any string not in `{y, yes, Y, YES}` MUST cause `--fix` to print `Aborted. No files modified.` to stdout and exit 0. NO files MUST be modified — both spec rewrites AND manifest canonicalization MUST be skipped. The diagnostic checks above the prompt still ran and printed; only the repair pass is gated by the prompt."
+      description: >-
+        A typed decline ends the command after its health checks. The operator can
+        press Enter or type a negative answer, including n without a final newline.
+        Each decline skips both spec rewrites and manifest canonicalization.
       inputs:
-        scenarios:
-          - "TTY stdin; user presses Enter (empty)"
-          - "TTY stdin; user types 'n'"
-          - "TTY stdin; user types 'no'"
-          - "TTY stdin; user types 'maybe later'"
+        workspace: "A fresh copy per case with specs/legacy.spec.yaml containing spec.trust_level: high."
+        command: "specter doctor --fix"
+        terminal: "Supply each answer to confirmFixWithUser with isTTY=true."
+        stdin_bytes_each: ["\n", "n", "n\n", "N\n", "no\n", "NO\n", "maybe later\n"]
       expected_output:
-        all_scenarios_exit_code: 0
-        all_scenarios_print_aborted: true
-        all_scenarios_files_byte_unchanged: true
+        confirmation_each: {proceed: false, error: null}
+        stdout_line_each: "Aborted. No files modified."
+        exit_code_each: 0
+        workspace_files_byte_identical_each: true
       references_constraints: ["C-16"]
       priority: critical
 
     - id: AC-26
       description: "`specter doctor --fix --yes` MUST bypass both the BETA warning and the prompt entirely. The `--yes` flag is the explicit acknowledgment for non-interactive use (CI, scripted migrations). After the diagnostic checks print, `--fix` proceeds directly to the rewrite without any warning or stdin read. `-y` is an accepted short alias."
       inputs:
+        workspace: "A fresh copy per case with specs/legacy.spec.yaml containing spec.trust_level: high."
         scenarios:
-          - "any stdin (TTY or not); --yes flag"
+          - "Real CLI with stdin opened from /dev/null and --yes"
           - "any stdin; -y short flag"
       expected_output:
         no_beta_warning_printed: true
         no_prompt_printed: true
-        rewrite_proceeds: true
+        exit_code_each: 0
+        file_change_each: "Only the trust_level line is removed from specs/legacy.spec.yaml."
       references_constraints: ["C-16"]
       priority: high
 
     - id: AC-27
-      description: "`specter doctor --fix` invoked with non-TTY stdin (e.g., piped from another command, redirected from /dev/null, or in a CI environment without a controlling terminal) AND without `--yes` MUST refuse with an explicit error message naming the two acceptable paths: run interactively, or pass `--yes`. Exit code MUST be non-zero. NO files MUST be modified. Rationale: silently hanging on a stdin read in CI is a worse failure than refusing — and silently auto-proceeding without the operator acknowledging the BETA warning defeats the gate's purpose."
+      description: >-
+        Run the CLI with stdin opened from /dev/null. This character device
+        supplies zero bytes before EOF. The command must report a refusal even
+        though the workspace has a repair it could apply.
       inputs:
-        scenario: "stdin piped from /dev/null or another process; --yes not set; --dry-run not set"
-        command: "specter doctor --fix < /dev/null"
+        command: "specter doctor --fix"
+        stdin: "/dev/null opened for reading as the child process's stdin"
+        workspace: "An otherwise valid specs/legacy.spec.yaml with a single spec.trust_level: high line and a separate sentinel.txt file."
+        before: "Record the relative paths and exact bytes of every workspace file."
       expected_output:
-        exit_code_nonzero: true
-        error_contains: "--yes"
-        error_contains_interactive: true
-        files_byte_unchanged: true
+        exit_code: 1
+        stderr_contains: "--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively"
+        stdout_excludes_line: "Aborted. No files modified."
+        workspace_file_set_unchanged: true
+        workspace_files_byte_identical: true
       references_constraints: ["C-16"]
       priority: high
 
@@ -517,23 +578,153 @@ spec:
       references_constraints: ["C-18", "C-01"]
       priority: high
 
+    - id: AC-35
+      description: >
+        Record size checks and content-read attempts during the annotation count.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "doctor"
+        observation_window: "annotation count only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        annotation_count: 1
+      references_constraints: ["C-19"]
+      priority: critical
+
+    - id: AC-36
+      description: >
+        Record size checks and content-read attempts during the coverage calculation.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "doctor"
+        observation_window: "coverage calculation only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        coverage_check: "FAIL"
+      references_constraints: ["C-19"]
+      priority: critical
+
+    - id: AC-37
+      description: "A recorded failure below threshold makes doctor identify the failing spec and exit 1."
+      inputs:
+        workspace: "Approved Tier 2 parcel, threshold 80, all three criteria annotated. AC-01 failed, AC-02 and AC-03 passed."
+        command: doctor
+      expected_output:
+        stdout_coverage_line: "  coverage     [FAIL]  1 spec(s) below tier coverage threshold (2/3 ACs covered)"
+        covered_count: 2
+        total_count: 3
+        spec_detail_line: "    parcel: 66% coverage (T2 requires 80%)"
+        exit_code: 1
+      references_constraints: [C-05, C-06]
+      priority: high
+
+    - id: AC-38
+      description: "Missing required evidence fails the coverage health check with the remedies available for that manifest."
+      inputs:
+        workspace: "Approved Tier 2 parcel with three annotated criteria. No results file. Run doctor for each manifest."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "settings.annotation: {permissive: true}, strictness omitted"
+      expected_output:
+        stdout_coverage_line_without_block: "  coverage     [FAIL]  strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+        stdout_coverage_line_with_block: "  coverage     [FAIL]  strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        final_line: "Result: FAIL — fix the issues above before running `specter sync`"
+        coverage_percentage_or_count: absent
+        exit_code: 1
+      references_constraints: [C-05, C-06]
+      priority: high
+
+    - id: AC-39
+      description: Doctor reports coverage using the files selected by the manifest test glob.
+      inputs:
+        workspace: One approved Tier 2 parcel with three passed results, threshold 100 and settings.tests_glob set to tests/**/*.py.
+        files: Keep tests/test_parcel.py and parcel_test.go present. Put all three annotations only in the first file, then only in the second.
+        command: doctor
+      expected_output:
+        coverage_verdicts: [PASS, FAIL]
+        covered_fractions: ["3/3", "0/3"]
+        annotation_verdicts: [PASS, WARN]
+        exit_codes: [0, 1]
+      references_constraints: [C-04, C-05, C-06]
+      priority: high
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-coverage
-      version_range: "^1.0.0"
+      version_range: ">=3.0.0 <5.0.0"
       relationship: requires
     - spec_id: spec-manifest
-      version_range: "^3.0.0"
+      version_range: "^4.0.0"
       relationship: requires
 
   changelog:
+    - version: "5.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Require doctor to honor manifest test selection in the annotation and coverage checks. Workspaces with a test glob can receive a different verdict and exit code."
+    - version: "4.0.1"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: patch
+      description: "Widen the coverage dependency range to admit version 4."
+    - version: "4.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "Read the gate’s verdict for the coverage check. Report FAIL when the threshold is missed or required evidence is unavailable."
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: specter-team
+      type: major
+      description: "Distinguish EOF before any answer from a typed decline at the beta fix prompt. AC-25 through AC-27 change their inputs and expected outputs, a breaking change under spec-diff C-13. No spec depends on spec-doctor."
+    - version: "2.1.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Apply the spec-check C-12 size cap before both annotation reads in doctor and link the security foundation."
+    - version: "2.0.2"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "2.0.1"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: patch
+      description: "Raise the `spec-coverage` dependency floor from `^1.0.0` to `^2.0.0`. spec-coverage 2.0.0 adds `inputs` and `expected_output` to nine criteria and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-08 gains `inputs` and `expected_output`. Behavior did not change. The example names a workspace and the count of files created, deleted and modified by one doctor run. The values were confirmed by running the built binary and comparing a snapshot of the directory before and after. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
+    - version: "1.11.1"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: patch
+      description: "Raise the `spec-manifest` dependency floor from `^3.0.0` to `^4.0.0`. spec-manifest 4.0.0 adds `inputs` to AC-08 and `inputs` and `expected_output` to AC-13 and AC-14, and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
     - version: "1.11.0"
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-34 pins `strip-trust-level` firing on every run when another unknown field sits beside `trust_level`, per `bugs/SP-SP-091`. Measured on 0.15.1 before the fix: with `trust_level` and one other unknown field, `--fix --dry-run` reported the rewrite in 10 of 20 runs and `--fix --yes` removed `trust_level` in 11 of 20. The control with `trust_level` alone was 20 of 20 in both. The rewrite was correct; the parse error it reads named a field chosen by map order. AC-34 sits after AC-13 because it extends AC-12."
+      description: "AC-34 pins `strip-trust-level` firing on every run when another unknown field sits beside `trust_level`. Measured on 0.15.1 before the fix: with `trust_level` and one other unknown field, `--fix --dry-run` reported the rewrite in 10 of 20 runs and `--fix --yes` removed `trust_level` in 11 of 20. The control with `trust_level` alone was 20 of 20 in both. The rewrite was correct; the parse error it reads named a field chosen by map order. AC-34 sits after AC-13 because it extends AC-12."
     - version: "1.10.2"
       date: "2026-08-30"
       author: "specter-team"
@@ -543,7 +734,7 @@ spec:
       date: "2026-08-28"
       author: "specter-team"
       type: patch
-      description: "Raise the `spec-manifest` dependency floor to `^2.0.0`. `spec-manifest` 2.0.0 requires every default discovery walk to apply `settings.exclude` through one shared predicate (`bugs/SP-SP-016`), and `^1.0.0` does not admit a 2.x version, so `resolve` would report a version mismatch on an unchanged workspace. No behavior of `doctor` changes."
+      description: "Raise the `spec-manifest` dependency floor to `^2.0.0`. `spec-manifest` 2.0.0 requires every default discovery walk to apply `settings.exclude` through one shared predicate, and `^1.0.0` does not admit a 2.x version, so `resolve` would report a version mismatch on an unchanged workspace. No behavior of `doctor` changes."
     - version: "1.10.0"
       date: "2026-08-16"
       author: "specter-team"

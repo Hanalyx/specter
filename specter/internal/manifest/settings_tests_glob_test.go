@@ -10,7 +10,7 @@ import (
 
 // @ac AC-39
 func TestParseManifest_TestsGlob_StringForm(t *testing.T) {
-	t.Run("spec-manifest/AC-39 tests_glob string form normalizes to single-element slice", func(t *testing.T) {
+	t.Run("spec-manifest/AC-39/tests_glob string form normalizes to single-element slice", func(t *testing.T) {
 		m, err := ParseManifest("system: { name: x }\nsettings:\n  tests_glob: tests/**/*.py\n")
 		if err != nil {
 			t.Fatalf("ParseManifest: %v", err)
@@ -24,7 +24,7 @@ func TestParseManifest_TestsGlob_StringForm(t *testing.T) {
 
 // @ac AC-39
 func TestParseManifest_TestsGlob_ListForm(t *testing.T) {
-	t.Run("spec-manifest/AC-39 tests_glob list form preserves all entries", func(t *testing.T) {
+	t.Run("spec-manifest/AC-39/tests_glob list form preserves all entries", func(t *testing.T) {
 		body := "system: { name: x }\nsettings:\n  tests_glob:\n    - tests/**/*.py\n    - integration/**/*.py\n"
 		m, err := ParseManifest(body)
 		if err != nil {
@@ -39,7 +39,7 @@ func TestParseManifest_TestsGlob_ListForm(t *testing.T) {
 
 // @ac AC-39
 func TestParseManifest_TestsGlob_UnsetIsEmpty(t *testing.T) {
-	t.Run("spec-manifest/AC-39 unset tests_glob is empty (not nil panic)", func(t *testing.T) {
+	t.Run("spec-manifest/AC-39/unset tests_glob is empty (not nil panic)", func(t *testing.T) {
 		m, err := ParseManifest("system: { name: x }\n")
 		if err != nil {
 			t.Fatalf("ParseManifest: %v", err)

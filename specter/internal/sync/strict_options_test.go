@@ -44,7 +44,7 @@ const optSpec = `spec:
 //
 // spec-sync C-13: RunSync does not mutate the SyncInput it is given.
 func TestRunSyncLeavesCallerOptionsAlone(t *testing.T) {
-	t.Run("spec-sync/AC-22 RunSync does not write through the caller's CheckOptions", func(t *testing.T) {
+	t.Run("spec-sync/AC-22/RunSync does not write through the caller's CheckOptions", func(t *testing.T) {
 		// Seeded with an existing diagnostic AND spare capacity. Both matter.
 		//
 		// Without an existing element, a run that REPLACED the caller's slice

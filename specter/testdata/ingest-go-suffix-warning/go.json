@@ -1,0 +1,16 @@
+{"Time":"2026-11-11T18:25:59.850477354-05:00","Action":"start","Package":"example.com/duplicate-subtests"}
+{"Time":"2026-11-11T18:25:59.85357511-05:00","Action":"run","Package":"example.com/duplicate-subtests","Test":"TestDup"}
+{"Time":"2026-11-11T18:25:59.853633441-05:00","Action":"output","Package":"example.com/duplicate-subtests","Test":"TestDup","Output":"=== RUN   TestDup\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.853660993-05:00","Action":"run","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03"}
+{"Time":"2026-11-11T18:25:59.853668077-05:00","Action":"output","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03","Output":"=== RUN   TestDup/user-create/AC-03\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.853682294-05:00","Action":"output","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03","Output":"--- PASS: TestDup/user-create/AC-03 (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.853688656-05:00","Action":"pass","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03","Elapsed":0}
+{"Time":"2026-11-11T18:25:59.853697774-05:00","Action":"run","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03#01"}
+{"Time":"2026-11-11T18:25:59.853703124-05:00","Action":"output","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03#01","Output":"=== RUN   TestDup/user-create/AC-03#01\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.85371141-05:00","Action":"output","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03#01","Output":"--- FAIL: TestDup/user-create/AC-03#01 (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.853719255-05:00","Action":"fail","Package":"example.com/duplicate-subtests","Test":"TestDup/user-create/AC-03#01","Elapsed":0}
+{"Time":"2026-11-11T18:25:59.853726919-05:00","Action":"output","Package":"example.com/duplicate-subtests","Test":"TestDup","Output":"--- FAIL: TestDup (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.853733452-05:00","Action":"fail","Package":"example.com/duplicate-subtests","Test":"TestDup","Elapsed":0}
+{"Time":"2026-11-11T18:25:59.853738471-05:00","Action":"output","Package":"example.com/duplicate-subtests","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.854160075-05:00","Action":"output","Package":"example.com/duplicate-subtests","Output":"FAIL\texample.com/duplicate-subtests\t0.003s\n","OutputType":"frame"}
+{"Time":"2026-11-11T18:25:59.854186946-05:00","Action":"fail","Package":"example.com/duplicate-subtests","Elapsed":0.004}

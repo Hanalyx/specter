@@ -1,0 +1,310 @@
+spec:
+  id: spec-classify
+  version: "4.0.1"
+  status: draft
+  tier: 2
+
+  context:
+    system: Specter toolchain
+    feature: Classify a pushed range for build drivers
+    related_specs:
+      - spec-system.spec.yaml
+      - spec-security.spec.yaml
+      - spec-manifest.spec.yaml
+      - spec-coverage.spec.yaml
+
+  objective:
+    summary: Show the file buckets for two commits and let a caller refuse changes to selected buckets.
+
+  depends_on:
+    - spec_id: spec-manifest
+      version_range: "^4.2.0"
+      relationship: requires
+    - spec_id: spec-coverage
+      version_range: "^4.0.0"
+      relationship: requires
+
+  constraints:
+    - id: C-01
+      type: technical
+      enforcement: error
+      description: >-
+        The classify command MUST accept one BASE..HEAD argument with two explicit endpoints
+        that resolve to commits. Resolve each endpoint as written, including a Git commit
+        message search such as :/subject, then peel the resulting object ID to a commit.
+        Compare the two committed trees directly, as the hook compares
+        the remote and local commits of an existing ref. Ignore the index and working tree.
+        Both commands MUST read raw blobs and use a full-repository diff with color,
+        external diff tools and text conversion disabled. Include changed submodule
+        pointers even if Git configuration or .gitmodules asks to ignore them.
+        For annotation deltas, treat every file as text regardless of Git attributes or configuration.
+        Reject A...B, a missing endpoint, or multiple ranges. List changes with rename detection
+        off. A deletion uses the old path. A rename contributes a deletion at the old path and
+        an addition at the new path, each classified separately. This preserves the hook's
+        answer even for diverged histories or a rename across buckets.
+    - id: C-02
+      type: technical
+      enforcement: error
+      description: >-
+        Both pre-push-check and classify MUST call internal/manifest.SummarizePushDiff,
+        directly or via a shared range reader. Spec-manifest C-22 and C-37 govern the hook
+        and its bucket rules. Classify renders that summary without a second classifier.
+        SummarizePushDiff MUST put paths outside the four hook categories into other.
+        It MUST collect modified Go implementation files equal after canonical formatting
+        in formatting_only instead of a bucket. The hook ignores other and formatting_only
+        when deciding whether to block. Compare the four hook buckets independently of the
+        two verdicts. A hook annotation delta affects the hook verdict only.
+    - id: C-03
+      type: technical
+      enforcement: error
+      description: >-
+        Classify MUST require an explicit range even for a new or deleted branch. For a
+        new branch the hook takes the merge base of the pushed commit and origin/HEAD.
+        A driver can pass that commit as BASE and the pushed commit as HEAD. If there is
+        no merge base the hook skips the ref. It also skips a branch deletion (zero local
+        SHA). Neither skip produces a pair of trees. A driver skips the call in these
+        cases. A zero-SHA sentinel is not a commit or a request to diff an empty tree.
+    - id: C-04
+      type: technical
+      enforcement: error
+      description: >-
+        After classification, text and JSON MUST account for every repository-relative
+        path Git lists for the range exactly once across the five buckets and formatting_only,
+        counting a rename as a deletion and an addition. Text lists test, spec, doc,
+        implementation and other in that order. JSON stdout is one document with a buckets
+        object keyed by those names. Each row has count and files, with paths sorted in ascending byte order
+        and count equal to the list length. Empty buckets have count 0 and files [].
+        Both formats show formatting_only separately as a path list in ascending byte order.
+        The top-level JSON formatting_only array is present even when empty.
+        The document also has forbidden_buckets (the nonempty selected bucket names in
+        text bucket order) and compare_failures (rows with path and reason in ascending
+        path order). Both arrays are present when empty. Rows may gain fields. The same
+        range, flags and repository state MUST yield byte-identical stdout on repeated
+        runs in either format so drivers can compare reports.
+    - id: C-05
+      type: technical
+      enforcement: error
+      description: >-
+        With complete comparisons, classify MUST exit 0 unless at least one bucket named
+        by --forbid contains a file. Accept comma-separated bucket names and treat a
+        repeated name as one selection. All five buckets, including other, can be forbidden.
+        Reject formatting_only as an invalid selector because it is a report-only list.
+        A hit exits 11 and identifies the matched buckets and their files. A comparison
+        that fails while reading or parsing a listed file's
+        contents takes precedence over any hit. Keep that file in implementation under
+        C-37, report its path and reason in both formats, finish the other files, and exit
+        12 even without --forbid. Return the bucket report on 0, 11 and 12. A caller needs
+        to distinguish a known policy violation from an incomplete comparison.
+    - id: C-06
+      type: technical
+      enforcement: error
+      description: >-
+        Before file classification starts, a flag parse error, invalid range or selector,
+        unresolved endpoint, or failure to list the changed paths MUST exit 1 with the cause on
+        stderr. Text stdout is empty. For --json emit one spec-coverage C-10 stop
+        document as used by explain and ingest: entries [], the zeroed coverage summary,
+        spec_candidates_count 0, and stop_reason with kind and a message identifying
+        the same cause. Omit bucket-report fields. Use invalid_flag for bad invocation
+        syntax and unmet_precondition for an unavailable commit or unlistable range.
+        For a flag parse error, a --json option before or after the offending option
+        selects the JSON stop document. A --json token after the -- terminator or
+        consumed as another option's value does not select JSON.
+        If any listed path is invalid UTF-8, both formats MUST refuse the range with
+        unmet_precondition and exit 1. Stderr and the JSON stop message name the invalid
+        paths in escaped ASCII form so distinct byte strings stay distinct. This
+        precondition applies only to classify. The hook keeps its usual verdict.
+        These placeholders distinguish a refusal from a measured empty range. Both
+        renderers follow the same verdict as required by spec-system C-01.
+
+  acceptance_criteria:
+    - id: AC-01
+      priority: high
+      description: Compare diverged tips, a cross-bucket rename and a deletion using the two named trees.
+      inputs:
+        ancestor: k.go and flag.go exist with no annotation delta
+        left: add left.md to the ancestor and call this commit L
+        right: from the ancestor rename k.go to k_test.go, delete flag.go and add right.md; call this commit R
+        workspace: check out R, stage another doc and leave an unstaged Go edit
+        ranges: ["L..R", "R..R"]
+        formats: [text, json]
+      expected_output:
+        first: {test: [k_test.go], spec: [], doc: [left.md, right.md], implementation: [flag.go, k.go], other: []}
+        second: {test: [], spec: [], doc: [], implementation: [], other: []}
+        exit_codes: [0, 0]
+      references_constraints: [C-01, C-02, C-04]
+    - id: AC-02
+      priority: high
+      description: Reproduce the new-branch hook range only when git supplies both endpoints.
+      inputs:
+        graph: origin/HEAD and local tip L diverge from B. Change only remote.md on the remote side and add new.go on the local side.
+        hook_lines: [new ref with zero remote SHA, same new ref without origin/HEAD, deleted ref with zero local SHA]
+        classify_ranges: ["B..L", "ZERO..L", "B..ZERO"]
+        zero: forty zero digits
+      expected_output:
+        hook_exit_codes: [1, 0, 0]
+        first_hook_diagnostic_names: new.go
+        first_classify_buckets: {test: [], spec: [], doc: [], implementation: [new.go], other: []}
+        classify_exit_codes: [0, 1, 1]
+        skipped_hook_refs_with_a_range_to_classify: 0
+      references_constraints: [C-01, C-02, C-03, C-06]
+    - id: AC-03
+      priority: high
+      description: Render a file in each bucket and apply the forbid list without altering the measured rows.
+      inputs:
+        added: ["z.go", "test data_test.go", "README.md", "a.go", "p.spec.yaml", "other.bin"]
+        modified: change only gofmt spacing in an existing fmt.go, from "var X=1" to "var X = 1" in package p
+        selectors: [omitted, "implementation,test,implementation", other]
+        formats: [text, json]
+        git_order: Set diff.orderFile to list z.go before a.go.
+        fresh_runs_per_invocation: 20
+      expected_output:
+        buckets:
+          test: {count: 1, files: ["test data_test.go"]}
+          spec: {count: 1, files: [p.spec.yaml]}
+          doc: {count: 1, files: [README.md]}
+          implementation: {count: 2, files: [a.go, z.go]}
+          other: {count: 1, files: [other.bin]}
+        formatting_only: [fmt.go]
+        text_bucket_order: [test, spec, doc, implementation, other]
+        forbidden_buckets_in_order: [[], [test, implementation], [other]]
+        compare_failures: []
+        exit_codes: [0, 11, 11]
+        distinct_outputs_per_invocation_and_format: 1
+      references_constraints: [C-02, C-04, C-05]
+    - id: AC-04
+      priority: high
+      description: Compare the four hook bucket lists to the hook summary on the same fixture, then check the hook and driver verdicts separately.
+      inputs:
+        columns: [change, test, spec, doc, implementation, hook_exit, classify_exit, forbid_implementation_exit]
+        rows:
+          - [docs and spec only, [], [p.spec.yaml], [README.md], [], 0, 0, 0]
+          - [other only (go.mod), [], [], [], [], 0, 0, 0]
+          - [test only, [impl_test.go], [], [], [], 0, 0, 0]
+          - [implementation only, [], [], [], [impl.go], 1, 0, 11]
+          - [implementation plus annotation in test, [impl_test.go], [], [], [impl.go], 0, 0, 11]
+          - [Go import regrouping only, [], [], [], [], 0, 0, 0]
+          - [Go import regrouping only in café.go, [], [], [], [], 0, 0, 0]
+          - [semantic Go edit in café.go with no annotation delta, [], [], [], [café.go], 1, 0, 11]
+          - [same regrouping plus unannotated test edit, [impl_test.go], [], [], [], 0, 0, 0]
+          - [each semantic Go fixture, [], [], [], [impl.go], 1, 0, 11]
+          - [Python whitespace only, [], [], [], [impl.py], 1, 0, 11]
+          - [added Go file, [], [], [], [new.go], 1, 0, 11]
+          - [deleted Go file, [], [], [], [old.go], 1, 0, 11]
+          - [unparseable or unreadable Go base, [], [], [], [impl.go], 1, 12, 12]
+        semantic_fixtures: [import added and used, import removed, condition flipped, import alias added, comment edited, preserved blank line inserted]
+        utf8_path: Enable core.quotePath. Only the regrouping row lists café.go in formatting_only.
+        committed_blob_controls: Repeat the format-only case with a staged semantic edit and the semantic case with its base contents in the worktree.
+        bypass_controls: >-
+          Repeat a semantic edit with the Format-Only commit trailer and repeat both
+          semantic and format-only cases with an invalid specter.yaml in the worktree.
+          The bucket lists and exits must match those rows without these changes.
+        ownership_control: >-
+          In a scratch source copy redirect only the classify path to a private copy
+          of the classifier that gives identical lists. The shared-function check must fail.
+        grammar_controls: >-
+          Reuse spec-manifest AC-79's accepted additions/removals, rejected lines, docs,
+          no-delta, test-only and formatting-plus-test rows. Take the hook exit from each
+          row. Expect the changed test or doc path in its own bucket; include impl.go
+          only for a semantic edit. With --forbid implementation expect 11 when that list is nonempty and 0 otherwise.
+      expected_output:
+        bucket_mismatches_against_table_or_hook_summary: []
+        verdict_mismatches_against_table_or_grammar_controls: []
+        command_paths_reaching_SummarizePushDiff: [pre-push-check, classify]
+        ownership_control_detects_private_copy: true
+      references_constraints: [C-01, C-02, C-04, C-05]
+    - id: AC-05
+      priority: high
+      description: Keep a failed file and the other changes visible even when a forbid verdict would otherwise apply.
+      inputs:
+        range: change impl.go and add note.md without an annotation
+        failures: [make the modified Go base blob unreadable after committing, use an unparseable Go head with a readable base]
+        selectors: [omitted, doc]
+        control: same paths with readable valid Go and --forbid doc
+      expected_output:
+        exit_in_both_modes_for_each_failure_and_selector: 12
+        buckets: {test: [], spec: [], doc: [note.md], implementation: [impl.go], other: []}
+        forbidden_buckets_by_selector: [[], [doc]]
+        compare_failure_paths: [impl.go]
+        reason_in_both_modes: identifies the failed read or parse for impl.go
+        control: {exit: 11, compare_failures: [], forbidden_buckets: [doc]}
+      references_constraints: [C-02, C-04, C-05]
+    - id: AC-06
+      priority: high
+      description: Refuse each bad invocation before reporting any measured buckets. An empty valid range remains measurable.
+      inputs:
+        invalid_flag: [no range, two ranges, "A...B", "..B", "A..", "A..B..C", "A..B --forbid unknown", "A..B --forbid formatting_only", "A..B --forbid test,,doc", "A..B --forbid="]
+        json_flag_parse_errors: ["A..B --json --bad-option", "A..B --bad-option --json"]
+        text_flag_parse_errors: ["A..B --bad-option", "A..B --bad-option -- --json", "A..B --bad-option --forbid --json"]
+        unmet_precondition: [missing base commit, missing head commit, valid commits with an unavailable tree so git cannot list changed paths, listed paths with invalid UTF-8]
+        non_utf8_fixture: >-
+          On Linux add two files named item-\xfe.bin and item-\xff.bin,
+          where each hex escape denotes one raw byte. Skip elsewhere because raw Unix
+          filename bytes are part of this fixture.
+        control: "A..A --forbid implementation"
+        subject_endpoints: >-
+          A has the unique subject "base". B changes impl.go and has the unique subject
+          "change code". Compare ":/base..:/change code" with the two full commit IDs
+          in text and JSON, without --forbid.
+      expected_output:
+        each_refusal: {text_exit: 1, json_exit: 1, text_stdout: "", json_documents: 1, entries: [], summary: zeroed, spec_candidates_count: 0}
+        flag_parse_errors: Both groups exit 1 and name --bad-option on stderr. The JSON group emits one invalid_flag stop naming --bad-option. The text group emits no stdout.
+        stop_kind: use the input group name
+        diagnostic: stderr and stop_reason.message identify the same offending argument, endpoint, range or escaped paths
+        non_utf8_paths: Both diagnostics distinguish the FE and FF paths in ASCII. The hook permits this other-only range.
+        absent_on_refusal: [buckets, formatting_only, forbidden_buckets, compare_failures]
+        control: {exit: 0, empty_buckets: 5, formatting_only: [], compare_failures: [], forbidden_buckets: []}
+        subject_endpoints: Both ranges exit 0 and produce byte-identical stdout within each format, with impl.go in implementation.
+      references_constraints: [C-01, C-04, C-05, C-06]
+
+    - id: AC-07
+      priority: high
+      description: Account for every path in an independent Git listing exactly once, including both sides of a rename.
+      inputs:
+        ranges: [AC-01 diverged tips, AC-01 empty range, AC-03 mixed range]
+        oracle: Run git diff --no-color --no-ext-diff --no-textconv --no-relative --ignore-submodules=none --no-renames --name-only -z BASE HEAD -- for each range. Split stdout at NUL and retain each occurrence.
+        submodule: Change only the commit stored at component and run with --forbid other.
+        submodule_checkouts: [clean, ignore = all in the working .gitmodules, same edit staged]
+        observations: >-
+          In each format collect the five bucket file lists and the separate formatting_only
+          list. Concatenate them without deduplication and compare the sorted result with
+          the sorted Git paths. Check membership at the shared SummarizePushDiff boundary
+          too, so a renderer that fills the two new lists itself cannot satisfy the criterion.
+        formats: [text, json]
+      expected_output:
+        git_path_counts: [5, 0, 7]
+        missing_paths_per_range: [[], [], []]
+        extra_or_repeated_paths_per_range: [[], [], []]
+        other_per_range: [[], [], [other.bin]]
+        formatting_only_per_range: [[], [], [fmt.go]]
+        renamed_paths_in_first_range: {implementation: [k.go], test: [k_test.go]}
+        shared_summary_and_report_lists_match: true
+        submodule_other_files_each_time: [component]
+        submodule_exit_codes: [11, 11, 11]
+      references_constraints: [C-01, C-02, C-04]
+
+  changelog:
+    - version: "4.0.1"
+      date: "2026-12-03"
+      type: patch
+      author: specter-team
+      description: "Clarify how the shared reader treats files when scanning a committed annotation delta."
+    - version: "4.0.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: major
+      description: "AC-06 requires a single JSON stop document with an unknown option in either flag order."
+    - version: "3.0.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: major
+      description: "AC-06 compares commit search endpoints with the full commit IDs they name."
+    - version: "2.0.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: major
+      description: "AC-07 binds path accounting to the committed submodule pointer under all three checkout states."
+    - version: "1.0.0"
+      date: "2026-12-02"
+      author: specter-team
+      type: initial
+      description: Define range classification, shared hook buckets, both output modes and the forbid and file comparison exits.

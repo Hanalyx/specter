@@ -208,7 +208,7 @@ func TestCoverageTextBaseline(t *testing.T) {
 	}
 
 	for _, sc := range scenarios {
-		t.Run("spec-coverage/AC-74 "+sc.name, func(t *testing.T) {
+		t.Run("spec-coverage/AC-74/"+sc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			sc.build(func(rel, body string) {
 				full := filepath.Join(dir, rel)

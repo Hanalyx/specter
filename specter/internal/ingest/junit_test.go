@@ -7,7 +7,7 @@ import (
 
 // @ac AC-01
 func TestParseJUnit_PassedTestcase_ReturnsPassedResult(t *testing.T) {
-	t.Run("spec-ingest/AC-01 passed testcase returns passed result", func(t *testing.T) {
+	t.Run("spec-ingest/AC-01/passed testcase returns passed result", func(t *testing.T) {
 		xml := []byte(`<?xml version="1.0" encoding="UTF-8"?>
 <testsuites>
   <testsuite name="engine">
@@ -37,7 +37,7 @@ func TestParseJUnit_PassedTestcase_ReturnsPassedResult(t *testing.T) {
 
 // @ac AC-02
 func TestParseJUnit_FailureChild_ReturnsFailedStatus(t *testing.T) {
-	t.Run("spec-ingest/AC-02 failure child returns failed status", func(t *testing.T) {
+	t.Run("spec-ingest/AC-02/failure child returns failed status", func(t *testing.T) {
 		xml := []byte(`<testsuites>
   <testsuite>
     <testcase name="engine-transaction/AC-08 concurrent runs">
@@ -61,7 +61,7 @@ func TestParseJUnit_FailureChild_ReturnsFailedStatus(t *testing.T) {
 
 // @ac AC-02
 func TestParseJUnit_SkippedChild_ReturnsSkippedStatus(t *testing.T) {
-	t.Run("spec-ingest/AC-02 skipped child returns skipped status", func(t *testing.T) {
+	t.Run("spec-ingest/AC-02/skipped child returns skipped status", func(t *testing.T) {
 		xml := []byte(`<testsuites>
   <testsuite>
     <testcase name="engine-transaction/AC-09 flaky">
@@ -79,7 +79,7 @@ func TestParseJUnit_SkippedChild_ReturnsSkippedStatus(t *testing.T) {
 
 // @ac AC-02
 func TestParseJUnit_ErrorChild_ReturnsErroredStatus(t *testing.T) {
-	t.Run("spec-ingest/AC-02 error child returns errored status", func(t *testing.T) {
+	t.Run("spec-ingest/AC-02/error child returns errored status", func(t *testing.T) {
 		xml := []byte(`<testsuites>
   <testsuite>
     <testcase name="engine-transaction/AC-10 setup broke">
@@ -97,7 +97,7 @@ func TestParseJUnit_ErrorChild_ReturnsErroredStatus(t *testing.T) {
 
 // @ac AC-05
 func TestParseJUnit_NoAnnotation_DroppedSilently(t *testing.T) {
-	t.Run("spec-ingest/AC-05 no annotation dropped silently", func(t *testing.T) {
+	t.Run("spec-ingest/AC-05/no annotation dropped silently", func(t *testing.T) {
 		xml := []byte(`<testsuites>
   <testsuite>
     <testcase name="some unrelated test" classname="junk"/>
@@ -121,7 +121,7 @@ func TestParseJUnit_NoAnnotation_DroppedSilently(t *testing.T) {
 // @ac AC-01
 // Alternate annotation style: spec-id:AC-NN (colon separator)
 func TestParseJUnit_ColonSeparator_Supported(t *testing.T) {
-	t.Run("spec-ingest/AC-01 colon separator supported", func(t *testing.T) {
+	t.Run("spec-ingest/AC-01/colon separator supported", func(t *testing.T) {
 		xml := []byte(`<testsuites>
   <testsuite>
     <testcase name="engine-transaction:AC-05 test"/>

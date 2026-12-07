@@ -14,6 +14,8 @@ import (
 	"io"
 	"regexp"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/annotation"
 )
 
 // ZeroSha is git's "no commit" sentinel. Used as the remote sha for new
@@ -75,20 +77,14 @@ func ParsePushSpecs(r io.Reader) ([]PushSpec, error) {
 	return specs, nil
 }
 
-// annotationLineRE matches a real `@spec` or `@ac` annotation — i.e. one
-// preceded by a source-comment marker (`//`, `#`, or `*`). Prose mentions
-// like "fixes the @spec foo issue" no longer count, since the AC-28 gate
-// is about test-annotation deltas, not arbitrary text containing @spec.
-var annotationLineRE = regexp.MustCompile(`(?://|#|\*)\s*@(?:spec|ac)\s`)
-
 // HasAnnotationDelta reports whether the unified-diff output contains any
-// added or removed line carrying `@spec ` or `@ac `. Pure scan over the
-// diff text. Headers (+++ / ---) and context lines (no leading + or -)
-// are ignored.
+// added or removed line recognized by the shared Source annotation grammar.
+// Headers (+++ / ---) and context lines (no leading + or -) are ignored.
+// Exactly one diff prefix is removed, preserving source indentation and spacing.
 //
-// We count both additions and removals as "delta" — a removed @ac is
-// still a change to the annotation set, and a code commit that drops a
-// test annotation should not be invisible to the gate.
+// Either tag alone counts, including empty payloads and invalid candidates,
+// across every file category. This recognizes supplied text without lexing a
+// language, validating references, or requiring complete spec/AC evidence.
 func HasAnnotationDelta(diff string) bool {
 	for _, line := range strings.Split(diff, "\n") {
 		if len(line) == 0 {
@@ -103,7 +99,7 @@ func HasAnnotationDelta(diff string) bool {
 		}
 		// `+` or `-` followed by the line content.
 		body := line[1:]
-		if annotationLineRE.MatchString(body) {
+		if len(annotation.Source(body).Records) > 0 {
 			return true
 		}
 	}
@@ -114,8 +110,8 @@ func HasAnnotationDelta(diff string) bool {
 // isSpecFile / isDocFile), the C-37 content rule, and HasAnnotationDelta
 // into one PushDiffSummary that ShouldBlockPush can consume directly.
 //
-// A modified implementation file leaves ImplFilesChanged when its base and
-// head are the same file after canonical formatting. It stays, with the
+// A modified implementation file goes in FormattingOnly when its base and
+// head are the same file after canonical formatting. It counts, with the
 // reason recorded in CompareFailures, when the comparison could not be
 // made: a blob that could not be read, or a side that does not parse. An
 // added or deleted file stays without a reason, and so does a file in a
@@ -133,20 +129,23 @@ func SummarizePushDiff(changes []FileChange, diff string) PushDiffSummary {
 		case isDocFile(f):
 			s.DocFilesChanged = append(s.DocFilesChanged, f)
 		case IsImplFile(f):
-			if c.ReadError != "" {
-				s.CompareFailures = append(s.CompareFailures, f+": "+c.ReadError)
-				s.ImplFilesChanged = append(s.ImplFilesChanged, f)
-				continue
-			}
-			if c.Status == 'M' {
+			reason := c.ReadError
+			if reason == "" && c.Status == 'M' {
 				same, err := formatOnly(f, c.Base, c.Head)
 				if err != nil {
-					s.CompareFailures = append(s.CompareFailures, f+": "+err.Error())
+					reason = err.Error()
 				} else if same {
+					s.FormattingOnly = append(s.FormattingOnly, f)
 					continue
 				}
 			}
+			if reason != "" {
+				s.FailureDetails = append(s.FailureDetails, PushCompareFailure{Path: f, Reason: reason})
+				s.CompareFailures = append(s.CompareFailures, f+": "+reason)
+			}
 			s.ImplFilesChanged = append(s.ImplFilesChanged, f)
+		default:
+			s.OtherFilesChanged = append(s.OtherFilesChanged, f)
 		}
 	}
 	s.AnnotationDelta = HasAnnotationDelta(diff)

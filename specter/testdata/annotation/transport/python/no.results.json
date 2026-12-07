@@ -1,0 +1,10 @@
+{
+  "results": [
+    {
+      "spec_id": "transport-spec",
+      "ac_id": "AC-01",
+      "status": "passed",
+      "passed": true
+    }
+  ]
+}

@@ -47,7 +47,7 @@ func testFileContent(specID string, acIDs ...string) string {
 
 // @ac AC-01
 func TestAllPhasesPass(t *testing.T) {
-	t.Run("spec-sync/AC-01 all phases pass", func(t *testing.T) {
+	t.Run("spec-sync/AC-01/all phases pass", func(t *testing.T) {
 		result := RunSync(SyncInput{
 			SpecFiles: []FileContent{{Path: "a.spec.yaml", Content: validSpecYAML("a", 2, "")}},
 			TestFiles: []FileContent{{Path: "a.test.ts", Content: testFileContent("a", "AC-01")}},
@@ -64,7 +64,7 @@ func TestAllPhasesPass(t *testing.T) {
 
 // @ac AC-02
 func TestParseErrorStopsPipeline(t *testing.T) {
-	t.Run("spec-sync/AC-02 parse error stops pipeline", func(t *testing.T) {
+	t.Run("spec-sync/AC-02/parse error stops pipeline", func(t *testing.T) {
 		result := RunSync(SyncInput{
 			SpecFiles: []FileContent{{Path: "bad.yaml", Content: "not: valid: yaml: {{{"}},
 		})
@@ -80,7 +80,7 @@ func TestParseErrorStopsPipeline(t *testing.T) {
 
 // @ac AC-03
 func TestDanglingDepStopsAtResolve(t *testing.T) {
-	t.Run("spec-sync/AC-03 dangling dep stops at resolve", func(t *testing.T) {
+	t.Run("spec-sync/AC-03/dangling dep stops at resolve", func(t *testing.T) {
 		yaml := `spec:
   id: broken
   version: "1.0.0"
@@ -116,7 +116,7 @@ func TestDanglingDepStopsAtResolve(t *testing.T) {
 
 // @ac AC-04
 func TestCheckErrorsFail(t *testing.T) {
-	t.Run("spec-sync/AC-04 check errors fail", func(t *testing.T) {
+	t.Run("spec-sync/AC-04/check errors fail", func(t *testing.T) {
 		yaml := `spec:
   id: strict
   version: "1.0.0"
@@ -152,7 +152,7 @@ func TestCheckErrorsFail(t *testing.T) {
 
 // @ac AC-05
 func TestCoverageBelowThresholdFails(t *testing.T) {
-	t.Run("spec-sync/AC-05 coverage below threshold fails", func(t *testing.T) {
+	t.Run("spec-sync/AC-05/coverage below threshold fails", func(t *testing.T) {
 		result := RunSync(SyncInput{
 			SpecFiles: []FileContent{{Path: "critical.yaml", Content: validSpecYAML("critical", 1, "")}},
 			TestFiles: nil, // 0% coverage
@@ -186,7 +186,7 @@ func TestMultiSpecPipeline(t *testing.T) {
 
 // @ac AC-06
 func TestOnlyPhase_Coverage_ContinuesDespiteResolveError(t *testing.T) {
-	t.Run("spec-sync/AC-06 only phase coverage continues despite resolve error", func(t *testing.T) {
+	t.Run("spec-sync/AC-06/only phase coverage continues despite resolve error", func(t *testing.T) {
 		// Spec with a dangling reference — resolve will fail
 		specWithDanglingRef := validSpecYAML("a", 2, "nonexistent-spec")
 
@@ -226,7 +226,7 @@ func TestOnlyPhase_Coverage_ContinuesDespiteResolveError(t *testing.T) {
 
 // @ac AC-07
 func TestOnlyPhase_Check_ContinuesDespiteParseError(t *testing.T) {
-	t.Run("spec-sync/AC-07 only phase check continues despite parse error", func(t *testing.T) {
+	t.Run("spec-sync/AC-07/only phase check continues despite parse error", func(t *testing.T) {
 		result := RunSync(SyncInput{
 			SpecFiles: []FileContent{
 				{Path: "valid.yaml", Content: validSpecYAML("valid", 2, "")},
@@ -273,7 +273,7 @@ func TestOnlyPhase_Parse_StopsAfterParse(t *testing.T) {
 // @ac AC-08
 func TestSyncStrictness_AcceptedLevels(t *testing.T) {
 	for _, level := range []string{"annotation", "threshold", "zero-tolerance"} {
-		t.Run("spec-sync/AC-08 --strictness "+level+" is accepted by SyncInput", func(t *testing.T) {
+		t.Run("spec-sync/AC-08/--strictness "+level+" is accepted by SyncInput", func(t *testing.T) {
 			result := RunSync(SyncInput{
 				SpecFiles:  []FileContent{{Path: "a.yaml", Content: validSpecYAML("a", 2, "")}},
 				TestFiles:  []FileContent{{Path: "a.test.ts", Content: testFileContent("a", "AC-01")}},
@@ -300,7 +300,7 @@ func TestSyncStrictness_AcceptedLevels(t *testing.T) {
 //
 // @ac AC-09
 func TestSyncStrictness_CoverageMatchesStrictPath(t *testing.T) {
-	t.Run("spec-sync/AC-09 sync --strictness threshold demotes failing-test AC matching coverage --strict", func(t *testing.T) {
+	t.Run("spec-sync/AC-09/sync --strictness threshold demotes failing-test AC matching coverage --strict", func(t *testing.T) {
 		results := &coverage.ResultsFile{
 			Results: []coverage.ResultEntry{
 				{SpecID: "a", ACID: "AC-01", Status: "failed", Passed: false},
@@ -338,7 +338,7 @@ func TestSyncStrictness_CoverageMatchesStrictPath(t *testing.T) {
 //
 // @ac AC-10
 func TestSyncStrictness_MissingResultsUnderStrict(t *testing.T) {
-	t.Run("spec-sync/AC-10 sync --strictness zero-tolerance with missing results fails with mode-named, non-misleading hint", func(t *testing.T) {
+	t.Run("spec-sync/AC-10/sync --strictness zero-tolerance with missing results fails with mode-named, non-misleading hint", func(t *testing.T) {
 		result := RunSync(SyncInput{
 			SpecFiles:  []FileContent{{Path: "a.yaml", Content: validSpecYAML("a", 2, "")}},
 			TestFiles:  []FileContent{{Path: "a.test.ts", Content: testFileContent("a", "AC-01")}},
@@ -388,7 +388,7 @@ func TestSyncStrictness_MissingResultsUnderStrict(t *testing.T) {
 //
 // @ac AC-11
 func TestSyncStrictness_MissingResultsUnderAnnotation(t *testing.T) {
-	t.Run("spec-sync/AC-11 sync --strictness annotation with missing results succeeds", func(t *testing.T) {
+	t.Run("spec-sync/AC-11/sync --strictness annotation with missing results succeeds", func(t *testing.T) {
 		result := RunSync(SyncInput{
 			SpecFiles:  []FileContent{{Path: "a.yaml", Content: validSpecYAML("a", 2, "")}},
 			TestFiles:  []FileContent{{Path: "a.test.ts", Content: testFileContent("a", "AC-01")}},

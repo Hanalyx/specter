@@ -8,6 +8,7 @@
 // (no vscode runtime mock exists in this repo; extension.ts invariants
 // are enforced by grep, see commands.test.ts).
 
+import { measuredCriteria } from './fixtures/measuredCriteria';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -41,6 +42,8 @@ const makeEntry = (
   specID: string,
   overrides: Partial<SpecCoverageEntry> = {},
 ): SpecCoverageEntry => ({
+  ...measuredCriteria(overrides.coveredACs ?? ['AC-01'], overrides.uncoveredACs ?? ['AC-02'],
+    overrides.testFiles ?? [`src/__tests__/${specID}.test.ts`]),
   specID,
   tier: 2,
   totalACs: 2,

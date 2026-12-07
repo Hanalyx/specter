@@ -1,0 +1,5 @@
+package fixture
+import "testing"
+// @spec ma-spec
+// @ac AC-01
+func TestExample(t *testing.T){first:=make(chan bool);second:=make(chan bool);go func(){<-first;t.Log("// @spec ma-spec");t.Log("// @ac AC-01");close(second)}();go func(){t.Log("// @ac AC-02");close(first)}();<-second}

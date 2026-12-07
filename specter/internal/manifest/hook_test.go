@@ -12,7 +12,7 @@ import (
 // AC-28: hook blocks impl-only diffs; passes annotation-delta diffs and
 // docs/spec/test-only diffs.
 func TestShouldBlockPush_ImplOnly_Blocks(t *testing.T) {
-	t.Run("spec-manifest/AC-28 impl-only diff blocks push", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/impl-only diff blocks push", func(t *testing.T) {
 		diff := PushDiffSummary{
 			ImplFilesChanged: []string{"internal/foo/bar.go"},
 			TestFilesChanged: nil,
@@ -27,7 +27,7 @@ func TestShouldBlockPush_ImplOnly_Blocks(t *testing.T) {
 }
 
 func TestShouldBlockPush_AnnotationDelta_Allows(t *testing.T) {
-	t.Run("spec-manifest/AC-28 annotation-delta diff allows push", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/annotation-delta diff allows push", func(t *testing.T) {
 		diff := PushDiffSummary{
 			ImplFilesChanged: []string{"internal/foo/bar.go"},
 			TestFilesChanged: []string{"internal/foo/bar_test.go"},
@@ -40,7 +40,7 @@ func TestShouldBlockPush_AnnotationDelta_Allows(t *testing.T) {
 }
 
 func TestShouldBlockPush_DocsOrSpecsOnly_Allows(t *testing.T) {
-	t.Run("spec-manifest/AC-28 docs-or-specs-only diff allows push", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/docs-or-specs-only diff allows push", func(t *testing.T) {
 		diff := PushDiffSummary{
 			DocFilesChanged:  []string{"README.md"},
 			SpecFilesChanged: []string{"specs/spec-foo.spec.yaml"},
@@ -53,7 +53,7 @@ func TestShouldBlockPush_DocsOrSpecsOnly_Allows(t *testing.T) {
 }
 
 func TestShouldBlockPush_TestsOnly_Allows(t *testing.T) {
-	t.Run("spec-manifest/AC-28 tests-only diff allows push", func(t *testing.T) {
+	t.Run("spec-manifest/AC-28/tests-only diff allows push", func(t *testing.T) {
 		diff := PushDiffSummary{
 			TestFilesChanged: []string{"internal/foo/bar_test.go"},
 			AnnotationDelta:  true,
@@ -68,7 +68,7 @@ func TestShouldBlockPush_TestsOnly_Allows(t *testing.T) {
 // markers (HTML-comment markers would be invalid shell syntax) and invoke
 // the specter pre-push helper.
 func TestPrePushHookScript_ContainsFencedMarkers(t *testing.T) {
-	t.Run("spec-manifest/AC-27 hook script wrapped in shell-comment markers", func(t *testing.T) {
+	t.Run("spec-manifest/AC-27/hook script wrapped in shell-comment markers", func(t *testing.T) {
 		script := PrePushHookScript()
 
 		if !strings.HasPrefix(script, "#!") {

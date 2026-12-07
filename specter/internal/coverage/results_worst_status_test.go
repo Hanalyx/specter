@@ -55,8 +55,8 @@ func TestResultsWorstStatus_ResolvesAcrossEveryMatchingEntry(t *testing.T) {
 		name string
 		body string
 	}{
-		{"spec-coverage/AC-38 worst-status resolution with each pair's non-passing row first", worstFirst},
-		{"spec-coverage/AC-38 worst-status resolution with each pair's passed row first", bestFirst},
+		{"spec-coverage/AC-38/worst-status resolution with each pair's non-passing row first", worstFirst},
+		{"spec-coverage/AC-38/worst-status resolution with each pair's passed row first", bestFirst},
 	}
 
 	got := make([]answers, len(cases))
@@ -69,7 +69,7 @@ func TestResultsWorstStatus_ResolvesAcrossEveryMatchingEntry(t *testing.T) {
 		})
 	}
 
-	t.Run("spec-coverage/AC-38 both row orderings return the same four answers", func(t *testing.T) {
+	t.Run("spec-coverage/AC-38/both row orderings return the same four answers", func(t *testing.T) {
 		if got[0] != got[1] {
 			t.Errorf("row order must not change any answer;\nnon-passing first: %+v\npassed first:      %+v", got[0], got[1])
 		}

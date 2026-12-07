@@ -10,34 +10,49 @@ package manifest
 import (
 	"fmt"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/textfmt"
 )
 
 // PushDiffSummary describes a single push's diff in terms the hook needs to
 // decide block vs. allow. Implementation files are .go / .ts / .js / .py /
 // etc; test files match *_test.* / *.test.*; spec files end in .spec.yaml;
-// doc files are .md or under docs/. AnnotationDelta is true when ANY line
-// added in the diff (across any file) contains "@spec " or "@ac ".
+// doc files are .md or under docs/. AnnotationDelta is true when an added or
+// removed source line in any file category has a shared Source grammar record,
+// including an empty payload or invalid candidate. Diff headers and context
+// lines do not count; recognition does not establish language comment syntax.
 type PushDiffSummary struct {
-	ImplFilesChanged []string
-	TestFilesChanged []string
-	DocFilesChanged  []string
-	SpecFilesChanged []string
-	AnnotationDelta  bool
+	ImplFilesChanged  []string
+	TestFilesChanged  []string
+	DocFilesChanged   []string
+	SpecFilesChanged  []string
+	OtherFilesChanged []string
+	FormattingOnly    []string
+	AnnotationDelta   bool
 	// CompareFailures names each implementation file whose base and head
 	// could not be compared, with the reason. Every entry is also in
 	// ImplFilesChanged: a comparison that cannot be made counts, C-37.
 	CompareFailures []string
+	// FailureDetails preserves the path and reason separately for reports.
+	FailureDetails []PushCompareFailure
+}
+
+// PushCompareFailure identifies a failed blob read or content comparison.
+type PushCompareFailure struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
 }
 
 // ShouldBlockPush decides whether the pre-push hook should reject the push.
 //
 // The rule (AC-28): block if and only if the diff includes implementation
 // file changes AND no annotation delta. Pure docs / spec / test changes are
-// always allowed; impl changes paired with an @spec/@ac delta are allowed.
+// always allowed; impl changes paired with an added or removed Source record
+// in any file category are allowed, even with an empty or invalid payload.
 //
-// Rationale: the discipline being enforced is "every code change traces to
-// a test annotation that traces to a spec." Pure docs/spec/test pushes
-// don't need a code-side annotation; impl changes do.
+// Rationale: the gate encourages tracing code changes to specifications.
+// It observes annotation changes without validating test evidence or requiring
+// the changed record to be in a test file.
 func ShouldBlockPush(diff PushDiffSummary) bool {
 	if len(diff.ImplFilesChanged) == 0 {
 		return false
@@ -61,8 +76,9 @@ func ShouldBlockPush(diff PushDiffSummary) bool {
 func PrePushHookScript() string {
 	const body = `# Specter pre-push hook (v0.11+).
 #
-# Blocks pushes that change implementation files without adding or
-# updating @spec / @ac annotations. Bypass with: git push --no-verify
+# Blocks pushes that change implementation files without adding or removing
+# a Source-recognized @spec / @ac record in any file category. Empty or invalid
+# payloads count. Bypass with: git push --no-verify
 #
 # Reads git's standard pre-push stdin format and delegates to
 # 'specter pre-push-check' for the diff analysis.
@@ -128,12 +144,12 @@ func FormatBlockedPushMessage(diff PushDiffSummary) string {
 	b.WriteString("specter pre-push: push blocked\n\n")
 	b.WriteString(fmt.Sprintf("  %d implementation file(s) changed but no @spec / @ac annotation delta found:\n", len(diff.ImplFilesChanged)))
 	for _, f := range diff.ImplFilesChanged {
-		b.WriteString("    - " + f + "\n")
+		b.WriteString("    - " + textfmt.SingleLine(f) + "\n")
 	}
 	if len(diff.CompareFailures) > 0 {
 		b.WriteString("\n  These files could not be compared against their pushed base, so they count as changed:\n")
 		for _, f := range diff.CompareFailures {
-			b.WriteString("    could not compare " + f + "\n")
+			b.WriteString("    could not compare " + textfmt.SingleLine(f) + "\n")
 		}
 	}
 	b.WriteString("\n  Either add a test that annotates the affected ACs, or push with `git push --no-verify` to bypass.\n")

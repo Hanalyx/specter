@@ -10,7 +10,7 @@ import (
 
 // @ac AC-40
 func TestParseManifest_UnknownSettingsKey_ErrorsWithDidYouMean(t *testing.T) {
-	t.Run("spec-manifest/AC-40 typo'd settings key errors with did-you-mean suggestion", func(t *testing.T) {
+	t.Run("spec-manifest/AC-40/typo'd settings key errors with did-you-mean suggestion", func(t *testing.T) {
 		// `test_glob` is a one-character distance from the real `tests_glob`.
 		body := "system: { name: x }\nsettings:\n  test_glob: tests/**/*.py\n"
 		_, err := ParseManifest(body)
@@ -32,7 +32,7 @@ func TestParseManifest_UnknownSettingsKey_ErrorsWithDidYouMean(t *testing.T) {
 
 // @ac AC-40
 func TestParseManifest_UnknownSettingsKey_FarFromValid_NoSuggestion(t *testing.T) {
-	t.Run("spec-manifest/AC-40 wildly typo'd key errors but omits did-you-mean", func(t *testing.T) {
+	t.Run("spec-manifest/AC-40/wildly typo'd key errors but omits did-you-mean", func(t *testing.T) {
 		// 'xyz_random_thing' is far from any valid settings key (Levenshtein >> 3).
 		body := "system: { name: x }\nsettings:\n  xyz_random_thing: 123\n"
 		_, err := ParseManifest(body)
@@ -52,7 +52,7 @@ func TestParseManifest_UnknownSettingsKey_FarFromValid_NoSuggestion(t *testing.T
 
 // @ac AC-40
 func TestParseManifest_UnknownTopLevelKey_ErrorsCleanly(t *testing.T) {
-	t.Run("spec-manifest/AC-40 unknown top-level manifest key also errors", func(t *testing.T) {
+	t.Run("spec-manifest/AC-40/unknown top-level manifest key also errors", func(t *testing.T) {
 		// Top-level (sibling of system/domains/settings/registry) — same rule.
 		body := "system: { name: x }\nbogus_top_level: yes\n"
 		_, err := ParseManifest(body)

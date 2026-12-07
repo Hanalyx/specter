@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "spec_id": "parcel",
+      "tier": 2,
+      "total_acs": 3,
+      "covered_acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03"
+      ],
+      "uncovered_acs": [],
+      "no_test_acs": [],
+      "coverage_pct": 100,
+      "threshold": 80,
+      "passes_threshold": true,
+      "test_files": [
+        "parcel_test.go"
+      ],
+      "spec_file": "specs/parcel.spec.yaml"
+    }
+  ],
+  "summary": {
+    "total_specs": 1,
+    "fully_covered": 1,
+    "partially_covered": 0,
+    "uncovered": 0,
+    "passing": 1,
+    "failing": 0
+  },
+  "spec_candidates_count": 1
+}

@@ -17,7 +17,7 @@ import (
 // test calling it directly with a tier of zero was how three unreachable
 // criteria stayed green.
 func TestDeclaredTierGoverns(t *testing.T) {
-	t.Run("spec-manifest/AC-04 the declared tier governs", func(t *testing.T) {
+	t.Run("spec-manifest/AC-04/the declared tier governs", func(t *testing.T) {
 		dir := t.TempDir()
 		// tier: 3 in the spec, contradicted by a domain at 1 and system.tier 2.
 		spec := "spec:\n  id: dt-spec\n  version: \"1.0.0\"\n  status: draft\n  tier: 3\n" +

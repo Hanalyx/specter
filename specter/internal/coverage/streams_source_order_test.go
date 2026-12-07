@@ -9,7 +9,7 @@ import "testing"
 // two share a full sort key. Both hold for a ResultsFile that was never
 // parsed, which is the shape a caller assembling one by hand produces.
 func TestStreamValidationIndexesAHandBuiltFile(t *testing.T) {
-	t.Run("spec-coverage/AC-72 a hand-built file still carries distinct positions", func(t *testing.T) {
+	t.Run("spec-coverage/AC-72/a hand-built file still carries distinct positions", func(t *testing.T) {
 		// Never through ParseResultsFile, so no row carries a recorded source
 		// position and every one reads as zero. The fallback has to supply
 		// positions rather than pass the zero value through.

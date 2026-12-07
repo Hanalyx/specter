@@ -1,0 +1,2624 @@
+{
+  "controls": [
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "escape-0",
+      "literal": "\"// @spec ma-\\x73pec\\n// @ac AC-\\u00301\"",
+      "decoded": "// @spec ma-spec\n// @ac AC-01",
+      "emitted": "// @spec ma-spec\n// @ac AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "escape-1",
+      "literal": "\"// @spec ma-\\u0073pec\\n// @ac AC-\\x301\"",
+      "decoded": "// @spec ma-spec\n// @ac AC-01",
+      "emitted": "// @spec ma-spec\n// @ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "escape-0",
+      "literal": "\"// @spec ma-\\x73pec\\n// @ac AC-\\u00301\"",
+      "decoded": "// @spec ma-spec\n// @ac AC-01",
+      "emitted": "// @spec ma-spec\n// @ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "escape-1",
+      "literal": "\"// @spec ma-\\u0073pec\\n// @ac AC-\\x301\"",
+      "decoded": "// @spec ma-spec\n// @ac AC-01",
+      "emitted": "// @spec ma-spec\n// @ac AC-01\n"
+    }
+  ],
+  "generator": "scripts/check-annotation-runtime.py",
+  "runtime_versions": {
+    "node": "v24.14.1",
+    "python": "Python 3.12.3"
+  },
+  "body_excluded": [
+    "AC-11-069",
+    "AC-11-073",
+    "AC-11-079",
+    "AC-12-084",
+    "AC-12-085",
+    "AC-05-138",
+    "AC-11-146"
+  ],
+  "name_excluded": [
+    "AC-12-084",
+    "AC-12-085"
+  ],
+  "projections": [
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-001",
+      "literal": "\"// @spec a\"",
+      "decoded": "// @spec a",
+      "emitted": "// @spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-002",
+      "literal": "\"#@spec a\"",
+      "decoded": "#@spec a",
+      "emitted": "#@spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-003",
+      "literal": "\"*\\t@ac AC-01\"",
+      "decoded": "*\t@ac AC-01",
+      "emitted": "*\t@ac AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-004",
+      "literal": "\"// @ac \"",
+      "decoded": "// @ac ",
+      "emitted": "// @ac \n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-005",
+      "literal": "\"@spec a\"",
+      "decoded": "@spec a",
+      "emitted": "@spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-006",
+      "literal": "\"// prose @spec a\"",
+      "decoded": "// prose @spec a",
+      "emitted": "// prose @spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-007",
+      "literal": "\"// @SPEC a\"",
+      "decoded": "// @SPEC a",
+      "emitted": "// @SPEC a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-008",
+      "literal": "\"// @specification a\"",
+      "decoded": "// @specification a",
+      "emitted": "// @specification a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-009",
+      "literal": "\"// @spec\"",
+      "decoded": "// @spec",
+      "emitted": "// @spec\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-010",
+      "literal": "\"//\\n@spec a\"",
+      "decoded": "//\n@spec a",
+      "emitted": "//\n@spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-02-011",
+      "literal": "\"  // @spec a\\r\\nrunner: # @ac AC-01\\n\\t* @ac AC-02\"",
+      "decoded": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02",
+      "emitted": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-02-012",
+      "literal": "\"  // @spec a\\r\\nrunner: # @ac AC-01\\n\\t* @ac AC-02\"",
+      "decoded": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02",
+      "emitted": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-013",
+      "literal": "\"a\"",
+      "decoded": "a",
+      "emitted": "a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-014",
+      "literal": "\"a-\"",
+      "decoded": "a-",
+      "emitted": "a-\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-015",
+      "literal": "\"a--b\"",
+      "decoded": "a--b",
+      "emitted": "a--b\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-016",
+      "literal": "\"a0\"",
+      "decoded": "a0",
+      "emitted": "a0\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-017",
+      "literal": "\"spec-coverage\"",
+      "decoded": "spec-coverage",
+      "emitted": "spec-coverage\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-018",
+      "literal": "\"A\"",
+      "decoded": "A",
+      "emitted": "A\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-019",
+      "literal": "\"a_b\"",
+      "decoded": "a_b",
+      "emitted": "a_b\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-020",
+      "literal": "\"1a\"",
+      "decoded": "1a",
+      "emitted": "1a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-021",
+      "literal": "\"-a\"",
+      "decoded": "-a",
+      "emitted": "-a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-022",
+      "literal": "\"\"",
+      "decoded": "",
+      "emitted": "\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-023",
+      "literal": "\"a.b\"",
+      "decoded": "a.b",
+      "emitted": "a.b\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-03-024",
+      "literal": "\"a \"",
+      "decoded": "a ",
+      "emitted": "a \n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-025",
+      "literal": "\"AC-00\"",
+      "decoded": "AC-00",
+      "emitted": "AC-00\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-026",
+      "literal": "\"AC-01\"",
+      "decoded": "AC-01",
+      "emitted": "AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-027",
+      "literal": "\"AC-001\"",
+      "decoded": "AC-001",
+      "emitted": "AC-001\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-028",
+      "literal": "\"AC-1\"",
+      "decoded": "AC-1",
+      "emitted": "AC-1\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-029",
+      "literal": "\"ac-01\"",
+      "decoded": "ac-01",
+      "emitted": "ac-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-030",
+      "literal": "\"AC_01\"",
+      "decoded": "AC_01",
+      "emitted": "AC_01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-031",
+      "literal": "\"AC-01x\"",
+      "decoded": "AC-01x",
+      "emitted": "AC-01x\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-032",
+      "literal": "\"xAC-01\"",
+      "decoded": "xAC-01",
+      "emitted": "xAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-033",
+      "literal": "\"AC-01.\"",
+      "decoded": "AC-01.",
+      "emitted": "AC-01.\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-034",
+      "literal": "\"AC-\\uff11\\uff12\"",
+      "decoded": "AC-\uff11\uff12",
+      "emitted": "AC-\uff11\uff12\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-04-035",
+      "literal": "\"\"",
+      "decoded": "",
+      "emitted": "\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-05-036",
+      "literal": "\"// @spec Bad_spec explanation\\n// @ac AC-01, AC-1;\\tAC-02 AC-01 note AC-03.\\n// @ac \"",
+      "decoded": "// @spec Bad_spec explanation\n// @ac AC-01, AC-1;\tAC-02 AC-01 note AC-03.\n// @ac ",
+      "emitted": "// @spec Bad_spec explanation\n// @ac AC-01, AC-1;\tAC-02 AC-01 note AC-03.\n// @ac \n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-06-037",
+      "literal": "\"// @ac AC-01 AC-02\"",
+      "decoded": "// @ac AC-01 AC-02",
+      "emitted": "// @ac AC-01 AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-06-038",
+      "literal": "\"# @ac AC-01,AC-02\"",
+      "decoded": "# @ac AC-01,AC-02",
+      "emitted": "# @ac AC-01,AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-06-039",
+      "literal": "\"* @ac AC-01;AC-02\"",
+      "decoded": "* @ac AC-01;AC-02",
+      "emitted": "* @ac AC-01;AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-06-040",
+      "literal": "\"// @ac AC-01\\tAC-02\"",
+      "decoded": "// @ac AC-01\tAC-02",
+      "emitted": "// @ac AC-01\tAC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-06-041",
+      "literal": "\"// @ac ,; AC-01,,AC-02;;\"",
+      "decoded": "// @ac ,; AC-01,,AC-02;;",
+      "emitted": "// @ac ,; AC-01,,AC-02;;\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-042",
+      "literal": "\"TestX/a/AC-01\"",
+      "decoded": "TestX/a/AC-01",
+      "emitted": "TestX/a/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-043",
+      "literal": "\"[a-:AC-001] details\"",
+      "decoded": "[a-:AC-001] details",
+      "emitted": "[a-:AC-001] details\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-044",
+      "literal": "\"Bad-spec/AC-01\"",
+      "decoded": "Bad-spec/AC-01",
+      "emitted": "Bad-spec/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-045",
+      "literal": "\"a_b/AC-01\"",
+      "decoded": "a_b/AC-01",
+      "emitted": "a_b/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-046",
+      "literal": "\"a/AC-01x\"",
+      "decoded": "a/AC-01x",
+      "emitted": "a/AC-01x\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-047",
+      "literal": "\"a/AC-1\"",
+      "decoded": "a/AC-1",
+      "emitted": "a/AC-1\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-048",
+      "literal": "\"[a/AC-01] [a/AC-01] [b:AC-02]\"",
+      "decoded": "[a/AC-01] [a/AC-01] [b:AC-02]",
+      "emitted": "[a/AC-01] [a/AC-01] [b:AC-02]\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-049",
+      "literal": "\"pkg.a/AC-01.\"",
+      "decoded": "pkg.a/AC-01.",
+      "emitted": "pkg.a/AC-01.\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-050",
+      "literal": "\"a/AC-01\\u00e9\"",
+      "decoded": "a/AC-01\u00e9",
+      "emitted": "a/AC-01\u00e9\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-051",
+      "literal": "\"\\u00e9a/AC-01\"",
+      "decoded": "\u00e9a/AC-01",
+      "emitted": "\u00e9a/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-052",
+      "literal": "\"// @spec a\"",
+      "decoded": "// @spec a",
+      "emitted": "// @spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-053",
+      "literal": "\"// @ac AC-01\"",
+      "decoded": "// @ac AC-01",
+      "emitted": "// @ac AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-054",
+      "literal": "\"a/AC-01\"",
+      "decoded": "a/AC-01",
+      "emitted": "a/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-055",
+      "literal": "\"// @spec A\\n// @ac AC-01\"",
+      "decoded": "// @spec A\n// @ac AC-01",
+      "emitted": "// @spec A\n// @ac AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-056",
+      "literal": "\"// @spec a\\n// @ac AC-1\"",
+      "decoded": "// @spec a\n// @ac AC-1",
+      "emitted": "// @spec a\n// @ac AC-1\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-057",
+      "literal": "\"# @ac AC-01\\nrunner: * @spec a\"",
+      "decoded": "# @ac AC-01\nrunner: * @spec a",
+      "emitted": "# @ac AC-01\nrunner: * @spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-058",
+      "literal": "\"\"",
+      "decoded": "",
+      "emitted": "\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-059",
+      "literal": "\"// @spec \\n// @ac \"",
+      "decoded": "// @spec \n// @ac ",
+      "emitted": "// @spec \n// @ac \n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-060",
+      "literal": "\"// @spec A\\n// @ac AC-1\"",
+      "decoded": "// @spec A\n// @ac AC-1",
+      "emitted": "// @spec A\n// @ac AC-1\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-061",
+      "literal": "\"// @spec a\\n// @ac AC-1 AC-02\"",
+      "decoded": "// @spec a\n// @ac AC-1 AC-02",
+      "emitted": "// @spec a\n// @ac AC-1 AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-062",
+      "literal": "\"// @spec a // @ac AC-01 AC-02\"",
+      "decoded": "// @spec a // @ac AC-01 AC-02",
+      "emitted": "// @spec a // @ac AC-01 AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-08-063",
+      "literal": "\"// @spec a // @ac AC-01\"",
+      "decoded": "// @spec a // @ac AC-01",
+      "emitted": "// @spec a // @ac AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-09-064",
+      "literal": "\"// @spec a\\n# @spec b\\n* @ac AC-01 AC-02\\n// @ac AC-03\"",
+      "decoded": "// @spec a\n# @spec b\n* @ac AC-01 AC-02\n// @ac AC-03",
+      "emitted": "// @spec a\n# @spec b\n* @ac AC-01 AC-02\n// @ac AC-03\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-10-065",
+      "literal": "\"// @ac AC-1\"",
+      "decoded": "// @ac AC-1",
+      "emitted": "// @ac AC-1\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-10-066",
+      "literal": "\"prefix // @ac AC-01\"",
+      "decoded": "prefix // @ac AC-01",
+      "emitted": "prefix // @ac AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-10-067",
+      "literal": "\"prefix // @ac AC-01\"",
+      "decoded": "prefix // @ac AC-01",
+      "emitted": "prefix // @ac AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-10-068",
+      "literal": "\"[a:AC-01]\"",
+      "decoded": "[a:AC-01]",
+      "emitted": "[a:AC-01]\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-070",
+      "literal": "\"//\\u00a0@spec a\"",
+      "decoded": "//\u00a0@spec a",
+      "emitted": "//\u00a0@spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-071",
+      "literal": "\"// @spec\\u00a0a\"",
+      "decoded": "// @spec\u00a0a",
+      "emitted": "// @spec\u00a0a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-072",
+      "literal": "\"// @spec\\na\"",
+      "decoded": "// @spec\na",
+      "emitted": "// @spec\na\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-074",
+      "literal": "\"\\u00a0// @spec a\"",
+      "decoded": "\u00a0// @spec a",
+      "emitted": "\u00a0// @spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-075",
+      "literal": "\"\\t//\\t@spec\\ta\"",
+      "decoded": "\t//\t@spec\ta",
+      "emitted": "\t//\t@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-076",
+      "literal": "\"// @spec a explanation\"",
+      "decoded": "// @spec a explanation",
+      "emitted": "// @spec a explanation\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-077",
+      "literal": "\"// @ac AC-01\\u00a0AC-02\"",
+      "decoded": "// @ac AC-01\u00a0AC-02",
+      "emitted": "// @ac AC-01\u00a0AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-078",
+      "literal": "\"// @ac AC-01/AC-02\"",
+      "decoded": "// @ac AC-01/AC-02",
+      "emitted": "// @ac AC-01/AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-080",
+      "literal": "\" a/AC-01 \"",
+      "decoded": " a/AC-01 ",
+      "emitted": " a/AC-01 \n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-081",
+      "literal": "\"\\ta/AC-01\\t\"",
+      "decoded": "\ta/AC-01\t",
+      "emitted": "\ta/AC-01\t\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-082",
+      "literal": "\"\\ra/AC-01\\r\"",
+      "decoded": "\ra/AC-01\r",
+      "emitted": "\ra/AC-01\r\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-083",
+      "literal": "\"\\na/AC-01\\n\"",
+      "decoded": "\na/AC-01\n",
+      "emitted": "\na/AC-01\n\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-086",
+      "literal": "\"/a/AC-01/\"",
+      "decoded": "/a/AC-01/",
+      "emitted": "/a/AC-01/\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-087",
+      "literal": "\":a/AC-01:\"",
+      "decoded": ":a/AC-01:",
+      "emitted": ":a/AC-01:\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-088",
+      "literal": "\"[a/AC-01[\"",
+      "decoded": "[a/AC-01[",
+      "emitted": "[a/AC-01[\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-089",
+      "literal": "\"]a/AC-01]\"",
+      "decoded": "]a/AC-01]",
+      "emitted": "]a/AC-01]\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-090",
+      "literal": "\"(a/AC-01(\"",
+      "decoded": "(a/AC-01(",
+      "emitted": "(a/AC-01(\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-091",
+      "literal": "\")a/AC-01)\"",
+      "decoded": ")a/AC-01)",
+      "emitted": ")a/AC-01)\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-092",
+      "literal": "\"{a/AC-01{\"",
+      "decoded": "{a/AC-01{",
+      "emitted": "{a/AC-01{\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-093",
+      "literal": "\"}a/AC-01}\"",
+      "decoded": "}a/AC-01}",
+      "emitted": "}a/AC-01}\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-094",
+      "literal": "\",a/AC-01,\"",
+      "decoded": ",a/AC-01,",
+      "emitted": ",a/AC-01,\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-095",
+      "literal": "\";a/AC-01;\"",
+      "decoded": ";a/AC-01;",
+      "emitted": ";a/AC-01;\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-096",
+      "literal": "\".a/AC-01.\"",
+      "decoded": ".a/AC-01.",
+      "emitted": ".a/AC-01.\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-097",
+      "literal": "\"a/AC-01+suffix\"",
+      "decoded": "a/AC-01+suffix",
+      "emitted": "a/AC-01+suffix\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-098",
+      "literal": "\"prefix+a/AC-01\"",
+      "decoded": "prefix+a/AC-01",
+      "emitted": "prefix+a/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-099",
+      "literal": "\"a/AC-01_\"",
+      "decoded": "a/AC-01_",
+      "emitted": "a/AC-01_\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-100",
+      "literal": "\"a/AC-01-\"",
+      "decoded": "a/AC-01-",
+      "emitted": "a/AC-01-\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-101",
+      "literal": "\"a/AC-01\\u00a0suffix\"",
+      "decoded": "a/AC-01\u00a0suffix",
+      "emitted": "a/AC-01\u00a0suffix\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-102",
+      "literal": "\"//@spec\\ta\"",
+      "decoded": "//@spec\ta",
+      "emitted": "//@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-103",
+      "literal": "\"// @spec\\ta\"",
+      "decoded": "// @spec\ta",
+      "emitted": "// @spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-104",
+      "literal": "\"//\\t@spec\\ta\"",
+      "decoded": "//\t@spec\ta",
+      "emitted": "//\t@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-105",
+      "literal": "\"// \\t@spec\\ta\"",
+      "decoded": "// \t@spec\ta",
+      "emitted": "// \t@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-106",
+      "literal": "\"//@ac\\tAC-01\"",
+      "decoded": "//@ac\tAC-01",
+      "emitted": "//@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-107",
+      "literal": "\"// @ac\\tAC-01\"",
+      "decoded": "// @ac\tAC-01",
+      "emitted": "// @ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-108",
+      "literal": "\"//\\t@ac\\tAC-01\"",
+      "decoded": "//\t@ac\tAC-01",
+      "emitted": "//\t@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-109",
+      "literal": "\"// \\t@ac\\tAC-01\"",
+      "decoded": "// \t@ac\tAC-01",
+      "emitted": "// \t@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-110",
+      "literal": "\"#@spec\\ta\"",
+      "decoded": "#@spec\ta",
+      "emitted": "#@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-111",
+      "literal": "\"# @spec\\ta\"",
+      "decoded": "# @spec\ta",
+      "emitted": "# @spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-112",
+      "literal": "\"#\\t@spec\\ta\"",
+      "decoded": "#\t@spec\ta",
+      "emitted": "#\t@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-113",
+      "literal": "\"# \\t@spec\\ta\"",
+      "decoded": "# \t@spec\ta",
+      "emitted": "# \t@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-114",
+      "literal": "\"#@ac\\tAC-01\"",
+      "decoded": "#@ac\tAC-01",
+      "emitted": "#@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-115",
+      "literal": "\"# @ac\\tAC-01\"",
+      "decoded": "# @ac\tAC-01",
+      "emitted": "# @ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-116",
+      "literal": "\"#\\t@ac\\tAC-01\"",
+      "decoded": "#\t@ac\tAC-01",
+      "emitted": "#\t@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-117",
+      "literal": "\"# \\t@ac\\tAC-01\"",
+      "decoded": "# \t@ac\tAC-01",
+      "emitted": "# \t@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-118",
+      "literal": "\"*@spec\\ta\"",
+      "decoded": "*@spec\ta",
+      "emitted": "*@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-119",
+      "literal": "\"* @spec\\ta\"",
+      "decoded": "* @spec\ta",
+      "emitted": "* @spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-120",
+      "literal": "\"*\\t@spec\\ta\"",
+      "decoded": "*\t@spec\ta",
+      "emitted": "*\t@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-121",
+      "literal": "\"* \\t@spec\\ta\"",
+      "decoded": "* \t@spec\ta",
+      "emitted": "* \t@spec\ta\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-122",
+      "literal": "\"*@ac\\tAC-01\"",
+      "decoded": "*@ac\tAC-01",
+      "emitted": "*@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-123",
+      "literal": "\"* @ac\\tAC-01\"",
+      "decoded": "* @ac\tAC-01",
+      "emitted": "* @ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-124",
+      "literal": "\"*\\t@ac\\tAC-01\"",
+      "decoded": "*\t@ac\tAC-01",
+      "emitted": "*\t@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-125",
+      "literal": "\"* \\t@ac\\tAC-01\"",
+      "decoded": "* \t@ac\tAC-01",
+      "emitted": "* \t@ac\tAC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-05-126",
+      "literal": "\"// @spec \\n// @spec a\\tignored prose\"",
+      "decoded": "// @spec \n// @spec a\tignored prose",
+      "emitted": "// @spec \n// @spec a\tignored prose\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-02-127",
+      "literal": "\"\\r\\nprefix // @ac AC-01 # @spec a\\r\\n\"",
+      "decoded": "\r\nprefix // @ac AC-01 # @spec a\r\n",
+      "emitted": "\r\nprefix // @ac AC-01 # @spec a\r\n\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-02-128",
+      "literal": "\"// @ac AC-01 // @ac AC-02\"",
+      "decoded": "// @ac AC-01 // @ac AC-02",
+      "emitted": "// @ac AC-01 // @ac AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-129",
+      "literal": "\"prefix+a/AC-01\"",
+      "decoded": "prefix+a/AC-01",
+      "emitted": "prefix+a/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-130",
+      "literal": "\"a/AC-01\\uff12\"",
+      "decoded": "a/AC-01\uff12",
+      "emitted": "a/AC-01\uff12\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-131",
+      "literal": "\"a\\u00e9/AC-01\"",
+      "decoded": "a\u00e9/AC-01",
+      "emitted": "a\u00e9/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-132",
+      "literal": "\"a/AC-01!\"",
+      "decoded": "a/AC-01!",
+      "emitted": "a/AC-01!\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-12-133",
+      "literal": "\"a/AC-01?\"",
+      "decoded": "a/AC-01?",
+      "emitted": "a/AC-01?\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-07-134",
+      "literal": "\"a/AC-01 b:AC-02\"",
+      "decoded": "a/AC-01 b:AC-02",
+      "emitted": "a/AC-01 b:AC-02\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-05-135",
+      "literal": "\"// @spec a,b\"",
+      "decoded": "// @spec a,b",
+      "emitted": "// @spec a,b\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-05-136",
+      "literal": "\"// @spec a;b\"",
+      "decoded": "// @spec a;b",
+      "emitted": "// @spec a;b\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-05-137",
+      "literal": "\"// @spec a\\u00a0b\"",
+      "decoded": "// @spec a\u00a0b",
+      "emitted": "// @spec a\u00a0b\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-09-139",
+      "literal": "\"// @spec a\\n// @spec a\\n// @ac AC-01 AC-01\"",
+      "decoded": "// @spec a\n// @spec a\n// @ac AC-01 AC-01",
+      "emitted": "// @spec a\n// @spec a\n// @ac AC-01 AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-140",
+      "literal": "\"@spec a\"",
+      "decoded": "@spec a",
+      "emitted": "@spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-141",
+      "literal": "\"// prose @spec a\"",
+      "decoded": "// prose @spec a",
+      "emitted": "// prose @spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-142",
+      "literal": "\"// @SPEC a\"",
+      "decoded": "// @SPEC a",
+      "emitted": "// @SPEC a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-143",
+      "literal": "\"// @specification a\"",
+      "decoded": "// @specification a",
+      "emitted": "// @specification a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-144",
+      "literal": "\"// @spec\"",
+      "decoded": "// @spec",
+      "emitted": "// @spec\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-01-145",
+      "literal": "\"//\\n@spec a\"",
+      "decoded": "//\n@spec a",
+      "emitted": "//\n@spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-147",
+      "literal": "\"//\\u00a0@spec a\"",
+      "decoded": "//\u00a0@spec a",
+      "emitted": "//\u00a0@spec a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-148",
+      "literal": "\"// @spec\\u00a0a\"",
+      "decoded": "// @spec\u00a0a",
+      "emitted": "// @spec\u00a0a\n"
+    },
+    {
+      "language": "ts",
+      "context": "body",
+      "id": "AC-11-149",
+      "literal": "\"// @spec\\na\"",
+      "decoded": "// @spec\na",
+      "emitted": "// @spec\na\n"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-042",
+      "literal": "\"TestX/a/AC-01\"",
+      "decoded": "TestX/a/AC-01",
+      "emitted": "TestX/a/AC-01"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-043",
+      "literal": "\"[a-:AC-001] details\"",
+      "decoded": "[a-:AC-001] details",
+      "emitted": "[a-:AC-001] details"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-044",
+      "literal": "\"Bad-spec/AC-01\"",
+      "decoded": "Bad-spec/AC-01",
+      "emitted": "Bad-spec/AC-01"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-045",
+      "literal": "\"a_b/AC-01\"",
+      "decoded": "a_b/AC-01",
+      "emitted": "a_b/AC-01"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-046",
+      "literal": "\"a/AC-01x\"",
+      "decoded": "a/AC-01x",
+      "emitted": "a/AC-01x"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-047",
+      "literal": "\"a/AC-1\"",
+      "decoded": "a/AC-1",
+      "emitted": "a/AC-1"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-048",
+      "literal": "\"[a/AC-01] [a/AC-01] [b:AC-02]\"",
+      "decoded": "[a/AC-01] [a/AC-01] [b:AC-02]",
+      "emitted": "[a/AC-01] [a/AC-01] [b:AC-02]"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-049",
+      "literal": "\"pkg.a/AC-01.\"",
+      "decoded": "pkg.a/AC-01.",
+      "emitted": "pkg.a/AC-01."
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-050",
+      "literal": "\"a/AC-01\\u00e9\"",
+      "decoded": "a/AC-01\u00e9",
+      "emitted": "a/AC-01\u00e9"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-051",
+      "literal": "\"\\u00e9a/AC-01\"",
+      "decoded": "\u00e9a/AC-01",
+      "emitted": "\u00e9a/AC-01"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-10-068",
+      "literal": "\"[a:AC-01]\"",
+      "decoded": "[a:AC-01]",
+      "emitted": "[a:AC-01]"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-080",
+      "literal": "\" a/AC-01 \"",
+      "decoded": " a/AC-01 ",
+      "emitted": " a/AC-01 "
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-081",
+      "literal": "\"\\ta/AC-01\\t\"",
+      "decoded": "\ta/AC-01\t",
+      "emitted": "\ta/AC-01\t"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-082",
+      "literal": "\"\\ra/AC-01\\r\"",
+      "decoded": "\ra/AC-01\r",
+      "emitted": "\ra/AC-01\r"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-083",
+      "literal": "\"\\na/AC-01\\n\"",
+      "decoded": "\na/AC-01\n",
+      "emitted": "\na/AC-01\n"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-086",
+      "literal": "\"/a/AC-01/\"",
+      "decoded": "/a/AC-01/",
+      "emitted": "/a/AC-01/"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-087",
+      "literal": "\":a/AC-01:\"",
+      "decoded": ":a/AC-01:",
+      "emitted": ":a/AC-01:"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-088",
+      "literal": "\"[a/AC-01[\"",
+      "decoded": "[a/AC-01[",
+      "emitted": "[a/AC-01["
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-089",
+      "literal": "\"]a/AC-01]\"",
+      "decoded": "]a/AC-01]",
+      "emitted": "]a/AC-01]"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-090",
+      "literal": "\"(a/AC-01(\"",
+      "decoded": "(a/AC-01(",
+      "emitted": "(a/AC-01("
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-091",
+      "literal": "\")a/AC-01)\"",
+      "decoded": ")a/AC-01)",
+      "emitted": ")a/AC-01)"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-092",
+      "literal": "\"{a/AC-01{\"",
+      "decoded": "{a/AC-01{",
+      "emitted": "{a/AC-01{"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-093",
+      "literal": "\"}a/AC-01}\"",
+      "decoded": "}a/AC-01}",
+      "emitted": "}a/AC-01}"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-094",
+      "literal": "\",a/AC-01,\"",
+      "decoded": ",a/AC-01,",
+      "emitted": ",a/AC-01,"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-095",
+      "literal": "\";a/AC-01;\"",
+      "decoded": ";a/AC-01;",
+      "emitted": ";a/AC-01;"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-096",
+      "literal": "\".a/AC-01.\"",
+      "decoded": ".a/AC-01.",
+      "emitted": ".a/AC-01."
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-097",
+      "literal": "\"a/AC-01+suffix\"",
+      "decoded": "a/AC-01+suffix",
+      "emitted": "a/AC-01+suffix"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-098",
+      "literal": "\"prefix+a/AC-01\"",
+      "decoded": "prefix+a/AC-01",
+      "emitted": "prefix+a/AC-01"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-099",
+      "literal": "\"a/AC-01_\"",
+      "decoded": "a/AC-01_",
+      "emitted": "a/AC-01_"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-100",
+      "literal": "\"a/AC-01-\"",
+      "decoded": "a/AC-01-",
+      "emitted": "a/AC-01-"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-101",
+      "literal": "\"a/AC-01\\u00a0suffix\"",
+      "decoded": "a/AC-01\u00a0suffix",
+      "emitted": "a/AC-01\u00a0suffix"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-129",
+      "literal": "\"prefix+a/AC-01\"",
+      "decoded": "prefix+a/AC-01",
+      "emitted": "prefix+a/AC-01"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-130",
+      "literal": "\"a/AC-01\\uff12\"",
+      "decoded": "a/AC-01\uff12",
+      "emitted": "a/AC-01\uff12"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-131",
+      "literal": "\"a\\u00e9/AC-01\"",
+      "decoded": "a\u00e9/AC-01",
+      "emitted": "a\u00e9/AC-01"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-132",
+      "literal": "\"a/AC-01!\"",
+      "decoded": "a/AC-01!",
+      "emitted": "a/AC-01!"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-12-133",
+      "literal": "\"a/AC-01?\"",
+      "decoded": "a/AC-01?",
+      "emitted": "a/AC-01?"
+    },
+    {
+      "language": "ts",
+      "context": "name",
+      "id": "AC-07-134",
+      "literal": "\"a/AC-01 b:AC-02\"",
+      "decoded": "a/AC-01 b:AC-02",
+      "emitted": "a/AC-01 b:AC-02"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-001",
+      "literal": "'// @spec a'",
+      "decoded": "// @spec a",
+      "emitted": "// @spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-002",
+      "literal": "'#@spec a'",
+      "decoded": "#@spec a",
+      "emitted": "#@spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-003",
+      "literal": "'*\\t@ac AC-01'",
+      "decoded": "*\t@ac AC-01",
+      "emitted": "*\t@ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-004",
+      "literal": "'// @ac '",
+      "decoded": "// @ac ",
+      "emitted": "// @ac \n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-005",
+      "literal": "'@spec a'",
+      "decoded": "@spec a",
+      "emitted": "@spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-006",
+      "literal": "'// prose @spec a'",
+      "decoded": "// prose @spec a",
+      "emitted": "// prose @spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-007",
+      "literal": "'// @SPEC a'",
+      "decoded": "// @SPEC a",
+      "emitted": "// @SPEC a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-008",
+      "literal": "'// @specification a'",
+      "decoded": "// @specification a",
+      "emitted": "// @specification a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-009",
+      "literal": "'// @spec'",
+      "decoded": "// @spec",
+      "emitted": "// @spec\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-010",
+      "literal": "'//\\n@spec a'",
+      "decoded": "//\n@spec a",
+      "emitted": "//\n@spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-02-011",
+      "literal": "'  // @spec a\\r\\nrunner: # @ac AC-01\\n\\t* @ac AC-02'",
+      "decoded": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02",
+      "emitted": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-02-012",
+      "literal": "'  // @spec a\\r\\nrunner: # @ac AC-01\\n\\t* @ac AC-02'",
+      "decoded": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02",
+      "emitted": "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-013",
+      "literal": "'a'",
+      "decoded": "a",
+      "emitted": "a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-014",
+      "literal": "'a-'",
+      "decoded": "a-",
+      "emitted": "a-\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-015",
+      "literal": "'a--b'",
+      "decoded": "a--b",
+      "emitted": "a--b\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-016",
+      "literal": "'a0'",
+      "decoded": "a0",
+      "emitted": "a0\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-017",
+      "literal": "'spec-coverage'",
+      "decoded": "spec-coverage",
+      "emitted": "spec-coverage\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-018",
+      "literal": "'A'",
+      "decoded": "A",
+      "emitted": "A\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-019",
+      "literal": "'a_b'",
+      "decoded": "a_b",
+      "emitted": "a_b\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-020",
+      "literal": "'1a'",
+      "decoded": "1a",
+      "emitted": "1a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-021",
+      "literal": "'-a'",
+      "decoded": "-a",
+      "emitted": "-a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-022",
+      "literal": "''",
+      "decoded": "",
+      "emitted": "\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-023",
+      "literal": "'a.b'",
+      "decoded": "a.b",
+      "emitted": "a.b\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-03-024",
+      "literal": "'a '",
+      "decoded": "a ",
+      "emitted": "a \n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-025",
+      "literal": "'AC-00'",
+      "decoded": "AC-00",
+      "emitted": "AC-00\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-026",
+      "literal": "'AC-01'",
+      "decoded": "AC-01",
+      "emitted": "AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-027",
+      "literal": "'AC-001'",
+      "decoded": "AC-001",
+      "emitted": "AC-001\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-028",
+      "literal": "'AC-1'",
+      "decoded": "AC-1",
+      "emitted": "AC-1\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-029",
+      "literal": "'ac-01'",
+      "decoded": "ac-01",
+      "emitted": "ac-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-030",
+      "literal": "'AC_01'",
+      "decoded": "AC_01",
+      "emitted": "AC_01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-031",
+      "literal": "'AC-01x'",
+      "decoded": "AC-01x",
+      "emitted": "AC-01x\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-032",
+      "literal": "'xAC-01'",
+      "decoded": "xAC-01",
+      "emitted": "xAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-033",
+      "literal": "'AC-01.'",
+      "decoded": "AC-01.",
+      "emitted": "AC-01.\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-034",
+      "literal": "'AC-\uff11\uff12'",
+      "decoded": "AC-\uff11\uff12",
+      "emitted": "AC-\uff11\uff12\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-04-035",
+      "literal": "''",
+      "decoded": "",
+      "emitted": "\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-05-036",
+      "literal": "'// @spec Bad_spec explanation\\n// @ac AC-01, AC-1;\\tAC-02 AC-01 note AC-03.\\n// @ac '",
+      "decoded": "// @spec Bad_spec explanation\n// @ac AC-01, AC-1;\tAC-02 AC-01 note AC-03.\n// @ac ",
+      "emitted": "// @spec Bad_spec explanation\n// @ac AC-01, AC-1;\tAC-02 AC-01 note AC-03.\n// @ac \n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-06-037",
+      "literal": "'// @ac AC-01 AC-02'",
+      "decoded": "// @ac AC-01 AC-02",
+      "emitted": "// @ac AC-01 AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-06-038",
+      "literal": "'# @ac AC-01,AC-02'",
+      "decoded": "# @ac AC-01,AC-02",
+      "emitted": "# @ac AC-01,AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-06-039",
+      "literal": "'* @ac AC-01;AC-02'",
+      "decoded": "* @ac AC-01;AC-02",
+      "emitted": "* @ac AC-01;AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-06-040",
+      "literal": "'// @ac AC-01\\tAC-02'",
+      "decoded": "// @ac AC-01\tAC-02",
+      "emitted": "// @ac AC-01\tAC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-06-041",
+      "literal": "'// @ac ,; AC-01,,AC-02;;'",
+      "decoded": "// @ac ,; AC-01,,AC-02;;",
+      "emitted": "// @ac ,; AC-01,,AC-02;;\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-042",
+      "literal": "'TestX/a/AC-01'",
+      "decoded": "TestX/a/AC-01",
+      "emitted": "TestX/a/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-043",
+      "literal": "'[a-:AC-001] details'",
+      "decoded": "[a-:AC-001] details",
+      "emitted": "[a-:AC-001] details\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-044",
+      "literal": "'Bad-spec/AC-01'",
+      "decoded": "Bad-spec/AC-01",
+      "emitted": "Bad-spec/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-045",
+      "literal": "'a_b/AC-01'",
+      "decoded": "a_b/AC-01",
+      "emitted": "a_b/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-046",
+      "literal": "'a/AC-01x'",
+      "decoded": "a/AC-01x",
+      "emitted": "a/AC-01x\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-047",
+      "literal": "'a/AC-1'",
+      "decoded": "a/AC-1",
+      "emitted": "a/AC-1\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-048",
+      "literal": "'[a/AC-01] [a/AC-01] [b:AC-02]'",
+      "decoded": "[a/AC-01] [a/AC-01] [b:AC-02]",
+      "emitted": "[a/AC-01] [a/AC-01] [b:AC-02]\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-049",
+      "literal": "'pkg.a/AC-01.'",
+      "decoded": "pkg.a/AC-01.",
+      "emitted": "pkg.a/AC-01.\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-050",
+      "literal": "'a/AC-01\u00e9'",
+      "decoded": "a/AC-01\u00e9",
+      "emitted": "a/AC-01\u00e9\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-051",
+      "literal": "'\u00e9a/AC-01'",
+      "decoded": "\u00e9a/AC-01",
+      "emitted": "\u00e9a/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-052",
+      "literal": "'// @spec a'",
+      "decoded": "// @spec a",
+      "emitted": "// @spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-053",
+      "literal": "'// @ac AC-01'",
+      "decoded": "// @ac AC-01",
+      "emitted": "// @ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-054",
+      "literal": "'a/AC-01'",
+      "decoded": "a/AC-01",
+      "emitted": "a/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-055",
+      "literal": "'// @spec A\\n// @ac AC-01'",
+      "decoded": "// @spec A\n// @ac AC-01",
+      "emitted": "// @spec A\n// @ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-056",
+      "literal": "'// @spec a\\n// @ac AC-1'",
+      "decoded": "// @spec a\n// @ac AC-1",
+      "emitted": "// @spec a\n// @ac AC-1\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-057",
+      "literal": "'# @ac AC-01\\nrunner: * @spec a'",
+      "decoded": "# @ac AC-01\nrunner: * @spec a",
+      "emitted": "# @ac AC-01\nrunner: * @spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-058",
+      "literal": "''",
+      "decoded": "",
+      "emitted": "\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-059",
+      "literal": "'// @spec \\n// @ac '",
+      "decoded": "// @spec \n// @ac ",
+      "emitted": "// @spec \n// @ac \n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-060",
+      "literal": "'// @spec A\\n// @ac AC-1'",
+      "decoded": "// @spec A\n// @ac AC-1",
+      "emitted": "// @spec A\n// @ac AC-1\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-061",
+      "literal": "'// @spec a\\n// @ac AC-1 AC-02'",
+      "decoded": "// @spec a\n// @ac AC-1 AC-02",
+      "emitted": "// @spec a\n// @ac AC-1 AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-062",
+      "literal": "'// @spec a // @ac AC-01 AC-02'",
+      "decoded": "// @spec a // @ac AC-01 AC-02",
+      "emitted": "// @spec a // @ac AC-01 AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-08-063",
+      "literal": "'// @spec a // @ac AC-01'",
+      "decoded": "// @spec a // @ac AC-01",
+      "emitted": "// @spec a // @ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-09-064",
+      "literal": "'// @spec a\\n# @spec b\\n* @ac AC-01 AC-02\\n// @ac AC-03'",
+      "decoded": "// @spec a\n# @spec b\n* @ac AC-01 AC-02\n// @ac AC-03",
+      "emitted": "// @spec a\n# @spec b\n* @ac AC-01 AC-02\n// @ac AC-03\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-10-065",
+      "literal": "'// @ac AC-1'",
+      "decoded": "// @ac AC-1",
+      "emitted": "// @ac AC-1\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-10-066",
+      "literal": "'prefix // @ac AC-01'",
+      "decoded": "prefix // @ac AC-01",
+      "emitted": "prefix // @ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-10-067",
+      "literal": "'prefix // @ac AC-01'",
+      "decoded": "prefix // @ac AC-01",
+      "emitted": "prefix // @ac AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-10-068",
+      "literal": "'[a:AC-01]'",
+      "decoded": "[a:AC-01]",
+      "emitted": "[a:AC-01]\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-070",
+      "literal": "'//\\xa0@spec a'",
+      "decoded": "//\u00a0@spec a",
+      "emitted": "//\u00a0@spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-071",
+      "literal": "'// @spec\\xa0a'",
+      "decoded": "// @spec\u00a0a",
+      "emitted": "// @spec\u00a0a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-072",
+      "literal": "'// @spec\\na'",
+      "decoded": "// @spec\na",
+      "emitted": "// @spec\na\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-074",
+      "literal": "'\\xa0// @spec a'",
+      "decoded": "\u00a0// @spec a",
+      "emitted": "\u00a0// @spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-075",
+      "literal": "'\\t//\\t@spec\\ta'",
+      "decoded": "\t//\t@spec\ta",
+      "emitted": "\t//\t@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-076",
+      "literal": "'// @spec a explanation'",
+      "decoded": "// @spec a explanation",
+      "emitted": "// @spec a explanation\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-077",
+      "literal": "'// @ac AC-01\\xa0AC-02'",
+      "decoded": "// @ac AC-01\u00a0AC-02",
+      "emitted": "// @ac AC-01\u00a0AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-078",
+      "literal": "'// @ac AC-01/AC-02'",
+      "decoded": "// @ac AC-01/AC-02",
+      "emitted": "// @ac AC-01/AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-080",
+      "literal": "' a/AC-01 '",
+      "decoded": " a/AC-01 ",
+      "emitted": " a/AC-01 \n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-081",
+      "literal": "'\\ta/AC-01\\t'",
+      "decoded": "\ta/AC-01\t",
+      "emitted": "\ta/AC-01\t\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-082",
+      "literal": "'\\ra/AC-01\\r'",
+      "decoded": "\ra/AC-01\r",
+      "emitted": "\ra/AC-01\r\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-083",
+      "literal": "'\\na/AC-01\\n'",
+      "decoded": "\na/AC-01\n",
+      "emitted": "\na/AC-01\n\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-086",
+      "literal": "'/a/AC-01/'",
+      "decoded": "/a/AC-01/",
+      "emitted": "/a/AC-01/\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-087",
+      "literal": "':a/AC-01:'",
+      "decoded": ":a/AC-01:",
+      "emitted": ":a/AC-01:\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-088",
+      "literal": "'[a/AC-01['",
+      "decoded": "[a/AC-01[",
+      "emitted": "[a/AC-01[\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-089",
+      "literal": "']a/AC-01]'",
+      "decoded": "]a/AC-01]",
+      "emitted": "]a/AC-01]\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-090",
+      "literal": "'(a/AC-01('",
+      "decoded": "(a/AC-01(",
+      "emitted": "(a/AC-01(\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-091",
+      "literal": "')a/AC-01)'",
+      "decoded": ")a/AC-01)",
+      "emitted": ")a/AC-01)\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-092",
+      "literal": "'{a/AC-01{'",
+      "decoded": "{a/AC-01{",
+      "emitted": "{a/AC-01{\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-093",
+      "literal": "'}a/AC-01}'",
+      "decoded": "}a/AC-01}",
+      "emitted": "}a/AC-01}\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-094",
+      "literal": "',a/AC-01,'",
+      "decoded": ",a/AC-01,",
+      "emitted": ",a/AC-01,\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-095",
+      "literal": "';a/AC-01;'",
+      "decoded": ";a/AC-01;",
+      "emitted": ";a/AC-01;\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-096",
+      "literal": "'.a/AC-01.'",
+      "decoded": ".a/AC-01.",
+      "emitted": ".a/AC-01.\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-097",
+      "literal": "'a/AC-01+suffix'",
+      "decoded": "a/AC-01+suffix",
+      "emitted": "a/AC-01+suffix\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-098",
+      "literal": "'prefix+a/AC-01'",
+      "decoded": "prefix+a/AC-01",
+      "emitted": "prefix+a/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-099",
+      "literal": "'a/AC-01_'",
+      "decoded": "a/AC-01_",
+      "emitted": "a/AC-01_\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-100",
+      "literal": "'a/AC-01-'",
+      "decoded": "a/AC-01-",
+      "emitted": "a/AC-01-\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-101",
+      "literal": "'a/AC-01\\xa0suffix'",
+      "decoded": "a/AC-01\u00a0suffix",
+      "emitted": "a/AC-01\u00a0suffix\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-102",
+      "literal": "'//@spec\\ta'",
+      "decoded": "//@spec\ta",
+      "emitted": "//@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-103",
+      "literal": "'// @spec\\ta'",
+      "decoded": "// @spec\ta",
+      "emitted": "// @spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-104",
+      "literal": "'//\\t@spec\\ta'",
+      "decoded": "//\t@spec\ta",
+      "emitted": "//\t@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-105",
+      "literal": "'// \\t@spec\\ta'",
+      "decoded": "// \t@spec\ta",
+      "emitted": "// \t@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-106",
+      "literal": "'//@ac\\tAC-01'",
+      "decoded": "//@ac\tAC-01",
+      "emitted": "//@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-107",
+      "literal": "'// @ac\\tAC-01'",
+      "decoded": "// @ac\tAC-01",
+      "emitted": "// @ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-108",
+      "literal": "'//\\t@ac\\tAC-01'",
+      "decoded": "//\t@ac\tAC-01",
+      "emitted": "//\t@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-109",
+      "literal": "'// \\t@ac\\tAC-01'",
+      "decoded": "// \t@ac\tAC-01",
+      "emitted": "// \t@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-110",
+      "literal": "'#@spec\\ta'",
+      "decoded": "#@spec\ta",
+      "emitted": "#@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-111",
+      "literal": "'# @spec\\ta'",
+      "decoded": "# @spec\ta",
+      "emitted": "# @spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-112",
+      "literal": "'#\\t@spec\\ta'",
+      "decoded": "#\t@spec\ta",
+      "emitted": "#\t@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-113",
+      "literal": "'# \\t@spec\\ta'",
+      "decoded": "# \t@spec\ta",
+      "emitted": "# \t@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-114",
+      "literal": "'#@ac\\tAC-01'",
+      "decoded": "#@ac\tAC-01",
+      "emitted": "#@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-115",
+      "literal": "'# @ac\\tAC-01'",
+      "decoded": "# @ac\tAC-01",
+      "emitted": "# @ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-116",
+      "literal": "'#\\t@ac\\tAC-01'",
+      "decoded": "#\t@ac\tAC-01",
+      "emitted": "#\t@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-117",
+      "literal": "'# \\t@ac\\tAC-01'",
+      "decoded": "# \t@ac\tAC-01",
+      "emitted": "# \t@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-118",
+      "literal": "'*@spec\\ta'",
+      "decoded": "*@spec\ta",
+      "emitted": "*@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-119",
+      "literal": "'* @spec\\ta'",
+      "decoded": "* @spec\ta",
+      "emitted": "* @spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-120",
+      "literal": "'*\\t@spec\\ta'",
+      "decoded": "*\t@spec\ta",
+      "emitted": "*\t@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-121",
+      "literal": "'* \\t@spec\\ta'",
+      "decoded": "* \t@spec\ta",
+      "emitted": "* \t@spec\ta\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-122",
+      "literal": "'*@ac\\tAC-01'",
+      "decoded": "*@ac\tAC-01",
+      "emitted": "*@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-123",
+      "literal": "'* @ac\\tAC-01'",
+      "decoded": "* @ac\tAC-01",
+      "emitted": "* @ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-124",
+      "literal": "'*\\t@ac\\tAC-01'",
+      "decoded": "*\t@ac\tAC-01",
+      "emitted": "*\t@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-125",
+      "literal": "'* \\t@ac\\tAC-01'",
+      "decoded": "* \t@ac\tAC-01",
+      "emitted": "* \t@ac\tAC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-05-126",
+      "literal": "'// @spec \\n// @spec a\\tignored prose'",
+      "decoded": "// @spec \n// @spec a\tignored prose",
+      "emitted": "// @spec \n// @spec a\tignored prose\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-02-127",
+      "literal": "'\\r\\nprefix // @ac AC-01 # @spec a\\r\\n'",
+      "decoded": "\r\nprefix // @ac AC-01 # @spec a\r\n",
+      "emitted": "\r\nprefix // @ac AC-01 # @spec a\r\n\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-02-128",
+      "literal": "'// @ac AC-01 // @ac AC-02'",
+      "decoded": "// @ac AC-01 // @ac AC-02",
+      "emitted": "// @ac AC-01 // @ac AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-129",
+      "literal": "'prefix+a/AC-01'",
+      "decoded": "prefix+a/AC-01",
+      "emitted": "prefix+a/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-130",
+      "literal": "'a/AC-01\uff12'",
+      "decoded": "a/AC-01\uff12",
+      "emitted": "a/AC-01\uff12\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-131",
+      "literal": "'a\u00e9/AC-01'",
+      "decoded": "a\u00e9/AC-01",
+      "emitted": "a\u00e9/AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-132",
+      "literal": "'a/AC-01!'",
+      "decoded": "a/AC-01!",
+      "emitted": "a/AC-01!\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-12-133",
+      "literal": "'a/AC-01?'",
+      "decoded": "a/AC-01?",
+      "emitted": "a/AC-01?\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-07-134",
+      "literal": "'a/AC-01 b:AC-02'",
+      "decoded": "a/AC-01 b:AC-02",
+      "emitted": "a/AC-01 b:AC-02\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-05-135",
+      "literal": "'// @spec a,b'",
+      "decoded": "// @spec a,b",
+      "emitted": "// @spec a,b\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-05-136",
+      "literal": "'// @spec a;b'",
+      "decoded": "// @spec a;b",
+      "emitted": "// @spec a;b\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-05-137",
+      "literal": "'// @spec a\\xa0b'",
+      "decoded": "// @spec a\u00a0b",
+      "emitted": "// @spec a\u00a0b\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-09-139",
+      "literal": "'// @spec a\\n// @spec a\\n// @ac AC-01 AC-01'",
+      "decoded": "// @spec a\n// @spec a\n// @ac AC-01 AC-01",
+      "emitted": "// @spec a\n// @spec a\n// @ac AC-01 AC-01\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-140",
+      "literal": "'@spec a'",
+      "decoded": "@spec a",
+      "emitted": "@spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-141",
+      "literal": "'// prose @spec a'",
+      "decoded": "// prose @spec a",
+      "emitted": "// prose @spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-142",
+      "literal": "'// @SPEC a'",
+      "decoded": "// @SPEC a",
+      "emitted": "// @SPEC a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-143",
+      "literal": "'// @specification a'",
+      "decoded": "// @specification a",
+      "emitted": "// @specification a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-144",
+      "literal": "'// @spec'",
+      "decoded": "// @spec",
+      "emitted": "// @spec\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-01-145",
+      "literal": "'//\\n@spec a'",
+      "decoded": "//\n@spec a",
+      "emitted": "//\n@spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-147",
+      "literal": "'//\\xa0@spec a'",
+      "decoded": "//\u00a0@spec a",
+      "emitted": "//\u00a0@spec a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-148",
+      "literal": "'// @spec\\xa0a'",
+      "decoded": "// @spec\u00a0a",
+      "emitted": "// @spec\u00a0a\n"
+    },
+    {
+      "language": "python",
+      "context": "body",
+      "id": "AC-11-149",
+      "literal": "'// @spec\\na'",
+      "decoded": "// @spec\na",
+      "emitted": "// @spec\na\n"
+    }
+  ]
+}

@@ -44,7 +44,7 @@ jobs:
       tag: ${{ steps.gate.outputs.tag }}
       sha: ${{ steps.gate.outputs.sha }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
@@ -87,7 +87,7 @@ jobs:
       run:
         working-directory: specter
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           # Only the commit the gate verified. Never the raw event SHA.
           ref: ${{ needs.gate.outputs.sha }}

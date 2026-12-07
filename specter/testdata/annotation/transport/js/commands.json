@@ -1,0 +1,162 @@
+[
+  {
+    "label": "jest-capture-false",
+    "args": [
+      "node",
+      "/workspace/spec-dd/specter/vscode-extension/node_modules/jest/bin/jest.js",
+      "--config",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-false.config.json",
+      "--runInBand"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  },
+  {
+    "label": "jest-capture-true",
+    "args": [
+      "node",
+      "/workspace/spec-dd/specter/vscode-extension/node_modules/jest/bin/jest.js",
+      "--config",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-true.config.json",
+      "--runInBand"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  },
+  {
+    "label": "jest-buffered",
+    "args": [
+      "node",
+      "/workspace/spec-dd/specter/vscode-extension/node_modules/jest/bin/jest.js",
+      "--config",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-buffered.config.json",
+      "--runInBand"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  },
+  {
+    "label": "jest-ts",
+    "args": [
+      "node",
+      "/workspace/spec-dd/specter/vscode-extension/node_modules/jest/bin/jest.js",
+      "--config",
+      "/tmp/runner-transport-resumed-replay/jest-ts.config.json",
+      "--runInBand"
+    ],
+    "cwd": "/workspace/spec-dd/specter",
+    "exit": 0
+  },
+  {
+    "label": "vitest",
+    "args": [
+      "node",
+      "/tmp/dp-ui-review-4osc7sxu/node_modules/vitest/vitest.mjs",
+      "run",
+      "fixture.test.js",
+      "--globals",
+      "--reporter=junit",
+      "--outputFile=/tmp/runner-transport-ts-measure-q856vdf7/vitest.xml",
+      "--maxWorkers=1"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  },
+  {
+    "label": "vitest-ts",
+    "args": [
+      "node",
+      "/workspace/test-runner/node_modules/vitest/vitest.mjs",
+      "run",
+      "fixture.test.ts",
+      "--globals",
+      "--reporter=junit",
+      "--outputFile=/tmp/runner-transport-resumed-replay/vitest-ts.xml",
+      "--maxWorkers=1"
+    ],
+    "cwd": "/tmp/runner-transport-resumed-replay",
+    "exit": 0
+  },
+  {
+    "label": "jest-buffered-ingest",
+    "args": [
+      "/workspace/spec-dd/specter/bin/specter",
+      "ingest",
+      "--junit",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-buffered.xml",
+      "--output",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-buffered.results.json",
+      "--verbose"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  },
+  {
+    "label": "jest-capture-false-ingest",
+    "args": [
+      "/workspace/spec-dd/specter/bin/specter",
+      "ingest",
+      "--junit",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-false.xml",
+      "--output",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-false.results.json",
+      "--verbose"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  },
+  {
+    "label": "jest-capture-true-ingest",
+    "args": [
+      "/workspace/spec-dd/specter/bin/specter",
+      "ingest",
+      "--junit",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-true.xml",
+      "--output",
+      "/tmp/runner-transport-ts-measure-q856vdf7/jest-capture-true.results.json",
+      "--verbose"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  },
+  {
+    "label": "jest-ts-ingest",
+    "args": [
+      "bin/specter",
+      "ingest",
+      "--junit",
+      "/tmp/runner-transport-resumed-replay/jest-ts.xml",
+      "--output",
+      "/tmp/runner-transport-resumed-replay/jest-ts.results.json"
+    ],
+    "cwd": "/workspace/spec-dd/specter",
+    "exit": 0
+  },
+  {
+    "label": "vitest-ts-ingest",
+    "args": [
+      "bin/specter",
+      "ingest",
+      "--junit",
+      "/tmp/runner-transport-resumed-replay/vitest-ts.xml",
+      "--output",
+      "/tmp/runner-transport-resumed-replay/vitest-ts.results.json"
+    ],
+    "cwd": "/workspace/spec-dd/specter",
+    "exit": 0
+  },
+  {
+    "label": "vitest-ingest",
+    "args": [
+      "/workspace/spec-dd/specter/bin/specter",
+      "ingest",
+      "--junit",
+      "/tmp/runner-transport-ts-measure-q856vdf7/vitest.xml",
+      "--output",
+      "/tmp/runner-transport-ts-measure-q856vdf7/vitest.results.json",
+      "--verbose"
+    ],
+    "cwd": "/tmp/runner-transport-ts-measure-q856vdf7",
+    "exit": 0
+  }
+]

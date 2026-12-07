@@ -1,6 +1,6 @@
 spec:
   id: spec-resolve
-  version: "1.4.0"
+  version: "1.6.0"
   status: approved
   tier: 1
 
@@ -15,6 +15,8 @@ spec:
       - "@dagrejs/graphlib (4.x)"
       - "semver (7.x)"
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse.spec.yaml"
     assumptions:
       - "All input specs have been validated by spec-parse"
@@ -87,7 +89,7 @@ spec:
       enforcement: error
 
     - id: C-09
-      description: "MUST support --mermaid output flag that renders the dependency graph in Mermaid flowchart syntax (graph BT) for native GitHub PR rendering"
+      description: "MUST support --mermaid output flag that renders the dependency graph in Mermaid flowchart syntax (graph BT) for native GitHub PR rendering. Its node declarations follow C-15."
       type: technical
       enforcement: warning
 
@@ -108,6 +110,28 @@ spec:
 
     - id: C-13
       description: "MUST implement DependentsOf as a pure function in internal/resolver — no I/O, no subprocess calls. Takes (graph, spec_id) and returns []string of direct dependents."
+      type: technical
+      enforcement: error
+
+    - id: C-14
+      description: >
+        For the same workspace, bare resolve and resolve --json MUST return the same exit code.
+        Once the input specs parse and the graph is built, either mode MUST exit 1 if the graph
+        has diagnostics and 0 otherwise. JSON mode MUST write the complete SpecGraph as one
+        JSON document on stdout, including its diagnostics, before returning that verdict.
+        This lets CI capture the graph and act on the same failure a person sees in text.
+        The dependents query retains its own verdict under C-12.
+      type: technical
+      enforcement: error
+
+    - id: C-15
+      description: >
+        Resolve MUST support DOT graph output with --dot. Both --dot and --mermaid
+        MUST declare every graph node exactly once in ascending spec ID order
+        before listing the edges, including when a cycle prevents a topological
+        order. This keeps diagrams comparable across runs and lets a reviewer see
+        the whole graph when diagnosing a cycle. Render edges in graph order:
+        ascending source spec ID, then depends_on declaration order within a source.
       type: technical
       enforcement: error
 
@@ -337,12 +361,173 @@ spec:
       references_constraints: ["C-07"]
       priority: high
 
+    - id: AC-19
+      description: "Duplicate IDs in two parseable files produce a failing graph in both modes."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"first.spec.yaml": "sample", "second.spec.yaml": "sample"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample"]
+        edge_pairs_unordered: []
+        diagnostic_count: 1
+        text_diagnostic_kind: "duplicate_id"
+        json_diagnostic_fields: {"kind": "duplicate_id", "spec_id": "sample", "severity": "error"}
+      references_constraints: ["C-14"]
+      priority: critical
+
+    - id: AC-20
+      description: "A parseable spec names a missing dependency. Resolution reaches the dangling-reference diagnostic in both modes."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on missing"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample"]
+        edge_pairs_unordered: []
+        diagnostic_count: 1
+        text_diagnostic_kind: "dangling_reference"
+        json_diagnostic_fields: {"kind": "dangling_reference", "spec_id": "sample", "missing_dep": "missing", "severity": "error"}
+      references_constraints: ["C-05", "C-14"]
+      priority: critical
+
+    - id: AC-21
+      description: "Both specs parse, but the target version is outside the required range."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on other@^2.0.0", "other.spec.yaml": "version 1.0.0"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample", "other"]
+        edge_pairs_unordered: [["sample", "other"]]
+        diagnostic_count: 1
+        text_diagnostic_kind: "version_mismatch"
+        json_diagnostic_fields: {"kind": "version_mismatch", "spec_id": "sample", "required_range": "^2.0.0", "actual_version": "1.0.0", "severity": "error"}
+      references_constraints: ["C-06", "C-14"]
+      priority: critical
+
+    - id: AC-22
+      description: "Both specs parse and each requires the other. Both modes report the cycle."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on other", "other.spec.yaml": "depends on sample"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [1, 1]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample", "other"]
+        edge_pairs_unordered: [["sample", "other"], ["other", "sample"]]
+        diagnostic_count: 1
+        text_diagnostic_kind: "circular_dependency"
+        json_diagnostic_fields: {"kind": "circular_dependency", "cycle_path": ["other", "sample", "other"], "severity": "error"}
+      references_constraints: ["C-03", "C-14"]
+      priority: critical
+
+    - id: AC-23
+      description: "A valid dependency resolves successfully in both modes. The JSON graph includes the edge and dependency-first order."
+      inputs:
+        commands: ["resolve", "resolve --json"]
+        spec_files: {"sample.spec.yaml": "depends on other", "other.spec.yaml": "no dependencies"}
+      expected_output:
+        parse_exit: 0
+        exit_codes: [0, 0]
+        stdout_json_documents: 1
+        graph_keys_present: ["nodes", "edges", "topological_order", "diagnostics"]
+        node_ids_unordered: ["sample", "other"]
+        edge_pairs_unordered: [["sample", "other"]]
+        diagnostic_count: 0
+        topological_order: ["other", "sample"]
+      references_constraints: ["C-07", "C-14"]
+      priority: critical
+
+    - id: AC-24
+      description: >
+        A dependents query returns its own result even when a separate spec in the same
+        workspace has a dangling dependency. Query an ID with a dependent, one with
+        none, and an unknown ID. Run each query in text and JSON modes.
+      inputs:
+        spec_files: {"base.spec.yaml": "no dependencies", "client.spec.yaml": "depends on base", "broken.spec.yaml": "depends on absent"}
+        requested_ids: ["base", "client", "unknown"]
+      expected_output:
+        parse_exit: 0
+        bare_resolve_diagnostic: "dangling_reference"
+        text_exit_codes: [0, 0, 1]
+        json_exit_codes: [0, 0, 1]
+        text_stdout_lines: [["client"], [], []]
+        json_success_documents: [{"spec_id": "base", "dependents": ["client"]}, {"spec_id": "client", "dependents": []}]
+        unknown_stderr_line_both_modes: 'error: spec "unknown" not found in graph'
+      references_constraints: ["C-12", "C-14"]
+      priority: high
+
+    - id: AC-25
+      description: "A valid graph renders the exact node and edge sequences in DOT and Mermaid on every run."
+      inputs:
+        spec_ids_in_filename_order: [zulu, beta, alpha]
+        depends_on_in_declaration_order: {zulu: [], beta: [zulu], alpha: [zulu, beta]}
+        versions: "Each spec is 1.0.0 and each dependency requires ^1.0.0."
+        commands: ["resolve --dot", "resolve --mermaid"]
+        fresh_runs_per_command: 20
+      expected_output:
+        node_declaration_ids_in_each_render: [alpha, beta, zulu]
+        edge_pairs_after_nodes_in_each_render: [[alpha, zulu], [alpha, beta], [beta, zulu]]
+        distinct_stdout_byte_sequences_per_command: [1, 1]
+        exit_code_each_run: 0
+      references_constraints: [C-09, C-15]
+      priority: high
+
+    - id: AC-26
+      description: "A cycle still renders both cycle members and a disconnected spec in exact node order."
+      inputs:
+        spec_ids_in_filename_order: [zulu, beta, alpha]
+        depends_on_in_declaration_order: {zulu: [alpha], beta: [], alpha: [zulu]}
+        versions: "Each spec is 1.0.0 and each dependency requires ^1.0.0."
+        commands: ["resolve --dot", "resolve --mermaid"]
+        fresh_runs_per_command: 20
+      expected_output:
+        node_declaration_ids_in_each_render: [alpha, beta, zulu]
+        edge_pairs_after_nodes_in_each_render: [[alpha, zulu], [zulu, alpha]]
+        distinct_stdout_byte_sequences_per_command: [1, 1]
+        stderr_diagnostic_kind_each_run: circular_dependency
+        exit_code_each_run: 1
+      references_constraints: [C-03, C-09, C-15]
+      priority: high
+
   changelog:
+    - version: "1.6.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Define node order for DOT and Mermaid in C-15. AC-25 and AC-26 cover complete diagrams with and without a cycle."
+    - version: "1.5.1"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "1.5.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Define the resolver exit verdict for text and JSON. Cover all four graph diagnostics, a clean graph and the separate dependents query."
+    - version: "1.4.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
     - version: "1.4.0"
       date: "2026-10-29"
       author: "specter-team"
       type: minor
-      description: "Make resolve output the same on every run. C-07 now requires a topological order that is identical across runs: a spec appears after every spec it depends on, and among the specs whose dependencies are all already listed, the smallest spec id goes first. C-07 also requires the dangling_reference, version_mismatch and invalid-range diagnostics in spec id order. C-10 now requires suggestions ordered by edit distance, then by spec id for equal distance. Adds AC-16, AC-17 and AC-18. Before this, the resolution order, the diagnostics and the did-you-mean list followed Go map iteration order, so the same workspace printed a different order each run and byte comparison of resolve --json churned on unchanged input (SP-SP-098, SP-SP-051)."
+      description: "Make resolve output the same on every run. C-07 now requires a topological order that is identical across runs: a spec appears after every spec it depends on, and among the specs whose dependencies are all already listed, the smallest spec id goes first. C-07 also requires the dangling_reference, version_mismatch and invalid-range diagnostics in spec id order. C-10 now requires suggestions ordered by edit distance, then by spec id for equal distance. Adds AC-16, AC-17 and AC-18. Before this, the resolution order, the diagnostics and the did-you-mean list followed Go map iteration order, so the same workspace printed a different order each run and byte comparison of resolve --json churned on unchanged input."
     - version: "1.3.0"
       date: "2026-06-11"
       author: "specter-team"

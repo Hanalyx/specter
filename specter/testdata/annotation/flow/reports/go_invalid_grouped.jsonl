@@ -1,0 +1,6 @@
+{"ImportPath":"example.test/flow.test","Action":"build-output","Output":"# example.test/flow\n"}
+{"ImportPath":"example.test/flow.test","Action":"build-output","Output":"/tmp/registration-flow-stepA-IorlpE/measurement2/go_invalid_grouped/fixture_test.go:5:1: wrong signature for TestExample, must be: func TestExample(t *testing.T)\n"}
+{"ImportPath":"example.test/flow.test","Action":"build-fail"}
+{"Time":"2026-11-12T12:58:59.598459857-05:00","Action":"start","Package":"example.test/flow"}
+{"Time":"2026-11-12T12:58:59.598492379-05:00","Action":"output","Package":"example.test/flow","Output":"FAIL\texample.test/flow [setup failed]\n","OutputType":"frame"}
+{"Time":"2026-11-12T12:58:59.598507387-05:00","Action":"fail","Package":"example.test/flow","Elapsed":0,"FailedBuild":"example.test/flow.test"}

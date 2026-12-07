@@ -93,7 +93,7 @@ Its stated basis no longer holds.
 
 ### The second project
 
-Kensa filed `features/SP-KN-004-deferred-acceptance-criteria` on 2026-08-07,
+Kensa requested support for deferred acceptance criteria on 2026-08-07,
 asking for an AC that is known, agreed, and not yet implemented to be declarable
 and excluded from the coverage denominator. JWTMS was the first requester in
 April. This is the second, and the two are unrelated.

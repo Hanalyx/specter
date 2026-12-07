@@ -9,7 +9,7 @@ import (
 //
 // Two callers reach this: the `coverage` command and the `sync` command. They
 // used to each carry the ordering, the messages, and the codes, which is the
-// shape bugs/done/SP-SP-066 and bugs/done/SP-SP-058 both take. A private copy
+// shape annotation gate exit status and annotation gate enforcement both take. A private copy
 // of a gate sequence is correct when written and goes stale when a gate is
 // added beside it, and nothing fails when it does.
 //
@@ -25,7 +25,7 @@ import (
 // binds the cause line on all four surfaces, and a count cannot name the
 // stream a refusal concerns. Both callers take it from the same field of the
 // report they already hold, so the two cannot derive it differently. Deriving
-// one input two ways is bugs/SP-SP-073.
+// one input two ways is duplicated gate verdicts.
 type GateInputs struct {
 	// AnnotationDeclared reports whether settings.annotation is declared.
 	// Under it, GoverningStrictness resolves to threshold, so ZeroTolerance

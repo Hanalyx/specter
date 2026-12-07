@@ -15,7 +15,7 @@ import (
 // the load-bearing half: the prior message ended "using override (1)" while
 // coverage reported the declared tier for the same spec on the same run.
 func TestTierConflictMessage_DoesNotClaimTheOverrideApplies(t *testing.T) {
-	t.Run("spec-manifest/AC-60 tier conflict message does not claim the override applies", func(t *testing.T) {
+	t.Run("spec-manifest/AC-60/tier conflict message does not claim the override applies", func(t *testing.T) {
 		m, err := ParseManifest(`system:
   name: test
 settings:

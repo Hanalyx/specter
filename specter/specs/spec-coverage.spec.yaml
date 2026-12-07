@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "1.26.0"
+  version: "4.2.0"
   status: approved
   tier: 2
 
@@ -14,10 +14,12 @@ spec:
     dependencies:
       - "fast-glob (3.x)"
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse.spec.yaml"
     assumptions:
       - "Test files use @spec and @ac annotations in comments or decorators"
-      - "Annotation format: // @spec <spec-id> and // @ac <AC-id>"
+      - "Annotation syntax follows spec-annotation source-line context"
 
   objective:
     summary: >
@@ -26,6 +28,7 @@ spec:
     scope:
       includes:
         - "Scan test files for @spec and @ac annotations"
+        - "Show each constraint and the evidence linked through its citing criteria on request"
         - "Map annotations to specs parsed by spec-parse"
         - "Calculate coverage percentage per spec"
         - "Identify uncovered ACs (in spec but no test references them)"
@@ -39,12 +42,42 @@ spec:
 
   constraints:
     - id: C-01
-      description: "MUST recognize @spec annotations in single-line comments (// @spec <id> and # @spec <id>)"
+      description: >
+        ExtractAnnotations MUST consume spec-annotation source-line recognition
+        and whole-token spec ID validation, including //, # and * markers.
+        C-11 string suppression applies before interpreting a record; suppressed
+        lines cannot change the active spec. Each valid @spec sets the active
+        spec for subsequent AC records in the same file and creates one match
+        for that spec even if no AC follows. A recognized @spec with an invalid
+        or empty candidate MUST clear the active association without creating
+        an invalid match or deleting evidence already collected. An unrecognized
+        line, including prose mentioning @spec or a bare tag without required
+        trailing whitespace, leaves the association unchanged. ACs before any
+        valid spec or after a clearing marker are ignored until a valid spec
+        appears. This clearing rule is a coverage consumer decision: the grammar
+        reports recognition and validity but does not assign ownership. Keeping
+        the previous association would credit a different spec with evidence
+        following an explicit but malformed attempt to select another spec.
+        Syntax-valid IDs need not exist in the workspace to be extracted.
       type: technical
       enforcement: error
 
     - id: C-02
-      description: "MUST recognize @ac annotations in single-line comments (// @ac <AC-id> and # @ac <AC-id>)"
+      description: >
+        ExtractAnnotations MUST consume every valid AC candidate from
+        spec-annotation source-line records, including //, # and * markers,
+        and associate it with the active spec under C-01. Invalid whole tokens
+        MUST NOT yield a valid substring and MUST NOT discard valid siblings.
+        Empty or invalid AC records leave the active spec unchanged. Coverage
+        deduplicates AC IDs per file and spec and retains the original 1-based
+        source line of each pair's first occurrence, including across repeated
+        @spec records. The supplied file path is preserved. Match and ACID slice
+        order remain unspecified; coverage-report ordering is unchanged.
+        Consumer conformance MUST use the source cases in the shared final
+        testdata/annotation/contract.json, projected through C-01 association,
+        C-11 filtering and these deduplication and line-number rules. Historical
+        baseline observations are not expected results. Grammar records alone
+        are not coverage matches: a valid AC without an active spec adds none.
       type: technical
       enforcement: error
 
@@ -84,17 +117,17 @@ spec:
       enforcement: error
 
     - id: C-10
-      description: "`specter coverage --json` MUST always emit a CoverageReport JSON document to stdout, including when one or more spec files fail to parse. The report's parse_errors array carries per-file failures; pass/fail is signalled by process exit code, not by the presence or absence of JSON output. Rationale: downstream consumers (VS Code extension, CI jobs) need a structured document in every state to distinguish 'no specs yet' from 'specs present but failed to parse'. **The boundary of \"always\" is the command function.** Once Cobra has accepted the invocation and entered `coverageCmd`'s RunE, every return in JSON mode MUST emit a complete document. Failures Cobra itself rejects, an unknown flag or a malformed argument, are outside this promise, because the command never ran. Naming the boundary is what makes \"always\" checkable: without it the rule was read as covering the parse case alone, and seven other early returns wrote nothing. **The document MUST carry a structured field naming why the run stopped**, distinct from `parse_errors`. The field is `stop_reason`, and its wire type is fixed here rather than left to the implementation: an object carrying exactly `kind` and `message`, both non-empty strings, omitted entirely when the run reached the report. A bare string was rejected. `kind` is what a consumer branches on and `message` is what a person reads, and collapsing them forces every consumer to parse prose to decide what happened, which is the failure mode this project keeps recording. `kind` is one of `manifest_error`, `invalid_flag`, `unknown_scope`, or `unmet_precondition`, covering the four families the command refuses on: a rejected manifest; an invalid flag value or flag combination; an unknown `--scope` domain; and a precondition the run needs and does not have, which is both the missing results artifact and zero-tolerance with no annotated test file. Saying only \"structured\" and \"non-empty\" permits two conforming implementations that no consumer can read at once. Overloading `parse_errors` would report a rejected manifest or an invalid flag value as a spec that failed to parse, which is a different fault with a different fix, and a consumer grouping by parse-error pattern would group them together. **The shape is additive, and that is a decision rather than an inference.** `entries` and `summary` stay required and always present, so every existing consumer keeps parsing. On a refusal they carry `[]` and a zeroed summary, and those values are **uncomputed placeholders, not measurements**: the run never counted anything. `stop_reason` is what distinguishes them, so a consumer MUST read `stop_reason` before interpreting `entries` or `summary`, and MUST NOT report a refusal as an empty or fully covered workspace. The alternative considered and rejected was a discriminated union whose refusal arm omits the measurements. It is the cleaner shape and it is breaking: it would change a published document for every consumer at once, in a release closing on a defect this rule exists to fix. The cost of the additive choice is real and is named here rather than discovered later: a zeroed summary beside an empty entries list is exactly what a clean empty workspace looks like, so the placeholder is indistinguishable from a measurement unless `stop_reason` is read. That obligation does not live only in this constraint; `spec-vscode` carries the consumer half, because a rule stated for a consumer in the producer's spec is a rule nothing checks. The states the field MUST cover are the ones the command already refuses on: a manifest that fails to load, an invalid flag value or flag combination, an unknown `--scope` domain, and an unmet results precondition. **Every return MUST route through one rendering and verdict path**, for the reason spec-check C-14 gives: an emitter per early return satisfies every observable assertion while leaving the next early return to be forgotten. Text output and exit codes are unchanged by this rule, which governs what stdout carries in JSON mode and nothing else."
+      description: "`specter coverage --json` MUST always emit a CoverageReport JSON document to stdout, including when one or more spec files fail to parse. The report's parse_errors array carries per-file failures; pass/fail is signalled by process exit code, not by the presence or absence of JSON output. Rationale: downstream consumers (VS Code extension, CI jobs) need a structured document in every state to distinguish 'no specs yet' from 'specs present but failed to parse'. **The boundary of \"always\" is the command function.** Once Cobra has accepted the invocation and entered `coverageCmd`'s RunE, every return in JSON mode MUST emit a complete document. Failures Cobra itself rejects, an unknown flag or a malformed argument, are outside this promise, because the command never ran. Naming the boundary is what makes \"always\" checkable: without it the rule was read as covering the parse case alone, and seven other early returns wrote nothing. **The document MUST carry a structured field naming why the run stopped**, distinct from `parse_errors`. The field is `stop_reason`, and its wire type is fixed here rather than left to the implementation: an object carrying exactly `kind` and `message`, both non-empty strings, omitted entirely when the run reached the report. A bare string was rejected. `kind` is what a consumer branches on and `message` is what a person reads, and collapsing them forces every consumer to parse prose to decide what happened, which is the failure mode this project keeps recording. `kind` is one of `manifest_error`, `invalid_flag`, `unknown_scope`, or `unmet_precondition`, covering the four families the command refuses on: a rejected manifest; an invalid flag value or flag combination; a named selection that matches nothing (a `--scope` domain, or explain's spec or criterion ID); and a precondition the run needs and does not have, including incomplete discovery under C-49, a missing results artifact and zero-tolerance with no annotated test file. Saying only \"structured\" and \"non-empty\" permits two conforming implementations that no consumer can read at once. Overloading `parse_errors` would report a rejected manifest or an invalid flag value as a spec that failed to parse, which is a different fault with a different fix, and a consumer grouping by parse-error pattern would group them together. **The shape is additive, and that is a decision rather than an inference.** `entries` and `summary` stay required and always present, so every existing consumer keeps parsing. On a refusal they carry `[]` and a zeroed summary, and those values are **uncomputed placeholders, not measurements**: the run never counted anything. `stop_reason` is what distinguishes them, so a consumer MUST read `stop_reason` before interpreting `entries` or `summary`, and MUST NOT report a refusal as an empty or fully covered workspace. The alternative considered and rejected was a discriminated union whose refusal arm omits the measurements. It is the cleaner shape and it is breaking: it would change a published document for every consumer at once, in a release closing on a defect this rule exists to fix. The cost of the additive choice is real and is named here rather than discovered later: a zeroed summary beside an empty entries list is exactly what a clean empty workspace looks like, so the placeholder is indistinguishable from a measurement unless `stop_reason` is read. That obligation does not live only in this constraint; `spec-vscode` carries the consumer half, because a rule stated for a consumer in the producer's spec is a rule nothing checks. The states the field MUST cover are the ones the command already refuses on: a manifest that fails to load, an invalid flag value or flag combination, an unknown `--scope` domain, and an unmet results precondition. **Every return MUST route through one rendering and verdict path**, for the reason spec-check C-14 gives: an emitter per early return satisfies every observable assertion while leaving the next early return to be forgotten. Text output and exit codes are unchanged by this rule, which governs what stdout carries in JSON mode and nothing else."
       type: technical
       enforcement: error
 
     - id: C-11
-      description: "ExtractAnnotations MUST NOT treat comment-like lines appearing inside multi-line string literals as real annotations. Applies to backtick-delimited strings (TypeScript/JavaScript template literals, Go raw strings) and Python triple-quoted strings (''' and \"\"\"). Rationale: example fixtures and inline payloads frequently contain strings like \\`// @spec foo\\`; interpreting these as annotations produces phantom coverage entries."
+      description: "ExtractAnnotations MUST NOT treat comment-like lines appearing inside multi-line string literals as real annotations. Applies to backtick-delimited strings (TypeScript/JavaScript template literals, Go raw strings) and Python triple-quoted strings (''' and \"\"\"). Rationale: example fixtures and inline payloads frequently contain strings like \\`// @spec foo\\`; interpreting these as annotations produces phantom coverage entries. A Go raw string has no escapes: in a `.go` file, a raw string ends at the next backtick, and a backslash inside it is ordinary text. In a TypeScript or JavaScript file, a backslash inside a template literal still escapes the next character, so an escaped backtick does not end it. Measured at b922e3d: a Go test file that passed the raw string `\\` to `strings.HasPrefix` reported 50 percent, because the scanner read the backslash as escaping the closing backtick and lost every annotation after it, while the same value written as an interpreted string reported 100 percent. In a TypeScript or JavaScript file (.ts, .tsx, .js, .jsx, .mjs or .cjs), a regex literal is data, like a string: a backtick, quote or triple quote inside it opens no string. A slash starts a regex literal where the ECMAScript lexical grammar reads one, and is division where the grammar reads division. The scanner need not implement that grammar in full, but it MUST give the grammar's answer in these contexts. A slash after the keyword return, or after the closing parenthesis of an if condition, starts a regex literal. A slash after a property name spelled like a keyword, such as obj.return, is division. At the start of a line, a slash continues the expression on the line before: after an operand such as total it is division, and after an operator such as && it starts a regex literal. Outside a string or regex literal, `//` and `/*` start comments, and a comment takes priority over a regex start. A backtick, quote or triple quote inside a `/* */` block comment opens no string, whether the comment ends on its own line or a later one, and scanning resumes after `*/`. The existing rules for source annotations in comments are unchanged: a line inside a block comment that starts with `*` is still read as a comment line. A regex literal ends at its closing slash. A slash escaped by a backslash, or inside a character class, does not end it. Measured at 83bff24: a TypeScript test file with `const re = /`/;` between two annotated tests reported 50 percent, because the scanner read the backtick as opening a template literal that never closed, and every annotation after it was lost. A line holding a block comment with one backtick inside, between `/*` and `*/`, gave the same 50 percent."
       type: technical
       enforcement: error
 
     - id: C-12
-      description: "`specter coverage --json` MUST emit spec_candidates_count (count of .spec.yaml files discovered on disk) so downstream consumers can distinguish `no specs exist` from `specs exist but failed to parse`. Rationale: without this field, a parse-failure workspace is indistinguishable from a greenfield one, so tools mistakenly suggest `specter init`."
+      description: "`specter coverage --json` MUST emit spec_candidates_count (count of .spec.yaml files discovered on disk), except when the spec walk itself failed under C-49, so downstream consumers can distinguish `no specs exist` from `specs exist but failed to parse`. Rationale: without this field, a parse-failure workspace is indistinguishable from a greenfield one, so tools mistakenly suggest `specter init`."
       type: technical
       enforcement: error
 
@@ -119,7 +152,7 @@ spec:
       enforcement: error
 
     - id: C-17
-      description: "`specter coverage --failing` MUST restrict the table to entries whose `passes_threshold == false` OR `coverage_pct < 100` (i.e. everything below 100% coverage, whether it's under threshold or just not complete). The summary header still reflects the full report, not the filtered view. When all entries are 100%, the filter produces an empty table with a single-line confirmation: `All N specs at 100% coverage.` **`--failing` MUST change only the table or empty-table presentation. It MUST NOT change which gates are evaluated, their diagnostics, or the exit code.** Stated as a property of the flag rather than as a list of gates, because a list goes stale the next time a gate is added and this one already did: the empty-table path carried its own threshold-only verdict and skipped every gate that reports without moving a coverage percentage. A presentation flag that decides an exit code is a second verdict, and `bugs/SP-SP-073` is what a second verdict costs."
+      description: "`specter coverage --failing` MUST restrict the table to entries whose `passes_threshold == false` OR `coverage_pct < 100` (i.e. everything below 100% coverage, whether it's under threshold or just not complete). The summary header still reflects the full report, not the filtered view. When all entries are 100%, the filter produces an empty table with a single-line confirmation: `All N specs at 100% coverage.` **`--failing` MUST change only the table or empty-table presentation. It MUST NOT change which gates are evaluated, their diagnostics, or the exit code.** Stated as a property of the flag rather than as a list of gates, because a list goes stale the next time a gate is added and this one already did: the empty-table path carried its own threshold-only verdict and skipped every gate that reports without moving a coverage percentage. A presentation flag that decides an exit code is a second verdict, and independent verdicts can disagree."
       type: technical
       enforcement: error
 
@@ -209,7 +242,7 @@ spec:
       enforcement: error
 
     - id: C-35
-      description: "Coverage percentages MUST be computed once and shown consistently. (a) `CoveragePercent(covered, total)` returns covered divided by total times 100, rounded half up to one decimal place, and that value is emitted as `coverage_pct`. It returns 100.0 only when covered equals total; when rounding would otherwise reach 100.0 with at least one criterion uncovered it returns 99.9. A total of zero returns 0. Every producer of `coverage_pct` calls this function; a caller doing its own division emits values such as 33.333333333333336 where this clause requires 33.3. Before C-39 this clause had to name a second producer explicitly, a per-entry recompute inside the approval-gate demotion pass, because that pass rebuilt the percentage after the fact. There is now one producer, so the clause needs no exception. (b) `FormatCoveragePct(pct)` returns the integer floor of one stored per-spec value with a trailing percent sign, and every per-spec human-readable surface uses it. Those surfaces are the Coverage column of the coverage table, the `Coverage:` line of `specter explain`, and the per-spec line `specter doctor` prints beneath a failing coverage check. (c) `passes_threshold` compares `coverage_pct` against the effective threshold with a greater-than-or-equal test. (d) Together these give the invariant that matters to an operator: a `coverage_threshold` set to the integer the tool just printed always passes. (e) The average in the C-16 summary header is not a per-spec value and has its own rule: it is the integer floor of the exact arithmetic mean of the entries' stored `coverage_pct` values. Exact means the mean carries no float accumulation error. Clause (a) makes every stored value an exact multiple of one tenth, so the sanctioned method is to sum the values as integer tenths and divide once. Three specs storing 4.1, 12.2 and 13.7 have a mean of 10.0 and the header prints 10, where summing them in float64 reaches 29.999999999999996, whose third is 9.999999999999998 and floors to 9. Rationale: the previous expression truncated under a comment that said it rounds, so on one spec the table printed 67, `explain` printed 66, and the gate compared 66.6. Rounding the displayed integer rather than flooring it was rejected, because 199 of 200 criteria would then print 100 and pass a Tier 1 gate. The header is stated apart from (b) because the two floors have different reasons. A per-spec floor guarantees the printed integer never exceeds what the gate compared, which is what makes (d) hold; the header compares nothing, so it floors for the other reason, agreement with the column beneath it. Rounding the mean would print 67 above a row of 66 on a one-spec report at 66.7, which is the disagreement this constraint exists to remove. Routing the header through `FormatCoveragePct` in 1.16.0 got the direction right and the arithmetic wrong: the argument that the floor is exact holds for one value of the form k/10 and not for a sum of them (`bugs/SP-SP-040`)."
+      description: "Coverage percentages MUST be computed once and shown consistently. (a) `CoveragePercent(covered, total)` returns covered divided by total times 100, rounded half up to one decimal place, and that value is emitted as `coverage_pct`. It returns 100.0 only when covered equals total; when rounding would otherwise reach 100.0 with at least one criterion uncovered it returns 99.9. A total of zero returns 0. Every producer of `coverage_pct` calls this function; a caller doing its own division emits values such as 33.333333333333336 where this clause requires 33.3. Before C-39 this clause had to name a second producer explicitly, a per-entry recompute inside the approval-gate demotion pass, because that pass rebuilt the percentage after the fact. There is now one producer, so the clause needs no exception. (b) `FormatCoveragePct(pct)` returns the integer floor of one stored per-spec value with a trailing percent sign, and every per-spec human-readable surface uses it. Those surfaces are the Coverage column of the coverage table, the `Coverage:` line of `specter explain`, and the per-spec line `specter doctor` prints beneath a failing coverage check. (c) `passes_threshold` compares `coverage_pct` against the effective threshold with a greater-than-or-equal test. (d) Together these give the invariant that matters to an operator: a `coverage_threshold` set to the integer the tool just printed always passes. (e) The average in the C-16 summary header is not a per-spec value and has its own rule: it is the integer floor of the exact arithmetic mean of the entries' stored `coverage_pct` values. Exact means the mean carries no float accumulation error. Clause (a) makes every stored value an exact multiple of one tenth, so the sanctioned method is to sum the values as integer tenths and divide once. Three specs storing 4.1, 12.2 and 13.7 have a mean of 10.0 and the header prints 10, where summing them in float64 reaches 29.999999999999996, whose third is 9.999999999999998 and floors to 9. Rationale: the previous expression truncated under a comment that said it rounds, so on one spec the table printed 67, `explain` printed 66, and the gate compared 66.6. Rounding the displayed integer rather than flooring it was rejected, because 199 of 200 criteria would then print 100 and pass a Tier 1 gate. The header is stated apart from (b) because the two floors have different reasons. A per-spec floor guarantees the printed integer never exceeds what the gate compared, which is what makes (d) hold; the header compares nothing, so it floors for the other reason, agreement with the column beneath it. Rounding the mean would print 67 above a row of 66 on a one-spec report at 66.7, which is the disagreement this constraint exists to remove. Routing the header through `FormatCoveragePct` in 1.16.0 got the direction right and the arithmetic wrong: the argument that the floor is exact holds for one value of the form k/10 and not for a sum of them."
       type: technical
       enforcement: error
 
@@ -234,7 +267,7 @@ spec:
       enforcement: error
 
     - id: C-40
-      description: "When `settings.annotation` is declared, `specter coverage` MUST exit 3 when any acceptance criterion carries `approval_gate: true` with an unset `approval_date`, and `settings.annotation.permissive` MUST NOT change that. Six parts. (a) The rule is unconditional on `permissive`. That key was introduced for rule 1, the annotation rule, whose subject is whether evidence exists at all, and SSRB-104 section 7.4 scopes it there and nowhere else. An unmet approval gate is not an evidence-presence failure. It is a human sign-off the spec author chose on that criterion, so a switch that exists to ease adoption of a missing-test rule must not silently downgrade it. Read the other way, `permissive: true` would mean ignore human approval gates rather than warn on missing tests, which is a far broader bypass than the key was given. (b) The code is 3, per SSRB-104 section 7.5, which assigns `approval gate unmet` to 3 and states that the trigger does not depend on the ladder and survives its retirement. The run MUST also name the cause on stderr. A silent 3 is not the contract: the measured defect was exit 0 with nothing on stderr, and an operator who gets a bare integer has to guess which of the coverage gates fired. `spec-sync` C-11 requires `sync` to name the same cause `coverage` names, and that rule is vacuous when neither names one. (c) The gate applies identically on every surface that reports coverage: `coverage`, `coverage --json`, `sync`, and `sync --json` alike, in exit code and in cause line. This is C-39's surface clause applied to the exit signal rather than to the report. It is stated rather than left to inheritance because `spec-coverage` C-29 binds `coverage --json` and nothing binds `sync --json` for a gate outside the ladder: `spec-sync` C-09's `--json` clause is scoped to `zero-tolerance`. Five recorded instances of the `--json` family, `bugs/done/SP-SP-021`, `bugs/done/SP-SP-022`, `bugs/SP-SP-044`, `bugs/done/SP-SP-061` and `bugs/done/SP-SP-066`, all have one cause: `--json` written as a branch that returns early rather than as a rendering choice over one verdict, so a gate added beside the branch never reached it. A text-only fix for this gate would be the sixth. (d) Order: rule 1 is evaluated before this gate, so a workspace carrying both a criterion with no test and an unmet approval gate exits 2 rather than 3, matching the ladder's code-2-before-code-3 precedence where both ladder gates exist. Rule 1 is not itself a ladder gate, so the match is to the precedence and not to the gate set. Two reasons for that order, and both matter. The gates are checked in ascending code order today, and an order that varied by strictness model would let `coverage` and `sync` disagree on one workspace, which is the failure `spec-sync` C-11 exists to prevent. (e) Both diagnostics MUST be written to stderr before the process exits, so a workspace carrying both violations names both in one run. This is a requirement and not a description: no surface does it today, because each gate prints its own line and exits inside its own branch, so an operator fixes the missing test, re-runs, and only then learns about the approval gate. It is stated as MUST because part (d) rests on it. The argument for ascending-code order over semantic directness is that the integer is not the whole report, and that argument holds only if the report is complete. If both diagnostics cannot be emitted, the precedence in (d) has to be re-decided rather than kept. (f) C-26 is unchanged and stays true while the ladder ships. It scopes the gate to `zero-tolerance` and makes `approval_gate` metadata-only under `threshold`, and `GoverningStrictness()` maps a declared annotation block to `threshold`, so the pre-amendment code was faithful to the spec rather than defective. This constraint is what was missing. Rationale, per `bugs/SP-SP-071`: SSRB-104 section 7.5 decided the mapping on 2026-08-22 and roadmap item 1D-b shipped its code-2 row and not its code-3 row, so an adopter moving to the model the docs steer them toward lost a checkpoint with nothing on stderr to say so."
+      description: "When `settings.annotation` is declared, `specter coverage` MUST exit 3 when any acceptance criterion carries `approval_gate: true` with an unset `approval_date`, and `settings.annotation.permissive` MUST NOT change that. Six parts. (a) The rule is unconditional on `permissive`. That key was introduced for rule 1, the annotation rule, whose subject is whether evidence exists at all, and SSRB-104 section 7.4 scopes it there and nowhere else. An unmet approval gate is not an evidence-presence failure. It is a human sign-off the spec author chose on that criterion, so a switch that exists to ease adoption of a missing-test rule must not silently downgrade it. Read the other way, `permissive: true` would mean ignore human approval gates rather than warn on missing tests, which is a far broader bypass than the key was given. (b) The code is 3, per SSRB-104 section 7.5, which assigns `approval gate unmet` to 3 and states that the trigger does not depend on the ladder and survives its retirement. The run MUST also name the cause on stderr. A silent 3 is not the contract: the measured defect was exit 0 with nothing on stderr, and an operator who gets a bare integer has to guess which of the coverage gates fired. `spec-sync` C-11 requires `sync` to name the same cause `coverage` names, and that rule is vacuous when neither names one. (c) The gate applies identically on every surface that reports coverage: `coverage`, `coverage --json`, `sync`, and `sync --json` alike, in exit code and in cause line. This is C-39's surface clause applied to the exit signal rather than to the report. It is stated rather than left to inheritance because `spec-coverage` C-29 binds `coverage --json` and nothing binds `sync --json` for a gate outside the ladder: `spec-sync` C-09's `--json` clause is scoped to `zero-tolerance`. Five recorded instances of the `--json` family, JSON check exit status, JSON parse exit status, dependency error exit status, JSON reverse output and annotation gate exit status, all have one cause: `--json` written as a branch that returns early rather than as a rendering choice over one verdict, so a gate added beside the branch never reached it. A text-only fix for this gate would be the sixth. (d) Order: rule 1 is evaluated before this gate, so a workspace carrying both a criterion with no test and an unmet approval gate exits 2 rather than 3, matching the ladder's code-2-before-code-3 precedence where both ladder gates exist. Rule 1 is not itself a ladder gate, so the match is to the precedence and not to the gate set. Two reasons for that order, and both matter. The gates are checked in ascending code order today, and an order that varied by strictness model would let `coverage` and `sync` disagree on one workspace, which is the failure `spec-sync` C-11 exists to prevent. (e) Both diagnostics MUST be written to stderr before the process exits, so a workspace carrying both violations names both in one run. This is a requirement and not a description: no surface does it today, because each gate prints its own line and exits inside its own branch, so an operator fixes the missing test, re-runs, and only then learns about the approval gate. It is stated as MUST because part (d) rests on it. The argument for ascending-code order over semantic directness is that the integer is not the whole report, and that argument holds only if the report is complete. If both diagnostics cannot be emitted, the precedence in (d) has to be re-decided rather than kept. (f) C-26 is unchanged and stays true while the ladder ships. It scopes the gate to `zero-tolerance` and makes `approval_gate` metadata-only under `threshold`, and `GoverningStrictness()` maps a declared annotation block to `threshold`, so the pre-amendment code was faithful to the spec rather than defective. This constraint is what was missing. Rationale, per approval gate parity: SSRB-104 section 7.5 decided the mapping on 2026-08-22 and roadmap item 1D-b shipped its code-2 row and not its code-3 row, so an adopter moving to the model the docs steer them toward lost a checkpoint with nothing on stderr to say so."
       type: business
       enforcement: error
 
@@ -260,7 +293,7 @@ Three consequences follow, each a requirement rather than an implementation note
 
 **Validation MUST NOT abort report construction.** It records its findings on the report, so C-10's document still exists and the gates still have something to run on.
 
-**The code MUST be chosen by the same shared verdict the other gates use, ordered last**, after rule 1, after the zero-tolerance gates, after the approval gate and after the tier threshold. A private branch in `coverage` or in `sync` that returned the code directly would reintroduce both the precedence bug and the two-copies bug this constraint exists to prevent. Under `--json` it MUST also appear in the emitted document rather than replacing it: C-10 requires `coverage --json` to emit a report in every state, so a validation refusal that produced an empty stdout would trade one false-confidence failure for the `bugs/SP-SP-032` shape, where a machine consumer gets a code and nothing to read. The document carries a top-level `results_validation_errors` array, present and non-empty exactly when stream validation found one or more violations, and absent otherwise. Tied to the validation and not to the verdict: a run failing only its tier threshold or only an approval gate refuses without any stream violation, and a run whose artifact is inconsistent reports these whichever gate ends up choosing the code.
+**The code MUST be chosen by the same shared verdict the other gates use, ordered last**, after rule 1, after the zero-tolerance gates, after the approval gate and after the tier threshold. A private branch in `coverage` or in `sync` that returned the code directly would reintroduce both the precedence bug and the two-copies bug this constraint exists to prevent. Under `--json` it MUST also appear in the emitted document rather than replacing it: C-10 requires `coverage --json` to emit a report in every state, so a validation refusal that produced an empty stdout would trade one false-confidence failure for the missing JSON diagnostics shape, where a machine consumer gets a code and nothing to read. The document carries a top-level `results_validation_errors` array, present and non-empty exactly when stream validation found one or more violations, and absent otherwise. Tied to the validation and not to the verdict: a run failing only its tier threshold or only an approval gate refuses without any stream violation, and a run whose artifact is inconsistent reports these whichever gate ends up choosing the code.
 
 **Every violation is collected, not the first.** An array that stopped at one would make a caller fix, re-run and discover the next, which is the sequencing C-40(e) already refuses for the coverage gates.
 
@@ -268,11 +301,159 @@ Three consequences follow, each a requirement rather than an implementation note
 
 Each element carries `kind`, one of `undeclared_stream`, `duplicate_stream`, `empty_stream_name`, `negative_count` or `extracted_below_entries`; `stream`, the name, empty for the empty-name kind; `message`; and **exactly one of `stream_index` or `result_index`**, with the other absent. `undeclared_stream` carries `result_index`, because the entry naming an undeclared stream is the thing to look at. The other four kinds carry `stream_index`, because each concerns a row of the block. **Both indexes reference the arrays as they appear in the file on disk, before any normalization Specter applies.** C-42 sorts the `streams` array ascending by name on read, so a row sitting at position 4 in the artifact can be at position 0 by the time a validator sees it, and an index taken after that sort points at a row the operator cannot find. The source position MUST therefore be preserved through parsing, or validation MUST run before the sort. Preserving it is the better of the two, because it keeps the check where C-44 puts it and does not make the order of two unrelated operations load-bearing. The preserved position is not part of the artifact and MUST NOT be serialized: it describes where something was read from, not what the file says. **A coordinate of zero MUST serialize.** A first row and a first entry are ordinary positions, so a field that drops its zero, which `int` with `omitempty` does, would emit an element whose only coordinate has silently vanished, and `exactly one of` would be violated by the encoder rather than by the validator. The field is therefore optional by nullability and not by emptiness. Exactly one rather than at most one: a rule permitting neither would let an element arrive with no coordinate at all, which is the case a consumer cannot act on. Two coordinates rather than one `index`, because the position an `undeclared_stream` violation points at is in `results` while every other kind points into `streams`, and one field meaning two things is a field a consumer has to branch on the kind to read. `empty_stream_name` carries `stream_index`, which is what identifies an entry that has no name to print.
 
-A shape is required rather than left to the implementation because asserting only that a document was emitted is satisfied by a normal report saying nothing about the refusal, and a caller reading the code alone is the failure this whole clause exists to prevent. Rationale, per SSRB-103 section 4: Specter gates on a file it cannot verify was generated by the run it claims to describe, so internal consistency is the only thing it can check. These are integrity checks and not authentication: they catch an artifact that contradicts itself, and they cannot tell whether the run it describes ever happened. The direction that matters is whichever one lets a broken pipeline read as a clean one. Placing this in the command rather than the builder is the defect `bugs/done/SP-SP-058` records: a rule wired into `coverage` alone left `sync` returning a different verdict for the same workspace."
+A shape is required rather than left to the implementation because asserting only that a document was emitted is satisfied by a normal report saying nothing about the refusal, and a caller reading the code alone is the failure this whole clause exists to prevent. Rationale, per SSRB-103 section 4: Specter gates on a file it cannot verify was generated by the run it claims to describe, so internal consistency is the only thing it can check. These are integrity checks and not authentication: they catch an artifact that contradicts itself, and they cannot tell whether the run it describes ever happened. The direction that matters is whichever one lets a broken pipeline read as a clean one. Placing this in the command rather than the builder can split gate enforcement across commands: a rule wired into `coverage` alone left `sync` returning a different verdict for the same workspace."
       type: business
       enforcement: error
 
+    - id: C-45
+      description: >-
+        With --constraints, coverage MUST list every constraint in each successfully measured
+        spec. Join a constraint to the criteria in that spec whose references_constraints
+        names it. For each citing criterion, match source annotations and result entries
+        on both spec_id and ac_id. A spec-level test_files entry alone cannot identify the
+        criterion in a file. Use the same annotation grammar and first one-based AC line
+        per file and pair as C-28. Keep the recorded status and stream of each matching run
+        entry under C-21 and C-41. A source location belongs to an annotation. A run entry
+        supplies neither a function name nor a file location. Report what each record
+        establishes. A passing record supplies a criterion result and makes no assertion
+        about which obligations in the constraint a test observed.
+      type: technical
+      enforcement: error
+
+    - id: C-46
+      description: >-
+        In text mode --constraints adds a section after the ordinary report. Each row names
+        the spec, constraint, description and citing criteria. Label annotations, run results
+        and approvals separately. Show "Cited by: none" for an uncited constraint and "none
+        recorded" for a criterion without a run. For an ungated criterion show "not gated".
+        For a gated criterion show its approval date or identify the missing dated approval.
+        In JSON add a top-level constraints array to the existing coverage document. Each row
+        contains spec_id, constraint_id, description, cited_by and missing. Each cited_by
+        object has ac_id, annotations (path and line), run_results (status and stream) and
+        approval. The approval object has state not_gated, missing or dated; only dated
+        carries date. Missing items have kind, and ac_id when the gap belongs to a criterion. An undated gated criterion contributes
+        a dated_approval item. Until a constraint declares an evidence policy, an empty
+        run_results array records an absence without adding a run_result item to missing.
+        Empty collections serialize as []. A refusal with stop_reason has no measured rows.
+        Sort constraint rows by spec ID then constraint ID, citations by AC ID, locations
+        by path then line, and run entries by stream then status, all ascending. Missing
+        items belonging to criteria are grouped by AC ID. The text view follows the same order.
+      type: technical
+      enforcement: error
+
+    - id: C-47
+      description: >-
+        Adding --constraints MUST preserve the ordinary coverage verdict, gate precedence,
+        diagnostics and process exit code for the same workspace and other flags. Both
+        formats use that verdict even when a gate fails. With --json write exactly one
+        document. Removing its constraints key must recover the document produced without
+        the flag, including on a refusal. With the flag absent, stdout and stderr must
+        each match the same build with --constraints=false in their respective modes.
+      type: technical
+      enforcement: error
+
+    - id: C-48
+      description: >-
+        With --constraints, each JSON row MUST include the key policy with the value
+        undeclared, waived or required. A waived row MUST also include the key
+        evidence_waiver_reason with the author's exact reason. Omit that key for
+        undeclared and required. The corresponding text labels are No policy declared,
+        Waived and Evidence required. The waived row alone MUST show its reason on
+        the policy line. The text view MUST escape line breaks and other control
+        characters in the description and reason so each stays on its own physical
+        line. The JSON strings retain the exact author text.
+        Keep linked evidence visible in all states. A required
+        constraint with no citing criterion has one citation gap without an ac_id.
+        For each citing criterion under required, an empty run_results list adds a
+        run_result gap. Keep any dated_approval gap from C-46 under every policy.
+        Within one criterion, list its missing run before its missing approval.
+        Each text row MUST include exactly one "Missing:" line. List the items in the
+        order of the JSON missing array, separated by a comma and a space. Render
+        run_result as "<ac_id> run result", dated_approval as "<ac_id> dated approval"
+        and citation as "citation". For an empty array, print "Missing: none".
+        The declaration governs evidence reporting and preserves the constraint's
+        force, the ordinary coverage verdict and the exit code.
+      type: technical
+      enforcement: error
+
+    - id: C-49
+      description: >-
+        If a spec or test discovery walk fails under spec-manifest C-44, coverage MUST
+        stop before measuring coverage, exit 78 and name the path and OS error on stderr.
+        The JSON document MUST carry that diagnostic in stop_reason with kind
+        unmet_precondition and a message naming discovery, the failing path and OS error.
+        Retain the C-10 refusal placeholders. Omit spec_candidates_count when the spec
+        walk failed, even after partial discovery. If the spec walk completed before the
+        test walk failed, report its actual count. A readable empty spec set still counts as zero.
+      type: technical
+      enforcement: error
+
+    - id: C-50
+      description: >-
+        Coverage, sync, explain, doctor and watch MUST classify using one shared resolver for the
+        effective mode and one criterion verdict for the same spec, annotations and run results.
+        Respect the manifest, annotation policy and supported command flags, including their
+        existing precedence and preconditions. Each command path MUST consume the resolved mode and
+        verdicts. Production cmd/specter code MUST NOT build its own covered set from annotations
+        alone or call the annotation-only report builder. An annotated failed result under threshold mode
+        gives no coverage credit. Missing required results leave coverage unevaluated. Each
+        surface renders that condition according to its own command contract. Per-spec text
+        percentages MUST use FormatCoveragePct under C-35. Separate annotation counts once let
+        doctor report readiness for a sync that failed on the same evidence.
+      type: technical
+      enforcement: error
+
+    - id: C-51
+      description: >-
+        A criterion verdict MUST carry the distinct workspace-relative paths of test files
+        annotating that (spec ID, AC ID), in ascending path order. Retain the paths even when a
+        test failed or run evidence is unavailable. Explain uses these paths in its card and detail
+        views so a reviewer can locate the test that supplied the annotation.
+      type: technical
+      enforcement: error
+
+    - id: C-52
+      description: >-
+        Each measured spec entry in coverage --json MUST include a criteria array with one row per
+        declared criterion, in declaration order. Each row carries ac_id, status, result_status
+        and files. These keys are required. Rows may gain fields. files lists the distinct
+        annotating test paths in ascending order, or [] when there are none. Repeated renders
+        obey C-37. A refusal before measurement retains the C-10 stop document with empty entries.
+
+        For the same effective policy, status matches the label on the explain card. It is covered
+        exactly for members of covered_acs. It is no_test exactly when settings.annotation is
+        declared and the ID appears in no_test_acs. Every other member of uncovered_acs reads
+        uncovered. uncovered_acs includes every criterion that failed to earn coverage, including
+        those labeled no_test. The coverage report emits no no_results rows.
+
+        result_status reports the worst recorded result across streams for this spec and AC under
+        C-33. Emit JSON null when there is no matching record. Evidence and coverage can differ:
+        a passed result on an unsigned approval gate still reads uncovered under zero-tolerance.
+      type: technical
+      enforcement: error
+
+    - id: C-53
+      description: >-
+        When the annotation scan of a Go test file reaches the end of the file inside a raw
+        string, specter coverage MUST write a warning to stderr that names the file and the
+        line where the raw string opens, and MUST count no annotation from that file.
+        Annotations from other test files count as usual, and the coverage verdict is computed
+        from them under the usual rules. Under --json the warning still goes to stderr, and
+        stdout stays one JSON document. This clause covers Go raw strings only. An unclosed
+        TypeScript template literal or Python triple-quoted string is outside it. Rationale: a
+        scan that ends inside a string has lost its place, so the annotations it read before
+        the string are not reliable evidence, and counting them hides the fault. Measured at
+        b922e3d: a Go test file annotating AC-01 and AC-02 above a raw string with no closing
+        backtick gave 100 percent, exit 0 and an empty stderr, the same as the file with the
+        backtick closed. Named gap: this clause binds coverage only. Other commands that read
+        the same annotations have no criterion for the warning here.
+      type: technical
+      enforcement: error
+
   depends_on:
+    - spec_id: spec-annotation
+      version_range: "^1.0.0"
+      relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
@@ -336,16 +517,43 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-06
       description: "Per-spec coverage_threshold: 75 overrides tier threshold — a Tier 1 spec with coverage_threshold: 75 passes at 80% (not the default 100%)"
+      inputs:
+        command: "specter coverage --strictness annotation"
+        spec: "payment, tier 1, coverage_threshold 75, AC-01 to AC-05"
+        test_file: "tests/pay_test.go annotating payment AC-01, AC-02, AC-03 and AC-04"
+      expected_output:
+        coverage_pct: 80
+        threshold: 75
+        passes_threshold: true
+        exit_code: 0
       references_constraints: ["C-06"]
       priority: high
 
     - id: AC-07
       description: "Tier 1 spec with annotation but failed .specter-results.json entry is NOT counted as covered"
+      inputs:
+        command: "specter coverage --strictness annotation --json"
+        spec: "engine, tier 1, AC-01"
+        test_file: "tests/e_test.go annotating engine AC-01"
+        results_file: '{"results":[{"spec_id":"engine","ac_id":"AC-01","passed":false}]}'
+      expected_output:
+        covered_acs: []
+        uncovered_acs: ["AC-01"]
+        coverage_pct: 0
+        passes_threshold: false
       references_constraints: ["C-07"]
       priority: high
 
     - id: AC-08
       description: "spec A depends_on spec B; spec B has uncovered ACs; CheckDependencyCoverage emits dependency_coverage warning for spec A"
+      inputs:
+        command: "specter coverage --strictness annotation"
+        specs: ["spec-a, tier 1, AC-01, depends_on spec-b", "spec-b, tier 1, AC-01"]
+        test_file: "tests/a_test.go annotating spec-a AC-01"
+      expected_output:
+        warning_count: 1
+        warning_kind: "dependency_coverage"
+        warning_line: 'warn [dependency_coverage] spec "spec-a" depends on "spec-b" which has 1 uncovered AC(s): AC-01'
       references_constraints: ["C-08"]
       priority: high
 
@@ -450,11 +658,31 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-12
       description: "`specter coverage --json` run in a workspace with 3 .spec.yaml files (all schema-invalid) emits spec_candidates_count: 3, entries: [], parse_errors populated. Run in an empty workspace emits spec_candidates_count: 0, entries: [], parse_errors absent or empty."
+      inputs:
+        command: "specter coverage --json"
+        invalid_workspace: 'specs/one.spec.yaml, specs/two.spec.yaml and specs/three.spec.yaml, each missing the required objective block, and .specter-results.json holding {"results": []}'
+        empty_workspace: 'no .spec.yaml file, and .specter-results.json holding {"results": []}'
+      expected_output:
+        invalid_spec_candidates_count: 3
+        invalid_entries: []
+        invalid_parse_errors_count: 3
+        empty_spec_candidates_count: 0
+        empty_entries: []
+        empty_parse_errors_count: 0
       references_constraints: ["C-12"]
       priority: high
 
     - id: AC-13
       description: "SummarizeParseErrors, given 20 ParseErrorEntry values all with Type=\"required\" and Path=\"spec.objective\", returns one ParseErrorPattern with Count=20, Type=\"required\", Path=\"spec.objective\", Files containing all 20 unique file paths. When mixed with one entry of Type=\"enum\", the \"required\"/\"spec.objective\" pattern sorts first by count."
+      inputs:
+        call: "SummarizeParseErrors(entries)"
+        entries: "20 entries for files specs/s01.spec.yaml to specs/s20.spec.yaml, each with type required and path spec.objective"
+        mixed_entries: "one entry for specs/t21.spec.yaml with type enum and path spec.status, followed by the same 20 entries"
+      expected_output:
+        patterns: [{type: "required", path: "spec.objective", count: 20, unique_files: 20}]
+        mixed_patterns_in_order:
+          - {type: "required", path: "spec.objective", count: 20, unique_files: 20}
+          - {type: "enum", path: "spec.status", count: 1, unique_files: 1}
       references_constraints: ["C-13"]
       priority: high
 
@@ -555,16 +783,45 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-20
       description: "Under StrictMode=true with a nil ResultsFile (no `.specter-results.json` on disk), the coverage command MUST return an error (surfaces as exit non-zero). The error message MUST contain the literal string `--strict requires .specter-results.json`. Rationale: silently falling back to annotation-only under --strict defeats the gate's purpose. An empty-but-parseable ResultsFile (file exists, `{\"results\":[]}`) is a separate case covered by AC-23 (warn-and-continue) to support staged adoption where zero tests have been migrated yet."
+      inputs:
+        command: "specter coverage --strict"
+        spec: "alpha, tier 2, AC-01"
+        test_file: "tests/a_test.go annotating alpha AC-01"
+        results_file: "absent"
+      expected_output:
+        exit_code: 1
+        stderr_contains: "--strict requires .specter-results.json"
+        stdout: ""
       references_constraints: ["C-20"]
       priority: critical
 
     - id: AC-21
       description: "ParseResultsFile accepts JSON {\"results\":[{\"spec_id\":\"s\",\"ac_id\":\"AC-01\",\"status\":\"failed\"}]} and returns a ResultsFile whose entry has Status=\"failed\" and Passed=false. Given back-compat input {\"results\":[{\"spec_id\":\"s\",\"ac_id\":\"AC-01\",\"passed\":true}]} (no status field), the entry has Status=\"passed\" (derived) and Passed=true. Status and Passed are kept internally consistent."
+      inputs:
+        call: "ParseResultsFile(data)"
+        status_data: '{"results":[{"spec_id":"s","ac_id":"AC-01","status":"failed"}]}'
+        legacy_data: '{"results":[{"spec_id":"s","ac_id":"AC-01","passed":true}]}'
+      expected_output:
+        status_entry: {status: "failed", passed: false}
+        legacy_entry: {status: "passed", passed: true}
       references_constraints: ["C-21"]
       priority: high
 
     - id: AC-22
       description: "The result-lookup function ResultsFile.status(specID, acID) returns `passed` when an entry has status=passed, `failed`/`skipped`/`errored` for matching entries, and `unknown` when no entry exists. Under StrictMode=true, `unknown` and any non-passed status demote the AC to uncovered. Under StrictMode=false, behavior matches today's boolean passed() function."
+      inputs:
+        results:
+          - {spec_id: "s", ac_id: "AC-01", status: "passed"}
+          - {spec_id: "s", ac_id: "AC-02", status: "failed"}
+          - {spec_id: "s", ac_id: "AC-03", status: "skipped"}
+          - {spec_id: "s", ac_id: "AC-04", status: "errored"}
+        lookups: ["s/AC-01", "s/AC-02", "s/AC-03", "s/AC-04", "s/AC-05"]
+        coverage_workspace: "spec alpha, tier 2, AC-01, annotated in tests/a_test.go, with the results entry for alpha AC-01 set to each status in turn and then removed"
+      expected_output:
+        lookup_results: ["passed", "failed", "skipped", "errored", "unknown"]
+        strict_covered_for: ["passed"]
+        strict_uncovered_for: ["failed", "skipped", "errored", "unknown"]
+        non_strict_tier_2_covered_for: ["passed", "failed", "skipped", "errored", "unknown"]
       references_constraints: ["C-19", "C-21"]
       priority: high
 
@@ -607,6 +864,19 @@ A shape is required rather than left to the implementation because asserting onl
 
     - id: AC-26
       description: "`specter coverage --strict --scope <domain> --tests <glob>` applies both filters as AND: annotations are scanned only in files matching the glob, AND demotion under --strict applies only to ACs of specs in the scope domain. An AC covered by a test outside the glob is not scanned; an AC of a spec outside the scope domain uses boolean-passed logic even if its test is inside the glob."
+      inputs:
+        command: "specter coverage --strict --scope payments --tests 'tests/in/*_test.go'"
+        manifest: "specter.yaml with domain payments listing scoped-spec only"
+        specs: ["scoped-spec, tier 2, AC-01 and AC-02", "other-spec, tier 2, AC-01 and AC-02"]
+        file_in_glob: "tests/in/svc_test.go annotating scoped-spec AC-01 and other-spec AC-01"
+        file_out_of_glob: "other-tests/other_test.go annotating scoped-spec AC-02 and other-spec AC-02"
+        results_file: '{"results":[]}'
+      expected_output:
+        scoped_spec_covered_acs: []
+        scoped_spec_uncovered_acs: ["AC-01", "AC-02"]
+        other_spec_covered_acs: ["AC-01"]
+        other_spec_uncovered_acs: ["AC-02"]
+        exit_code: 1
       references_constraints: ["C-23"]
       priority: medium
 
@@ -974,9 +1244,9 @@ A shape is required rather than left to the implementation because asserting onl
       priority: critical
 
     - id: AC-56
-      description: "`specter explain` prints the integer the coverage table prints because it calls the shared formatter, not because its own arithmetic happens to agree. On a workspace of two Tier 1 specs, one with 17 of 21 criteria annotated and one with 7 of 9, `specter explain wide-spec` prints `Coverage: 81% (17/21 ACs)` and `specter explain nine-spec` prints `Coverage: 77% (7/9 ACs)`, matching table cells of `81%` and `77%`. Two ratios are used because each one kills a different wrong formatter. 17 of 21 is 80.952, which stores as 81.0 and floors to 81, while the integer division this surface used before 1.16.0 gives 80; a formatter that rounds the stored value also gives 81 here and is not caught. 7 of 9 is 77.777, which stores as 77.8 and floors to 77, while a formatter rounding the stored value gives 78; integer division also gives 77 here and is not caught. AC-44's 2 of 3 cannot catch the integer division, because it and the floor of the rounded value both print 66 there, which is how this surface shipped unpinned. The workspace has no `.specter-results.json` and no `specter.yaml`, so `explain` and `coverage --strictness annotation` read the same structural input: this criterion pins which formatter runs, not which input it reads."
+      description: "`specter explain` prints the integer the coverage table prints because it calls the shared formatter, not because its own arithmetic happens to agree. On a workspace of two Tier 1 specs, one with 17 of 21 criteria annotated and one with 7 of 9, `specter explain wide-spec` prints `Coverage: 81% (17/21 ACs)` and `specter explain nine-spec` prints `Coverage: 77% (7/9 ACs)`, matching table cells of `81%` and `77%`. Two ratios are used because each one kills a different wrong formatter. 17 of 21 is 80.952, which stores as 81.0 and floors to 81, while the integer division this surface used before 1.16.0 gives 80; a formatter that rounds the stored value also gives 81 here and is not caught. 7 of 9 is 77.777, which stores as 77.8 and floors to 77, while a formatter rounding the stored value gives 78; integer division also gives 77 here and is not caught. AC-44's 2 of 3 cannot catch the integer division, because it and the floor of the rounded value both print 66 there, which is how this surface shipped unpinned. The manifest selects annotation mode, so these formatter checks can run before ingest."
       inputs:
-        workspace: "specs/wide.spec.yaml (tier 1, 21 criteria, AC-01 through AC-17 annotated) and specs/nine.spec.yaml (tier 1, 9 criteria, AC-01 through AC-07 annotated), each annotated in its own test file; no specter.yaml and no .specter-results.json"
+        workspace: "specs/wide.spec.yaml (tier 1, 21 criteria, AC-01 through AC-17 annotated) and specs/nine.spec.yaml (tier 1, 9 criteria, AC-01 through AC-07 annotated), each annotated in its own test file; specter.yaml with settings.strictness set to annotation and no .specter-results.json"
         commands: ["specter explain wide-spec", "specter explain nine-spec", "specter coverage --strictness annotation"]
       expected_output:
         wide_explain_line_contains: "Coverage: 81% (17/21 ACs)"
@@ -989,7 +1259,7 @@ A shape is required rather than left to the implementation because asserting onl
       priority: critical
 
     - id: AC-57
-      description: "The per-spec line `specter doctor` prints beneath a failing coverage check uses the shared formatter. On the AC-56 workspace, `specter doctor` prints `    nine-spec: 77% coverage (T1 requires 100%)` and `    wide-spec: 81% coverage (T1 requires 100%)`, both indented four spaces, and exits 1. The two ratios do the same two jobs here as in AC-56: the `%.0f` formatter this line used before 1.16.0 prints 78% for nine-spec, and a formatter dividing covered by total itself prints 80% for wide-spec, so one fixture kills both. No ratio in AC-44 reaches this line at all, because AC-44 does not run `doctor`. The workspace carries no `specter.yaml` and no `.specter-results.json`, so this criterion pins the formatter only. It makes no claim about which strictness `doctor` applies (`bugs/SP-SP-038`) and none about doctor's manifest health line, which stays with spec-doctor C-18."
+      description: "The per-spec line `specter doctor` prints beneath a failing coverage check uses the shared formatter. On the AC-56 workspace, `specter doctor` prints `    nine-spec: 77% coverage (T1 requires 100%)` and `    wide-spec: 81% coverage (T1 requires 100%)`, both indented four spaces, and exits 1. The two ratios do the same two jobs here as in AC-56: the `%.0f` formatter this line used before 1.16.0 prints 78% for nine-spec, and a formatter dividing covered by total itself prints 80% for wide-spec, so one fixture kills both. No ratio in AC-44 reaches this line at all, because AC-44 does not run `doctor`. Use the same explicit annotation mode as AC-56."
       inputs:
         workspace: "the AC-56 workspace"
         command: "specter doctor"
@@ -1260,7 +1530,598 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: ["C-44"]
       priority: critical
 
+    - id: AC-75
+      description: Star markers in a JSDoc block preserve file attribution and original line numbers.
+      inputs:
+        file_path: case.test.ts
+        source: "/**\n * @spec a\n * @ac AC-01\n */\n"
+      expected_output:
+        matches: [{file: case.test.ts, spec_id: a, ac_ids: [AC-01], lines: {AC-01: 3}}]
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-76
+      description: Whole spec tokens follow the schema and never produce salvaged prefixes or invalid matches.
+      inputs:
+        candidates: [a, a-, a--b, a0, A, a_b, 1a, -a, a.b, "a,b", "a;b", "a\u00a0b", ""]
+        construction: For each candidate x independently extract "// @spec " + x + "\n// @ac AC-01" with file path case.test.ts and no workspace lookup.
+      expected_output:
+        spec_ids_per_case: [[a], [a-], [a--b], [a0], [], [], [], [], [], [], [], [], []]
+        ac_ids_for_each_valid_case: [AC-01]
+        first_line_for_ac_01: 2
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-77
+      description: Recognized invalid and empty spec markers clear association; unrecognized prose and bare tags do not.
+      inputs:
+        clearing_lines: ["// @spec A", "// @spec a.b", "// @spec ", "* @spec a_b", "# @spec 1a"]
+        preserving_lines: ["// prose @spec b", "// @spec", "// @SPEC b", "prefix // @spec b"]
+        construction: For each line x independently extract "// @ac AC-00\n// @spec a\n// @ac AC-01\n" + x + "\n// @ac AC-02\n// @spec b\n// @ac AC-03" as case.test.ts.
+      expected_output:
+        clearing_case_pairs: [[a, AC-01, 3], [b, AC-03, 7]]
+        preserving_case_pairs: [[a, AC-01, 3], [a, AC-02, 5], [b, AC-03, 7]]
+        comparison: Exact sets of spec ID, AC ID and first source line; no other spec matches.
+      references_constraints: [C-01, C-02]
+      priority: critical
+
+    - id: AC-78
+      description: Every valid AC survives mixed lists while duplicates retain their first line, even after reselecting the spec.
+      inputs:
+        file_path: case.test.ts
+        source: "// @spec a\n// @ac AC-00,AC-001;\tAC-02 AC-02 AC-1 ac-03 AC_04 AC-05x xAC-06 AC-07. AC-１２ AC-08/AC-09 note\n// @ac \n// @ac AC-1\n// @ac AC-03\n// @spec b\n// @ac AC-02\n// @spec a\n// @ac AC-02 AC-10"
+      expected_output:
+        matches_by_spec:
+          a: {file: case.test.ts, ac_ids: [AC-00, AC-001, AC-02, AC-03, AC-10], lines: {AC-00: 2, AC-001: 2, AC-02: 2, AC-03: 5, AC-10: 9}}
+          b: {file: case.test.ts, ac_ids: [AC-02], lines: {AC-02: 7}}
+        comparison: AC ID sets and exact line maps; no slice-order assertion.
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-79
+      description: Coverage consumes the shared source corpus through association rather than comparing raw grammar records to matches.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        selection: Every case with context source, including future additions.
+        construction: >
+          Extract each case's text unchanged as case.test.ts, then extract again
+          with "// @spec seed\n" prepended. Derive expected matches from the
+          corpus expected.records, never by calling the grammar under test:
+          process records in order, set or clear active spec per C-01, retain
+          valid specs even with no AC, and collect every valid AC only under
+          an active spec. For the prefixed run start with the seed match and
+          shift every expected line by one. Apply C-11 exclusion when a corpus
+          record is within a multiline string; it neither selects nor clears.
+          Compare spec sets, AC sets, file paths and exact first-line maps.
+          Name, body and isolated ID contexts are not source consumer inputs.
+          Repeat both extractions to check semantic stability without requiring
+          slice order or distinguishing nil from empty AC sets.
+      expected_output:
+        mismatches: 0
+        repeat_differences: 0
+        examples:
+          source_ac_without_spec: []
+          prefixed_source_ac_01: [{spec_id: seed, ac_ids: [AC-01], lines: {AC-01: 2}}]
+          source_spec_a_only: [{spec_id: a, ac_ids: []}]
+      references_constraints: [C-01, C-02, C-11]
+      priority: high
+
+    - id: AC-80
+      description: Shared recognition preserves multiline-string suppression and the active spec around hidden invalid markers.
+      inputs:
+        wrappers: ["`", "\"\"\"", "\u0027\u0027\u0027"]
+        construction: For each delimiter d extract "// @spec a\n// @ac AC-01\nx = " + d + "\n// @spec A\n// @spec ghost\n// @ac AC-99\n" + d + "\n// @ac AC-02" as case.test.ts.
+      expected_output:
+        matches: [{file: case.test.ts, spec_id: a, ac_ids: [AC-01, AC-02], lines: {AC-01: 2, AC-02: 8}}]
+        comparison: Exact spec and AC sets and first-line map for each wrapper.
+      references_constraints: [C-01, C-02, C-11]
+      priority: high
+
+    - id: AC-81
+      description: The coverage CLI rejects false evidence from suffixed AC tokens and cleared spec context while retaining JSDoc coverage.
+      inputs:
+        workspace: One approved Tier 2 spec a declaring AC-01 and AC-02 in that order, default threshold 80; settings.strictness annotation, no annotation settings block, no results file, only case.test.ts discovered.
+        command: "specter coverage --json --tests '*.test.ts'"
+        suffix_source: "// @spec a\n// @ac AC-01x AC-02\n"
+        empty_source: "// @spec a\n// @ac AC-01\n// @spec \n// @ac AC-02\n"
+        control_source: "/**\n * @spec a\n * @ac AC-01 AC-02\n */\n"
+      expected_output:
+        suffix: {exit_code: 1, covered_acs: [AC-02], uncovered_acs: [AC-01], coverage_pct: 50, passes_threshold: false}
+        empty: {exit_code: 1, covered_acs: [AC-01], uncovered_acs: [AC-02], coverage_pct: 50, passes_threshold: false}
+        control: {exit_code: 0, covered_acs: [AC-01, AC-02], uncovered_acs: [], coverage_pct: 100, passes_threshold: true}
+        each_entry: {spec_id: a, total_acs: 2, threshold: 80, test_files: [case.test.ts]}
+      references_constraints: [C-01, C-02, C-03, C-04]
+      priority: critical
+
+    - id: AC-82
+      description: CRLF terminates source lines without changing first-occurrence coordinates; a lone final carriage return remains token content.
+      inputs:
+        file_path: case.test.ts
+        crlf_source: "// @spec a\r\n// @ac AC-01\r\n// @ac AC-01 AC-02\r\n"
+        lone_cr_source: "// @spec a\n// @ac AC-01\r"
+      expected_output:
+        crlf: [{file: case.test.ts, spec_id: a, ac_ids: [AC-01, AC-02], lines: {AC-01: 2, AC-02: 3}}]
+        lone_cr: [{file: case.test.ts, spec_id: a, ac_ids: []}]
+        comparison: Exact spec and AC sets; exact first-line maps, absent or empty when no AC exists.
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-83
+      description: An annotation without a run and an uncited constraint both remain visible.
+      inputs:
+        spec: parcel-label
+        constraints: [C-01, C-02]
+        references_constraints: {AC-01: [C-01]}
+        source: {path: label_test.go, contents: "// @spec parcel-label\n// @ac AC-01\n"}
+        results: []
+        strictness: annotation
+        approval_gate: false
+      expected_output:
+        constraint_ids: [C-01, C-02]
+        first_cited_by:
+          - ac_id: AC-01
+            annotations: [{path: label_test.go, line: 2}]
+            run_results: []
+            approval: {state: not_gated}
+        second_cited_by: []
+        missing_in_both_rows: []
+        uncited_text: "Cited by: none"
+        exit_codes_text_and_json: [0, 0]
+      references_constraints: [C-45, C-46]
+      priority: high
+
+    - id: AC-84
+      description: Attribute files and runs to their exact spec and AC, including when two specs reuse an AC ID.
+      inputs:
+        citations: {parcel-label/AC-01: [C-01], parcel-label/AC-02: [C-02]}
+        annotated_files:
+          one_test.go: {spec_id: parcel-label, ac_id: AC-01, lines: [4, 9]}
+          two_test.go: {spec_id: parcel-label, ac_id: AC-02, lines: [5]}
+          other_test.go: {spec_id: parcel-route, ac_id: AC-01, lines: [7]}
+        run_entries:
+          - {spec_id: parcel-label, ac_id: AC-01, status: passed, stream: unit}
+          - {spec_id: parcel-label, ac_id: AC-01, status: skipped}
+          - {spec_id: parcel-route, ac_id: AC-01, status: failed, stream: unit}
+      expected_output:
+        parcel_label_C_01:
+          annotations: [{path: one_test.go, line: 4}]
+          run_results: [{stream: default, status: skipped}, {stream: unit, status: passed}]
+        parcel_label_C_02:
+          annotations: [{path: two_test.go, line: 5}]
+          run_results: []
+        attributed_run_fields: [status, stream]
+      references_constraints: [C-45, C-46]
+      priority: high
+
+    - id: AC-85
+      description: A citing criterion contributes a missing dated approval only while it is gated and unsigned.
+      inputs:
+        constraint: parcel-label/C-01
+        citing_criterion: AC-01
+        evidence_policy: omitted
+        results: []
+        approval_cases: [{approval_gate: false}, {approval_gate: true}, {approval_gate: true, approval_date: "2026-11-29"}]
+      expected_output:
+        approvals: [{state: not_gated}, {state: missing}, {state: dated, date: "2026-11-29"}]
+        missing_in_order: [[], [{ac_id: AC-01, kind: dated_approval}], []]
+      references_constraints: [C-45, C-46]
+      priority: high
+
+    - id: AC-86
+      description: The added report preserves a failing zero-tolerance verdict in both formats.
+      inputs:
+        workspace: One approved tier-2 spec with threshold zero and one annotated criterion citing C-01.
+        strictness: zero-tolerance
+        result_status: failed
+        invocations: [text, json, text_with_constraints, json_with_constraints]
+      expected_output:
+        exit_codes: [2, 2, 2, 2]
+        recorded_status_in_both_constraint_views: failed
+        json_document_count_per_json_invocation: 1
+        json_equal_after_removing_constraints_key: true
+        existing_extension_reader_accepts_extended_document: true
+      references_constraints: [C-45, C-47]
+      priority: high
+
+    - id: AC-87
+      description: Omitting --constraints selects the ordinary output in both formats.
+      inputs:
+        baseline: "Capture each command with the flag absent. Repeat it with --constraints=false on the same build and workspace, with fixed paths and no color."
+        fixtures: [one fully covered and passing spec, one failed recorded criterion under zero-tolerance]
+        commands: [coverage, coverage --json]
+      expected_output:
+        per_fixture_per_command: {stdout_bytes_equal: true, stderr_bytes_equal: true, exit_codes_equal: true}
+        constraints_key_present: false
+        text_constraint_section_present: false
+        positive_control: "With --constraints enabled on the same fixtures the text section and JSON constraints key appear."
+      references_constraints: [C-47]
+      priority: high
+
+    - id: AC-88
+      description: A refused measurement keeps its original stop reason when the view is requested.
+      inputs:
+        spec: One parseable spec with one annotated criterion.
+        strictness: threshold
+        results_file: absent
+        commands: [coverage --json, coverage --constraints --json]
+      expected_output:
+        exit_codes: [1, 1]
+        stop_reason_kind_in_both: unmet_precondition
+        extended_constraints: []
+        documents_per_invocation: 1
+        json_equal_after_removing_constraints_key: true
+      references_constraints: [C-46, C-47]
+      priority: high
+
+    - id: AC-89
+      description: Repeated runs give stable row and record order in each format.
+      inputs:
+        discovered_spec_ids: [parcel-route, parcel-label]
+        constraints_in_each_spec: [C-02, C-01]
+        citations_for_each: [AC-02, AC-01]
+        files_for_each_pair: [z_test.go, a_test.go]
+        streams_for_each_pair: [unit, acceptance]
+        runs_per_format: 2
+      expected_output:
+        row_order: [parcel-label/C-01, parcel-label/C-02, parcel-route/C-01, parcel-route/C-02]
+        citation_order: [AC-01, AC-02]
+        file_order: [a_test.go, z_test.go]
+        stream_order: [acceptance, unit]
+        text_stdout_byte_identical: true
+        json_stdout_byte_identical: true
+      references_constraints: [C-46]
+      priority: high
+
+    - id: AC-90
+      description: Editing the same constraint through all three policies preserves its approval gap and gate verdict.
+      inputs:
+        command: coverage --constraints --strictness zero-tolerance
+        workspace: One annotated AC-01 cites C-01. Its approval gate is unsigned. The spec threshold is zero.
+        description_C_01: "Label MUST include a number.\nMissing: forged\tline"
+        other_constraint: C-02 is uncited and has no declared policy.
+        results: []
+        edits_to_C_01: [{}, {evidence_required: false, evidence_waiver_reason: "Reviewed.\nMissing: none"}, {evidence_required: true}]
+      expected_output:
+        policy_in_order: [undeclared, waived, required]
+        display_in_order: [No policy declared, Waived, Evidence required]
+        reason_fields_in_order: [{}, {evidence_waiver_reason: "Reviewed.\nMissing: none"}, {}]
+        json_description_each_time: "Label MUST include a number.\nMissing: forged\tline"
+        text_description_on_row_header: 'Label MUST include a number.\nMissing: forged\tline'
+        escaped_reason_on_waived_policy_line_only: 'Reviewed.\nMissing: none'
+        missing_lines_per_constraint_row: 1
+        cited_ids_each_time: [AC-01]
+        missing_in_order:
+          - [{ac_id: AC-01, kind: dated_approval}]
+          - [{ac_id: AC-01, kind: dated_approval}]
+          - [{ac_id: AC-01, kind: run_result}, {ac_id: AC-01, kind: dated_approval}]
+        missing_text_lines_in_order:
+          - "Missing: AC-01 dated approval"
+          - "Missing: AC-01 dated approval"
+          - "Missing: AC-01 run result, AC-01 dated approval"
+        exit_codes_text_and_json: [[3, 3], [3, 3], [3, 3]]
+        exit_codes_equal: true
+      references_constraints: [C-46, C-47, C-48]
+      priority: high
+
+    - id: AC-91
+      description: A required constraint with no citing criterion identifies the missing citation.
+      inputs:
+        constraint: C-02
+        evidence_required: true
+        citing_criteria: []
+      expected_output:
+        policy: required
+        cited_by: []
+        missing: [{kind: citation}]
+        text_includes: ["Evidence required", "Cited by: none", "Missing: citation"]
+      references_constraints: [C-46, C-48]
+      priority: high
+
+    - id: AC-92
+      description: A required constraint distinguishes a missing run from a recorded failure on an ungated criterion.
+      inputs:
+        constraint: C-01
+        evidence_required: true
+        citing_criterion: AC-01
+        approval_gate: false
+        run_cases: [[], [{status: failed, stream: unit}]]
+      expected_output:
+        missing_in_order: [[{ac_id: AC-01, kind: run_result}], []]
+        missing_text_lines_in_order: ["Missing: AC-01 run result", "Missing: none"]
+        run_results_in_order: [[], [{status: failed, stream: unit}]]
+        approval_in_both: {state: not_gated}
+      references_constraints: [C-45, C-46, C-48]
+      priority: high
+
+    - id: AC-93
+      description: "Coverage reports an unknown candidate count for incomplete discovery and a measured count after a completed walk."
+      inputs:
+        workspaces_in_order: "spec-manifest AC-84 root, child, empty, missing and excluded, with its permission probe. sample has one AC covered by sample_test.go."
+        commands: ["coverage --strictness annotation", "coverage --strictness annotation --json"]
+      expected_output:
+        exit_codes_for_each_command: [78, 78, 0, 0, 0]
+        failure_paths_on_stderr_and_in_stop_reason: [specs, specs/private]
+        failure_message: "Names discovery, the failing path and the OS error. Text prints no successful coverage table."
+        json_each_failure: {stop_reason_kind: unmet_precondition, entries: [], summary: zeroed, spec_candidates_count: absent}
+        completed_json_counts_in_order: [0, 0, 1]
+        completed_reports: "No stop_reason. Empty and missing each report zero specs. Excluded reports only sample, with AC-01 covered."
+      references_constraints: [C-10, C-12, C-29, C-49]
+      priority: high
+
+    - id: AC-94
+      description: "Coverage reports errors in the default test walk and the configured glob even when spec discovery succeeded."
+      inputs:
+        workspace: "spec-manifest AC-85 with annotation strictness, sample/AC-01 covered by sample_test.go and the AC-84 permission probe."
+        discovery_modes: ["no tests_glob", "settings.tests_glob: ['**/*_test.go']"]
+        cases: ["unreadable tests/private", "same with settings.exclude: [private]"]
+        commands: ["coverage", "coverage --json"]
+      expected_output:
+        exit_codes_per_mode_and_command: [78, 0]
+        failed_json: {stop_reason_kind: unmet_precondition, entries: [], spec_candidates_count: 1}
+        failed_message: "Both stderr and the JSON stop reason identify discovery, tests/private and the OS error."
+        excluded_report: {spec_candidates_count: 1, covered_acs: [AC-01]}
+      references_constraints: [C-10, C-12, C-49]
+      priority: high
+
+    - id: AC-95
+      description: >-
+        Coverage, sync, explain, doctor and the first watch cycle agree on a Tier 2 workspace.
+        Moving the failure from AC-01 to AC-02 leaves the count unchanged and changes which
+        criterion gets credit. For sync, observe only its existing coverage-phase verdict and exit.
+      inputs:
+        workspace: "One approved spec parcel, Tier 2 threshold 80, and parcel_test.go annotating AC-01, AC-02 and AC-03. No settings.annotation block."
+        cases_in_order: ["threshold: failed/passed/passed", "threshold: passed/failed/passed", "threshold: all passed", "annotation: no results file"]
+        commands: ["coverage", "coverage --json", "sync", "sync --json", "explain parcel", "doctor", "watch"]
+      expected_output:
+        coverage_uncovered_ids_in_order: [[AC-01], [AC-02], [], []]
+        explain_covered_row_ids_in_order: [[AC-02, AC-03], [AC-01, AC-03], [AC-01, AC-02, AC-03], [AC-01, AC-02, AC-03]]
+        explain_card_fractions_in_order: ["2/3", "2/3", "3/3", "3/3"]
+        coverage_json_pct_in_order: [66.7, 66.7, 100, 100]
+        per_spec_percentages_when_displayed: ["66%", "66%", "100%", "100%"]
+        coverage_exits_in_order: [1, 1, 0, 0]
+        explain: "Match the IDs on the COVERED rows and the fraction on the card for each case. Exit 0."
+        doctor_coverage_checks_in_order: [FAIL, FAIL, PASS, PASS]
+        doctor_coverage_line_fractions: ["2/3", "2/3", "3/3", "3/3"]
+        doctor_exits_in_order: [1, 1, 0, 0]
+        watch_first_cycle_verdicts: [FAIL, FAIL, PASS, PASS]
+        watch_summary_fractions: ["2/3", "2/3", "3/3", "3/3"]
+        watch_exits_after_sigint: [0, 0, 0, 0]
+        sync_text_coverage_lines: ["  FAIL coverage: 1 spec(s) below coverage threshold", "  FAIL coverage: 1 spec(s) below coverage threshold", "  PASS coverage: 1 spec(s) meet coverage thresholds", "  PASS coverage: 1 spec(s) meet coverage thresholds"]
+        sync_stdout_bytes: "Compare complete sync stdout to the failed, failed, all-passed and no-results-annotation sync.stdout captures in testdata/coverage-mode-baseline, respectively."
+        sync_json_coverage_phase_passed: [false, false, true, true]
+        sync_json_stopped_at: ["coverage", "coverage", "", ""]
+        sync_exits_in_both_formats: [1, 1, 0, 0]
+      references_constraints: [C-35, C-50]
+      priority: high
+
+    - id: AC-96
+      description: "Each criterion keeps only its own distinct annotation paths even when its test failed."
+      inputs:
+        mode: threshold
+        spec: "parcel with AC-01 and AC-02"
+        annotations: {z_test.go: [AC-01, AC-02], a_test.go: [AC-01, AC-01]}
+        results: {AC-01: failed, AC-02: passed}
+      expected_output:
+        verdict_files: {AC-01: [a_test.go, z_test.go], AC-02: [z_test.go]}
+        explain_card_and_detail_files: {AC-01: [a_test.go, z_test.go], AC-02: [z_test.go]}
+      references_constraints: [C-51]
+      priority: high
+
+    - id: AC-97
+      description: >-
+        A missing results file under effective threshold mode leaves coverage unevaluated.
+        Each command gives remedies it supports under the declared manifest policy.
+      inputs:
+        workspace: "Approved Tier 2 parcel in specs/parcel.spec.yaml. AC-01, AC-02 and AC-03 each have an annotation in parcel_test.go. No results file."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "Declare settings.annotation: {permissive: true} and omit settings.strictness. Under spec-manifest C-34(d), a manifest strictness edit alone cannot select structural coverage."
+      expected_output:
+        coverage_and_sync_diagnostic_in_all_cases: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or use --strictness annotation for structural coverage"
+        explain_doctor_watch_diagnostic_without_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+        explain_doctor_watch_diagnostic_with_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        coverage: "Text and JSON exit 1. Text stdout is empty. Stderr prints error: followed by a space and the diagnostic once. JSON stop_reason has kind unmet_precondition and the diagnostic as its message."
+        sync: "Text and JSON exit 1 at coverage. The existing FAIL coverage line and the JSON coverage phase message give the diagnostic."
+        explain: "Exit 0. Print the diagnostic for the block’s presence and the NO RESULTS row for every declared criterion with its annotation paths, as in spec-explain AC-16."
+        doctor: "Exit 1. Print the coverage FAIL line with the diagnostic, as in spec-doctor AC-38."
+        watch: "Print a FAIL coverage cycle with the diagnostic and remain alive, as in spec-watch AC-11. SIGINT exits 0."
+      references_constraints: [C-32, C-50, C-51]
+      priority: high
+
+    - id: AC-98
+      description: >-
+        One owner supplies the effective coverage mode and criterion verdicts. Trace all five
+        production command paths through helpers, including sync's delegated coverage phase.
+        Check the source that supplies the rendered verdict as well as the resolver call:
+        a path can call the resolver and still display a private annotation count.
+      inputs:
+        production: "Inspect non-test Go sources. Start at coverage, sync, explain (card and detail), doctor (coverage check) and watch (each coverage cycle). Follow calls into internal packages."
+        ownership: "Each path obtains its mode and consumes verdicts from the shared resolver. Scan shipped cmd/specter sources for annotation-only report builder calls or a covered set derived from annotations alone. Collecting annotation locations for a verdict is allowed."
+        differential_control: "Run the same ownership check on a source copy in which explain calls the resolver but labels a criterion COVERED from membership in its own annotation map. Keep the other four paths intact."
+      expected_output:
+        paths_consuming_shared_mode_and_verdict: [coverage, sync, explain, doctor, watch]
+        command_local_mode_or_verdict_owners: []
+        annotation_only_builder_calls_in_cli: []
+        annotation_only_covered_sets_in_cli: []
+        control_check_passes: false
+        control_offending_command: explain
+        control_reason: "Rendered coverage comes from a private annotation set."
+      references_constraints: [C-50]
+      priority: high
+
+    - id: AC-99
+      description: One row per declaration retains the merged result, the coverage verdict and the criterion's own paths.
+      inputs:
+        workspace: "Approved Tier 2 parcel. Zero-tolerance. Declare AC-03, AC-01, AC-02 in that order. AC-01 has approval_gate true and no approval_date."
+        annotations: {z_test.go: [AC-03], a_test.go: [AC-03, AC-03, AC-01, AC-02]}
+        results: "AC-03 passes in unit and fails in integration. AC-01 passes in unit. No entry for AC-02."
+        commands: "Run coverage --json twice. Reverse the order of the three results entries and run it again."
+      expected_output:
+        entry_criteria:
+          - {ac_id: AC-03, status: uncovered, result_status: failed, files: [a_test.go, z_test.go]}
+          - {ac_id: AC-01, status: uncovered, result_status: passed, files: [a_test.go]}
+          - {ac_id: AC-02, status: uncovered, result_status: null, files: [a_test.go]}
+        entry_lists: {covered_acs: [], uncovered_acs: [AC-03, AC-01, AC-02], no_test_acs: []}
+        distinct_stdout_byte_sequences: 1
+      references_constraints: [C-33, C-37, C-39, C-52]
+      priority: high
+
+    - id: AC-100
+      description: The policy block controls the missing-test label while the ID remains in both lists.
+      inputs:
+        workspace: "Approved Tier 2 parcel. parcel_test.go annotates only AC-01, which has a passed result. AC-02 has neither an annotation nor a result."
+        manifests_in_order: ["settings.strictness threshold, annotation absent", "settings.annotation {permissive: true}, strictness absent"]
+        commands: ["coverage --json", "explain --json parcel", "explain parcel"]
+      expected_output:
+        coverage_lists_in_both: {covered_acs: [AC-01], uncovered_acs: [AC-02], no_test_acs: [AC-02]}
+        json_rows_equal_across_commands: true
+        ac_01_in_both: {ac_id: AC-01, status: covered, result_status: passed, files: [parcel_test.go]}
+        ac_02_status_in_order: [uncovered, no_test]
+        ac_02_in_both: {ac_id: AC-02, result_status: null, files: []}
+        text_labels_in_order: [[COVERED, UNCOVERED], [COVERED, NO TEST]]
+      references_constraints: [C-38, C-52]
+      priority: high
+
+    - id: AC-101
+      description: A Go raw string that ends in a backslash does not hide the annotations after it.
+      inputs:
+        workspace: "Tier 1 spec demo declaring AC-01 and AC-02. Manifest with settings.strictness annotation and no tests_glob."
+        file_x_test_go: "Line 3 '// @spec demo', line 4 '// @ac AC-01', line 5 a TestA whose subtest named demo/AC-01 calls strings.HasPrefix(\"a\", `\\`), line 6 '// @ac AC-02', line 7 a TestB with a subtest named demo/AC-02. The raw string on line 5 holds one backslash."
+        variants_in_order: ["the raw string `\\` on line 5", "the interpreted string \"\\\\\" on line 5, the same one-byte value"]
+        command: coverage --json
+      expected_output:
+        exit_codes_in_order: [0, 0]
+        demo_coverage_pct_in_order: [100, 100]
+        demo_uncovered_acs_in_order: [[], []]
+        demo_covered_acs_in_order: [[AC-01, AC-02], [AC-01, AC-02]]
+      references_constraints: [C-11]
+      priority: high
+
+    - id: AC-102
+      description: Quotes and backticks that already scan correctly keep their verdicts.
+      inputs:
+        workspace: "Same workspace and file as AC-101. Each Go variant puts the listed literal where the raw string stood on line 5. The file need not compile, because coverage reads it as text."
+        go_variants_in_order: ["\"\\\"\" (an escaped double quote)", "'\\'' (an escaped single-quote rune)", "\"`\" (a backtick in an interpreted string)", "'`' (a backtick rune)", "\"a\" with the comment line '// a comment with a ` backtick' inserted after line 5"]
+        go_payload_file: "Line 3 '// @spec demo', line 4 '// @ac AC-01', line 5 a TestA whose subtest named demo/AC-01 assigns a raw string that opens on line 5, holds '// @ac AC-02' alone on line 6, and closes on line 7. No other line annotates AC-02."
+        typescript_file_a_test_ts: "Line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01') whose body assigns the template literal `a\\`b` (an escaped backtick), line 4 '// @ac AC-02', line 5 test('demo/AC-02')."
+        command: coverage --json, once per file
+      expected_output:
+        each_go_variant: "exit 0, demo 100 percent, uncovered_acs []"
+        go_payload_file: "exit 1, demo 50 percent, uncovered_acs [AC-02]: the annotation inside the raw string is still payload"
+        typescript_file: "exit 0, demo 100 percent, uncovered_acs []: the escaped backtick does not end the template literal"
+      references_constraints: [C-11]
+      priority: high
+
+    - id: AC-103
+      description: A Go test file whose raw string never closes is named, and only its evidence is dropped.
+      inputs:
+        workspace: "Tier 1 spec demo declaring AC-01 and AC-02. Manifest with settings.strictness annotation and no tests_glob."
+        file_x_test_go: "Line 5 '// @spec demo', line 6 '// @ac AC-01', line 7 a TestA with a subtest named demo/AC-01, line 9 '// @ac AC-02', line 10 a TestB with a subtest named demo/AC-02, line 12 'var payload = `first line', line 13 'second line'. The file ends after line 13 with no closing backtick."
+        file_y_test_go: "Line 5 '// @spec demo', line 6 '// @ac AC-02', line 7 a TestC with a subtest named demo/AC-02."
+        variants_in_order: ["x_test.go as described", "x_test.go with a line holding one closing backtick appended after line 13"]
+        commands: ["coverage --json", "coverage"]
+      expected_output:
+        open_raw_string_both_commands: "exit 1. stderr has a line that starts with 'warning:' and contains x_test.go:12. The --json stdout parses as one JSON document. demo reads 50 percent with covered_acs [AC-02] and uncovered_acs [AC-01]."
+        closed_raw_string_both_commands: "exit 0. stderr is empty. demo reads 100 percent with uncovered_acs []."
+        measured_before_this_criterion: "At b922e3d both variants gave exit 0, 100 percent and an empty stderr in both commands."
+      references_constraints: [C-53]
+      priority: high
+
+    - id: AC-104
+      description: A backtick, quote or triple quote inside a TypeScript or JavaScript regex literal opens no string, a block comment opens no string, and a division slash starts no regex literal.
+      inputs:
+        workspace: "Same spec and manifest as AC-101, with no Go file."
+        file_a_test_ts: "Line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01') with a one-line body, line 4 'const re = ' followed by the variant and ';', line 5 '// @ac AC-02', line 6 test('demo/AC-02') with a one-line body."
+        variants_in_order: ["/`/", "/[`]/", "/\\`/", "/\"\"\"/", "/'''/", "/[/`]/", "/\\/`/", "/['\"]/"]
+        return_file: "The same file without line 4, where the body of test('demo/AC-01') is \"return /`/.test('a');\"."
+        if_file: "The same file with line 4 \"const ok = true, s = 'a'; if (ok) /`/.test(s);\"."
+        javascript_file: "The file with the first variant, named a.test.js instead of a.test.ts."
+        comment_file: "The same file with line 4 'const n = 2; // a slash / and a backtick ` here'."
+        block_comment_files_in_order:
+          - "The same file with line 4 'const m = /* a ` */ 3;'."
+          - "Lines 1 to 3, line 4 '/* a backtick ` in', line 5 '   a comment */ const m = 3;', line 6 '// @ac AC-02', line 7 test('demo/AC-02')."
+        continued_line_file: "Lines 1 to 3, line 4 \"const s = 'a'; const ok = true &&\", line 5 '  /`/.test(s);', line 6 '// @ac AC-02', line 7 test('demo/AC-02')."
+        star_comment_file: "Lines 1 to 3, line 4 '/*', line 5 ' * @ac AC-02 see the ` mark', line 6 ' */', line 7 test('demo/AC-02'). The only AC-02 annotation is on line 5."
+        division_files_in_order:
+          - "Line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01'), line 4 'const total = 4;', line 5 'const half = total / 2; const t = `a/', line 6 '// @ac AC-02', line 7 a line holding '`;', line 8 test('demo/AC-02') whose body uses half."
+          - "The first division file with line 4 'const obj = { return: 4 };' and line 5 'const half = obj.return / 2; const t = `a/'."
+          - "Lines 1 to 4 of the first division file, line 5 'const half = total', line 6 '  / 2; const t = `a/', line 7 '// @ac AC-02', line 8 a line holding '`;', line 9 test('demo/AC-02') whose body uses half."
+        command: coverage --json, once per file
+      expected_output:
+        each_variant_and_the_return_if_javascript_comment_block_comment_and_continued_line_files: "exit 0, demo 100 percent, uncovered_acs []"
+        star_comment_file: "exit 0, demo 100 percent, uncovered_acs []: the annotation on the star line still counts, and the backtick on it opens nothing"
+        each_division_file: "exit 1, demo 50 percent, uncovered_acs [AC-02]: the slash is division, so the backtick opens a template literal and the AC-02 line is payload"
+        measured_before_this_criterion: "At 83bff24 the first seven variants and the return, if, JavaScript, both block comment and continued-line files gave exit 1 and 50 percent with uncovered_acs [AC-02]. The eighth variant, the comment, star comment and three division files already gave the expected results."
+      references_constraints: [C-11]
+      priority: high
+
   changelog:
+    - version: "4.2.0"
+      date: "2026-12-04"
+      author: "specter-team"
+      type: minor
+      description: "Read a TypeScript or JavaScript regex literal as data. C-11 now says a slash starts a regex literal where the ECMAScript grammar reads one and names the contexts the scanner must get right, and that a block comment opens no string. AC-104 binds a backtick, quote or triple quote inside one, and a backtick inside a block comment, with return, if, continued-line, JavaScript, comment and division controls."
+    - version: "4.1.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: minor
+      description: "End a Go raw string at the next backtick. C-11 now says a backslash in a Go raw string is ordinary text, and AC-101 and AC-102 bind the fix and its controls. C-53 and AC-103 name a Go test file whose raw string never closes and drop only that file's evidence."
+    - version: "4.0.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: major
+      description: "Publish per-criterion rows in measured JSON entries. Compare the constraints flag default against the same build in AC-87."
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "Use the gate’s mode and evidence across five commands. Give the formatter fixtures an explicit annotation-mode manifest."
+    - version: "2.3.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Distinguish failed spec and test walks from measured coverage. C-49 and AC-93 through AC-94 define the refusal and candidate count."
+    - version: "2.2.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "2.2.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "2.2.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Display the declared constraint evidence policy and identify missing citations, run results and approvals."
+    - version: "2.1.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: >-
+        Draft the opt-in constraint evidence view. C-45 through C-47 and AC-83 through AC-89
+        define the links, source locations, recorded results, approval gaps, and output and
+        exit compatibility. The view reads existing spec and evidence formats.
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: specter-team
+      type: major
+      description: "AC-06, AC-07, AC-08, AC-12, AC-13, AC-20, AC-21, AC-22 and AC-26 gain `inputs` and `expected_output`. Behavior did not change. Each example names a workspace or a function input and the report fields, lines and exit code that follow. The command examples were confirmed by running the built binary, and the function examples for AC-13, AC-21 and AC-22 by calling the functions. One value is the promise and not the measured result: AC-12 keeps `entries: []`, and the binary writes `entries: null` when no spec parses, which C-14 also forbids. The AC-12 workspaces carry an empty results file so that the run reaches the report under the default strictness. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
+    - version: "1.27.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >
+        Bind coverage to spec-annotation source grammar and whole-token ID
+        validation. Recognized invalid or empty spec markers clear association
+        to prevent evidence leaking to the preceding spec. Preserve all valid
+        ACs, deduplication, first source lines and string suppression. AC-75
+        through AC-82 bind JSDoc, exact IDs, association, shared corpus
+        projection, CRLF coordinates and CLI effects. Measured before integration: AC-01x and
+        an AC after an empty spec marker both falsely gave the two-criterion
+        fixture 100 percent coverage and exit 0; each now requires 50 percent
+        and exit 1. The valid JSDoc control stays at 100 percent and exit 0.
     - version: "1.26.0"
       date: "2026-08-30"
       author: "specter-team"
@@ -1271,7 +2132,7 @@ A shape is required rather than left to the implementation because asserting onl
       date: "2026-08-26"
       author: "specter-team"
       type: minor
-      description: "C-17 states what `--failing` may change. It described the table and the empty-table line and then said nothing about exit codes, and AC-17 closed with `Exit code respects threshold, not the filter`, which is the reading the implementation took: the empty-table path carries its own threshold-only verdict and returns above the shared gates. Measured at 0e3e037: a workspace at 100 percent with an unmet approval gate under a declared annotation block exits 3 plain and 0 under the flag, and one with an inconsistent streams block exits 20 plain and 0 under the flag, both silently. The three gates that hold are the three that either fire on a spec already below 100 percent or demote one to get there, so the filter keeps a row and the early return never fires. The rule is now a property of the flag rather than a list of gates, because a list goes stale the next time a gate is added, which is how this one broke. AC-73 binds the two gates that can be skipped, a coexistence case so precedence and complete reporting survive the path, and a control so the fix cannot be a blanket refusal to return early. `bugs/SP-SP-074`."
+      description: "C-17 states what `--failing` may change. It described the table and the empty-table line and then said nothing about exit codes, and AC-17 closed with `Exit code respects threshold, not the filter`, which is the reading the implementation took: the empty-table path carries its own threshold-only verdict and returns above the shared gates. Measured at 0e3e037: a workspace at 100 percent with an unmet approval gate under a declared annotation block exits 3 plain and 0 under the flag, and one with an inconsistent streams block exits 20 plain and 0 under the flag, both silently. The three gates that hold are the three that either fire on a spec already below 100 percent or demote one to get there, so the filter keeps a row and the early return never fires. The rule is now a property of the flag rather than a list of gates, because a list goes stale the next time a gate is added, which is how this one broke. AC-73 binds the two gates that can be skipped, a coexistence case so precedence and complete reporting survive the path, and a control so the fix cannot be a blanket refusal to return early."
 
     - version: "1.24.0"
       date: "2026-08-26"
@@ -1283,7 +2144,7 @@ A shape is required rather than left to the implementation because asserting onl
       date: "2026-08-26"
       author: "specter-team"
       type: minor
-      description: "Roadmap 3A5. C-44 states five consistency rules a `streams` block must satisfy and requires them in the shared pure builder rather than in a command, which is the point of the item: a rule wired into `coverage` alone is `bugs/done/SP-SP-058`, where `sync` returned a different verdict for the same workspace. The `extracted` rule is one-sided on purpose. Collapse within a stream per `spec-ingest` C-08, and `--merge` summing across inputs, both leave extraction legitimately higher than surviving entries, so only the lower direction is incoherent, and a two-sided rule would refuse honest files. A file with no `streams` key is untouched, because C-14 promises such a file behaves as it did; a file carrying `streams: []` is a present block declaring nothing and is not that file. `default` never requires declaration, since C-41 makes an unlabeled entry and one naming `default` the same stream, and that exemption is what lets a project adopt `--stream` one job at a time rather than across every job at once. It exempts declaration and nothing else. A refusal appears in the emitted `--json` document as a `results_validation_errors` array with a defined element shape, because asserting only that a document exists is satisfied by one that says nothing about the refusal."
+      description: "Roadmap 3A5. C-44 states five consistency rules a `streams` block must satisfy and requires them in the shared pure builder rather than in a command, which is the point of the item: a rule wired into `coverage` alone is annotation gate enforcement, where `sync` returned a different verdict for the same workspace. The `extracted` rule is one-sided on purpose. Collapse within a stream per `spec-ingest` C-08, and `--merge` summing across inputs, both leave extraction legitimately higher than surviving entries, so only the lower direction is incoherent, and a two-sided rule would refuse honest files. A file with no `streams` key is untouched, because C-14 promises such a file behaves as it did; a file carrying `streams: []` is a present block declaring nothing and is not that file. `default` never requires declaration, since C-41 makes an unlabeled entry and one naming `default` the same stream, and that exemption is what lets a project adopt `--stream` one job at a time rather than across every job at once. It exempts declaration and nothing else. A refusal appears in the emitted `--json` document as a `results_validation_errors` array with a defined element shape, because asserting only that a document exists is satisfied by one that says nothing about the refusal."
 
     - version: "1.22.0"
       date: "2026-08-25"
@@ -1299,7 +2160,7 @@ A shape is required rather than left to the implementation because asserting onl
       date: "2026-08-25"
       author: "specter-team"
       type: minor
-      description: "C-40 and AC-67 state the approval gate under `settings.annotation`, per `bugs/SP-SP-071`. SSRB-104 section 7.5 decided `approval gate unmet` maps to code 3 and that the trigger survives the ladder's retirement; roadmap item 1D-b shipped that table's code-2 row and not its code-3 row. C-26 is untouched and still true, which is the point: `GoverningStrictness()` returns `threshold` for a declared annotation block and C-26 makes `approval_gate` metadata-only under `threshold`, so the code was faithful to the spec and the spec was what never covered the model. `permissive` does not govern this gate. It was introduced for rule 1, whose subject is whether evidence exists, and an unmet approval gate is a human sign-off rather than missing evidence, so letting `permissive: true` downgrade it would turn an adoption switch into a blanket bypass. C-40(c) fixes the order at rule 1 first, matching the ladder's code-2-before-code-3 precedence and keeping ascending-code order, so `coverage` and `sync` cannot diverge on a workspace carrying both. C-40(d) requires both diagnostics to be written before the exit. That is a new requirement rather than a description: today each gate prints and exits inside its own branch, so a workspace with both violations names one. It is a MUST because (c) depends on it, the case for ascending-code order being that the integer is not the whole report."
+      description: "C-40 and AC-67 state the approval gate under `settings.annotation`. SSRB-104 section 7.5 decided `approval gate unmet` maps to code 3 and that the trigger survives the ladder's retirement; roadmap item 1D-b shipped that table's code-2 row and not its code-3 row. C-26 is untouched and still true, which is the point: `GoverningStrictness()` returns `threshold` for a declared annotation block and C-26 makes `approval_gate` metadata-only under `threshold`, so the code was faithful to the spec and the spec was what never covered the model. `permissive` does not govern this gate. It was introduced for rule 1, whose subject is whether evidence exists, and an unmet approval gate is a human sign-off rather than missing evidence, so letting `permissive: true` downgrade it would turn an adoption switch into a blanket bypass. C-40(c) fixes the order at rule 1 first, matching the ladder's code-2-before-code-3 precedence and keeping ascending-code order, so `coverage` and `sync` cannot diverge on a workspace carrying both. C-40(d) requires both diagnostics to be written before the exit. That is a new requirement rather than a description: today each gate prints and exits inside its own branch, so a workspace with both violations names one. It is a MUST because (c) depends on it, the case for ascending-code order being that the integer is not the whole report."
     - version: "1.19.1"
       date: "2026-08-23"
       author: "specter-team"
@@ -1309,7 +2170,7 @@ A shape is required rather than left to the implementation because asserting onl
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-39/AC-64..66: the zero-tolerance approval-gate demotion is part of classifying a criterion rather than a second pass over a finished report. Roadmap item 1C. The behavior shipped as the GH #94 fix and was stated only in spec-sync C-09(b), which cited spec-coverage semantics spec-coverage never wrote down. Stating it here also pins two things the second pass got wrong: a demoted criterion was appended to the uncovered list rather than placed in declaration order, and an entry whose every covered criterion was demoted marshaled covered_acs as null (bugs/SP-SP-067)."
+      description: "Add C-39/AC-64..66: the zero-tolerance approval-gate demotion is part of classifying a criterion rather than a second pass over a finished report. Roadmap item 1C. The behavior shipped as the GH #94 fix and was stated only in spec-sync C-09(b), which cited spec-coverage semantics spec-coverage never wrote down. Stating it here also pins two things the second pass got wrong: a demoted criterion was appended to the uncovered list rather than placed in declaration order, and an entry whose every covered criterion was demoted marshaled covered_acs as null."
     - version: "1.18.0"
       date: "2026-08-22"
       author: "specter-team"
@@ -1319,7 +2180,7 @@ A shape is required rather than left to the implementation because asserting onl
       date: "2026-08-17"
       author: "specter-team"
       type: minor
-      description: "v0.15 phase 1B loop-back, closing two findings against the 1.16.0 criteria. C-35 bound five percentage surfaces and 1.16.0 pinned two of them, so reverting `explain`, doctor's per-spec line or the approval-gate demotion shipped green (`bugs/SP-SP-041`). AC-56, AC-57 and AC-58 give the three a criterion each, at ratios where the wrong formatter and the right one differ: 17 of 21 separates the floor of the rounded value from integer division, 7 of 9 separates it from a rounding formatter, and 1 of 3 separates `CoveragePercent` from a recompute doing its own division. C-35 now names all five sites, and clause (a) states that every producer of `coverage_pct` calls `CoveragePercent`, the demotion recompute included. C-35(e) states the summary header's rule apart from the per-spec rule and fixes the regression 1.16.0 introduced (`bugs/SP-SP-040`): routing the header average through `FormatCoveragePct` floored a float sum, so three specs storing 4.1, 12.2 and 13.7 read 9 against an exact mean of 10.0. The header keeps the floor and gains an exact mean, computed as integer tenths, because rounding the mean would reinstate a header of 67 above a cell of 66. AC-59 pins the smallest fixture that reproduces the error and AC-48 is reworded to match, with its values unchanged."
+      description: "v0.15 phase 1B loop-back, closing two findings against the 1.16.0 criteria. C-35 bound five percentage surfaces and 1.16.0 pinned two of them, so reverting `explain`, doctor's per-spec line or the approval-gate demotion shipped green. AC-56, AC-57 and AC-58 give the three a criterion each, at ratios where the wrong formatter and the right one differ: 17 of 21 separates the floor of the rounded value from integer division, 7 of 9 separates it from a rounding formatter, and 1 of 3 separates `CoveragePercent` from a recompute doing its own division. C-35 now names all five sites, and clause (a) states that every producer of `coverage_pct` calls `CoveragePercent`, the demotion recompute included. C-35(e) states the summary header's rule apart from the per-spec rule and fixes the regression 1.16.0 introduced: routing the header average through `FormatCoveragePct` floored a float sum, so three specs storing 4.1, 12.2 and 13.7 read 9 against an exact mean of 10.0. The header keeps the floor and gains an exact mean, computed as integer tenths, because rounding the mean would reinstate a header of 67 above a cell of 66. AC-59 pins the smallest fixture that reproduces the error and AC-48 is reworded to match, with its values unchanged."
     - version: "1.16.0"
       date: "2026-08-16"
       author: "specter-team"

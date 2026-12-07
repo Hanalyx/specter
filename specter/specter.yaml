@@ -14,4 +14,4 @@ system:
 settings:
   specs_dir: specs
   annotation:
-    permissive: true
+    permissive: false

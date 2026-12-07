@@ -30,7 +30,7 @@ func (m *mockAdapter) InferSystemName(files []SourceFile) string                
 
 // @ac AC-11
 func TestDetectAdapter_GoFiles(t *testing.T) {
-	t.Run("spec-reverse/AC-11 detect adapter go files", func(t *testing.T) {
+	t.Run("spec-reverse/AC-11/detect adapter go files", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "main.go", Content: "package main"},
 			{Path: "handler.go", Content: "package main"},
@@ -54,7 +54,7 @@ func TestDetectAdapter_GoFiles(t *testing.T) {
 
 // @ac AC-12
 func TestDetectAdapter_TypeScriptFiles(t *testing.T) {
-	t.Run("spec-reverse/AC-12 detect adapter typescript files", func(t *testing.T) {
+	t.Run("spec-reverse/AC-12/detect adapter typescript files", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "index.ts", Content: "import foo from 'bar'"},
 			{Path: "schema.ts", Content: "import z from 'zod'"},
@@ -78,7 +78,7 @@ func TestDetectAdapter_TypeScriptFiles(t *testing.T) {
 
 // @ac AC-11
 func TestDetectAdapter_NoFiles(t *testing.T) {
-	t.Run("spec-reverse/AC-11 detect adapter no files", func(t *testing.T) {
+	t.Run("spec-reverse/AC-11/detect adapter no files", func(t *testing.T) {
 		adapters := []Adapter{
 			&mockAdapter{name: "go", extensions: []string{".go"}},
 		}
@@ -91,7 +91,7 @@ func TestDetectAdapter_NoFiles(t *testing.T) {
 
 // @ac AC-11
 func TestDetectLanguage(t *testing.T) {
-	t.Run("spec-reverse/AC-11 detect language", func(t *testing.T) {
+	t.Run("spec-reverse/AC-11/detect language", func(t *testing.T) {
 		tests := []struct {
 			path string
 			want string

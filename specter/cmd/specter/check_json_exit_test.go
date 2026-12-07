@@ -1,4 +1,4 @@
-// check_json_exit_test.go -- CLI integration tests for v0.15 SP-SP-021:
+// check_json_exit_test.go -- CLI integration tests for v0.15 JSON check exit status:
 // exit-code parity between `specter check` and `specter check --json`
 // (spec-check 1.7.0, C-14, AC-28 through AC-33).
 //
@@ -293,7 +293,7 @@ func decodeSoleJSONDocument(t *testing.T, stdout string) any {
 //
 // @ac AC-28
 func TestCheckJSONExit_DuplicateACID_BothFormatsExitOne(t *testing.T) {
-	t.Run("spec-check/AC-28 duplicate ac id exits 1 under check and under check --json", func(t *testing.T) {
+	t.Run("spec-check/AC-28/duplicate ac id exits 1 under check and under check --json", func(t *testing.T) {
 		// Declaration order AC-01, AC-02, AC-01 is what the criterion
 		// specifies. Every AC references C-01, so the spec has no orphan and
 		// the duplicate is the only defect.
@@ -431,7 +431,7 @@ func TestCheckJSONExit_EveryDiagnosticKind_ParityHolds(t *testing.T) {
 		severity string
 	}{
 		{
-			name:     "spec-check/AC-29 row_orphan tier 1 orphan constraint parity",
+			name:     "spec-check/AC-29/row_orphan tier 1 orphan constraint parity",
 			build:    orphanDir,
 			args:     []string{"check"},
 			wantCode: 1,
@@ -440,7 +440,7 @@ func TestCheckJSONExit_EveryDiagnosticKind_ParityHolds(t *testing.T) {
 			severity: "error",
 		},
 		{
-			name:     "spec-check/AC-29 row_unknown_spec_ref parity under --test",
+			name:     "spec-check/AC-29/row_unknown_spec_ref parity under --test",
 			build:    unknownRefDir,
 			args:     []string{"check", "--test"},
 			wantCode: 1,
@@ -449,7 +449,7 @@ func TestCheckJSONExit_EveryDiagnosticKind_ParityHolds(t *testing.T) {
 			severity: "error",
 		},
 		{
-			name:     "spec-check/AC-29 row_malformed_ac_id parity under --test",
+			name:     "spec-check/AC-29/row_malformed_ac_id parity under --test",
 			build:    malformedDir,
 			args:     []string{"check", "--test"},
 			wantCode: 1,
@@ -458,7 +458,7 @@ func TestCheckJSONExit_EveryDiagnosticKind_ParityHolds(t *testing.T) {
 			severity: "error",
 		},
 		{
-			name:     "spec-check/AC-29 row_clean parity at exit 0",
+			name:     "spec-check/AC-29/row_clean parity at exit 0",
 			build:    cleanDir,
 			args:     []string{"check"},
 			wantCode: 0,
@@ -524,7 +524,7 @@ func TestCheckJSONExit_EveryDiagnosticKind_ParityHolds(t *testing.T) {
 //
 // @ac AC-30
 func TestCheckJSONExit_WarningOnly_BothFormatsExitZero(t *testing.T) {
-	t.Run("spec-check/AC-30 warning-only run exits 0 under check and under check --json", func(t *testing.T) {
+	t.Run("spec-check/AC-30/warning-only run exits 0 under check and under check --json", func(t *testing.T) {
 		dir := tier2OrphanWorkspace(t)
 
 		textOut, textErr, textCode := runCLISplit(t, dir, "check")
@@ -572,7 +572,7 @@ func TestCheckJSONExit_WarningOnly_BothFormatsExitZero(t *testing.T) {
 //
 // @ac AC-31
 func TestCheckJSONExit_StrictUpgrade_BothFormatsExitOne(t *testing.T) {
-	t.Run("spec-check/AC-31 --strict upgrade exits 1 under check --strict and under check --strict --json", func(t *testing.T) {
+	t.Run("spec-check/AC-31/--strict upgrade exits 1 under check --strict and under check --strict --json", func(t *testing.T) {
 		dir := tier2OrphanWorkspace(t)
 
 		// Baseline: without --strict this workspace exits 0. Any 1 seen below
@@ -621,7 +621,7 @@ func TestCheckJSONExit_StrictUpgrade_BothFormatsExitOne(t *testing.T) {
 //
 // @ac AC-32
 func TestCheckJSONExit_InfoOnly_BothFormatsExitZero(t *testing.T) {
-	t.Run("spec-check/AC-32 info-only run exits 0 under check and under check --json", func(t *testing.T) {
+	t.Run("spec-check/AC-32/info-only run exits 0 under check and under check --json", func(t *testing.T) {
 		// Tier 3, a different spec id, a different constraint set, and three
 		// ACs. Only the orphan and the tier are shared with AC-30.
 		yaml := checkParitySpecYAML("audit-trail", "approved", 3,
@@ -684,7 +684,7 @@ func TestCheckJSONExit_InfoOnly_BothFormatsExitZero(t *testing.T) {
 //
 // @ac AC-33
 func TestCheckJSONExit_NonZeroExitCarriesWholeDocument(t *testing.T) {
-	t.Run("spec-check/AC-33 --json writes one complete document to stdout on a non-zero exit", func(t *testing.T) {
+	t.Run("spec-check/AC-33/--json writes one complete document to stdout on a non-zero exit", func(t *testing.T) {
 		// Declaration order AC-01, AC-02, AC-01, per the criterion. A
 		// different spec id and different constraint from AC-28, so the two
 		// criteria do not share a fixture.

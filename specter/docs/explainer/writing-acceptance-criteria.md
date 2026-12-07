@@ -141,7 +141,7 @@ in CI.
 // @spec payment-charge
 // @ac AC-04
 func TestCharge_NegativeAmount(t *testing.T) {
-    t.Run("payment-charge/AC-04 negative amount returns 400", func(t *testing.T) {
+    t.Run("payment-charge/AC-04/negative amount returns 400", func(t *testing.T) {
         // assertions
     })
 }

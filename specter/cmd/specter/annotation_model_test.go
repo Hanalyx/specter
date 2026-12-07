@@ -62,7 +62,7 @@ func annotationModelManifest(permissive string) string {
 // C-38(a),(b),(d): a criterion with no test fails, the tier does not excuse it,
 // and it exits 2.
 func TestAnnotationModel_MissingTestFailsRegardlessOfTier(t *testing.T) {
-	t.Run("spec-coverage/AC-60 missing test fails regardless of tier", func(t *testing.T) {
+	t.Run("spec-coverage/AC-60/missing test fails regardless of tier", func(t *testing.T) {
 		mk := func() string {
 			return annotationModelWorkspace(t, "ab-spec", 3,
 				[]string{"AC-01", "AC-02"}, []string{"AC-01"},
@@ -100,7 +100,7 @@ func TestAnnotationModel_MissingTestFailsRegardlessOfTier(t *testing.T) {
 //
 // C-38(c): permissive is a severity switch, not a scope switch.
 func TestAnnotationModel_PermissiveIsSeverityNotScope(t *testing.T) {
-	t.Run("spec-coverage/AC-61 permissive is severity not scope", func(t *testing.T) {
+	t.Run("spec-coverage/AC-61/permissive is severity not scope", func(t *testing.T) {
 		dir := annotationModelWorkspace(t, "ab-spec", 3,
 			[]string{"AC-01", "AC-02"}, []string{"AC-01"},
 			map[string]string{"AC-01": "passed"})
@@ -127,7 +127,7 @@ func TestAnnotationModel_PermissiveIsSeverityNotScope(t *testing.T) {
 // C-38(e): a pass rate below the tier is a different failure with a different
 // code. Every criterion here has a test, so there is no rule-1 violation.
 func TestAnnotationModel_PassRateFailureExitsOneNotTwo(t *testing.T) {
-	t.Run("spec-coverage/AC-62 pass rate failure exits one not two", func(t *testing.T) {
+	t.Run("spec-coverage/AC-62/pass rate failure exits one not two", func(t *testing.T) {
 		dir := annotationModelWorkspace(t, "pr-spec", 1,
 			[]string{"AC-01", "AC-02"}, []string{"AC-01", "AC-02"},
 			map[string]string{"AC-01": "passed", "AC-02": "failed"})
@@ -150,7 +150,7 @@ func TestAnnotationModel_PassRateFailureExitsOneNotTwo(t *testing.T) {
 // C-38(f): a declared block requires a results file and does not fall back to
 // a structural check.
 func TestAnnotationModel_BlockRequiresResultsFile(t *testing.T) {
-	t.Run("spec-coverage/AC-63 block requires a results file", func(t *testing.T) {
+	t.Run("spec-coverage/AC-63/block requires a results file", func(t *testing.T) {
 		dir := annotationModelWorkspace(t, "ab-spec", 3,
 			[]string{"AC-01", "AC-02"}, []string{"AC-01"}, nil)
 		putManifest(t, dir, annotationModelManifest("false"))

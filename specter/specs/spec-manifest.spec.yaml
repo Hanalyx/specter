@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "3.4.0"
+  version: "4.6.0"
   status: draft
   tier: 2
 
@@ -16,6 +16,8 @@ spec:
     dependencies:
       - "gopkg.in/yaml.v3 (YAML parsing)"
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse"
       - "spec-sync"
     assumptions:
@@ -150,7 +152,7 @@ spec:
       enforcement: error
 
     - id: C-22
-      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but adds or updates no `@spec` / `@ac` annotations. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone."
+      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line."
       type: technical
       enforcement: error
 
@@ -185,7 +187,7 @@ spec:
       enforcement: error
 
     - id: C-29
-      description: "`settings.exclude` patterns MUST support glob matching when the pattern contains any glob metacharacter (`*`, `?`). Glob patterns match against the relative path of each candidate directory using the same `**`/`*`/`?` semantics as `settings.tests_glob` (cmd/specter/glob.go matchGlob). Patterns WITHOUT glob metacharacters continue to match by directory name exactly (back-compat with v0.x). Examples: `node_modules` matches any dir named `node_modules` at any depth (back-compat); `.claude/**` matches `.claude/` and everything under it; `**/worktrees` matches any `worktrees` dir at any depth; `tests/fixtures/*` matches direct children of `tests/fixtures/`. Walk implementation MUST exit a matched directory (filepath.SkipDir) the same way as a bare-name match — both forms behave identically in terms of stopping recursion when the matched node is a directory. **Every default discovery walk MUST apply these patterns, and MUST apply them through one shared predicate.** Specter has two default walks, one for spec files and one for test files, and both are discovery over the same workspace, so a path the operator excluded is out of scope for both. One predicate rather than two conforming implementations: two copies of an exclusion decision drift, and this defect is what drift looks like. Spec discovery honored the setting and test discovery did not, so a workspace could exclude a git worktree or a vendored copy from spec discovery and still have its test files counted, which inflates coverage with files the operator believes are out of scope (`bugs/SP-SP-016`). **A walker MAY hold exclusions of its own, and those stay separate.** Test discovery skips `node_modules`, `dist` and `.git` whatever the manifest says. Be precise about what that adds, because the obvious reading is wrong: those three are already in the default list `ExcludePatterns()` returns, so with no `settings.exclude` declared both walks skip them anyway and the hardcoded skips are redundant. They matter only when a custom `settings.exclude` is declared, because a non-empty list **replaces** the defaults rather than extending them. In that case spec discovery stops skipping `node_modules` and test discovery does not. The rule here is therefore narrow: these are properties of the test walk, they are not manifest policy, and moving them into the shared predicate would change spec discovery's behavior under a custom exclude list. Whether a custom list should replace the defaults at all is a separate question this constraint does not settle. **`settings.tests_glob` is unchanged.** It overrides test discovery entirely, so this rule governs the default walk only."
+      description: "`settings.exclude` patterns MUST support glob matching when the pattern contains any glob metacharacter (`*`, `?`). Glob patterns match against the relative path of each candidate directory using the same `**`/`*`/`?` semantics as `settings.tests_glob` (cmd/specter/glob.go matchGlob). Patterns WITHOUT glob metacharacters continue to match by directory name exactly (back-compat with v0.x). Examples: `node_modules` matches any dir named `node_modules` at any depth (back-compat); `.claude/**` matches `.claude/` and everything under it; `**/worktrees` matches any `worktrees` dir at any depth; `tests/fixtures/*` matches direct children of `tests/fixtures/`. Walk implementation MUST exit a matched directory (filepath.SkipDir) the same way as a bare-name match — both forms behave identically in terms of stopping recursion when the matched node is a directory. **Every default discovery walk MUST apply these patterns, and MUST apply them through one shared predicate.** Specter has two default walks, one for spec files and one for test files, and both are discovery over the same workspace, so a path the operator excluded is out of scope for both. One predicate rather than two conforming implementations: two copies of an exclusion decision drift, and this defect is what drift looks like. Spec discovery honored the setting and test discovery did not, so a workspace could exclude a git worktree or a vendored copy from spec discovery and still have its test files counted, which inflates coverage with files the operator believes are out of scope. **A walker MAY hold exclusions of its own, and those stay separate.** Test discovery skips `node_modules`, `dist` and `.git` whatever the manifest says. Be precise about what that adds, because the obvious reading is wrong: those three are already in the default list `ExcludePatterns()` returns, so with no `settings.exclude` declared both walks skip them anyway and the hardcoded skips are redundant. They matter only when a custom `settings.exclude` is declared, because a non-empty list **replaces** the defaults rather than extending them. In that case spec discovery stops skipping `node_modules` and test discovery does not. The rule here is therefore narrow: these are properties of the test walk, they are not manifest policy, and moving them into the shared predicate would change spec discovery's behavior under a custom exclude list. Whether a custom list should replace the defaults at all is a separate question this constraint does not settle. **`settings.tests_glob` is unchanged.** It overrides test discovery entirely, so this rule governs the default walk only."
       type: technical
       enforcement: error
 
@@ -229,7 +231,7 @@ spec:
       type: technical
       enforcement: error
     - id: C-38
-      description: "Every inline instruction body that `init --ai <tool>` writes MUST give the agent a gate it can run in any project. This covers the claude body written when no `AGENTS.md` exists, and the codex, cursor, copilot and gemini bodies. The body MUST name these steps in working order. Before coding, the agent runs `specter check --concrete`. It reads each criterion's `inputs`, `expected_output` and `error_cases` in the spec file. It reads `specter explain annotation`, and it writes both parts on every test: the `// @spec` and `// @ac` source comments, and the pair in the runner output by Convention A or Convention B. `coverage --strict` reports an AC uncovered when either part is missing. To validate, it runs the project's own test command so that the command writes JUnit XML or `go test -json` output. It then runs `specter ingest --junit <file>` or `specter ingest --go-test <file>`, and then `specter coverage --strict`, whose exit 0 is the gate. Before declaring done, it runs `specter diff` against the spec as it stood before the work, with `--exit-code`. The body MUST NOT name a build target that exists only in Specter's own repository, such as `make dogfood-strict`. It MUST say that `specter.yaml` governs the gate and that, under a `settings.annotation` block, an AC with no test fails unless `permissive` is true. It MUST NOT name `settings.strictness`, which SSRB-104 deprecates. The `@AGENTS.md` import body of C-23 carries no steps of its own and is exempt. Rationale: an adopter's agent reads this file as its only instruction. The earlier body told it to run `make dogfood-strict`, which exists only in Specter's Makefile. It never said how test results reach `coverage --strict`, so an agent that followed it could not run the gate."
+      description: "Every inline instruction body that `init --ai <tool>` writes MUST give the agent a gate it can run in any project. This covers the claude body written when no `AGENTS.md` exists, and the codex, cursor, copilot and gemini bodies. The body MUST name these steps in working order. Before coding, the agent runs `specter check --concrete`. It reads each criterion's `inputs`, `expected_output` and `error_cases` in the spec file. It reads `specter explain annotation`, and it writes both parts on every test: the `// @spec` and `// @ac` source comments, and the pair in the runner output by Convention A or Convention B. `coverage --strict` reports an AC uncovered when either part is missing. To validate, it runs the project's own test command so that the command writes JUnit XML or `go test -json` output. It then runs `specter ingest --junit <file>` or `specter ingest --go-test <file>`, and then `specter coverage --strict`, whose exit 0 is the gate. Before declaring done, it runs `specter diff` against the spec as it stood before the work, with `--exit-code`. The body MUST NOT name a build target that exists only in Specter's own repository, such as `make dogfood-strict`. It MUST say that `specter.yaml` governs the gate and that, under a `settings.annotation` block, an AC with no test fails unless `permissive` is true. It MUST NOT name `settings.strictness`, which SSRB-104 deprecates. Each inline body MUST include a Go `t.Run` example. Every Go `t.Run` example in these bodies and in the companion `docs/GETTING_STARTED.md` instructions MUST separate the AC ID from a descriptive suffix with `/`, so real `go test -json` output retains the exact spec/AC pair and its passing or failing status through ingest. This rule also covers every project Markdown file outside the explicit exclusions in AC-82, at any depth, and instruction template strings in recursively discovered non-test *templates*.go files under internal/manifest/. In a Git checkout, discover tracked files and nonignored untracked files within the project root. Tracked files remain candidates even when an ignore rule matches them. Outside a Git checkout, recursively discover files within the project root. Apply the same explicit exclusions in both modes. Do not exclude a directory merely because its name starts with a dot. Report discovery or read errors; a failed Git inventory must not become an empty successful scan. Exclude CHANGELOG.md files, docs/archive/, local historical notes under docs/context/, local routing files AGENTS.md and CLAUDE.md, specs, and test fixtures; historical migration examples and intentional negative examples in specs or fixtures are not instructions to copy. A regression guard MUST discover these surfaces by directory and file kind, not a fixed list of example files. It MUST recognize Go t.Run name literals in plain Markdown and in raw or escaped Go template strings, including AC-NN placeholders and whitespace between t.Run, its opening parenthesis and the name literal. Its guard targets whitespace immediately after the AC token when a descriptive suffix follows; a name ending at the AC token remains valid. This includes schematic Go prompts after replacing only their ID placeholders with valid IDs. TypeScript it names and prose are outside this Go-specific rule. The examples follow the existing annotation grammar; this clause does not change that grammar or ingest behavior. Go rewrites spaces in test names as underscores, so a space immediately after the AC ID loses the pair. The `@AGENTS.md` import body of C-23 carries no steps of its own and is exempt. Rationale: an adopter's agent reads this file as its only instruction. The earlier body told it to run `make dogfood-strict`, which exists only in Specter's Makefile. It never said how test results reach `coverage --strict`, so an agent that followed it could not run the gate."
       type: technical
       enforcement: error
     - id: C-39
@@ -242,6 +244,61 @@ spec:
       enforcement: error
     - id: C-41
       description: "Every template `init --template` provides MUST pass both `specter check` and `specter check --concrete` on a fresh workspace: exit 0, with no `orphan_constraint` and no `vague_criterion` diagnostic. Each template constraint is referenced by at least one of its acceptance criteria. Each criterion carries `inputs` and `expected_output`, with placeholder values that show the shape, and a criterion about a failure also carries `error_cases`. After writing the file, `init --template` names `specter check --concrete` as the next command. Rationale: all four templates failed `check`, with 13 orphan-constraint errors between them, so the first spec a new adopter generated was one the tool rejected. The `init --ai` body sends an agent to `check --concrete` before coding (C-38). On the four templates, `check --concrete` from a binary built at commit 951759f exited 1 with 18 errors and 9 warnings: the 13 orphan-constraint errors, 5 `vague_criterion` errors from the Tier 1 `auth` template, and 9 `vague_criterion` warnings from the other three."
+      type: technical
+      enforcement: error
+
+    - id: C-42
+      description: >
+        Pre-push annotation-delta recognition MUST consume the shared Source
+        grammar defined by spec-annotation C-01, C-02 and C-05. The hook MUST read
+        an uncolored diff of the whole committed range, including annotations outside
+        its current directory, regardless of Git display settings. For annotation deltas,
+        treat every file in the committed range as text regardless of local, staged or
+        committed attributes and Git configuration. For each unified
+        diff line, ignore file headers beginning +++ or --- and lines without
+        a leading + or -. Remove exactly that one diff prefix, preserving the
+        source indentation and spacing, and recognize the remaining source line.
+        LF and CRLF terminate lines; a CR belonging to CRLF cannot satisfy the
+        required space or tab after a tag. HasAnnotationDelta is true if and
+        only if at least one added or removed line has a recognized Source
+        record. Either tag alone suffices, including empty payloads and invalid
+        candidates; it does not require valid IDs, a spec/AC pair, known workspace
+        references or complete runner evidence. Recognition spans the supplied
+        diff without filtering by file category. This recognizes supplied text only;
+        it does not lex a language or establish that a marker is a comment rather
+        than string content. SummarizePushDiff MUST expose
+        that same result as AnnotationDelta. C-22's block policy and C-37's
+        implementation classification remain unchanged. The shared corpus in
+        spec-annotation C-09 governs this consumer's source-context projection;
+        runner-body, runner-name and ID-validation expectations are not delta
+        expectations. Rationale: the previous private regex recognized markers
+        after arbitrary prefixes and accepted non-horizontal whitespace. Sharing
+        recognition corrects that drift without turning the hook into a validator.
+      type: technical
+      enforcement: error
+
+    - id: C-43
+      description: >-
+        Starter spec templates MUST omit both evidence_required and evidence_waiver_reason
+        from their constraints. The author makes the initial policy choice.
+      type: technical
+      enforcement: error
+
+    - id: C-44
+      description: >-
+        For check, coverage and sync, discovery MUST return an error if the walk cannot
+        inspect its root or an in-scope entry, including when directory enumeration fails.
+        A root that does not exist (fs.ErrNotExist for the root itself) completes the walk
+        with zero matches. A root that is a file or yields any other error fails discovery.
+        The missing-root exception does not apply to errors on entries below the root.
+        This applies to spec discovery, default test discovery and the test glob walk
+        whenever the command invokes them. Discard partial matches from a failed walk.
+        The caller MUST exit 78 and identify the failing path and OS error on stderr.
+        A completed walk may return zero matches. Use settings.exclude to skip an
+        unreadable directory. Default walks prune excluded directories before descent.
+        For an explicit test glob, preserve readable matches under C-29 and AC-66;
+        skip a directory that cannot be enumerated if settings.exclude matches it.
+        An unreadable directory elsewhere in that glob walk still fails discovery.
       type: technical
       enforcement: error
 
@@ -288,6 +345,9 @@ spec:
 
     - id: AC-08
       description: "Defaults() returns sensible manifest when no specter.yaml exists"
+      inputs:
+        call: "Defaults()"
+        specter_yaml: "absent"
       expected_output:
         specs_dir: "specs"
         coverage_t1: 100
@@ -321,11 +381,25 @@ spec:
 
     - id: AC-13
       description: "All existing commands produce identical output without specter.yaml"
+      inputs:
+        commands: ["specter parse", "specter resolve", "specter check", "specter coverage", "specter sync"]
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01), tests/auth_test.go annotating user-auth AC-01, .specter-results.json with a passed entry for user-auth AC-01"
+        run_without_manifest: "no specter.yaml"
+        run_with_default_manifest: "specter.yaml with system.name demo, settings.specs_dir specs, settings.coverage tier1 100, tier2 80, tier3 50"
+      expected_output:
+        output_identical_for_each_command: true
+        exit_code_for_each_command_in_both_runs: 0
       references_constraints: ["C-09"]
       priority: critical
 
     - id: AC-14
       description: "Manifest package has zero CLI or I/O dependencies"
+      inputs:
+        package: "internal/manifest"
+        files: "every .go file in the package except _test.go files"
+        forbidden_imports: ["os", "os/exec", "net", "net/http", "github.com/spf13/cobra", "github.com/Hanalyx/specter/cmd/"]
+      expected_output:
+        forbidden_import_count: 0
       references_constraints: ["C-10"]
       priority: high
 
@@ -748,7 +822,7 @@ spec:
       priority: critical
 
     - id: AC-51
-      description: "The commands that already reject a bad manifest keep rejecting it, and the rejection is the only thing that can make them fail. This criterion runs on its own workspace, not the AC-47 one: the same manifest, but every declared criterion is annotated, so a run that merely ignored the manifest and continued against defaults exits 0. On that workspace `specter check`, `specter coverage --strictness annotation`, `specter sync --strictness annotation`, and `specter init --refresh` each exit non-zero with the parser's reason on stderr, and `init --refresh` leaves `specter.yaml` byte-unchanged. Turning any of these into a warn-and-continue path fails this criterion. The exit code is the discriminator, because the warning line a warn-and-continue path prints names `settings.test_glob` itself and satisfies the stderr check by another route. The AC-47 workspace cannot serve here: it declares two specs and no annotated tests, so under warn-and-continue `coverage` and `sync` still exit non-zero at 0 percent coverage, and both commands pass the criterion while doing the thing it forbids (`bugs/SP-SP-041`). AC-47 through AC-50 keep that workspace, which their own claims rest on."
+      description: "The commands that already reject a bad manifest keep rejecting it, and the rejection is the only thing that can make them fail. This criterion runs on its own workspace, not the AC-47 one: the same manifest, but every declared criterion is annotated, so a run that merely ignored the manifest and continued against defaults exits 0. On that workspace `specter check`, `specter coverage --strictness annotation`, `specter sync --strictness annotation`, and `specter init --refresh` each exit non-zero with the parser's reason on stderr, and `init --refresh` leaves `specter.yaml` byte-unchanged. Turning any of these into a warn-and-continue path fails this criterion. The exit code is the discriminator, because the warning line a warn-and-continue path prints names `settings.test_glob` itself and satisfies the stderr check by another route. The AC-47 workspace cannot serve here: it declares two specs and no annotated tests, so under warn-and-continue `coverage` and `sync` still exit non-zero at 0 percent coverage, and both commands pass the criterion while doing the thing it forbids. AC-47 through AC-50 keep that workspace, which their own claims rest on."
       inputs:
         manifest: "schema_version: 1, system.name: demo, settings.specs_dir: customSpecs, settings.test_glob: 'tests/**/*.go' (the same rejected manifest AC-47 uses)"
         workspace: "customSpecs/demo.spec.yaml (spec id demo-spec, tier 3, AC-01 and AC-02) and specs/decoy.spec.yaml (spec id decoy-spec, tier 3, AC-01 and AC-02), plus tests/all_test.go annotating all four criteria"
@@ -928,7 +1002,7 @@ spec:
       priority: critical
 
     - id: AC-64
-      description: "The domain tier conflict reaches `check --json`, and the two output modes agree on the count. On the AC-63 workspace, `specter check --json` contains a diagnostic whose kind is `domain_tier_conflict`, and the warning count in its summary equals the warning count printed by `specter check` in text mode on the same workspace. This is the defect `bugs/SP-SP-002` records for the existing `tier_conflict`, which is computed after the JSON branch returns and so never reaches a JSON consumer, including the VS Code extension. Shipping a new diagnostic through the same path would inherit a defect already filed against the old one, so C-35 requires both to be fixed together."
+      description: "The domain tier conflict reaches `check --json`, and the two output modes agree on the count. On the AC-63 workspace, `specter check --json` contains a diagnostic whose kind is `domain_tier_conflict`, and the warning count in its summary equals the warning count printed by `specter check` in text mode on the same workspace. This also affects the existing `tier_conflict`, which is computed after the JSON branch returns and so never reaches a JSON consumer, including the VS Code extension. Shipping a new diagnostic through the same path would inherit a defect already filed against the old one, so C-35 requires both to be fixed together."
       inputs:
         workspace: "identical to AC-63"
         runs: ["check --json", "check"]
@@ -1148,25 +1222,495 @@ spec:
       references_constraints: ["C-16"]
       priority: high
 
+    - id: AC-78
+      description: >
+        HasAnnotationDelta and SummarizePushDiff agree with the recorded Source
+        expectations in testdata/annotation/contract.json. For every case whose
+        context is source, split its text into physical lines, treating LF and
+        CRLF as line breaks, and project each line independently as an addition
+        and as a removal. Expected delta is whether that physical line's 1-based
+        number occurs in the case's expected.records, regardless of raw tokens
+        or validity. Also project every line together, each with the same + or
+        - prefix; expected delta is whether expected.records is nonempty. Run
+        these projections with both LF and CRLF line endings, each with and without
+        a final diff line terminator, without trimming source spaces or tabs. Compare both public helpers to those recorded
+        expectations, never to a fresh call to the grammar as the oracle. The
+        1.0.0 corpus has 61 applicable Source cases out of 149 total; select by
+        context rather than freezing those counts. Independently assert false
+        for context-only and header-only diffs containing recognizable markers, and
+        for changed lines whose source text still begins with + or - after
+        removing exactly one diff prefix.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        context: source
+        prefixes: ["+", "-"]
+        line_endings: [LF, CRLF]
+        final_diff_line_terminator: [present, absent]
+        summary_changes: "one added implementation file impl.go (Status A), so its classification cannot erase the delta assertion"
+        context_only: " // @spec a\n // @ac AC-01\n"
+        headers_only: "+++ // @spec a\n--- # @ac AC-01\n"
+        extra_prefix_lines: ["++// @ac AC-01\n", "--// @ac AC-01\n"]
+      expected_output:
+        has_annotation_delta_mismatches: 0
+        summary_annotation_delta_mismatches: 0
+        context_only_delta: false
+        headers_only_delta: false
+        extra_prefix_line_deltas: [false, false]
+      references_constraints: [C-42]
+      priority: high
+
+    - id: AC-79
+      description: >
+        Real committed Git ranges preserve C-22's policy while applying Source
+        recognition. Each semantic range changes impl.go from returning 1 to
+        returning 2 and changes only the indicated annotation text in
+        evidence_test.go. Feed the actual base and head SHAs in Git's four-field
+        pre-push stdin format to both pre-push-check and the shell hook installed
+        by init --install-hook, with the tested binary on PATH. No git push is
+        needed. Every accepted addition and removal exits 0 on both surfaces;
+        every rejected addition and the no-annotation range exits 1 and names
+        impl.go in the blocked message. A recognized marker in docs/notes.md
+        instead of the test file also permits the semantic range. A range that
+        changes only ordinary test text, and a range that only reformats the Go
+        function plus ordinary test text, both exit 0 with no annotation delta.
+        These controls retain the existing policy rather than requiring valid
+        annotation evidence. Measured before migration: prefixed markers,
+        form-feed spacing and a tag immediately followed by CRLF incorrectly
+        permitted the semantic range on both surfaces; empty and invalid records
+        already permitted it, as required.
+      inputs:
+        base_impl: "package fixture\n\nfunc Value() int { return 1 }\n"
+        semantic_head_impl: "package fixture\n\nfunc Value() int { return 2 }\n"
+        formatting_head_impl: "package fixture\n\nfunc Value() int {return 1}\n"
+        accepted_added_or_removed_lines: ["// @ac AC-01\n", "// @ac \n", "// @ac AC-1\n", "// @spec a\n", "// @ac \r\n"]
+        rejected_added_lines: ["prefix // @ac AC-01\n", "//\f@ac AC-01\n", "// @ac\fAC-01\n", "// @ac\r\n", "a/AC-01\n"]
+        documentation_delta: "add // @ac AC-1 as its own line in docs/notes.md with the semantic impl change"
+        no_delta_controls: [semantic_impl_change, test_only_change, formatting_plus_test_change]
+      expected_output:
+        accepted_exit_codes_each_surface: [0, 0, 0, 0, 0]
+        rejected_exit_codes_each_surface: [1, 1, 1, 1, 1]
+        documentation_delta_exit_code_each_surface: 0
+        no_delta_control_exit_codes_each_surface: [1, 0, 0]
+        blocked_message_contains: ["push blocked", "impl.go"]
+      references_constraints: [C-22, C-37, C-42]
+      priority: high
+
+    - id: AC-80
+      description: >
+        Each inline AI instruction body has at least one Go t.Run example.
+        Obtain the body through RenderAIInstructions(tool, false) or init --ai,
+        and extract every Go t.Run name string literal from that body. Do not
+        substitute a name written in the test. Also extract every Go t.Run name
+        from docs/GETTING_STARTED.md, including its schematic prompt and both
+        user-create examples. Materialize only the prompt's spec-id and AC-NN
+        placeholders as example-spec and AC-01; preserve its separator and
+        suffix. Keep both concrete user-create names unchanged. Assert that all
+        three documentation cases are present. Each name places a slash between
+        its AC ID and its descriptive suffix. Run each extracted name unchanged
+        in its own Go fixture under TestExample, first with an empty subtest body
+        and then with t.Fatal("control"). Run go test -count=1 -json and ingest
+        each complete stream into a separate results file. The sole result must
+        contain the example's exact spec ID and AC ID, with passed/true for the
+        first run and failed/false for the second. Source comments may remain;
+        the fixture must print no runtime annotation markers. Also run the two
+        space-form controls below through the same path for both outcomes. They
+        yield no result entries. Their failing runs still exit 1, proving that
+        test failure alone does not preserve a pair. For claude with AGENTS.md
+        present, assert the import body contains @AGENTS.md and no Go t.Run
+        example; it is exempt from the inline example requirement.
+      inputs:
+        inline_tools: [claude, codex, cursor, copilot, gemini]
+        documentation: docs/GETTING_STARTED.md
+        documentation_pairs: ["example-spec/AC-01", "user-create/AC-01", "user-create/AC-02"]
+        full_body_pair: "spec-coverage/AC-19"
+        copilot_pair: "spec-x/AC-01"
+        has_agents_md_for_inline: false
+        runtime_fixture: "valid standalone Go module; package fixture; import testing; TestExample calls t.Run with the extracted name"
+        subtest_bodies: ["", 't.Fatal("control")']
+        runner_command: "go test -count=1 -json ./..."
+        ingest_command: "specter ingest --go-test <stream> --output <separate-results-file>"
+        space_controls: ["spec-coverage/AC-19 failed result demotes all tiers", "spec-x/AC-01 ..."]
+        claude_import: "RenderAIInstructions(claude, true), or init --ai claude with AGENTS.md present"
+      expected_output:
+        go_examples_per_inline_body: "at least one; every extracted name tested"
+        slash_between_ac_and_suffix: true
+        go_exit_codes_per_name: [0, 1]
+        ingest_exit_codes_per_name: [0, 0]
+        result_entries_per_inline_or_documentation_name: [1, 1]
+        documentation_cases_present: [schematic_prompt, valid_credentials, invalid_email]
+        result_pair: "exact spec_id and ac_id from the rendered example"
+        result_statuses: [passed, failed]
+        result_passed_flags: [true, false]
+        space_control_runtime_names: ["TestExample/spec-coverage/AC-19_failed_result_demotes_all_tiers", "TestExample/spec-x/AC-01_..."]
+        space_control_result_entries_per_control: [0, 0]
+        claude_import_contains: "@AGENTS.md"
+        claude_import_go_examples: 0
+      references_constraints: [C-38]
+      priority: high
+
+    - id: AC-81
+      description: >
+        Discover the project Markdown scope defined by AC-82 and the template
+        surfaces listed below. Inspect every Go t.Run name literal containing a spec/AC
+        pair, including schematic spec-id/AC-NN. Decode Go template string
+        literals before inspecting their contents, so raw strings and escaped
+        quotes receive the same check. Allow whitespace and line breaks between
+        t.Run, its opening parenthesis and the name literal. Reject whitespace
+        immediately after the AC token when a descriptive suffix follows.
+        A name ending at the AC token is valid. Report each violation with
+        its path and name. Do not match TypeScript it names or plain prose.
+        The repository scan must find no violations and must inspect at least
+        one name in each of the documentation, walkthrough, embedded reference
+        and template categories. Discover files at run time, including newly
+        added files; do not use an allowlist of example filenames.
+        Separately extract the four names from the regression documents below.
+        Require all four cases, including the schematic prompt. Materialize
+        only spec-id and AC-NN as example-spec and AC-01, preserving every
+        separator and suffix; leave concrete names unchanged. Run each name
+        under TestExample in its own valid Go module, with an empty subtest
+        and with t.Fatal("control"). Use go test -count=1 -json ./... and ingest
+        each full stream to a separate results file. Print no runtime annotation
+        markers. Each stream yields exactly one result with the exact spec/AC
+        pair and the corresponding status and passed flag.
+        Exercise the same discovery guard on a temporary tree: a new nested
+        Markdown file in each recursive Markdown root and a new root guide
+        must be checked. In each location, a space-form concrete name and a
+        space-form AC-NN name must each be rejected; changing only the space
+        after the AC token to / must pass. Repeat both forms in a new nested
+        template Go file, once as a raw string and once as an escaped quoted
+        string. The same bad text placed only in excluded history, spec or
+        fixture paths must pass. A TypeScript it name with a space after its
+        AC token and plain prose containing that pair must also pass. A Go
+        name ending at AC-01 must pass. Repeat a rejected and an accepted
+        Markdown case with the t.Run call wrapped before its name literal. These
+        controls use a temporary tree so they do not modify public examples.
+        AC-80 remains unchanged and still checks the rendered AI bodies.
+      inputs:
+        root_markdown: "all project Markdown outside AC-82 explicit exclusions"
+        recursive_markdown_roots: ["."]
+        recursive_template_root: internal/manifest
+        template_files: "*templates*.go excluding *_test.go; inspect decoded string literals"
+        excluded_paths: "docs/archive/**; docs/context/** (local historical notes); any CHANGELOG.md; specs/**; testdata/**; **/testdata/**; **/fixtures/**"
+        regression_documents:
+          - docs/CLI_REFERENCE.md
+          - docs/explainer/writing-acceptance-criteria.md
+          - vscode-extension/walkthrough/step3.md
+          - docs/AI_PROMPTS.md
+        regression_pairs: ["user-registration/AC-01", "payment-charge/AC-04", "user-create/AC-01", "example-spec/AC-01"]
+        concrete_bad_name: "guard-spec/AC-01 brief description"
+        schematic_bad_name: "spec-id/AC-NN brief description"
+        concrete_good_name: "guard-spec/AC-01/brief description"
+        schematic_good_name: "spec-id/AC-NN/brief description"
+        allowed_typescript: 'it("guard-spec/AC-01 brief description", () => {})'
+        allowed_prose: "guard-spec/AC-01 brief description"
+        runner_command: "go test -count=1 -json ./..."
+        ingest_command: "specter ingest --go-test <stream> --output <separate-results-file>"
+      expected_output:
+        repository_violations: 0
+        categories_with_names: [documentation, walkthrough, embedded_reference, templates]
+        regression_cases_present: 4
+        go_exit_codes_per_regression_name: [0, 1]
+        ingest_exit_codes_per_regression_name: [0, 0]
+        result_entries_per_regression_name: [1, 1]
+        result_pairs: "exact spec_id and ac_id from each extracted name after placeholder replacement"
+        result_statuses: [passed, failed]
+        result_passed_flags: [true, false]
+        each_new_file_space_form_rejected: true
+        each_new_file_slash_form_accepted: true
+        raw_and_escaped_template_controls_checked: true
+        excluded_history_specs_and_fixtures_accepted: true
+        typescript_and_prose_controls_accepted: true
+        terminal_ac_name_accepted: true
+        wrapped_call_controls_checked: true
+      references_constraints: [C-38]
+      priority: high
+
+    - id: AC-82
+      description: >
+        Use the same discovery guard as AC-81 across all project Markdown
+        locations. In a temporary Git checkout, include tracked Markdown and
+        nonignored untracked Markdown, without a directory allowlist. In a
+        temporary tree without Git, recursively include Markdown with the same
+        explicit exclusions. Exercise both routes with the paths listed below,
+        including a previously unknown nested directory and a dot directory.
+        Each space-form name must produce one violation with its exact path
+        and name; changing only the space after the AC token to / must produce
+        no violation and still discover that name. Repeat with spec-id/AC-NN.
+        In the Git checkout, an ignored untracked guide is not read. Force-add
+        that same guide and require its bad name to be reported, unless an
+        explicit exclusion applies. A guide outside the project root must not
+        be read, even when the project is nested inside a larger Git checkout.
+        Test each explicit exclusion in both routes with the same bad name.
+        Require zero discovered names from those files, with an included guide
+        in the same tree to prove discovery ran. Exclude named directories at
+        every depth unless a root-relative path is specified. Do not treat all
+        dot directories as excluded. A tree outside a Git checkout must also
+        work when Git is unavailable. Detect enclosing checkouts, including
+        worktrees whose .git is a file. Missing Git inside a checkout, a failed
+        inventory or a candidate read failure must return an error,
+        not a successful empty scan. Retain AC-81 template discovery, decoding,
+        categories, controls and real Go/ingest roundtrips, and all AC-80 checks.
+      inputs:
+        markdown_files: "all *.md within the project root, subject to explicit exclusions"
+        included_paths: [vscode-extension/README.md, new-guides/nested/guide.md, .github/new-guide.md]
+        git_candidates: "tracked plus nonignored untracked files; preserve filenames including spaces and newlines"
+        ignored_control: "custom-local/guide.md matched by a temporary .gitignore rule"
+        outside_project_control: "sibling/guide.md in the enclosing Git checkout"
+        excluded_directory_names: [.git, .workflow, .claude, .codex, .agents, .aws, .idea, .vscode, node_modules, vendor, bin, dist, out, research, testdata, fixtures]
+        excluded_root_directories: [specs, docs/archive, docs/context, docs/design, docs/reviewer, docs/roadmap]
+        excluded_filenames: [CHANGELOG.md]
+        excluded_root_files: [AGENTS.md, CLAUDE.md, BACKLOG.md, docs/DOC_STYLE_GUIDE.md]
+        bad_names: ["guard-spec/AC-01 brief description", "spec-id/AC-NN brief description"]
+        good_names: ["guard-spec/AC-01/brief description", "spec-id/AC-NN/brief description"]
+      expected_output:
+        each_included_bad_name_violations: 1
+        each_included_good_name_violations: 0
+        each_included_name_discovered: true
+        violation_reports_exact_path_and_name: true
+        ignored_untracked_names_discovered: 0
+        force_added_ignored_bad_name_violations: 1
+        outside_project_names_discovered: 0
+        each_explicitly_excluded_names_discovered: 0
+        git_and_archive_routes_checked: true
+        git_unavailable_outside_checkout_fallback_checked: true
+        git_unavailable_inside_checkout_returns_error: true
+        enclosing_checkout_and_worktree_file_recognized: true
+        filenames_with_spaces_and_newlines_preserved: true
+        inventory_and_read_failures_return_error: true
+        prior_ac80_and_ac81_checks_preserved: true
+      references_constraints: [C-38]
+      priority: high
+
+    - id: AC-83
+      description: Every stock starter leaves the evidence policy undeclared.
+      inputs:
+        command: init --template
+        templates: [api-endpoint, service, auth, data-model]
+      expected_output:
+        valid_generated_specs: 4
+        constraints_with_evidence_required: 0
+        constraints_with_evidence_waiver_reason: 0
+      references_constraints: [C-13, C-43]
+      priority: high
+
+    - id: AC-84
+      description: "Spec discovery distinguishes an unreadable root or child from an empty or missing root or an excluded child."
+      inputs:
+        manifest: "settings.specs_dir is specs. Use annotation strictness."
+        fixture_order: [root, child, empty, missing, excluded]
+        root: "specs/hidden.spec.yaml is valid. Deny directory reads on specs."
+        child: "specs/a.spec.yaml is valid with id sample. Deny reads on specs/private containing a second valid spec, hidden.spec.yaml."
+        empty: "specs exists, is readable and contains no specs."
+        missing: "settings.specs_dir is specs and the specs directory does not exist."
+        excluded: "Use child with settings.exclude: [private]. A readable sample_test.go cites sample/AC-01."
+        permission_probe: >-
+          Register restoration of each directory's original mode in t.Cleanup after t.TempDir setup,
+          then chmod 000. Attempt to list the directory. Skip only the permission-dependent
+          case if listing still succeeds, with a message that the directory remains readable
+          after chmod 000. Fail the fixture on an unexpected setup or probe error.
+      expected_output:
+        error_paths_in_order: [specs, specs/private, null, null, null]
+        error_cause_for_first_two: "The OS error from attempting to enumerate the named directory."
+        usable_spec_ids_in_order: [[], [], [], [], [sample]]
+      references_constraints: [C-29, C-44]
+      priority: high
+
+    - id: AC-85
+      description: "Default and glob test discovery report an unreadable test subtree and return usable matches after exclusion."
+      inputs:
+        workspace: "One valid spec, one readable sample_test.go at the workspace root and tests/private/hidden_test.go. The test directory is outside specs."
+        walks: ["default test discovery", "glob walk for **/*_test.go"]
+        cases: ["unreadable tests/private", "same with settings.exclude: [private]", "same exclusion with permissions restored"]
+        permission_probe: "Apply the AC-84 directory-read probe and cleanup."
+      expected_output:
+        unreadable_both_walks: {error_path: tests/private, os_error_required: true, usable_matches: []}
+        unreadable_excluded_both_walks: {error: null, matches: [sample_test.go]}
+        readable_excluded_default: [sample_test.go]
+        readable_excluded_explicit_glob: [sample_test.go, tests/private/hidden_test.go]
+      references_constraints: [C-29, C-44]
+      priority: high
+
+    - id: AC-86
+      priority: high
+      description: The same annotated code change passes the pre-push hook under each Git display setting.
+      inputs:
+        range: Change impl.go under src and add a source annotation in a test at the root.
+        invocations: [default at root, color.diff=always at root, diff.relative=true from src]
+      expected_output:
+        hook_exit_codes: [0, 0, 0]
+      references_constraints: [C-22, C-37, C-42]
+
+    - id: AC-87
+      description: The installed pre-push hook blocks and prints distinct single-line names in its file list and comparison failures.
+      priority: high
+      inputs:
+        paths: One Go filename contains an LF between two and lines.go. A second contains a literal backslash and n in the same position.
+        range: Start with valid Go in the LF path. Break its Go syntax and add the second file with valid Go, with no annotation delta.
+        invocation: Feed the installed pre-push hook the two commits as an update to an existing ref on Unix.
+      expected_output:
+        exit_code: 1
+        implementation_names: ['two\nlines.go', 'two\\nlines.go']
+        comparison_failure: 'One line names two\nlines.go and gives the head parse error.'
+        raw_lf_inside_a_printed_name: false
+      references_constraints: [C-22, C-37]
+
+    - id: AC-88
+      priority: high
+      description: Git binary summaries cannot hide a source annotation in the committed range.
+      inputs:
+        change: A Go constant changes and qa/parcel_test.go gains a source annotation.
+        settings: [clean, working qa/* -diff, staged qa/* -diff, committed qa/* -diff, core.bigFileThreshold=1]
+        control: The constant changes without an annotation delta.
+      expected_output:
+        hook_exits: [0, 0, 0, 0, 0]
+        control_exit: 1
+      references_constraints: [C-22, C-42]
+
+    - id: AC-89
+      description: Sync and coverage use the manifest test glob unless the caller supplies --tests.
+      inputs:
+        workspace: One parcel spec, three criteria with passed results, threshold 100, and settings.tests_glob set to tests/**/*.py.
+        annotation_locations: [tests/test_parcel.py, parcel_test.go]
+        control: Keep both files present. Annotate all three criteria only in the named file.
+        commands: [coverage, sync]
+        override: Run both commands again with --tests parcel_test.go.
+      expected_output:
+        covered_counts_in_order: [3, 0]
+        sync_coverage_phase_in_order: [PASS, FAIL]
+        exits_for_each_command: [0, 1]
+        override_covered_counts_in_order: [0, 3]
+        override_sync_coverage_phase_in_order: [FAIL, PASS]
+        override_exits_for_each_command: [1, 0]
+      references_constraints: [C-25]
+      priority: high
+
   depends_on:
+    - spec_id: spec-annotation
+      version_range: "^1.0.0"
+      relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
     - spec_id: spec-sync
-      version_range: ">=1.0.0 <3.0.0"
+      version_range: ">=1.0.0 <4.0.0"
       relationship: requires
 
   changelog:
+    - version: "4.6.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: Check manifest and explicit test selection through the coverage and sync commands.
+    - version: "4.5.0"
+      date: "2026-12-03"
+      type: minor
+      author: specter-team
+      description: "AC-88 checks the annotation delta when Git would otherwise treat a test file as binary."
+    - version: "4.4.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: "AC-87 requires one escaped line per path in a blocked push message."
+    - version: "4.3.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: Require the same hook verdict across diff display settings.
+    - version: "4.2.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Define spec and test discovery failures, exclusion and completed empty walks in C-44 and AC-84 through AC-85."
+    - version: "4.1.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "4.1.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "4.1.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Keep evidence declarations out of starter constraints by default."
+    - version: "4.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-08 gains `inputs`. AC-13 and AC-14 gain `inputs` and `expected_output`. Behavior did not change. AC-13 names five commands and a workspace run once with no specter.yaml and once with a manifest that states the defaults. Those values were confirmed by running the built binary. AC-14 names the imports the package must not have, confirmed with go list. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
+    - version: "3.8.1"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: patch
+      description: "Widen the `spec-sync` dependency range from `>=1.0.0 <3.0.0` to `>=1.0.0 <4.0.0`. spec-sync 3.0.0 adds `inputs` and `expected_output` to AC-01 through AC-05 and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
+    - version: "3.8.0"
+      date: "2026-11-12"
+      author: "specter-team"
+      type: minor
+      description: >
+        Extend C-38 discovery to all project Markdown outside explicit
+        exclusions. Bad Go names added to the extension README, an unknown
+        nested directory and .github each passed the prior guard with exit 0.
+        The same bad name in docs/ failed with its exact path and name.
+        AC-82 binds Git and archive discovery, ignored and tracked controls,
+        project boundaries, exclusions and error handling. Known private,
+        dependency and build paths are excluded in both modes. AC-81 retains
+        its prior checks and uses the wider Markdown scope. AC-80 is unchanged.
+        This adds a criterion; test coverage follows in the next phase.
+    - version: "3.7.0"
+      date: "2026-11-12"
+      author: "specter-team"
+      type: minor
+      description: >
+        Extend C-38 to current public guides, walkthroughs, embedded reference
+        Markdown and instruction templates. C-38 and AC-81 require recursive
+        discovery and controls for new files, schematic IDs and escaped strings.
+        Four missed documentation names yielded zero ingest results for both
+        passing and failing Go runs. Changing only their AC separator to / gave
+        one exact pair with the right status in each run. AC-80 stays unchanged.
+        History, local notes under docs/context/, specs and test fixtures remain
+        outside the documentation guard.
+        This adds a criterion; tests and documentation fixes follow in later
+        phases, so its coverage is initially absent.
+    - version: "3.6.0"
+      date: "2026-11-12"
+      author: "specter-team"
+      type: minor
+      description: >
+        C-38 requires a slash after the AC ID in Go examples with a
+        descriptive suffix, in every inline AI body and the companion getting
+        started instructions. AC-80 binds names extracted from those surfaces
+        to real Go JSON and ingest results for passing and failing tests. It
+        includes the schematic prompt, the compact Copilot body, space-form
+        controls and the Claude import exemption. The grammar and ingest rules
+        stay unchanged. Tests and implementation follow in later phases; the
+        new criterion initially has no coverage.
+    - version: "3.5.0"
+      date: "2026-11-11"
+      author: "specter-team"
+      type: minor
+      description: >
+        C-42 binds pre-push annotation deltas to the shared Source
+        grammar, including invalid and empty recognized records and both added
+        and removed lines. C-22 delegates recognition to C-42 without changing
+        the block rule; C-37 remains unchanged. AC-78 projects the shared corpus
+        onto the public diff helpers, and AC-79 binds committed ranges through
+        the CLI and installed hook with policy and formatting controls. Adds
+        the spec-annotation dependency. Tests and implementation follow in
+        later phases; the new criteria initially have no coverage.
     - version: "3.4.0"
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-77 pins init's schema drift note for a workspace where every spec fails with one pattern, per `bugs/SP-SP-093`. Init compared the pattern's error count with the number of failing files, so a pattern with several errors per file hid the note. No constraint named the note, so AC-77 sits under C-16, which already covers the drift case for the manifest init writes."
+      description: "AC-77 pins init's schema drift note for a workspace where every spec fails with one pattern. Init compared the pattern's error count with the number of failing files, so a pattern with several errors per file hid the note. No constraint named the note, so AC-77 sits under C-16, which already covers the drift case for the manifest init writes."
     - version: "3.3.0"
       date: "2026-10-22"
       author: "specter-team"
       type: minor
-      description: "The first-run path now runs clean. C-39 stops `init` from writing `system.tier` and domain tiers, and stops `init --refresh` from copying `system.tier` into a default domain it synthesizes. Before, a fresh workspace warned on its own first `check` (`bugs/SP-SP-056`). C-40 makes `init` create the directory `settings.specs_dir` names, and makes `init --template` write into it. The template had landed in the current directory, which discovery under a manifest does not walk, so `parse` found nothing. C-41 requires every template to pass `check` and `check --concrete`, and makes `init --template` name `check --concrete` as the next command. All four had failed `check`, with 13 orphan-constraint errors between them, and `check --concrete` with 18 errors and 9 warnings, measured with a binary built at commit 951759f. C-13 now points at C-40 and C-41. AC-74, AC-75 and AC-76 bind the three. AC-30, AC-31, AC-32 and AC-34 now name the body C-38 defines instead of the stale phrase `v0.11 instruction body`, a wording change only. Minor: three new constraints and three new criteria."
+      description: "The first-run path now runs clean. C-39 stops `init` from writing `system.tier` and domain tiers, and stops `init --refresh` from copying `system.tier` into a default domain it synthesizes. Before, a fresh workspace warned on its own first `check`. C-40 makes `init` create the directory `settings.specs_dir` names, and makes `init --template` write into it. The template had landed in the current directory, which discovery under a manifest does not walk, so `parse` found nothing. C-41 requires every template to pass `check` and `check --concrete`, and makes `init --template` name `check --concrete` as the next command. All four had failed `check`, with 13 orphan-constraint errors between them, and `check --concrete` with 18 errors and 9 warnings, measured with a binary built at commit 951759f. C-13 now points at C-40 and C-41. AC-74, AC-75 and AC-76 bind the three. AC-30, AC-31, AC-32 and AC-34 now name the body C-38 defines instead of the stale phrase `v0.11 instruction body`, a wording change only. Minor: three new constraints and three new criteria."
     - version: "3.2.0"
       date: "2026-10-22"
       author: "specter-team"
@@ -1211,7 +1755,7 @@ spec:
       date: "2026-08-28"
       author: "specter-team"
       type: major
-      description: "C-29 now requires every default discovery walk to apply `settings.exclude`, through one shared predicate. Spec discovery honored the setting and test discovery did not, so a workspace could exclude a git worktree or a vendored copy from spec discovery and still have its test files counted, inflating coverage with files the operator believes are out of scope (`bugs/SP-SP-016`). One predicate rather than two conforming walks, because two copies of an exclusion decision drift and this defect is what that drift looks like. Walker-specific exclusions stay separate: test discovery skips `node_modules`, `dist` and `.git` whatever the manifest says. Those three are already in the default list `ExcludePatterns()` returns, so the hardcoded skips are redundant until a custom `settings.exclude` is declared, at which point the non-empty list replaces the defaults and only the test walk keeps skipping them. `settings.tests_glob` is unchanged and still overrides test discovery entirely, so the rule governs the default walk only. AC-66 binds all four with controls: the bare-name case, an include control so the assertion cannot pass on a walk that finds nothing, the glob case, and a `tests_glob` control. Major, by the rule in `docs/SPEC_SCHEMA_REFERENCE.md`: a new MUST could break implementations, and it breaks this one, which is the point. `spec-doctor` pins `^1.0.0` and moves with it."
+      description: "C-29 now requires every default discovery walk to apply `settings.exclude`, through one shared predicate. Spec discovery honored the setting and test discovery did not, so a workspace could exclude a git worktree or a vendored copy from spec discovery and still have its test files counted, inflating coverage with files the operator believes are out of scope. One predicate rather than two conforming walks, because two copies of an exclusion decision drift and this defect is what that drift looks like. Walker-specific exclusions stay separate: test discovery skips `node_modules`, `dist` and `.git` whatever the manifest says. Those three are already in the default list `ExcludePatterns()` returns, so the hardcoded skips are redundant until a custom `settings.exclude` is declared, at which point the non-empty list replaces the defaults and only the test walk keeps skipping them. `settings.tests_glob` is unchanged and still overrides test discovery entirely, so the rule governs the default walk only. AC-66 binds all four with controls: the bare-name case, an include control so the assertion cannot pass on a walk that finds nothing, the glob case, and a `tests_glob` control. Major, by the rule in `docs/SPEC_SCHEMA_REFERENCE.md`: a new MUST could break implementations, and it breaks this one, which is the point. `spec-doctor` pins `^1.0.0` and moves with it."
     - version: "1.19.1"
       date: "2026-08-25"
       author: "specter-team"
@@ -1221,7 +1765,7 @@ spec:
       date: "2026-08-22"
       author: "specter-team"
       type: minor
-      description: "The last two parts of docs/ssrb/SSRB-106.md. C-35 makes domains.<name>.tier a checked assertion rather than a tier source: a spec whose declared tier disagrees with its domain's produces a domain_tier_conflict warning, and nothing resolves, so the declared tier still governs per C-04. AC-63 pins both halves, and the second half is what separates a check from inheritance. C-35 also requires the diagnostic to reach check --json, which pulls bugs/SP-SP-002 into scope: tier_conflict is computed after the JSON branch returns and has never reached a JSON consumer including the VS Code extension, so a new diagnostic on the same path would inherit a filed defect. AC-64 pins both modes agreeing on the count. C-36 deprecates system.tier and settings.tier_overrides with per-key warnings that change no exit code, and AC-65 carries the neither-declared control so it cannot pass on a build that warns about everything."
+      description: "The last two parts of docs/ssrb/SSRB-106.md. C-35 makes domains.<name>.tier a checked assertion rather than a tier source: a spec whose declared tier disagrees with its domain's produces a domain_tier_conflict warning, and nothing resolves, so the declared tier still governs per C-04. AC-63 pins both halves, and the second half is what separates a check from inheritance. C-35 also requires the diagnostic to reach check --json, which pulls JSON tier-conflict diagnostics into scope: tier_conflict is computed after the JSON branch returns and has never reached a JSON consumer including the VS Code extension, so a new diagnostic on the same path would inherit a filed defect. AC-64 pins both modes agreeing on the count. C-36 deprecates system.tier and settings.tier_overrides with per-key warnings that change no exit code, and AC-65 carries the neither-declared control so it cannot pass on a build that warns about everything."
     - version: "1.18.0"
       date: "2026-08-22"
       author: "specter-team"
@@ -1231,12 +1775,12 @@ spec:
       date: "2026-08-22"
       author: "specter-team"
       type: major
-      description: "Retire the manifest registry section, per docs/ssrb/SSRB-105.md. Removes C-06, which mandated an auto-update no command performed, and AC-09 and AC-10, which tested a builder whose only wrapper was never invoked. That combination is why coverage reported C-06 covered while nothing implemented it, filed as bugs/SP-SP-054 at P1. C-01 no longer names registry among the sections it parses, and C-13's init --refresh preservation list drops it. The `registry` key stays accepted so an existing manifest still parses, and its value is discarded; the key leaves the schema at v1.0.0 alongside settings.strictness, system.tier and settings.tier_overrides. Major because a constraint and two criteria are removed, which is a contract narrowing even though no shipped behavior changes: the behavior C-06 described never existed."
+      description: "Retire the manifest registry section, per docs/ssrb/SSRB-105.md. Removes C-06, which mandated an auto-update no command performed, and AC-09 and AC-10, which tested a builder whose only wrapper was never invoked. That combination is why coverage reported C-06 covered while nothing implemented it, filed as unused registry updates at P1. C-01 no longer names registry among the sections it parses, and C-13's init --refresh preservation list drops it. The `registry` key stays accepted so an existing manifest still parses, and its value is discarded; the key leaves the schema at v1.0.0 alongside settings.strictness, system.tier and settings.tier_overrides. Major because a constraint and two criteria are removed, which is a contract narrowing even though no shipped behavior changes: the behavior C-06 described never existed."
     - version: "1.16.0"
       date: "2026-08-22"
       author: "specter-team"
       type: minor
-      description: "Close the two coverage gaps in C-34 recorded as bugs/SP-SP-053. AC-61 observes C-34(d) on `check --test`, which C-34(d) covers and no criterion read: AC-58 exercises `coverage` alone, so reverting the routing at cmd/specter/main.go survived the whole suite while changing a user's severity and exit code. AC-62 pins the flag-over-block precedence that docs/ssrb/SSRB-104.md section 7.8 answers for v0.15.0; before it, rewriting both call sites so the block outranks the flag also passed the suite, so the precedence was unguarded in both directions. Both criteria carry a precondition or a negative half, because an invariance claim is vacuous without a demonstration that the inputs can diverge, and a precedence claim is vacuous unless the opposite reading fails."
+      description: "Close the two coverage gaps in C-34 recorded as strictness across commands. AC-61 observes C-34(d) on `check --test`, which C-34(d) covers and no criterion read: AC-58 exercises `coverage` alone, so reverting the routing at cmd/specter/main.go survived the whole suite while changing a user's severity and exit code. AC-62 pins the flag-over-block precedence that docs/ssrb/SSRB-104.md section 7.8 answers for v0.15.0; before it, rewriting both call sites so the block outranks the flag also passed the suite, so the precedence was unguarded in both directions. Both criteria carry a precondition or a negative half, because an invariance claim is vacuous without a demonstration that the inputs can diverge, and a precedence claim is vacuous unless the opposite reading fails."
     - version: "1.15.0"
       date: "2026-08-22"
       author: "specter-team"
@@ -1246,7 +1790,7 @@ spec:
       date: "2026-08-22"
       author: "specter-team"
       type: patch
-      description: "Correct a false rationale clause in AC-57. It stated that each `sync` run needs a fresh manifest because C-06 has `sync` write the registry back into `specter.yaml`. Measured: a passing `sync` leaves the file byte-identical, `UpdateRegistry` has zero callers in the tree, and `cmd/specter/main.go` contains no occurrence of `registry` in any casing. So C-06 mandates behavior no command performs, filed as `bugs/SP-SP-054` at P1 because AC-09 tests the builder at unit level and coverage therefore reports C-06 covered. The rewrite-per-run precaution is kept as defensive; only its stated reason changes. No assertion in AC-57 depends on the clause, so no test changes."
+      description: "Correct a false rationale clause in AC-57. It stated that each `sync` run needs a fresh manifest because C-06 has `sync` write the registry back into `specter.yaml`. Measured: a passing `sync` leaves the file byte-identical, `UpdateRegistry` has zero callers in the tree, and `cmd/specter/main.go` contains no occurrence of `registry` in any casing. So C-06 mandates behavior no command performs, filed as unused registry updates at P1 because AC-09 tests the builder at unit level and coverage therefore reports C-06 covered. The rewrite-per-run precaution is kept as defensive; only its stated reason changes. No assertion in AC-57 depends on the clause, so no test changes."
     - version: "1.14.0"
       date: "2026-08-22"
       author: "specter-team"
@@ -1256,7 +1800,7 @@ spec:
       date: "2026-08-17"
       author: "specter-team"
       type: minor
-      description: "v0.15 phase 1B loop-back. AC-51 pinned nothing it claimed: its shared workspace declared two specs and no annotated tests, so applying warn-and-continue to `coverage` or `sync` still exited non-zero at 0 percent coverage, and the stderr string the criterion demanded came from the warning the change itself printed. Both mutants passed the whole suite (`bugs/SP-SP-041`). AC-51 now runs on its own workspace, the same rejected manifest with every criterion annotated, so a run that ignored the manifest exits 0 and a non-zero exit can have no other cause. AC-47 through AC-50 keep the two-spec workspace their own claims rest on. C-31 gains one sentence stating that for the four hard-fail commands the rejection must be the cause of the failure rather than coincident with it."
+      description: "v0.15 phase 1B loop-back. AC-51 pinned nothing it claimed: its shared workspace declared two specs and no annotated tests, so applying warn-and-continue to `coverage` or `sync` still exited non-zero at 0 percent coverage, and the stderr string the criterion demanded came from the warning the change itself printed. Both mutants passed the whole suite. AC-51 now runs on its own workspace, the same rejected manifest with every criterion annotated, so a run that ignored the manifest exits 0 and a non-zero exit can have no other cause. AC-47 through AC-50 keep the two-spec workspace their own claims rest on. C-31 gains one sentence stating that for the four hard-fail commands the rejection must be the cause of the failure rather than coincident with it."
     - version: "1.12.0"
       date: "2026-08-16"
       author: "specter-team"

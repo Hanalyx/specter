@@ -1,10 +1,13 @@
 spec:
   id: spec-parse
-  version: "1.6.0"
+  version: "1.7.2"
   status: approved
   tier: 1
 
   context:
+    related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
     system: Specter toolchain
     feature: YAML-to-AST parser
     description: >
@@ -88,8 +91,19 @@ spec:
       enforcement: error
 
     - id: C-11
-      description: "`specter parse --json` MUST exit with the same process exit code that `specter parse` produces for the same files. The exit code is a function of the parse result and not of how it is rendered: non-zero when any file failed to parse or could not be read, and 0 otherwise. The JSON document for each file MUST be written to stdout in full before the exit-code decision runs, so one invocation gives a caller both the diagnostics and a usable verdict. This is the `parse` instance of the parity rule `spec-coverage` C-29 states for `coverage` and `spec-check` C-15 states for `check`. Rationale, per `bugs/SP-SP-022`: the JSON branch encoded its document and continued the loop without recording the failure, so the accumulator the exit code reads was never set. The document was correct and only the code was wrong, which is the worst shape this defect takes, because a caller inspecting the output sees the errors and a caller reading the code sees success. `parse` is the validation entry point, so a CI job collecting structured errors from it passed on a workspace that does not parse, and every later phase then ran against a workspace the gate had declared good. The same fix landed in `coverage` in v0.13 and in `check` as `bugs/done/SP-SP-021`, and was not swept here either time."
+      description: "`specter parse --json` MUST exit with the same process exit code that `specter parse` produces for the same files. The exit code is a function of the parse result and not of how it is rendered: non-zero when any file failed to parse or could not be read, and 0 otherwise. The JSON document for each file MUST be written to stdout in full before the exit-code decision runs, so one invocation gives a caller both the diagnostics and a usable verdict. This is the `parse` instance of the parity rule `spec-coverage` C-29 states for `coverage` and `spec-check` C-15 states for `check`. Rationale, per JSON parse exit status: the JSON branch encoded its document and continued the loop without recording the failure, so the accumulator the exit code reads was never set. The document was correct and only the code was wrong, which is the worst shape this defect takes, because a caller inspecting the output sees the errors and a caller reading the code sees success. `parse` is the validation entry point, so a CI job collecting structured errors from it passed on a workspace that does not parse, and every later phase then ran against a workspace the gate had declared good. The same fix landed in `coverage` in v0.13 and in `check` as JSON check exit status, and was not swept here either time."
       type: business
+      enforcement: error
+
+    - id: C-12
+      description: >-
+        A constraint MAY declare evidence_required as a boolean. An explicit false MUST
+        carry a string evidence_waiver_reason containing a character outside Unicode
+        White_Space. True and omission MUST reject a waiver reason. Diagnostics for a
+        stale reason MUST name the field to remove and explain when it is allowed.
+        The parsed constraint in JSON MUST preserve the declaration, including the exact
+        reason on false and the absence of both keys when omitted.
+      type: technical
       enforcement: error
 
   acceptance_criteria:
@@ -356,27 +370,79 @@ spec:
       references_constraints: ["C-09"]
       priority: high
 
+    - id: AC-24
+      description: Each accepted declaration survives parse --json and validates again.
+      inputs:
+        command: parse --json
+        constraint_fragments: [{}, {evidence_required: true}, {evidence_required: false, evidence_waiver_reason: " Reviewed. "}]
+      expected_output:
+        exit_codes: [0, 0, 0]
+        emitted_policy_fields: [{}, {evidence_required: true}, {evidence_required: false, evidence_waiver_reason: " Reviewed. "}]
+        reparsed_successfully: [true, true, true]
+      references_constraints: [C-12]
+      priority: high
+
+    - id: AC-25
+      description: A waiver requires a nonblank string and a declared policy requires a boolean.
+      inputs:
+        waiver_reason_cases: [{}, {evidence_waiver_reason: ""}, {evidence_waiver_reason: " "}, {evidence_waiver_reason: "\t"}, {evidence_waiver_reason: "\u00a0"}, {evidence_waiver_reason: null}]
+        policy_for_waiver_cases: false
+        invalid_policy_values: ["false", null]
+      expected_output:
+        waiver_exit_codes: [1, 1, 1, 1, 1, 1]
+        waiver_diagnostic_names: evidence_waiver_reason
+        policy_exit_codes: [1, 1]
+        policy_diagnostic_names: evidence_required
+      references_constraints: [C-12]
+      priority: high
+
+    - id: AC-26
+      description: A reason left behind when a waiver ends gives an actionable diagnostic.
+      inputs:
+        declarations: [{evidence_required: true, evidence_waiver_reason: Reviewed.}, {evidence_waiver_reason: Reviewed.}]
+      expected_output:
+        exit_codes: [1, 1]
+        diagnostic_names: evidence_waiver_reason
+        diagnostic_explains: A waiver reason is allowed only when evidence_required is false.
+      references_constraints: [C-12]
+      priority: high
+
   changelog:
+    - version: "1.7.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "1.7.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "1.7.0"
+      date: "2026-11-29"
+      author: specter-team
+      type: minor
+      description: "Define the optional constraint evidence policy, its diagnostics and its JSON round trip."
     - version: "1.6.0"
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-23 pins the missing-`id` hint for each place an `id` can be missing, per `bugs/SP-SP-095`. Every missing `id` got the spec-level hint, a kebab-case identifier such as `payment-create-intent`. A constraint or criterion author who followed it wrote a value that parse then rejected with a `pattern` error. C-09 already required the message to describe the fix before any criterion pinned the nested case."
+      description: "AC-23 pins the missing-`id` hint for each place an `id` can be missing. Every missing `id` got the spec-level hint, a kebab-case identifier such as `payment-create-intent`. A constraint or criterion author who followed it wrote a value that parse then rejected with a `pattern` error. C-09 already required the message to describe the fix before any criterion pinned the nested case."
     - version: "1.5.0"
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-22 pins one `required` error per missing field, per `bugs/SP-SP-093`. When two or more required fields were missing, the validator's message said `missing properties`, in the plural. The type match looked only for the singular, so the error fell through to `validation`, and its raw text reached the user with the JSON Schema path in it. C-09 already forbade that output, and C-07 already forbade dropping the other names, before any criterion pinned either case."
+      description: "AC-22 pins one `required` error per missing field. When two or more required fields were missing, the validator's message said `missing properties`, in the plural. The type match looked only for the singular, so the error fell through to `validation`, and its raw text reached the user with the JSON Schema path in it. C-09 already forbade that output, and C-07 already forbade dropping the other names, before any criterion pinned either case."
     - version: "1.4.0"
       date: "2026-10-26"
       author: "specter-team"
       type: minor
-      description: "AC-20 pins one `additionalProperties` error per unknown field, in one stable order by message text, per `bugs/SP-SP-091`. Parse used to name only the first field in the validator's message, which lists them in Go map order, so it dropped the rest and named a different one from run to run. Dropping fields already violated C-03 before any criterion pinned it. AC-21 pins one stable order for every schema validation error in a file, sorted by path, then type, then message, because the validator visits mappings in Go map order too."
+      description: "AC-20 pins one `additionalProperties` error per unknown field, in one stable order by message text. Parse used to name only the first field in the validator's message, which lists them in Go map order, so it dropped the rest and named a different one from run to run. Dropping fields already violated C-03 before any criterion pinned it. AC-21 pins one stable order for every schema validation error in a file, sorted by path, then type, then message, because the validator visits mappings in Go map order too."
     - version: "1.3.0"
       date: "2026-08-25"
       author: "specter-team"
       type: minor
-      description: "C-11 and AC-19 state exit-code parity between `parse` and `parse --json`, per `bugs/SP-SP-022`. The rule already existed for `coverage` as C-29 and for `check` as C-15, and `parse` is the third instance of one defect: the JSON branch renders the document and returns without carrying the verdict. AC-19 also pins the clean workspace at 0 in both modes, so parity cannot be satisfied by failing everything."
+      description: "C-11 and AC-19 state exit-code parity between `parse` and `parse --json`. The rule already existed for `coverage` as C-29 and for `check` as C-15, and `parse` is the third instance of one defect: the JSON branch renders the document and returns without carrying the verdict. AC-19 also pins the clean workspace at 0 in both modes, so parity cannot be satisfied by failing everything."
     - version: "1.2.0"
       date: "2026-05-16"
       author: "specter-team"

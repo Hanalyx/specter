@@ -5,6 +5,7 @@ package manifest
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/Hanalyx/specter/internal/schema"
 )
@@ -46,7 +47,7 @@ func CheckTierConflicts(specs []schema.SpecAST, m *Manifest) []TierConflictWarni
 			// previously ended "using override (%d)", which was false on every
 			// run: coverage reported the declared tier for the same spec while
 			// this line claimed the override was in use. See
-			// docs/ssrb/SSRB-106.md section 7.3 and bugs/SP-SP-001.
+			// docs/ssrb/SSRB-106.md section 7.3 and tier overrides.
 			Message: fmt.Sprintf(
 				"spec %q declares tier: %d but specter.yaml tier_overrides assigns tier: %d. "+
 					"The declared tier governs; tier_overrides is not applied.",
@@ -54,5 +55,8 @@ func CheckTierConflicts(specs []schema.SpecAST, m *Manifest) []TierConflictWarni
 			),
 		})
 	}
+	sort.SliceStable(warnings, func(i, j int) bool {
+		return warnings[i].SpecID < warnings[j].SpecID
+	})
 	return warnings
 }

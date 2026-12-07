@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 
 import { shouldActivate, resolveManifestPath, createClientKey, isSpecFilePath } from './activation';
 import {
@@ -13,6 +14,7 @@ import {
   BinaryPlan,
   shellInstallDecision,
   terminalInvocation,
+  keepOpenTerminalCommand,
   buildDownloadUrl,
   defaultCachePath,
   resolveLatestVersion,
@@ -32,6 +34,7 @@ import {
   buildQuickFix,
   suggestACsForFunction,
   findNearestSpecAnnotation,
+  extractAnnotationEvidence,
 } from './annotations';
 import {
   classifyNotification,
@@ -40,6 +43,8 @@ import {
   buildCoverageTreeRoot,
   NotificationRateLimiter,
   resolveCoveringFiles,
+  criterionVerdict,
+  measuredEntry,
   formatSyncCompletion,
   resolveWorkspacePathPure,
   matchFileInIndex,
@@ -48,16 +53,21 @@ import {
   reportStopReasons,
   isFolderRefused,
   statusBarPresentation,
+  droppedByTestSaves,
 } from './coverage';
 import { buildConstraintHover, resolveDefinitionTarget } from './navigation';
 import { buildInsightCards, computeInsightsStatus, formatSpecContextForAI, shouldShowWalkthrough } from './insights';
 import { detectDrift, buildDriftHover } from './drift';
 import { SpecterClient } from './client';
+import type { DiffVerdict } from './client';
+import { SpecIndexStore, PeerEvidence } from './specIndex';
 import { detectShellConfig, isPathAlreadyPresent, formatAppendBlock, shouldPromptAddPath } from './shellPath';
 import * as crypto from 'crypto';
 import * as os from 'os';
 import type {
   SpecIndex,
+  SpecEntry,
+  SpecCoverageEntry,
   CoverageReport,
   MergedCoverageReport,
 } from './types';
@@ -69,7 +79,10 @@ import type {
 const clients = new Map<string, SpecterClient>();
 const diagnosticReplacers = new Map<string, DiagnosticReplacer>();
 const diagnosticCollections = new Map<string, vscode.DiagnosticCollection>();
-let specIndex: SpecIndex = { specs: {} };
+// C-37: one spec index per folder, keyed like `clients`. Read it through
+// specIndexFor, which picks the folder that owns the document. C-38: the
+// store also holds each folder's peer evidence, read through peerEvidenceFor.
+const specIndexes = new SpecIndexStore();
 // AC-54 (v1.7.0): per-folder coverage reports, keyed like `clients`. The
 // pre-1.7.0 single module-global meant the last folder's coverage run
 // silently overwrote every other folder's report in a multi-root
@@ -99,6 +112,32 @@ let treeProvider: SpecterTreeProvider | null = null;
 let specterTreeView: vscode.TreeView<unknown> | null = null;
 let driftDecorationType: vscode.TextEditorDecorationType | null = null;
 let outputChannel: vscode.OutputChannel | null = null;
+// Set by startWorkspaceServices, which runs at most once per activation.
+let workspaceServicesStarted = false;
+
+/**
+ * C-39: what one folder instance knows when a test file is saved. Keyed by
+ * the folder's client, so a folder removed and added again at the same path
+ * starts with fresh state and a run of the removed one cannot touch it.
+ */
+interface TestSaveState {
+  /** The test files the last completed measurement lists, as absolute paths. */
+  listed: Set<string>;
+  /**
+   * The coverage runs requested and not yet taken in, failed or canceled.
+   * Each promise resolves at that point, whatever requested the run.
+   */
+  outstanding: Set<Promise<void>>;
+  /**
+   * Saved files that wait for a run that starts after their save. A file here
+   * means a run was requested at its save and is outstanding, even while the
+   * index build of an earlier run still holds the folder's queue.
+   */
+  waiting: Set<string>;
+  /** True while refreshAfterTestSaves runs for this folder. */
+  refreshing: boolean;
+}
+const testSaveStates = new WeakMap<SpecterClient, TestSaveState>();
 
 // ---------------------------------------------------------------------------
 // Activation
@@ -109,8 +148,6 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   // If they are registered inside the shouldActivate guard, clicking a toolbar
   // button before the workspace passes that check produces "command not found".
   registerCommands(ctx);
-
-  const folders = vscode.workspace.workspaceFolders ?? [];
 
   // Output channel for errors and logs — create early so every downstream
   // path (binary resolution, walkthrough, download) can route errors here.
@@ -130,9 +167,12 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   const specFiles = filePaths.filter(f => path.basename(f).endsWith('.spec.yaml'));
   const manifestFiles = filePaths.filter(f => path.basename(f) === 'specter.yaml');
   if (shouldShowWalkthrough({ specFiles, hasSpecterManifest: manifestFiles.length > 0 })) {
+    // The host files a contributed walkthrough under the contributing
+    // extension's own id, so the reference is built from that id and never
+    // from a literal publisher.
     void vscode.commands.executeCommand(
       'workbench.action.openWalkthrough',
-      'specter-team.specter-vscode#specter.gettingStarted',
+      `${ctx.extension.id}#specter.gettingStarted`,
     );
   }
 
@@ -162,11 +202,49 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     void maybePromptAddCliToShellPath(ctx, specterBinDir, shellDecision.install);
   }
 
+  // Per-workspace-folder setup (AC-22)
+  // Subscribed before the initial setup, which awaits one coverage run and
+  // one index build per folder: a folder added meanwhile would otherwise
+  // never be set up. Removed folders are retired first and without an await,
+  // so a handler that is still setting up its additions cannot later tear
+  // down a folder that was added again at the same path.
+  //
+  // Subscribed in every workspace, including one with no project: the first
+  // project may join later, and its event is the only notice of it.
+  vscode.workspace.onDidChangeWorkspaceFolders(async e => {
+    for (const folder of e.removed) teardownFolder(folder);
+    await setupOpenFolders(ctx, e.added);
+  }, undefined, ctx.subscriptions);
+
+  // The folder list is read here, after the subscription: activation has
+  // awaited since it started, and a folder added in that time fired its event
+  // before anything was listening. A folder with no manifest costs one walk
+  // up the directory tree and gets no client, so in a workspace with no
+  // project this loop starts no CLI call and no shared service.
+  await setupOpenFolders(ctx, vscode.workspace.workspaceFolders ?? []);
+
   // If the workspace has no specs or manifest, we're done. Commands are
   // registered, the binary is available, the walkthrough fired if needed.
   // No per-folder client wiring, no tree provider — there's nothing to
-  // track coverage for yet.
+  // track coverage for yet. The shared services start when the first folder
+  // with a manifest is set up (setupFolder).
   if (!hasSpecOrManifest) return;
+
+  // Spec files with no manifest above them: no folder was set up, and the
+  // status bar, the sidebar and the providers are still shown.
+  startWorkspaceServices(ctx);
+}
+
+/**
+ * Create what every activated folder shares: the status bar item, the
+ * manifest watcher, the Coverage sidebar, the drift decoration type, and the
+ * providers and document hooks. Runs once per activation, however many
+ * folders are set up and whichever is first: every creation is behind the one
+ * flag, and nothing else in this file creates any of them.
+ */
+function startWorkspaceServices(ctx: vscode.ExtensionContext): void {
+  if (workspaceServicesStarted) return;
+  workspaceServicesStarted = true;
 
   // Status bar (AC-12) — only when we have something to report on.
   statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
@@ -174,16 +252,6 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   statusBarItem.text = 'Specter: loading…';
   statusBarItem.show();
   ctx.subscriptions.push(statusBarItem);
-
-  // Per-workspace-folder setup (AC-22)
-  for (const folder of folders) {
-    await setupFolder(ctx, folder);
-  }
-
-  vscode.workspace.onDidChangeWorkspaceFolders(async e => {
-    for (const folder of e.added) await setupFolder(ctx, folder);
-    for (const folder of e.removed) teardownFolder(folder);
-  }, undefined, ctx.subscriptions);
 
   // Watch for specter.yaml creation so `specter init` works without reload.
   const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/specter.yaml');
@@ -228,11 +296,30 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
 export function deactivate(): void {
   for (const client of clients.values()) client.dispose();
   clients.clear();
+  // C-37: a build still waiting on a canceled call must not go on to the next.
+  specIndexes.clear();
 }
 
 // ---------------------------------------------------------------------------
 // Per-folder lifecycle
 // ---------------------------------------------------------------------------
+
+/**
+ * Set up each of `folders` that is still open when its turn comes. Each setup
+ * awaits a coverage run and an index build, and the workspace can change
+ * meanwhile: a folder that has left is skipped.
+ */
+async function setupOpenFolders(
+  ctx: vscode.ExtensionContext,
+  folders: readonly vscode.WorkspaceFolder[],
+): Promise<void> {
+  for (const folder of folders) {
+    const open = (vscode.workspace.workspaceFolders ?? []).some(
+      f => f.uri.fsPath === folder.uri.fsPath,
+    );
+    if (open) await setupFolder(ctx, folder);
+  }
+}
 
 async function setupFolder(
   ctx: vscode.ExtensionContext,
@@ -260,12 +347,18 @@ async function setupFolder(
   );
   if (!manifestPath) return;
 
+  // The first folder with a manifest brings up the shared services, before
+  // its coverage run so the status bar and the providers exist when the
+  // report arrives. It may be a folder that joined a workspace with no project.
+  startWorkspaceServices(ctx);
+
   const client = new SpecterClient({
     binaryPath: binaryPath!,
     manifestPath,
     workspaceFolder: folder.uri.fsPath,
   });
   clients.set(key, client);
+  specIndexes.open(key);
 
   const dc = vscode.languages.createDiagnosticCollection(`specter-${key}`);
   ctx.subscriptions.push(dc);
@@ -285,6 +378,8 @@ function teardownFolder(folder: vscode.WorkspaceFolder): void {
   const key = createClientKey(folder.uri.fsPath);
   clients.get(key)?.dispose();
   clients.delete(key);
+  // C-37: the index goes with the folder, and a build in progress goes stale.
+  specIndexes.close(key);
   diagnosticCollections.get(key)?.dispose();
   diagnosticCollections.delete(key);
   diagnosticReplacers.delete(key);
@@ -535,17 +630,68 @@ async function maybePromptAddCliToShellPath(
 // Coverage run helpers
 // ---------------------------------------------------------------------------
 
-async function runCoverageForFolder(key: string, client: SpecterClient): Promise<void> {
+/** C-39: the test-save state of one folder instance, made on first use. */
+function testSaveState(client: SpecterClient): TestSaveState {
+  let state = testSaveStates.get(client);
+  if (!state) {
+    state = { listed: new Set(), outstanding: new Set(), waiting: new Set(), refreshing: false };
+    testSaveStates.set(client, state);
+  }
+  return state;
+}
+
+/**
+ * What a coverage run took in: the report its answer replaced, which is
+ * undefined for a folder's first report, and the report it stored.
+ */
+interface CoverageIntake {
+  replaced: CoverageReport | undefined;
+  stored: CoverageReport;
+}
+
+/**
+ * Run coverage for one folder and take the report in. Every coverage run goes
+ * through here: the load at activation, a spec save (AC-55), Run Sync and a
+ * test file save (C-39). Resolves with what was taken in, or undefined when
+ * the run failed, was canceled or belongs to a removed folder.
+ */
+async function runCoverageForFolder(
+  key: string,
+  client: SpecterClient,
+): Promise<CoverageIntake | undefined> {
+  // C-37: the run belongs to the folder instance that owns `client`. Once that
+  // folder is removed, or removed and added again under the same key, its
+  // answer and its failure are dropped before anything is written.
+  const retired = (): boolean => clients.get(key) !== client;
+  // C-39: the run is outstanding from here until its report is taken in or it
+  // fails or is canceled. The index build after the intake does not extend it.
+  const state = testSaveState(client);
+  let endRun!: () => void;
+  const run = new Promise<void>(resolve => { endRun = resolve; });
+  state.outstanding.add(run);
+  const settle = (): void => {
+    state.outstanding.delete(run);
+    endRun();
+  };
   try {
     const result = await client.coverage();
+    if (retired()) return undefined;
     // AC-54: store under the folder key; AC-33: normalize CLI-relative
     // paths against the owning folder's CLI cwd at ingestion time.
     //
     // No cast. coverage() returns CoverageReport, the same declaration the
     // store holds, so the two cannot drift. The `as unknown as` that used to
     // sit here erased the compiler's ability to notice when they did.
+    const replaced = coverageReports.get(key);
     coverageReports.set(key, result, client.cliCwd);
     const report = coverageReports.get(key)!;
+    const intake: CoverageIntake = { replaced, stored: report };
+    // C-39: a completed measurement says which files reached a report. A
+    // refusal leaves that list as it was.
+    if (!report.stopReason) {
+      state.listed = new Set((report.entries ?? []).flatMap(entry => entry.testFiles ?? []));
+    }
+    settle();
 
     // spec-vscode C-33: name any refused folder in the Output channel, after
     // the store write so the aggregate reflects this run. The aggregate, not
@@ -566,10 +712,8 @@ async function runCoverageForFolder(key: string, client: SpecterClient): Promise
       setStatusBarError('Specter: coverage did not run. Click to view details.');
       coverageErrorFolders.add(key);
       treeProvider?.refresh();
-      return;
+      return intake;
     }
-
-    updateSpecIndex(report);
 
     // v0.9.0: parse errors flow through the report now, not a rejected
     // promise. Distinguish "CLI ran but parses failed" from the happy path
@@ -591,17 +735,30 @@ async function runCoverageForFolder(key: string, client: SpecterClient): Promise
       coverageErrorFolders.delete(key);
     }
     treeProvider?.refresh();
+
+    // C-37: a completed measurement replaces the folder's index. This is the
+    // last step, so everything above still runs in the turn the report
+    // arrived in. The build reads each spec file through the same client, so
+    // its calls queue behind one another (C-04), and it never rejects.
+    // C-38: the same build reads the test files the report lists and
+    // publishes that peer evidence with the index.
+    await specIndexes.rebuild(key, report, client, file => fs.promises.readFile(file, 'utf8'));
+    return intake;
   } catch (e) {
     // AC-59: the run yielded no parseable document, either because it failed
     // to spawn or because stdout carried nothing the client could read. Those
     // are process-level problems, not per-spec parse failures. The stored
     // report and the folder's diagnostics stay as they were, because an empty
     // sidebar would claim a clean workspace that was never measured.
-    if (isAborted(e)) return;
+    if (isAborted(e) || retired()) return undefined;
     const msg = e instanceof Error ? e.message : String(e);
     outputChannel?.appendLine(`[${new Date().toISOString()}] coverage failed for ${key}: ${msg}`);
     setStatusBarError('Specter coverage failed. Click to view details.');
     coverageErrorFolders.add(key);
+    return undefined;
+  } finally {
+    // Every path that did not take a report in ends the run here.
+    settle();
   }
 }
 
@@ -702,23 +859,6 @@ function setStatusBarError(tooltip: string): void {
   statusBarItem.command = 'specter.showOutput';
 }
 
-function updateSpecIndex(report: CoverageReport): void {
-  const entries = report.entries ?? [];
-  for (const entry of entries) {
-    if (!specIndex.specs[entry.specID]) {
-      specIndex.specs[entry.specID] = {
-        id: entry.specID,
-        title: entry.specID,
-        tier: entry.tier,
-        file: '',
-        acs: [],
-        coveragePct: entry.coveragePct,
-        status: 'approved',
-      };
-    }
-  }
-}
-
 function updateStatusBar(report: MergedCoverageReport | null): void {
   if (!statusBarItem) return;
 
@@ -761,14 +901,14 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           const lineText = doc.lineAt(pos.line).text;
 
           if (/@spec\s*$/.test(lineText.slice(0, pos.character))) {
-            return buildSpecCompletions(specIndex, doc.uri.fsPath).map(item =>
+            return buildSpecCompletions(specIndexFor(doc.uri), doc.uri.fsPath).map(item =>
               toVscodeCompletion(item),
             );
           }
 
           if (/@ac\s*$/.test(lineText.slice(0, pos.character))) {
             return buildACCompletions(
-              specIndex,
+              specIndexFor(doc.uri),
               doc.getText(),
               pos.line,
             ).map(item => toVscodeCompletion(item));
@@ -792,19 +932,24 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         const specID = findNearestSpecAnnotation(doc.getText(), pos.line);
         if (!specID) return;
 
-        // AC-32: populate coveredByFiles from the live CoverageReport so the
-        // hover reflects reality. The previous implementation hard-coded []
-        // which made every `@ac` hover display as "uncovered" — a UX
-        // regression caught by the quality audit (H3).
+        // C-38: the verdict is read from the owning folder's current report
+        // and from nothing else. The peer files come from the evidence last
+        // published with that folder's index, which can be one measurement
+        // behind the report. The list is shown only for a covered verdict,
+        // whatever the older report read. Nothing is read or run here.
+        const verdict = criterionVerdict(coverageReportFor(doc.uri), specID, m[1]);
+        const peers = peerEvidenceFor(doc.uri);
         const coveredByFiles = resolveCoveringFiles(
-          coverageReports.merged(),
+          peers.report,
+          peers.records,
           specID,
           m[1],
           doc.uri.fsPath,
           path.resolve,
         );
 
-        const hover = buildAnnotationHover(specIndex, specID, m[1], {
+        const hover = buildAnnotationHover(specIndexFor(doc.uri), specID, m[1], {
+          verdict,
           coveredByFiles,
         });
         if (!hover.contents) return;
@@ -820,10 +965,17 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         const word = doc.getText(doc.getWordRangeAtPosition(pos, /C-\d+/));
         if (!word) return;
 
-        const specID = guessSpecIDFromFile(doc.uri.fsPath);
+        const specID = specEntryFor(doc.uri)?.id;
         if (!specID) return;
 
-        const hover = buildConstraintHover(specIndex, specID, word, { coveredACIDs: [] });
+        // C-38: each criterion's verdict comes from the spec's entry in the
+        // owning folder's current measured report. With no such entry both
+        // lists are empty and every criterion reads not measured.
+        const entry = measuredEntry(coverageReportFor(doc.uri), specID);
+        const hover = buildConstraintHover(specIndexFor(doc.uri), specID, word, {
+          coveredACIDs: entry?.coveredACs ?? [],
+          uncoveredACIDs: entry?.uncoveredACs ?? [],
+        });
         if (!hover.contents) return;
         return new vscode.Hover(new vscode.MarkdownString(hover.contents));
       },
@@ -839,7 +991,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
 
         // Check if it's a constraint ref (C-NN pattern)
         if (/^C-\d+$/.test(word)) {
-          const target = resolveDefinitionTarget(specIndex, {
+          const target = resolveDefinitionTarget(specIndexFor(doc.uri), {
             kind: 'constraint_ref',
             value: word,
             sourceFile: doc.uri.fsPath,
@@ -850,7 +1002,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
         }
 
         // Check if it's a spec_id reference
-        const target = resolveDefinitionTarget(specIndex, {
+        const target = resolveDefinitionTarget(specIndexFor(doc.uri), {
           kind: 'spec_id',
           value: word,
           sourceFile: doc.uri.fsPath,
@@ -957,7 +1109,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           if (/@spec|@ac/.test(prevLine)) continue;
 
           const body = text.slice(m.index, m.index + 400);
-          const suggestions = suggestACsForFunction(specIndex, body);
+          const suggestions = suggestACsForFunction(specIndexFor(doc.uri), body);
           if (suggestions.length === 0) continue;
 
           for (const sug of suggestions) {
@@ -981,13 +1133,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
     vscode.window.registerFileDecorationProvider({
       provideFileDecoration(uri) {
         if (!uri.fsPath.endsWith('.spec.yaml')) return;
-        const coverageReport = coverageReports.merged();
-        if (!coverageReport) return;
-
-        const specID = guessSpecIDFromFile(uri.fsPath);
-        if (!specID) return;
-
-        const entry = (coverageReport.entries ?? []).find(e => e.specID === specID);
+        const entry = coverageEntryFor(uri);
         if (!entry) return;
 
         const dec = buildFileDecoration(entry);
@@ -1004,12 +1150,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     vscode.languages.registerCodeLensProvider(specYamlSelector, {
       provideCodeLenses(doc) {
-        const coverageReport = coverageReports.merged();
-        if (!coverageReport) return [];
-        const specID = guessSpecIDFromFile(doc.uri.fsPath);
-        if (!specID) return [];
-
-        const entry = (coverageReport.entries ?? []).find(e => e.specID === specID);
+        const entry = coverageEntryFor(doc.uri);
         if (!entry) return [];
 
         const decorations = buildACDecorations({
@@ -1126,6 +1267,9 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
         if (folder) {
           const key = createClientKey(folder.uri.fsPath);
           await runCoverageForFolder(key, client);
+          // The folder was removed during the run. Whatever the key holds now
+          // belongs to another folder instance, so this save stops here.
+          if (clients.get(key) !== client) return;
 
           // Notification discipline (AC-18), evaluated against the fresh
           // report's entry for the saved spec — located by specFile, not
@@ -1134,45 +1278,7 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
           const entry = fresh
             ? findEntryBySpecFile(fresh.entries ?? [], doc.uri.fsPath)
             : undefined;
-          if (entry && !entry.passesThreshold) {
-            const kind = classifyNotification({
-              tier: entry.tier,
-              droppedBelowThreshold: true,
-            });
-            maybeNotify(entry.specID, kind.kind, entry.tier);
-          }
-        }
-
-        // AC-19: Breaking spec change notification via diff
-        if (doc.uri.fsPath.endsWith('.spec.yaml')) {
-          try {
-            const diffResult = await client.diff(doc.uri.fsPath, 'HEAD') as any;
-            if (diffResult?.changeClass) {
-              const notification = classifyNotification({ changeClass: diffResult.changeClass });
-              if (notification.kind === 'warning-toast') {
-                const choice = await vscode.window.showWarningMessage(
-                  `Breaking change detected in ${path.basename(doc.uri.fsPath)}`,
-                  ...(notification.actions ?? []),
-                );
-                if (choice === 'View Diff') {
-                  const fsPath = doc.uri.fsPath;
-                  // Reject paths containing shell-active characters before
-                  // they reach `terminal.sendText`. The terminal runs the
-                  // user's shell, so an unquoted path with `;`, `|`, `$`,
-                  // backticks, etc. would execute as separate commands.
-                  if (/[\s;|&$`'"\\<>(){}*?!#]/.test(fsPath)) {
-                    vscode.window.showWarningMessage(
-                      `Specter: cannot run diff on a path containing shell metacharacters: ${path.basename(fsPath)}`,
-                    );
-                  } else {
-                    const terminal = vscode.window.createTerminal('Specter Diff');
-                    terminal.sendText(terminalInvocation(binaryPath, `diff ${fsPath}@HEAD ${fsPath}`));
-                    terminal.show();
-                  }
-                }
-              }
-            }
-          } catch { /* diff not available — new file or not a git repo */ }
+          if (entry && !entry.passesThreshold) notifyBelowThreshold(entry);
         }
       } catch (err) {
         // AC-59, C-26: an invocation that produced no parseable document
@@ -1187,8 +1293,16 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
           setStatusBarError('Specter: on-save run failed. Click to view details.');
         }
       }
+
+      // C-40: every save of a spec file in an active folder is compared with
+      // its committed version, whatever the rest of the save found. It runs
+      // after the save's own calls, in the folder's queue (C-04).
+      await compareSavedSpec(doc, client);
     }),
   );
+
+  // C-39: a test file save refreshes the coverage of the folder that owns it.
+  ctx.subscriptions.push(vscode.workspace.onDidSaveTextDocument(refreshCoverageOnTestSave));
 
   // AC-14: Scan for drift when test files are opened or saved.
   // AC-49 (v1.3.0): route failures to the Output channel, not `.catch(() => {})`.
@@ -1221,6 +1335,65 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
       }
     }),
   );
+}
+
+/**
+ * C-39: queue a coverage refresh for a saved file that is neither a spec file
+ * nor the manifest, in an activated folder, when the save qualifies. It
+ * qualifies when the folder's last completed measurement lists the file, when
+ * the saved text selects a spec, or while a coverage run for the folder is
+ * outstanding. The path is otherwise not part of the rule.
+ */
+function refreshCoverageOnTestSave(doc: vscode.TextDocument): void {
+  const file = doc.uri.fsPath;
+  if (isSpecFilePath(file) || path.basename(file) === 'specter.yaml') return;
+  const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+  if (!folder) return;
+  const key = createClientKey(folder.uri.fsPath);
+  const client = clients.get(key);
+  if (!client) return;
+  const state = testSaveState(client);
+  // The association rules of C-38: a recognized `@spec` comment line with a
+  // valid ID, outside a multi-line string.
+  const qualifies = state.listed.has(file)
+    || extractAnnotationEvidence(doc.getText(), file).length > 0
+    || state.outstanding.size > 0
+    || state.waiting.size > 0;
+  if (!qualifies) return;
+  state.waiting.add(file);
+  if (!state.refreshing) void refreshAfterTestSaves(key, client, state);
+}
+
+/**
+ * C-39: run coverage for the saved files that wait, until none waits. Each
+ * round first lets every outstanding run finish, because such a run may have
+ * read a file before its save. One run then answers every save made up to its
+ * request. It goes through the folder's queue (C-04) and the intake every
+ * coverage run uses (AC-55), and its answer is compared for each of those
+ * saves. A failed or canceled run owes the saves nothing more.
+ */
+async function refreshAfterTestSaves(
+  key: string,
+  client: SpecterClient,
+  state: TestSaveState,
+): Promise<void> {
+  state.refreshing = true;
+  try {
+    while (state.waiting.size > 0) {
+      while (state.outstanding.size > 0) await Promise.all(state.outstanding);
+      const saved = Array.from(state.waiting);
+      state.waiting.clear();
+      // A removed folder's client is disposed, so its run is canceled and
+      // yields no intake. The folder's state goes with it.
+      const intake = await runCoverageForFolder(key, client);
+      if (!intake || clients.get(key) !== client) continue;
+      for (const entry of droppedByTestSaves(intake.replaced, intake.stored, saved)) {
+        notifyBelowThreshold(entry);
+      }
+    }
+  } finally {
+    state.refreshing = false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1258,7 +1431,11 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
       // renderInsightsHTML refuses any script that doesn't carry this nonce,
       // so a future regression that misses an escapeHtml call cannot execute.
       const nonce = require('crypto').randomBytes(16).toString('hex');
-      const cards = buildInsightCards(entries, specIndex);
+      // C-37: each card's content comes from the folder whose measurement
+      // produced its entry, so the cards are built folder by folder.
+      const cards = Array.from(clients.keys()).flatMap(key =>
+        buildInsightCards(coverageReports.get(key)?.entries ?? [], specIndexes.get(key)),
+      );
       panel.webview.html = renderInsightsHTML({
         cards,
         parseErrors,
@@ -1287,8 +1464,7 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
 
-      const specID = guessSpecIDFromFile(editor.document.uri.fsPath);
-      const spec = specID ? specIndex.specs[specID] : undefined;
+      const spec = specEntryFor(editor.document.uri);
       if (!spec) {
         vscode.window.showWarningMessage('No spec found for this file.');
         return;
@@ -1544,9 +1720,165 @@ function replacerForUri(uri: vscode.Uri): DiagnosticReplacer | undefined {
   return diagnosticReplacers.get(createClientKey(folder.uri.fsPath));
 }
 
-function guessSpecIDFromFile(filePath: string): string | undefined {
-  const base = path.basename(filePath, '.spec.yaml');
-  return specIndex.specs[base] ? base : Object.keys(specIndex.specs)[0];
+/**
+ * C-37: the index of the folder that owns `uri`. A file no activated folder
+ * owns gets an empty index.
+ */
+function specIndexFor(uri: vscode.Uri): SpecIndex {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  return specIndexes.get(folder ? createClientKey(folder.uri.fsPath) : undefined);
+}
+
+/**
+ * C-38: the peer evidence last published for the folder that owns `uri`. A
+ * file no activated folder owns gets none.
+ */
+function peerEvidenceFor(uri: vscode.Uri): PeerEvidence {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  return specIndexes.peers(folder ? createClientKey(folder.uri.fsPath) : undefined);
+}
+
+/** C-37: the report of the folder that owns `uri`, never another folder's. */
+function coverageReportFor(uri: vscode.Uri): CoverageReport | undefined {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  return folder ? coverageReports.get(createClientKey(folder.uri.fsPath)) : undefined;
+}
+
+/**
+ * The coverage entry of the spec file at `uri`: the entry of the owning
+ * folder's report that names this file. The report says which spec a file
+ * is, so a file named billing.spec.yaml that declares `invoice` resolves to
+ * `invoice`, and the answer does not depend on the file having parsed. A file
+ * the report does not name has no entry. There is no fallback to another spec.
+ */
+function coverageEntryFor(uri: vscode.Uri): SpecCoverageEntry | undefined {
+  return findEntryBySpecFile(coverageReportFor(uri)?.entries ?? [], uri.fsPath);
+}
+
+/**
+ * The indexed content of the spec file at `uri`: the entry of the owning
+ * folder's published index that was read from this file. Content asked for by
+ * file comes from the same index as content asked for by annotation, so it is
+ * kept after a refusal and stays whole until the next build is published. The
+ * coverage report is not consulted: it decides verdicts, not content.
+ */
+function specEntryFor(uri: vscode.Uri): SpecEntry | undefined {
+  return Object.values(specIndexFor(uri).specs).find(spec => spec.file === uri.fsPath);
+}
+
+/**
+ * C-40, AC-19: compare a saved spec file with its version at HEAD and act on
+ * the verdict. The decision reads `kind` off the typed result. `breaking`
+ * shows the warning, `not-breaking` shows and writes nothing, and
+ * `no-verdict` writes one Output line and leaves the status bar and the
+ * diagnostics as the rest of the save left them. A canceled call, as on
+ * folder removal, is quiet.
+ */
+async function compareSavedSpec(doc: vscode.TextDocument, client: SpecterClient): Promise<void> {
+  const file = doc.uri.fsPath;
+  let verdict: DiffVerdict;
+  try {
+    verdict = await client.compareWithHead(file);
+  } catch (err) {
+    if (isAborted(err)) return;
+    // C-26: the client resolves a verdict for every way the process ends, so
+    // this is a failure of the extension itself. It is reported, not hidden.
+    const msg = err instanceof Error ? err.message : String(err);
+    outputChannel?.appendLine(
+      `[${new Date().toISOString()}] ${comparisonCommand(file)} failed: ${singleLine(msg)}`,
+    );
+    return;
+  }
+
+  switch (verdict.kind) {
+    case 'breaking':
+      await offerBreakingChange(file, client);
+      return;
+    case 'not-breaking':
+      return;
+    case 'no-verdict': {
+      const outcome = verdict.exitCode === null
+        ? 'no exit code'
+        : `exit code ${verdict.exitCode}`;
+      outputChannel?.appendLine(
+        `[${new Date().toISOString()}] ${comparisonCommand(file)} gave no verdict (${outcome}): ${singleLine(verdict.reason)}`,
+      );
+      return;
+    }
+  }
+}
+
+/**
+ * The comparison as the Output channel names it: command, file and ref. The
+ * file is shown through visibleOperand, so a path that holds a line break
+ * cannot split the event across lines (AC-113). The CLI got the real path.
+ */
+function comparisonCommand(file: string): string {
+  const shown = visibleOperand(file);
+  return `specter diff --exit-code ${shown}@HEAD ${shown}`;
+}
+
+/**
+ * A path as one line of text: each control character, and each Unicode line
+ * or paragraph separator, is written as an escape such as `\n` or `\u0085`.
+ * A path with none of them is shown unchanged. The escape is for reading
+ * only, so a path that holds a literal backslash and `n` looks the same.
+ */
+function visibleOperand(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ch => {
+    switch (ch) {
+      case '\n': return '\\n';
+      case '\r': return '\\r';
+      case '\t': return '\\t';
+      default: return `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    }
+  });
+}
+
+/**
+ * Text folded onto one line, so one event is one Output line. Line breaks
+ * become spaces, and any other character that could break or hide part of a
+ * line is escaped as in visibleOperand.
+ */
+function singleLine(text: string): string {
+  const folded = text.split(/\r\n|\r|\n|\u2028|\u2029/).map(part => part.trim()).filter(Boolean).join(' ');
+  return visibleOperand(folded);
+}
+
+/**
+ * AC-19: the non-modal breaking-change warning. View Diff opens a terminal
+ * that runs the readable comparison, with no `--exit-code`, in the directory
+ * the folder's CLI runs in, so Git resolves the file in the repository that
+ * holds it. The terminal stays open after the CLI exits, so the output can
+ * be read until the user closes it. The two file arguments reach the CLI
+ * unchanged: on POSIX they are positional parameters that no shell parses,
+ * and on Windows they are single-quoted for PowerShell. See
+ * keepOpenTerminalCommand; only the POSIX form has been run on a host.
+ * Dismiss starts nothing.
+ */
+async function offerBreakingChange(file: string, client: SpecterClient): Promise<void> {
+  const choice = await vscode.window.showWarningMessage(
+    `Breaking change detected in ${path.basename(file)}`,
+    'View Diff',
+    'Dismiss',
+  );
+  if (choice !== 'View Diff') return;
+  const terminal = vscode.window.createTerminal({
+    name: 'Specter Diff',
+    cwd: client.cliCwd,
+    ...keepOpenTerminalCommand(client.cliPath, ['diff', `${file}@HEAD`, file]),
+  });
+  terminal.show();
+}
+
+/**
+ * AC-18: the threshold message for a spec below its threshold, under the tier
+ * and rate rules. A spec save calls it for the saved spec (AC-55), a test save
+ * for each spec the save dropped (C-39).
+ */
+function notifyBelowThreshold(entry: SpecCoverageEntry): void {
+  const kind = classifyNotification({ tier: entry.tier, droppedBelowThreshold: true });
+  maybeNotify(entry.specID, kind.kind, entry.tier);
 }
 
 function maybeNotify(specID: string, kind: string, tier: number): void {

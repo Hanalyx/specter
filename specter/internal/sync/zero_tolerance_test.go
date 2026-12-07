@@ -103,7 +103,7 @@ func TestSyncZeroTolerance_FailsOnNonPassedACDespiteThreshold(t *testing.T) {
 		}
 	}
 
-	t.Run("spec-sync/AC-12 zero-tolerance fails coverage phase on failed AC despite tier threshold met", func(t *testing.T) {
+	t.Run("spec-sync/AC-12/zero-tolerance fails coverage phase on failed AC despite tier threshold met", func(t *testing.T) {
 		result := RunSync(input("zero-tolerance"))
 		if result.Passed {
 			t.Fatal("expected sync to fail under zero-tolerance with one failed annotated AC, got pass (false green)")
@@ -120,7 +120,7 @@ func TestSyncZeroTolerance_FailsOnNonPassedACDespiteThreshold(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-sync/AC-12 threshold mode passes the same workspace (demoted 50% meets Tier 3 threshold)", func(t *testing.T) {
+	t.Run("spec-sync/AC-12/threshold mode passes the same workspace (demoted 50% meets Tier 3 threshold)", func(t *testing.T) {
 		result := RunSync(input("threshold"))
 		if !result.Passed {
 			phase := coveragePhase(result)
@@ -153,7 +153,7 @@ func TestSyncZeroTolerance_ApprovalGateViolation(t *testing.T) {
 		}
 	}
 
-	t.Run("spec-sync/AC-13 zero-tolerance fails coverage phase and demotes the gated AC in the report", func(t *testing.T) {
+	t.Run("spec-sync/AC-13/zero-tolerance fails coverage phase and demotes the gated AC in the report", func(t *testing.T) {
 		result := RunSync(input("zero-tolerance"))
 		if result.Passed {
 			t.Fatal("expected sync to fail under zero-tolerance with an approval_gate violation, got pass")
@@ -186,7 +186,7 @@ func TestSyncZeroTolerance_ApprovalGateViolation(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-sync/AC-13 threshold mode treats approval_gate as metadata and passes", func(t *testing.T) {
+	t.Run("spec-sync/AC-13/threshold mode treats approval_gate as metadata and passes", func(t *testing.T) {
 		result := RunSync(input("threshold"))
 		if !result.Passed {
 			phase := coveragePhase(result)

@@ -41,7 +41,7 @@ func depVersioned(id, vr string) schema.DependencyRef {
 
 // @ac AC-01
 func TestLinearDependencies(t *testing.T) {
-	t.Run("spec-resolve/AC-01 linear dependencies", func(t *testing.T) {
+	t.Run("spec-resolve/AC-01/linear dependencies", func(t *testing.T) {
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("b"))), File: "a.spec.yaml"},
 			{Spec: makeSpec("b", withDeps(dep("c"))), File: "b.spec.yaml"},
@@ -65,7 +65,7 @@ func TestLinearDependencies(t *testing.T) {
 
 // @ac AC-02
 func TestTwoNodeCycle(t *testing.T) {
-	t.Run("spec-resolve/AC-02 two node cycle", func(t *testing.T) {
+	t.Run("spec-resolve/AC-02/two node cycle", func(t *testing.T) {
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("b"))), File: "a.spec.yaml"},
 			{Spec: makeSpec("b", withDeps(dep("a"))), File: "b.spec.yaml"},
@@ -88,7 +88,7 @@ func TestTwoNodeCycle(t *testing.T) {
 
 // @ac AC-03
 func TestDanglingReference(t *testing.T) {
-	t.Run("spec-resolve/AC-03 dangling reference", func(t *testing.T) {
+	t.Run("spec-resolve/AC-03/dangling reference", func(t *testing.T) {
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("nonexistent"))), File: "a.spec.yaml"},
 		})
@@ -107,7 +107,7 @@ func TestDanglingReference(t *testing.T) {
 
 // @ac AC-04
 func TestVersionMismatch(t *testing.T) {
-	t.Run("spec-resolve/AC-04 version mismatch", func(t *testing.T) {
+	t.Run("spec-resolve/AC-04/version mismatch", func(t *testing.T) {
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(depVersioned("b", "^1.0.0"))), File: "a.spec.yaml"},
 			{Spec: makeSpec("b", withVersion("2.0.0")), File: "b.spec.yaml"},
@@ -127,7 +127,7 @@ func TestVersionMismatch(t *testing.T) {
 
 // @ac AC-05
 func TestNoDependencies(t *testing.T) {
-	t.Run("spec-resolve/AC-05 no dependencies", func(t *testing.T) {
+	t.Run("spec-resolve/AC-05/no dependencies", func(t *testing.T) {
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a"), File: "a.spec.yaml"},
 			{Spec: makeSpec("b"), File: "b.spec.yaml"},
@@ -144,7 +144,7 @@ func TestNoDependencies(t *testing.T) {
 
 // @ac AC-06
 func TestThreeNodeCycle(t *testing.T) {
-	t.Run("spec-resolve/AC-06 three node cycle", func(t *testing.T) {
+	t.Run("spec-resolve/AC-06/three node cycle", func(t *testing.T) {
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("b"))), File: "a.spec.yaml"},
 			{Spec: makeSpec("b", withDeps(dep("c"))), File: "b.spec.yaml"},
@@ -165,7 +165,7 @@ func TestThreeNodeCycle(t *testing.T) {
 
 // @ac AC-07
 func TestDuplicateIDs(t *testing.T) {
-	t.Run("spec-resolve/AC-07 duplicate ids", func(t *testing.T) {
+	t.Run("spec-resolve/AC-07/duplicate ids", func(t *testing.T) {
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("user-auth"), File: "file1.spec.yaml"},
 			{Spec: makeSpec("user-auth"), File: "file2.spec.yaml"},
@@ -199,7 +199,7 @@ func TestValidVersionRange(t *testing.T) {
 
 // @ac AC-09
 func TestDanglingReferenceIncludesSuggestion(t *testing.T) {
-	t.Run("spec-resolve/AC-09 dangling reference includes suggestion", func(t *testing.T) {
+	t.Run("spec-resolve/AC-09/dangling reference includes suggestion", func(t *testing.T) {
 		// "handler-interfac" is one character off from "handler-interface"
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("handler-interfac"))), File: "a.spec.yaml"},
@@ -259,7 +259,7 @@ func thetaGraphInputs() []SpecInput {
 
 // @ac AC-15
 func TestThetaGraphReportsBothSharedEdgeCycles(t *testing.T) {
-	t.Run("spec-resolve/AC-15 theta graph reports both shared-edge cycles", func(t *testing.T) {
+	t.Run("spec-resolve/AC-15/theta graph reports both shared-edge cycles", func(t *testing.T) {
 		g := ResolveSpecs(thetaGraphInputs())
 
 		want := []string{"a -> x -> b -> a", "a -> y -> b -> a"}
@@ -275,7 +275,7 @@ func TestThetaGraphReportsBothSharedEdgeCycles(t *testing.T) {
 
 // @ac AC-15
 func TestSharedNodeCyclesBothReported(t *testing.T) {
-	t.Run("spec-resolve/AC-15 two cycles sharing a node are both reported", func(t *testing.T) {
+	t.Run("spec-resolve/AC-15/two cycles sharing a node are both reported", func(t *testing.T) {
 		// a <-> b and b <-> c share node b.
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("b"))), File: "a.spec.yaml"},
@@ -293,7 +293,7 @@ func TestSharedNodeCyclesBothReported(t *testing.T) {
 
 // @ac AC-15
 func TestDisjointCyclesBothReported(t *testing.T) {
-	t.Run("spec-resolve/AC-15 two disjoint cycles are both reported", func(t *testing.T) {
+	t.Run("spec-resolve/AC-15/two disjoint cycles are both reported", func(t *testing.T) {
 		// a <-> b and c <-> d share nothing.
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("b"))), File: "a.spec.yaml"},
@@ -312,7 +312,7 @@ func TestDisjointCyclesBothReported(t *testing.T) {
 
 // @ac AC-15
 func TestCycleReportingIsDeterministic(t *testing.T) {
-	t.Run("spec-resolve/AC-15 cycle reporting is deterministic across runs", func(t *testing.T) {
+	t.Run("spec-resolve/AC-15/cycle reporting is deterministic across runs", func(t *testing.T) {
 		// Map iteration order varies per run; the diagnostic set must not.
 		first := circularPaths(ResolveSpecs(thetaGraphInputs()))
 		if len(first) != 2 {
@@ -329,7 +329,7 @@ func TestCycleReportingIsDeterministic(t *testing.T) {
 
 // @ac AC-09
 func TestDanglingReferenceNoSuggestionWhenFarOff(t *testing.T) {
-	t.Run("spec-resolve/AC-09 dangling reference no suggestion when far off", func(t *testing.T) {
+	t.Run("spec-resolve/AC-09/dangling reference no suggestion when far off", func(t *testing.T) {
 		// "xyz-totally-different" is far from "handler-interface"
 		g := ResolveSpecs([]SpecInput{
 			{Spec: makeSpec("a", withDeps(dep("xyz-totally-different"))), File: "a.spec.yaml"},
@@ -351,7 +351,7 @@ func TestDanglingReferenceNoSuggestionWhenFarOff(t *testing.T) {
 
 // @ac AC-16
 func TestTiedSuggestionsAreOrderedBySpecID(t *testing.T) {
-	t.Run("spec-resolve/AC-16 tied did-you-mean suggestions come out in spec id order on every run", func(t *testing.T) {
+	t.Run("spec-resolve/AC-16/tied did-you-mean suggestions come out in spec id order on every run", func(t *testing.T) {
 		// All three candidates are at Levenshtein distance 7 from spec-session,
 		// under the threshold of 8 (len(target)/2 + 2), so distance alone
 		// cannot order them.
@@ -384,7 +384,7 @@ func TestTiedSuggestionsAreOrderedBySpecID(t *testing.T) {
 
 // @ac AC-17
 func TestTopologicalOrderIsDeterministicAmongReadyNodes(t *testing.T) {
-	t.Run("spec-resolve/AC-17 topological order is the same on every run when several orders are valid", func(t *testing.T) {
+	t.Run("spec-resolve/AC-17/topological order is the same on every run when several orders are valid", func(t *testing.T) {
 		// a depends on b and c; b, c and d have no dependencies. b, c and d
 		// start ready, so b goes first, then c. Then a has every dependency
 		// listed and sorts before d.
@@ -409,7 +409,7 @@ func TestTopologicalOrderIsDeterministicAmongReadyNodes(t *testing.T) {
 
 // @ac AC-18
 func TestDanglingDiagnosticsAreOrderedBySpecID(t *testing.T) {
-	t.Run("spec-resolve/AC-18 dangling_reference diagnostics come out in spec id order on every run", func(t *testing.T) {
+	t.Run("spec-resolve/AC-18/dangling_reference diagnostics come out in spec id order on every run", func(t *testing.T) {
 		inputs := []SpecInput{
 			{Spec: makeSpec("spec-zeta", withDeps(dep("missing-z"))), File: "spec-zeta.spec.yaml"},
 			{Spec: makeSpec("spec-alpha", withDeps(dep("missing-a"))), File: "spec-alpha.spec.yaml"},

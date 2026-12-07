@@ -1,5 +1,5 @@
 // ingest_merge_refusal_test.go -- `--merge` refuses to write an artifact
-// `coverage` would reject, spec-ingest 2.0.0 C-15/AC-18, bugs/SP-SP-075.
+// `coverage` would reject under spec-ingest 2.0.0 C-15/AC-18.
 //
 // @spec spec-ingest
 package main
@@ -36,7 +36,7 @@ const declaresJS = `{"streams":[{"name":"js","scanned":3,"extracted":1}],
 // C-15: the prospective merged artifact satisfies spec-coverage C-44 before
 // anything is written, and a refusal leaves the filesystem as it found it.
 func TestIngestMergeRefusesAnInconsistentArtifact(t *testing.T) {
-	t.Run("spec-ingest/AC-18 a merge does not write what coverage refuses", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/a merge does not write what coverage refuses", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFixture(t, dir, "a.json", declaresGo)
 		writeFixture(t, dir, "b.json", labelsUndeclaredWithNoBlock)
@@ -119,7 +119,7 @@ func bigResultsFile(t *testing.T, path, stream string, lo, n int) {
 // where the message a reader sees is produced. A check below the CLI would stay
 // green while the command swallowed or rewrote the diagnostic.
 func TestIngestMergeRefusesAnOversizedArtifact(t *testing.T) {
-	t.Run("spec-ingest/AC-18 an oversized merge names the size, not a stream", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/an oversized merge names the size, not a stream", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("writes two multi-megabyte inputs")
 		}

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/Hanalyx/specter/internal/parser"
 )
 
 // AC-17 + AC-18: non-JSON mode emits a one-line summary AFTER the
@@ -19,7 +21,7 @@ import (
 //
 // @ac AC-17
 func TestReverseSummary_NonJsonEmitsSummaryAndHandoff(t *testing.T) {
-	t.Run("spec-reverse/AC-17 non-JSON reverse emits summary line + handoff", func(t *testing.T) {
+	t.Run("spec-reverse/AC-17/non-JSON reverse emits summary line + handoff", func(t *testing.T) {
 		dir := t.TempDir()
 
 		// A minimal TS source file with a zod-style schema. The TS
@@ -54,12 +56,96 @@ export const UserSchema = z.object({
 	})
 }
 
+// AC-18: when specs were generated and the output is not JSON, the handoff
+// line points at `specter explain <id>`, and <id> is the id of a spec this
+// run generated. Two source files give two generated specs (the AC inputs).
+// The generated ids are read back from the files the run wrote, not from the
+// line under test, so a handoff naming an id the run never produced fails.
+//
+// @ac AC-18
+func TestReverseSummary_HandoffNamesAGeneratedSpecID(t *testing.T) {
+	t.Run("spec-reverse/AC-18/handoff names the id of a generated spec", func(t *testing.T) {
+		dir := t.TempDir()
+		sources := map[string]string{
+			"auth.ts": `import { z } from 'zod';
+export const AuthSchema = z.object({
+  token: z.string().min(10),
+});
+`,
+			"users.ts": `import { z } from 'zod';
+export const UserSchema = z.object({
+  email: z.string().email(),
+  age: z.number().int().min(18),
+});
+`,
+		}
+		for name, content := range sources {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		out, code := runCLI(t, dir, "reverse")
+		if code != 0 {
+			t.Fatalf("expected reverse exit 0, got %d. output:\n%s", code, out)
+		}
+
+		// What this run generated, from disk.
+		written, err := filepath.Glob(filepath.Join(dir, "specs", "*.spec.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(written) != 2 {
+			t.Fatalf("expected 2 generated spec files (one per source file), got %d: %v\noutput:\n%s", len(written), written, out)
+		}
+		generated := map[string]bool{}
+		for _, path := range written {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pr := parser.ParseSpec(string(data))
+			if !pr.OK {
+				t.Fatalf("generated spec %s does not parse: %v", path, pr.Errors)
+			}
+			generated[pr.Value.ID] = true
+		}
+		if len(generated) != 2 {
+			t.Fatalf("expected 2 distinct generated spec ids, got %v", generated)
+		}
+
+		// The handoff line, exactly once, in the form C-14 gives.
+		reHandoff := regexp.MustCompile("(?m)^Run `specter explain ([^`\\s]+)` to review the criteria in each generated draft\\.$")
+		matches := reHandoff.FindAllStringSubmatch(out, -1)
+		if len(matches) != 1 {
+			t.Fatalf("expected exactly one C-14 handoff line, found %d. output:\n%s", len(matches), out)
+		}
+		named := matches[0][1]
+		if !generated[named] {
+			t.Errorf("the handoff names %q, which is not the id of a spec this run generated (%v). output:\n%s", named, generated, out)
+		}
+
+		// C-14 places the handoff after the C-13 summary line.
+		summaryAt := strings.Index(out, "\nFound ")
+		if summaryAt < 0 || summaryAt > strings.Index(out, matches[0][0]) {
+			t.Errorf("expected the handoff after the summary line. output:\n%s", out)
+		}
+
+		// The step the line hands the operator works: `specter explain`
+		// resolves the named id in the workspace this run left behind.
+		explainOut, explainCode := runCLI(t, dir, "explain", named)
+		if explainCode != 0 {
+			t.Errorf("`specter explain %s` exit %d, want 0. output:\n%s", named, explainCode, explainOut)
+		}
+	})
+}
+
 // AC-19: --json mode suppresses BOTH the summary line and the handoff.
 // Machine-readable consumers get only the structured payload.
 //
 // @ac AC-19
 func TestReverseSummary_JsonSuppressesSummaryAndHandoff(t *testing.T) {
-	t.Run("spec-reverse/AC-19 --json suppresses summary + handoff lines", func(t *testing.T) {
+	t.Run("spec-reverse/AC-19/--json suppresses summary + handoff lines", func(t *testing.T) {
 		dir := t.TempDir()
 
 		tsContent := `import { z } from 'zod';
@@ -101,7 +187,7 @@ export const PaymentSchema = z.object({
 // said "to triage gaps" for three releases while internal/explain had no gap
 // handling at all, so the mandated next step did not exist.
 func TestReverseSummary_HandoffNamesSomethingExplainDoes(t *testing.T) {
-	t.Run("spec-reverse/AC-30 handoff names something explain does", func(t *testing.T) {
+	t.Run("spec-reverse/AC-30/handoff names something explain does", func(t *testing.T) {
 		dir := t.TempDir()
 		tsContent := `import { z } from 'zod';
 export const OrderSchema = z.object({

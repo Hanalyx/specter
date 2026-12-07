@@ -7,7 +7,7 @@ import "testing"
 
 // @ac AC-74
 func TestScaffoldAndRefresh_WriteNoTier(t *testing.T) {
-	t.Run("spec-manifest/AC-74 scaffold writes no system or domain tier", func(t *testing.T) {
+	t.Run("spec-manifest/AC-74/scaffold writes no system or domain tier", func(t *testing.T) {
 		for _, ids := range [][]string{nil, {"auth", "payments"}} {
 			m, err := ParseManifest(ScaffoldManifest("my-app", "", ids))
 			if err != nil {
@@ -27,7 +27,7 @@ func TestScaffoldAndRefresh_WriteNoTier(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-74 refresh does not copy system.tier into a synthesized default domain", func(t *testing.T) {
+	t.Run("spec-manifest/AC-74/refresh does not copy system.tier into a synthesized default domain", func(t *testing.T) {
 		existing, err := ParseManifest("schema_version: 1\nsystem:\n  name: demo\n  tier: 2\n")
 		if err != nil {
 			t.Fatalf("parse: %v", err)

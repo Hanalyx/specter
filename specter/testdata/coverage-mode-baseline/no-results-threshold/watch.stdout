@@ -1,0 +1,8 @@
+specter watch
+
+  Watching: specs, test files
+  Press Ctrl+C to stop
+
+[20:00:01] PASS  1 spec(s)  3/3 ACs covered  (1 passing, 0 failing)
+
+stopped

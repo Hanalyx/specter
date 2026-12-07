@@ -16,7 +16,7 @@ import (
 // bugs-free until 1.6.0 shipped a second reader of an artifact internal/coverage
 // has capped since the v0.13 audit.
 func TestMergeInputSizeCap(t *testing.T) {
-	t.Run("spec-ingest/AC-17 an oversized merge input is refused before it is read", func(t *testing.T) {
+	t.Run("spec-ingest/AC-17/an oversized merge input is refused before it is read", func(t *testing.T) {
 		// The two readers of one file shape must agree. A cap that differed
 		// would accept what its sibling refuses, and the artifact's meaning
 		// would depend on which command opened it.

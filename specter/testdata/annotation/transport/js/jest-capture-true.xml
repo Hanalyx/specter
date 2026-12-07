@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="12" failures="0" errors="0" time="0.374">
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-11-11T22:49:56" time="0.326" tests="12">
+    <testcase classname=" neutral log" name=" neutral log" time="0.003">
+    </testcase>
+    <testcase classname=" neutral info" name=" neutral info" time="0.001">
+    </testcase>
+    <testcase classname=" neutral debug" name=" neutral debug" time="0.012">
+    </testcase>
+    <testcase classname=" neutral warn" name=" neutral warn" time="0.004">
+    </testcase>
+    <testcase classname=" neutral error" name=" neutral error" time="0.002">
+    </testcase>
+    <testcase classname=" transport-spec/AC-01 name control" name=" transport-spec/AC-01 name control" time="0.002">
+    </testcase>
+    <testcase classname=" neutral first record" name=" neutral first record" time="0.003">
+    </testcase>
+    <testcase classname=" neutral mixed" name=" neutral mixed" time="0.002">
+    </testcase>
+    <testcase classname="neutral parent neutral child" name="neutral parent neutral child" time="0.001">
+    </testcase>
+    <testcase classname=" neutral sibling spec" name=" neutral sibling spec" time="0.001">
+    </testcase>
+    <testcase classname=" neutral sibling ac" name=" neutral sibling ac" time="0">
+    </testcase>
+    <testcase classname="transport-spec/AC-01 inherited neutral leaf" name="transport-spec/AC-01 inherited neutral leaf" time="0.001">
+    </testcase>
+  </testsuite>
+</testsuites>

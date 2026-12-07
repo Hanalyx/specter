@@ -6,6 +6,7 @@ package coverage
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -46,7 +47,7 @@ func gateResults() *ResultsFile {
 // [AC-03, AC-01]. Invisible on any spec with only one uncovered criterion,
 // which is why every fixture before this one missed it.
 func TestClassify_DemotedCriterionKeepsDeclarationOrder(t *testing.T) {
-	t.Run("spec-coverage/AC-64 demoted criterion keeps declaration order", func(t *testing.T) {
+	t.Run("spec-coverage/AC-64/demoted criterion keeps declaration order", func(t *testing.T) {
 		report, err := BuildCoverageReportMode(
 			[]schema.SpecAST{gateSpec(3)}, gateAnnotations(), map[int]int{3: 50}, gateResults(),
 			ClassifyMode{Strict: true, ZeroTolerance: true})
@@ -68,9 +69,9 @@ func TestClassify_DemotedCriterionKeepsDeclarationOrder(t *testing.T) {
 // @ac AC-65
 // An entry whose only covered criterion is demoted reports an empty array, not
 // null. The JSON contract declares these non-nullable and the extension's
-// client types agree, so a null is what SP-025 was.
+// client types agree, so a null list is a regression.
 func TestClassify_FullyDemotedEntryMarshalsEmptyArray(t *testing.T) {
-	t.Run("spec-coverage/AC-65 fully demoted entry marshals an empty array", func(t *testing.T) {
+	t.Run("spec-coverage/AC-65/fully demoted entry marshals an empty array", func(t *testing.T) {
 		spec := schema.SpecAST{
 			ID:   "nul",
 			Tier: 3,
@@ -108,10 +109,9 @@ func TestClassify_FullyDemotedEntryMarshalsEmptyArray(t *testing.T) {
 // @ac AC-64
 // The summary counters are derived from the same verdicts as the entries, so
 // one document cannot call a spec fully covered while showing it at 50 percent.
-// The pass this replaced rebuilt Passing and Failing and left these two alone
-// (bugs/SP-SP-068).
+// The pass this replaced rebuilt Passing and Failing and left these two alone.
 func TestClassify_SummaryCountersFollowTheDemotion(t *testing.T) {
-	t.Run("spec-coverage/AC-64 summary counters follow the demotion", func(t *testing.T) {
+	t.Run("spec-coverage/AC-64/summary counters follow the demotion", func(t *testing.T) {
 		report, err := BuildCoverageReportMode(
 			[]schema.SpecAST{gateSpec(3)}, gateAnnotations(), map[int]int{3: 50}, gateResults(),
 			ClassifyMode{Strict: true, ZeroTolerance: true})
@@ -133,7 +133,7 @@ func TestClassify_SummaryCountersFollowTheDemotion(t *testing.T) {
 // Asserted at the level that matters: the same mode over the same inputs gives
 // the same per-criterion verdicts, whichever entry point built the report.
 func TestClassify_EveryEntryPointAgreesPerCriterion(t *testing.T) {
-	t.Run("spec-coverage/AC-66 every entry point agrees per criterion", func(t *testing.T) {
+	t.Run("spec-coverage/AC-66/every entry point agrees per criterion", func(t *testing.T) {
 		mode := ClassifyMode{Strict: true, ZeroTolerance: true}
 		specs := []schema.SpecAST{gateSpec(3)}
 
@@ -150,7 +150,7 @@ func TestClassify_EveryEntryPointAgreesPerCriterion(t *testing.T) {
 			t.Fatalf("expected one verdict per declared criterion, got %d", len(a.Verdicts))
 		}
 		for i := range a.Verdicts {
-			if a.Verdicts[i] != b.Verdicts[i] {
+			if !reflect.DeepEqual(a.Verdicts[i], b.Verdicts[i]) {
 				t.Errorf("verdict %d differs between two builds: %+v vs %+v", i, a.Verdicts[i], b.Verdicts[i])
 			}
 			if a.Verdicts[i].Covered(mode) != b.Verdicts[i].Covered(mode) {
@@ -175,7 +175,7 @@ func TestClassify_EveryEntryPointAgreesPerCriterion(t *testing.T) {
 // point: every branch that used to live inside the build loop is now readable
 // and testable without building a report at all.
 func TestCriterionVerdict_CoveredIsPure(t *testing.T) {
-	t.Run("spec-coverage/AC-66 covered is a pure function of verdict and mode", func(t *testing.T) {
+	t.Run("spec-coverage/AC-66/covered is a pure function of verdict and mode", func(t *testing.T) {
 		cases := []struct {
 			name string
 			v    CriterionVerdict

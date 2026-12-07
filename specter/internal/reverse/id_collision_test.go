@@ -53,7 +53,7 @@ func specIDsByFile(result *ReverseResult) map[string]string {
 // the generated set contains no duplicate. This is the failure `resolve`
 // rejects on 10 of the 12 repositories in the real-world corpus.
 func TestReverse_CollidingBasenamesGetDistinctIDs(t *testing.T) {
-	t.Run("spec-reverse/AC-21 colliding basenames get distinct ids", func(t *testing.T) {
+	t.Run("spec-reverse/AC-21/colliding basenames get distinct ids", func(t *testing.T) {
 		result := Reverse(
 			ReverseInput{Files: collidingGoFiles(), Date: "2026-08-23"},
 			[]Adapter{&GoAdapter{}},
@@ -93,7 +93,7 @@ func TestReverse_CollidingBasenamesGetDistinctIDs(t *testing.T) {
 // Without this, two runs over an unchanged tree rename specs against each
 // other, because groups are assembled from a Go map.
 func TestReverse_DisambiguationIsOrderIndependent(t *testing.T) {
-	t.Run("spec-reverse/AC-22 disambiguation is order independent", func(t *testing.T) {
+	t.Run("spec-reverse/AC-22/disambiguation is order independent", func(t *testing.T) {
 		forward := collidingGoFiles()
 		reversed := make([]SourceFile, len(forward))
 		for i, f := range forward {
@@ -129,7 +129,7 @@ func TestReverse_DisambiguationIsOrderIndependent(t *testing.T) {
 // Each rename is reported. The operator's id is no longer the basename they
 // would guess from the filename, and nothing else in the output says so.
 func TestReverse_CollisionEmitsDiagnostic(t *testing.T) {
-	t.Run("spec-reverse/AC-23 collision emits diagnostic", func(t *testing.T) {
+	t.Run("spec-reverse/AC-23/collision emits diagnostic", func(t *testing.T) {
 		result := Reverse(
 			ReverseInput{Files: collidingGoFiles(), Date: "2026-08-23"},
 			[]Adapter{&GoAdapter{}},
@@ -165,7 +165,7 @@ func TestReverse_CollisionEmitsDiagnostic(t *testing.T) {
 // above nor the 12-repo corpus reach this branch, because both separate on the
 // first segment.
 func TestDisambiguateSpecIDs_NumericFallbackWhenPathExhausted(t *testing.T) {
-	t.Run("spec-reverse/AC-21 numeric fallback when path exhausted", func(t *testing.T) {
+	t.Run("spec-reverse/AC-21/numeric fallback when path exhausted", func(t *testing.T) {
 		keys := []string{"pkg/thing.go", "pkg/thing_test.go"}
 		provisional := map[string]string{
 			"pkg/thing.go":      "thing",
@@ -200,7 +200,7 @@ func TestDisambiguateSpecIDs_NumericFallbackWhenPathExhausted(t *testing.T) {
 // that started out colliding, so this resolves rather than silently shipping a
 // duplicate.
 func TestDisambiguateSpecIDs_DeepenedIDCollidesWithUnrelated(t *testing.T) {
-	t.Run("spec-reverse/AC-21 deepened id collides with unrelated", func(t *testing.T) {
+	t.Run("spec-reverse/AC-21/deepened id collides with unrelated", func(t *testing.T) {
 		keys := []string{
 			"coverage/coverage.go",
 			"diff/coverage.go",
@@ -229,7 +229,7 @@ func TestDisambiguateSpecIDs_DeepenedIDCollidesWithUnrelated(t *testing.T) {
 // this feeds it sorted input both times and varies only the map insertion
 // order, which is what a caller cannot control.
 func TestDisambiguateSpecIDs_StableAcrossMapOrdering(t *testing.T) {
-	t.Run("spec-reverse/AC-22 stable across map ordering", func(t *testing.T) {
+	t.Run("spec-reverse/AC-22/stable across map ordering", func(t *testing.T) {
 		keys := []string{"a/dup.go", "b/dup.go", "c/dup.go"}
 		build := func(order []string) map[string]string {
 			m := make(map[string]string)

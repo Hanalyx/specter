@@ -1,0 +1,30 @@
+{
+  "rootDir": ".",
+  "testMatch": [
+    "**/fixture.test.ts"
+  ],
+  "testEnvironment": "node",
+  "reporters": [
+    [
+      "jest-junit",
+      {
+        "outputDirectory": ".",
+        "outputName": "runner.xml",
+        "includeConsoleOutput": "true"
+      }
+    ]
+  ],
+  "verbose": false,
+  "transform": {
+    "^.+\\.tsx?$": [
+      "ts-jest",
+      {
+        "diagnostics": false,
+        "tsconfig": {
+          "target": "ES2020",
+          "module": "commonjs"
+        }
+      }
+    ]
+  }
+}

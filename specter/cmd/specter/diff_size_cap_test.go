@@ -23,7 +23,7 @@ import (
 //
 // @ac AC-15
 func TestDiff_CoverageReport_RefusesOversizedInput(t *testing.T) {
-	t.Run("spec-diff/AC-15 diff coverage refuses input larger than MaxCoverageReportBytes", func(t *testing.T) {
+	t.Run("spec-diff/AC-15/diff coverage refuses input larger than MaxCoverageReportBytes", func(t *testing.T) {
 		dir := t.TempDir()
 		oversized := filepath.Join(dir, "oversized.json")
 		// 16 MiB + 1 byte — one past the cap. Content is arbitrary
@@ -61,7 +61,7 @@ func TestDiff_CoverageReport_RefusesOversizedInput(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-diff/AC-15 diff coverage accepts input at exactly the cap (boundary)", func(t *testing.T) {
+	t.Run("spec-diff/AC-15/diff coverage accepts input at exactly the cap (boundary)", func(t *testing.T) {
 		// Boundary condition: len == cap must succeed. Use a minimal
 		// valid CoverageReport JSON so json.Unmarshal succeeds; we
 		// don't need to fully pad to the cap — the check is `>`, so

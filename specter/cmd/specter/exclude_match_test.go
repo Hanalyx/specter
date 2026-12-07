@@ -24,7 +24,7 @@ func TestMatchExcludePattern_BareNameMatchesByDirName(t *testing.T) {
 		{"vendor", "src/components", "components", false},
 	}
 	for _, tc := range cases {
-		t.Run("spec-manifest/AC-44 pattern="+tc.pattern+" path="+tc.relPath, func(t *testing.T) {
+		t.Run("spec-manifest/AC-44/pattern="+tc.pattern+" path="+tc.relPath, func(t *testing.T) {
 			got := matchExcludePattern(tc.pattern, tc.relPath, tc.dirName)
 			if got != tc.want {
 				t.Errorf("matchExcludePattern(%q, %q, %q) = %v, want %v",
@@ -72,7 +72,7 @@ func TestMatchExcludePattern_GlobMatchesPath(t *testing.T) {
 		{"v?", "v12", "v12", false},
 	}
 	for _, tc := range cases {
-		t.Run("spec-manifest/AC-45 pattern="+tc.pattern+" path="+tc.relPath, func(t *testing.T) {
+		t.Run("spec-manifest/AC-45/pattern="+tc.pattern+" path="+tc.relPath, func(t *testing.T) {
 			got := matchExcludePattern(tc.pattern, tc.relPath, tc.dirName)
 			if got != tc.want {
 				t.Errorf("matchExcludePattern(%q, %q, %q) = %v, want %v",

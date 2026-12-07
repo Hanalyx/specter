@@ -1,0 +1,421 @@
+spec:
+  id: spec-annotation
+  version: "1.1.2"
+  status: draft
+  tier: 2
+
+  context:
+    system: Specter toolchain
+    feature: Shared annotation grammar
+    description: >
+      Source scanners and runner-output consumers currently recognize different
+      annotation languages. A shared grammar separates marker recognition, whole
+      token validation and runner-name extraction so consumers can agree without
+      losing malformed-reference diagnostics. The source and runner-body contexts
+      intentionally differ in anchoring.
+    dependencies: []
+    related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
+      - spec-coverage.spec.yaml
+      - spec-check.spec.yaml
+      - spec-ingest.spec.yaml
+      - spec-manifest.spec.yaml
+      - spec-vscode.spec.yaml
+
+  objective:
+    summary: >
+      Define deterministic annotation recognition and extraction from supplied text,
+      with one corpus of context-specific expectations for Go and non-Go consumers.
+    scope:
+      includes:
+        - Source-line and runner-body marker recognition
+        - Raw token preservation and schema-compatible ID validation
+        - Multiple AC IDs and runner-name pair candidates
+        - Body completeness without workspace or runner-specific selection
+        - Go runner-name suffix projection in a separate go-name context
+      excludes:
+        - Language lexing, string-literal detection and test ownership
+        - Workspace reference resolution and diagnostic severity
+        - Choosing between test name, classname and body evidence
+        - Selecting among multiple body spec or AC records
+        - Ingest result fan-out, counters and result status
+        - Pre-push policy, filesystem access and CLI output
+
+  constraints:
+    - id: C-01
+      description: >
+        MUST recognize the exact lowercase tags @spec and @ac after one of //,
+        # or *. Zero or more ASCII spaces or tabs may separate marker and tag;
+        at least one ASCII space or tab MUST follow the tag. Recognition does
+        not require a nonempty payload or valid ID. A newline cannot satisfy
+        either spacing rule. Bare tags, different tags and prose between marker
+        and tag are unrecognized. This preserves the existing scanners' optional
+        marker spacing and allows callers to observe incomplete annotations.
+      type: technical
+      enforcement: error
+
+    - id: C-02
+      description: >
+        MUST provide distinct source-line and runner-body recognition contexts.
+        In source-line context a marker must start the line after zero or more
+        ASCII spaces or tabs. Only that line-start marker is recognized on a
+        source line; a later marker on the same line is payload text, not a
+        separate record. In runner-body context matching may start anywhere
+        on each line, including after a runner prefix. Each recognized marker's
+        payload ends at that line's end or the next recognized marker on that
+        line. Both LF and CRLF terminate lines; CRLF is one line break. Results
+        preserve textual order and 1-based line numbers. Callers supply text
+        after their own language or test-output attribution; recognizing text
+        here makes no claim that a source string literal is a comment.
+      type: technical
+      enforcement: error
+
+    - id: C-03
+      description: >
+        MUST validate a complete spec ID against exactly ^[a-z][a-z0-9-]*$,
+        the canonical spec schema pattern. A single lowercase letter, trailing
+        hyphen and consecutive hyphens are valid. Uppercase, underscores, a
+        leading digit and empty strings are invalid. An invalid token MUST NOT
+        be salvaged by returning a valid substring. No case normalization occurs.
+        The baseline's single-spec case is dropped by ingest despite being valid
+        in the schema; trailing-hyphen is truncated from ma- to ma. Both results
+        are deliberately corrected by whole-token schema validation.
+      type: technical
+      enforcement: error
+
+    - id: C-04
+      description: >
+        MUST validate a complete criterion ID against exactly ^AC-\d{2,}$,
+        with ASCII digits as in the canonical schema. AC-00 and AC-001 are valid;
+        AC-1, lowercase prefixes, underscores and suffixed identifiers are
+        invalid. An invalid token MUST NOT yield a valid prefix or substring.
+        The baseline's ac-suffix case currently produces AC-01 from AC-01x in
+        coverage and ingest; retaining that prefix would contradict this rule.
+      type: technical
+      enforcement: error
+
+    - id: C-05
+      description: >
+        MUST return recognized records separately from validity. Each record
+        carries its tag, line number and ordered raw candidate tokens with a
+        validity flag for each token. For @spec, the first space/tab-delimited
+        payload token is the candidate; remaining prose is ignored. For @ac,
+        spaces, tabs, commas and semicolons delimit candidates; empty fields
+        are discarded. Other punctuation remains part of a candidate. Every
+        candidate is retained verbatim, including invalid tokens and duplicates.
+        Prose tokens on an @ac line are invalid candidates, not valid IDs;
+        they do not suppress valid siblings. Empty payloads produce recognized
+        records with no candidates. Callers decide whether an invalid candidate
+        warrants a diagnostic; the grammar neither resolves IDs nor emits
+        unknown_spec_ref or malformed_ac_id itself.
+      type: technical
+      enforcement: error
+
+    - id: C-06
+      description: >
+        MUST expose all valid AC candidates on a recognized @ac record, in
+        textual order, preserving duplicates at this grammar layer. Multiple
+        IDs separated by spaces, tabs, commas or semicolons are supported.
+        Invalid candidates do not discard valid siblings. Coverage already
+        registers every AC on a line and has a regression for this behavior;
+        selecting only the first would discard existing source evidence.
+        Deduplication and ingest result fan-out belong to consumer contracts.
+      type: technical
+      enforcement: error
+
+    - id: C-07
+      description: >
+        MUST extract ordered valid pair candidates from supplied runner-name
+        text, using either <spec-id>/<AC-id> or <spec-id>:<AC-id>. Each component
+        is a maximal run between delimiters. Delimiters are ASCII whitespace
+        (space, tab, CR, LF, form feed and vertical tab), /, :, [, ], (, ),
+        {, }, comma, semicolon and period. Both complete components must pass
+        C-03 and C-04. These delimiters allow bracketed titles, dotted classnames
+        and Go subtest paths; other characters remain in the component and can
+        make it invalid, including non-ASCII letters and digits.
+        Invalid components cannot be shortened or searched internally for a
+        valid suffix. Duplicate pairs remain in textual order. A bare pair in
+        runner-body text MUST NOT count as marker evidence. Whether a supplied
+        name comes from a test title or classname, and which candidate wins,
+        are consumer decisions, not properties of the text grammar.
+      type: technical
+      enforcement: error
+
+    - id: C-08
+      description: >
+        MUST report runner-body completeness as true only when the supplied
+        body has at least one valid @spec candidate and at least one valid @ac
+        candidate. Either marker alone, invalid-only counterparts and bare
+        name-style pairs produce completeness false. Markers may differ, occur
+        in either order and be on different lines. Return the ordered records
+        and their valid candidates without creating a Cartesian product or
+        choosing among multiple specs or AC records. Completeness states only
+        that marker evidence can form a pair; it does not establish reachability
+        of an arbitrary target pair. Consumers aggregate one test's output,
+        select evidence and compare the selected exact pair to their target.
+      type: technical
+      enforcement: error
+
+    - id: C-09
+      description: >
+        MUST define grammar expectations in one shared corpus under
+        testdata/annotation, with each case naming its context and expected
+        recognition, raw candidates, validity and applicable extraction output.
+        The same inputs and expectations govern Go grammar tests and non-Go
+        grammar consumers. Historical baseline observations are evidence of
+        earlier behavior, not expected results for this contract. Consumer
+        adapters compare the fields relevant to their context; an annotation
+        delta, a recognized invalid record and complete runner evidence are
+        distinct outcomes. Identical input and context MUST yield identical
+        ordered output without consulting files, workspace specs or runner state.
+      type: technical
+      enforcement: error
+
+    - id: C-10
+      description: >-
+        MUST provide a separate go-name context for Go runner Test names. Split
+        the supplied name on slash, and remove the maximal terminal chain of
+        canonical nonempty-name duplicate suffixes from each segment before
+        applying C-07 to the rejoined name. Each suffix is # followed by ASCII
+        decimal 01 through 09, or a nonzero digit followed by at least one
+        digit: #10 through #99, #100 and wider values. Extra leading zeros,
+        #00, single digits, signs and nondigits are not suffixes. No integer
+        conversion or fixed numeric width limits this lexical rule. Only slash
+        segment ends qualify, not other C-07 delimiters. Remaining components
+        MUST pass C-03/C-04 whole-token validation; stripping a canonical suffix
+        cannot repair a malformed base. Pair order and duplicates remain C-07's.
+        This is reserved syntax in Go names, whether typed literally or generated
+        by testing: AC-03#01 and AC-03#01#01 denote AC-03 in this context.
+        Go 1.27.3 emits indistinguishable event streams for duplicate base names
+        and explicit suffix-like literal names with the same outcomes; origin
+        cannot be recovered from Test or Output. Requiring a preceding sibling
+        would make ownership depend on filtering or event history. This rule is
+        pure and independent of prior records. #00 is generated for an empty
+        subtest name, not a nonempty annotated name, and stays unstripped.
+        Generic Name, Source, Body and direct ID validation remain unchanged;
+        # is not a generic delimiter. Projection supplies candidate pairs only,
+        never a replacement for a runner's raw identity or output bytes.
+      type: technical
+      enforcement: error
+
+  acceptance_criteria:
+    - id: AC-01
+      description: All three markers accept optional horizontal spacing and exact tags, including empty payloads.
+      inputs:
+        source_lines: ["// @spec a", "#@spec a", "*\t@ac AC-01", "// @ac "]
+        rejected: ["@spec a", "// prose @spec a", "// @SPEC a", "// @specification a", "// @spec", "//\n@spec a"]
+      expected_output:
+        recognized_tags: [spec, spec, ac, ac]
+        raw_candidates: [[a], [a], [AC-01], []]
+        rejected_record_counts: [0, 0, 0, 0, 0, 0]
+      references_constraints: [C-01, C-05]
+      priority: high
+
+    - id: AC-02
+      description: Source anchoring and runner prefixes differ while line numbering and order agree.
+      inputs:
+        text: "  // @spec a\r\nrunner: # @ac AC-01\n\t* @ac AC-02"
+      expected_output:
+        source_records: [{tag: spec, line: 1, raw: [a]}, {tag: ac, line: 3, raw: [AC-02]}]
+        body_records: [{tag: spec, line: 1, raw: [a]}, {tag: ac, line: 2, raw: [AC-01]}, {tag: ac, line: 3, raw: [AC-02]}]
+        all_candidates_valid: true
+      references_constraints: [C-01, C-02]
+      priority: high
+
+    - id: AC-03
+      description: Spec ID validation matches the schema, including its less conventional valid forms.
+      inputs:
+        spec_ids: [a, a-, a--b, a0, spec-coverage, A, a_b, 1a, -a, "", a.b, "a "]
+      expected_output:
+        valid: [true, true, true, true, true, false, false, false, false, false, false, false]
+      references_constraints: [C-03]
+      priority: high
+
+    - id: AC-04
+      description: AC validation rejects complete malformed tokens without extracting their valid-looking portions.
+      inputs:
+        ac_ids: [AC-00, AC-01, AC-001, AC-1, ac-01, AC_01, AC-01x, xAC-01, "AC-01.", "AC-１２", ""]
+      expected_output:
+        valid: [true, true, true, false, false, false, false, false, false, false, false]
+      references_constraints: [C-04]
+      priority: high
+
+    - id: AC-05
+      description: Recognition preserves invalid references, duplicates and prose independently of valid extraction.
+      inputs:
+        source_text: "// @spec Bad_spec explanation\n// @ac AC-01, AC-1;\tAC-02 AC-01 note AC-03.\n// @ac "
+      expected_output:
+        records:
+          - {tag: spec, line: 1, raw: [Bad_spec], valid: [false]}
+          - {tag: ac, line: 2, raw: [AC-01, AC-1, AC-02, AC-01, note, "AC-03."], valid: [true, false, true, true, false, false]}
+          - {tag: ac, line: 3, raw: [], valid: []}
+        valid_ac_candidates: [AC-01, AC-02, AC-01]
+        valid_spec_candidates: []
+      references_constraints: [C-03, C-04, C-05, C-06]
+      priority: high
+
+    - id: AC-06
+      description: Every supported list separator preserves every valid AC in order.
+      inputs:
+        source_lines: ["// @ac AC-01 AC-02", "# @ac AC-01,AC-02", "* @ac AC-01;AC-02", "// @ac AC-01\tAC-02", "// @ac ,; AC-01,,AC-02;;"]
+      expected_output:
+        valid_candidates_per_line: [[AC-01, AC-02], [AC-01, AC-02], [AC-01, AC-02], [AC-01, AC-02], [AC-01, AC-02]]
+      references_constraints: [C-05, C-06]
+      priority: high
+
+    - id: AC-07
+      description: Runner-name extraction supports paths, brackets and both separators without salvaging invalid components.
+      inputs:
+        names: ["TestX/a/AC-01", "[a-:AC-001] details", "Bad-spec/AC-01", "a_b/AC-01", "a/AC-01x", "a/AC-1", "[a/AC-01] [a/AC-01] [b:AC-02]", "pkg.a/AC-01.", "a/AC-01é", "éa/AC-01"]
+      expected_output:
+        pairs_per_name: [[[a, AC-01]], [[a-, AC-001]], [], [], [], [], [[a, AC-01], [a, AC-01], [b, AC-02]], [[a, AC-01]], [], []]
+      references_constraints: [C-03, C-04, C-07]
+      priority: high
+
+    - id: AC-08
+      description: Body completeness requires both valid marker kinds and never borrows bare name syntax.
+      inputs:
+        bodies: ["// @spec a", "// @ac AC-01", "a/AC-01", "// @spec A\n// @ac AC-01", "// @spec a\n// @ac AC-1", "# @ac AC-01\nrunner: * @spec a", "", "// @spec \n// @ac ", "// @spec A\n// @ac AC-1", "// @spec a\n// @ac AC-1 AC-02", "// @spec a // @ac AC-01 AC-02"]
+        source_line: "// @spec a // @ac AC-01"
+      expected_output:
+        complete: [false, false, false, false, false, true, false, false, false, true, true]
+        last_body_records:
+          - {tag: spec, line: 1, raw: [a], valid: [true]}
+          - {tag: ac, line: 1, raw: [AC-01, AC-02], valid: [true, true]}
+        source_records:
+          - {tag: spec, line: 1, raw: [a], valid: [true]}
+        third_body_records: []
+      references_constraints: [C-02, C-07, C-08]
+      priority: high
+
+    - id: AC-09
+      description: Body extraction preserves competing records without making a consumer's selection decision.
+      inputs:
+        body: "// @spec a\n# @spec b\n* @ac AC-01 AC-02\n// @ac AC-03"
+      expected_output:
+        complete: true
+        records:
+          - {tag: spec, line: 1, raw: [a], valid: [true]}
+          - {tag: spec, line: 2, raw: [b], valid: [true]}
+          - {tag: ac, line: 3, raw: [AC-01, AC-02], valid: [true, true]}
+          - {tag: ac, line: 4, raw: [AC-03], valid: [true]}
+        selected_pairs: []
+      references_constraints: [C-05, C-06, C-08]
+      priority: high
+
+    - id: AC-10
+      description: Shared corpus expectations distinguish contextual recognition from valid runner evidence and are repeatable.
+      inputs:
+        corpus_cases:
+          - {context: source, text: "// @ac AC-1", expected: {recognized: true, raw: [AC-1], valid: [false]}}
+          - {context: source, text: "prefix // @ac AC-01", expected: {recognized: false}}
+          - {context: body, text: "prefix // @ac AC-01", expected: {recognized: true, raw: [AC-01], valid: [true], complete: false}}
+          - {context: name, text: "[a:AC-01]", expected: {pairs: [[a, AC-01]]}}
+        invocation: Run each case twice through each grammar implementation using the same shared corpus inputs and applicable expected fields.
+      expected_output:
+        mismatches_per_implementation: 0
+        differences_between_repeated_runs: 0
+        differences_between_implementations: 0
+      references_constraints: [C-01, C-02, C-04, C-07, C-08, C-09]
+      priority: high
+
+    - id: AC-11
+      description: Marker spacing is horizontal ASCII whitespace, and non-separator characters stay inside candidate tokens.
+      inputs:
+        rejected_source_lines: ["//\f@spec a", "//\u00a0@spec a", "// @spec\u00a0a", "// @spec\na", "\f// @spec a", "\u00a0// @spec a"]
+        accepted_source_lines: ["\t//\t@spec\ta", "// @spec a explanation", "// @ac AC-01\u00a0AC-02", "// @ac AC-01/AC-02", "// @ac AC-01\fAC-02"]
+      expected_output:
+        rejected_record_counts: [0, 0, 0, 0, 0, 0]
+        accepted_raw_candidates: [[a], [a], ["AC-01\u00a0AC-02"], ["AC-01/AC-02"], ["AC-01\fAC-02"]]
+        accepted_valid_flags: [[true], [true], [false], [false], [false]]
+      references_constraints: [C-01, C-02, C-04, C-05]
+      priority: high
+
+    - id: AC-12
+      description: Every declared runner-name delimiter bounds complete components, while undeclared punctuation cannot split them.
+      inputs:
+        delimiters: [" ", "\t", "\r", "\n", "\f", "\v", "/", ":", "[", "]", "(", ")", "{", "}", ",", ";", "."]
+        construction: For each delimiter d, parse the name formed by concatenating d, the literal a/AC-01, and d.
+        rejected_names: ["a/AC-01+suffix", "prefix+a/AC-01", "a/AC-01_", "a/AC-01-", "a/AC-01\u00a0suffix"]
+      expected_output:
+        pairs_for_each_constructed_name: [[a, AC-01]]
+        pairs_per_rejected_name: [[], [], [], [], []]
+      references_constraints: [C-03, C-04, C-07]
+      priority: high
+
+    - id: AC-13
+      description: Go-name projection handles canonical suffix chains at slash boundaries and preserves ordered pairs.
+      inputs:
+        context: go-name
+        names: ["TestX/user-create/AC-03#01", "TestX/user-create#01/AC-03", "TestX/user-create#02/AC-03#01#02", "TestX/user-create/AC-03/row#01", "a/AC-01#99", "a/AC-01#100", "a/AC-01#123456789012345678901234567890", "a/AC-01#01/b/AC-02#02/a/AC-01"]
+      expected_output:
+        pairs_per_name: [[[user-create, AC-03]], [[user-create, AC-03]], [[user-create, AC-03]], [[user-create, AC-03]], [[a, AC-01]], [[a, AC-01]], [[a, AC-01]], [[a, AC-01], [b, AC-02], [a, AC-01]]]
+        differences_when_called_in_reverse_order_or_twice: 0
+      references_constraints: [C-03, C-04, C-07, C-09, C-10]
+      priority: critical
+
+    - id: AC-14
+      description: Go suffix syntax cannot salvage malformed tokens or split at non-slash delimiters.
+      inputs:
+        context: go-name
+        rejected_names: ["a/AC-03#00", "a/AC-03#1", "a/AC-03#001", "a/AC-03#010", "a/AC-03#+01", "a/AC-03#-01", "a/AC-03#x", "a/AC-03#01x", "a/AC-03#01#x", "a/AC-03#00#01", "a/AC-3#01", "a/AC-03x#01", "A/AC-03#01", "a_b#01/AC-03", "a#01:AC-03", "a/AC-03#01]tail", "a/AC-03#01 more", "TestX/#00", "a/AC-03#０１"]
+        positive_controls: ["a/AC-03#01", "a:AC-03#01", "[a/AC-03]#01", "a/AC-03#001/b/AC-02#01"]
+      expected_output:
+        rejected_pair_count_each: 0
+        positive_pairs: [[[a, AC-03]], [[a, AC-03]], [[a, AC-03]], [[b, AC-02]]]
+      references_constraints: [C-03, C-04, C-07, C-10]
+      priority: critical
+
+    - id: AC-15
+      description: Reserved suffix ownership applies only in Go-name context and cannot alter source or body IDs.
+      inputs:
+        name: "user-create/AC-03#01"
+        marker_text: "// @spec user-create#01\n// @ac AC-03#01"
+        direct_ids: ["user-create#01", "AC-03#01"]
+        corpus: >-
+          Add the AC-13 and AC-14 names as go-name cases in the shared
+          testdata/annotation/contract.json, and this name as both name and
+          go-name plus this marker text as source and body. Existing source,
+          body and name cases retain their exact inputs and expectations.
+      expected_output:
+        go_name_pairs: [[user-create, AC-03]]
+        generic_name_pairs: []
+        source_and_body_raw_candidates: [["user-create#01"], ["AC-03#01"]]
+        source_and_body_valid_flags: [[false], [false]]
+        body_complete: false
+        direct_id_valid_flags: [false, false]
+        corpus_context_mismatches: 0
+      references_constraints: [C-03, C-04, C-05, C-07, C-08, C-09, C-10]
+      priority: critical
+
+  changelog:
+    - version: "1.1.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "1.1.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "1.1.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        Add a pure Go-name context reserving canonical terminal duplicate-suffix
+        chains at slash boundaries. Literal and generated spellings deliberately
+        share ownership because Go events cannot distinguish them. Preserve
+        generic Name, Source, Body and whole-token ID rules.
+
+    - version: "1.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: initial
+      description: >
+        Draft shared grammar for source markers, runner bodies and runner names.
+        Preserve all AC candidates, distinguish recognition from validation and
+        use the canonical schema ID patterns. Consumer integration, result
+        selection and migration documentation remain separate work.

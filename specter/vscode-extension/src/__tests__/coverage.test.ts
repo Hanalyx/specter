@@ -3,6 +3,7 @@
 // Tests for coverage decorations, tree view data model, status bar formatting,
 // notification rate limiting, and file decoration computation.
 
+import { measuredCriteria } from './fixtures/measuredCriteria';
 import {
   buildACDecorations,
   buildTreeNodes,
@@ -17,7 +18,9 @@ import {
   matchFileInIndex,
 } from '../coverage';
 
-import type { SpecCoverageEntry, CoverageReport } from '../types';
+import { buildAnnotationHover } from '../annotations';
+
+import type { SpecCoverageEntry, CoverageReport, HoverResult, SpecIndex } from '../types';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -30,6 +33,7 @@ const makeEntry = (
   uncoveredACs: string[],
   threshold: number,
 ): SpecCoverageEntry => ({
+  ...measuredCriteria(coveredACs, uncoveredACs, ['src/__tests__/auth.test.ts']),
   specID,
   tier,
   totalACs: coveredACs.length + uncoveredACs.length,
@@ -68,7 +72,7 @@ describe('[spec-vscode/AC-05] buildACDecorations', () => {
   // The gray-dash gap assertion was here. spec-vscode 5.0.0 retracted the
   // promise from C-07 and AC-05, because no code path could produce the
   // decoration: `coverage --json` emits no gap criterion ids, so the only
-  // caller passed an empty list and this branch never ran (bugs/SP-SP-019).
+  // caller passed an empty list and this branch never ran.
   //
   // It is removed rather than re-pointed. The assertion called the builder
   // directly with a hand-made gapACs list, so it passed on a feature no
@@ -384,51 +388,128 @@ describe('[spec-vscode/AC-31] formatSyncCompletion (v0.9.0) — honest completio
 // @spec spec-vscode
 // @ac AC-32
 describe('[spec-vscode/AC-32] resolveCoveringFiles (v0.9.0) — hover populates from report', () => {
+  // The inputs of spec-vscode 10.0.0 (C-38), as HOVER-INTERFACE.md states
+  // them: verified peer evidence is a required argument, one record per file
+  // and spec, and the verdict is supplied to the hover on its own. The casts
+  // keep the other criteria of this file compiling whatever the helpers
+  // declare, so a helper that does not take these inputs fails the
+  // assertions below and not the type check.
+  type Verdict = 'covered' | 'uncovered' | 'not measured';
+  interface PeerReference { file: string; specID: string; acIDs: string[] }
+  const coveringFiles = resolveCoveringFiles as unknown as (
+    report: CoverageReport | null,
+    evidence: PeerReference[],
+    specID: string,
+    acID: string,
+    currentFile: string,
+    normalize?: (p: string) => string,
+  ) => string[];
+  const annotationHover = buildAnnotationHover as unknown as (
+    index: SpecIndex,
+    specID: string,
+    acID: string,
+    ctx: { verdict: Verdict; coveredByFiles: string[] },
+  ) => HoverResult;
+
+  const SPEC = 'payment-create-intent';
+  const CREATE = 'src/payments/create_test.ts';
+  const INTEGRATION = 'src/integration/payment_test.ts';
+  const REFUND = 'src/payments/refund_test.ts';
+  const entry: SpecCoverageEntry = {
+    ...measuredCriteria(['AC-01', 'AC-03'], ['AC-02'], {
+      'AC-01': [CREATE, INTEGRATION].sort(), 'AC-03': [REFUND],
+    }),
+    specID: SPEC,
+    tier: 1,
+    totalACs: 3,
+    coveredACs: ['AC-01', 'AC-03'],
+    uncoveredACs: ['AC-02'],
+    coveragePct: 67,
+    threshold: 100,
+    passesThreshold: false,
+    testFiles: [CREATE, INTEGRATION, REFUND],
+  };
   const report: CoverageReport = {
-    entries: [
-      {
-        specID: 'payment-create-intent',
-        tier: 1,
-        totalACs: 2,
-        coveredACs: ['AC-01'],
-        uncoveredACs: ['AC-02'],
-        coveragePct: 50,
-        threshold: 100,
-        passesThreshold: false,
-        testFiles: ['src/payments/create_test.ts', 'src/integration/payment_test.ts'],
-      },
-    ],
+    entries: [entry],
     summary: { totalSpecs: 1, passing: 0, failing: 1, fullyCovered: 0, partiallyCovered: 1, uncovered: 0 },
   };
+  // create_test.ts and payment_test.ts annotate AC-01. refund_test.ts
+  // annotates AC-03 and no other criterion.
+  const evidence: PeerReference[] = [
+    { file: CREATE, specID: SPEC, acIDs: ['AC-01'] },
+    { file: INTEGRATION, specID: SPEC, acIDs: ['AC-01'] },
+    { file: REFUND, specID: SPEC, acIDs: ['AC-03'] },
+  ];
+  const index: SpecIndex = {
+    specs: {
+      [SPEC]: {
+        id: SPEC,
+        title: SPEC,
+        tier: 1,
+        status: 'approved',
+        file: '/specs/payment-create-intent.spec.yaml',
+        coveragePct: 67,
+        acs: [
+          { id: 'AC-01', description: 'Valid currency creates intent' },
+          { id: 'AC-02', description: 'Invalid currency is rejected' },
+          { id: 'AC-03', description: 'Refund reverses the intent' },
+        ],
+      },
+    },
+  };
+  // The verdict, read from the report entry and from nothing else.
+  const verdictOf = (acID: string): Verdict => {
+    if ((entry.coveredACs ?? []).includes(acID)) return 'covered';
+    if ((entry.uncoveredACs ?? []).includes(acID)) return 'uncovered';
+    return 'not measured';
+  };
+  // The hover for `// @ac <acID>` in `currentFile`: the real covering-files
+  // and hover helpers, composed as the provider composes them.
+  const hoverFor = (acID: string, currentFile: string, withEvidence = evidence): { files: string[]; lines: string[] } => {
+    const files = coveringFiles(report, withEvidence, SPEC, acID, currentFile);
+    const hover = annotationHover(index, SPEC, acID, { verdict: verdictOf(acID), coveredByFiles: files });
+    return { files, lines: hover.contents.split('\n') };
+  };
 
-  it('returns covering files (excluding the current file) for a covered AC', () => {
-    const files = resolveCoveringFiles(
-      report,
-      'payment-create-intent',
-      'AC-01',
-      'src/payments/create_test.ts',
-    );
-    expect(files).toEqual(['src/integration/payment_test.ts']);
+  it('hover_a: a covered AC lists the verified peer and not the unrelated listed file', () => {
+    const { files, lines } = hoverFor('AC-01', CREATE);
+    expect(files).toEqual([INTEGRATION]);
+    expect(files).not.toContain(REFUND);
+    expect(lines).toContain('Status: **covered**');
+    expect(lines).toContain(`  - ${INTEGRATION}`);
+    expect(lines).not.toContain(`  - ${REFUND}`);
   });
 
-  it('returns [] for an uncovered AC — buildAnnotationHover will render as "uncovered"', () => {
-    const files = resolveCoveringFiles(
-      report,
-      'payment-create-intent',
-      'AC-02',
-      'src/payments/create_test.ts',
-    );
+  it('hover_b: an uncovered AC lists no file and reads uncovered', () => {
+    const { files, lines } = hoverFor('AC-02', CREATE);
     expect(files).toEqual([]);
+    expect(lines).toContain('Status: **uncovered**');
+    expect(lines).not.toContain('Also covered by:');
+  });
+
+  it('hover_c: an AC covered only by the hovered file reads covered and lists no file', () => {
+    const { files, lines } = hoverFor('AC-03', REFUND);
+    expect(files).toEqual([]);
+    expect(lines).toContain('Status: **covered**');
+    expect(lines).not.toContain('Also covered by:');
+  });
+
+  it('an empty evidence set lists no file, and the verdict stays covered', () => {
+    const { files, lines } = hoverFor('AC-01', CREATE, []);
+    expect(files).toEqual([]);
+    expect(lines).toContain('Status: **covered**');
+    expect(lines).not.toContain('Also covered by:');
   });
 
   it('returns [] when the report is null (no coverage run yet)', () => {
-    const files = resolveCoveringFiles(null, 'payment-create-intent', 'AC-01', 'anything');
-    expect(files).toEqual([]);
+    // The evidence names a peer, so the empty list comes from the report.
+    expect(coveringFiles(report, evidence, SPEC, 'AC-01', 'anything')).toEqual([CREATE, INTEGRATION]);
+    expect(coveringFiles(null, evidence, SPEC, 'AC-01', 'anything')).toEqual([]);
   });
 
   it('returns [] when the spec is not in the report', () => {
-    const files = resolveCoveringFiles(report, 'nonexistent-spec', 'AC-01', 'anything');
-    expect(files).toEqual([]);
+    const elsewhere: PeerReference[] = [{ file: INTEGRATION, specID: 'nonexistent-spec', acIDs: ['AC-01'] }];
+    expect(coveringFiles(report, elsewhere, 'nonexistent-spec', 'AC-01', 'anything')).toEqual([]);
   });
 });
 
@@ -555,12 +636,12 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label.toLowerCase()).toContain('schema drift');
     expect(nodes[0].label).toContain('spec.objective');
-    // bugs/SP-SP-097: the drift group's tooltip points at specter doctor.
+    // sidebar diagnostic guidance: the drift group's tooltip points at specter doctor.
     // Read through a cast so the test compiles before the type has the field.
     expect((nodes[0] as unknown as { detail?: string }).detail).toContain('Run specter doctor for a full report');
   });
 
-  // bugs/SP-SP-094: the pattern's count is its number of errors (spec-coverage
+  // sidebar drift detection: the pattern's count is its number of errors (spec-coverage
   // C-13), so drift is decided by its distinct files. These two cases are the
   // ones where count and files disagree.
   it('names schema drift when each spec carries several errors of the one pattern', () => {
@@ -585,7 +666,7 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label).toContain('schema drift');
     expect(nodes[0].label).toContain('required at spec');
-    // bugs/SP-SP-097: the drift group's tooltip points at specter doctor.
+    // sidebar diagnostic guidance: the drift group's tooltip points at specter doctor.
     // Read through a cast so the test compiles before the type has the field.
     expect((nodes[0] as unknown as { detail?: string }).detail).toContain('Run specter doctor for a full report');
   });
@@ -609,7 +690,7 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label).toBe('Failed to parse: 1 file(s)');
     expect(nodes[0].label).not.toContain('schema drift');
-    // bugs/SP-SP-097: no drift, so no doctor tooltip; the renderer's generic text applies.
+    // sidebar diagnostic guidance: no drift, so no doctor tooltip; the renderer's generic text applies.
     expect((nodes[0] as unknown as { detail?: string }).detail).toBeUndefined();
   });
 
@@ -631,7 +712,7 @@ describe('[spec-vscode/AC-35] buildCoverageTreeRoot (v0.9.0) — drift diagnosis
     expect(nodes[0].kind).toBe('parseErrorGroup');
     if (nodes[0].kind !== 'parseErrorGroup') return;
     expect(nodes[0].label.toLowerCase()).not.toContain('schema drift');
-    // bugs/SP-SP-097: no drift, so no doctor tooltip; the renderer's generic text applies.
+    // sidebar diagnostic guidance: no drift, so no doctor tooltip; the renderer's generic text applies.
     expect((nodes[0] as unknown as { detail?: string }).detail).toBeUndefined();
   });
 

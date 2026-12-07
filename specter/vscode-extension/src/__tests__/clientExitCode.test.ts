@@ -31,6 +31,7 @@ import * as path from 'path';
 // Used by the AC-58 static test only, to read the client module's call sites
 // without executing it. typescript is already a devDependency (ts-jest).
 import * as ts from 'typescript';
+import { jsonCommandSites } from './jsonCommandSites';
 
 // ---------------------------------------------------------------------------
 // Scripted CLI
@@ -485,8 +486,8 @@ describe('C-30 across every --json invocation', () => {
   it('[spec-vscode/AC-57] parse and coverage also consume a document written on a non-zero exit', async () => {
     const client = makeClient();
 
-    // parse --json does not exit non-zero on error-severity diagnostics yet
-    // (SP-SP-022). The client has to be correct for the day it does, which is
+    // parse --json does not exit non-zero on error-severity diagnostics yet.
+    // The client has to be correct for the day it does, which is
     // the whole reason C-30 was scoped to every invocation rather than check.
     mockCli.script('parse', { exitCode: 1, stdout: PARSE_DOC_WITH_ERROR });
     const parsed = await client.parse(path.join('specs', 'auth.spec.yaml'));
@@ -519,7 +520,7 @@ describe('C-30 across every --json invocation', () => {
 //
 // The behavioral tests above cover the three commands that exist today. They
 // cannot cover a fourth added next year. This one can, and it is the criterion
-// that would have caught SP-SP-023 at the source: v0.13 moved `coverage` to
+// that would have caught extension diagnostics on failure at the source: v0.13 moved `coverage` to
 // the tolerant path and left `parse` and `check` behind.
 //
 // Following the AC-52 precedent, the contract is the routing and not the name
@@ -580,14 +581,6 @@ function callsIn(fn: ts.Node): ts.CallExpression[] {
     }
   });
   return calls;
-}
-
-function enclosingFunction(node: ts.Node): ts.Node | undefined {
-  let cur: ts.Node | undefined = node.parent;
-  while (cur && !ts.isFunctionLike(cur)) {
-    cur = cur.parent;
-  }
-  return cur;
 }
 
 /** `promisify(execFile)` and `util.promisify(cp.exec)`, in any spelling. */
@@ -688,53 +681,18 @@ describe('C-30 routing of --json call sites', () => {
       return found;
     };
 
-    // Every `--json` argument in the module, with the function that passes it.
-    const jsonSites: Array<{ owner: ts.Node | undefined; text: string }> = [];
-    eachDescendant(sf, (n) => {
-      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === '--json') {
-        jsonSites.push({ owner: enclosingFunction(n), text: n.text });
-      }
-    });
-
-    // Positive control for the absence claims below: the locator found real
-    // call sites and placed each one. parse, check, and coverage each request
-    // a document, so three is the floor. Zero sites would otherwise satisfy
-    // "none of them rejects" without anything having been examined.
-    expect(jsonSites.length).toBeGreaterThanOrEqual(3);
-    expect(jsonSites.filter((s) => s.owner === undefined)).toEqual([]);
-    expect(runners.size).toBeGreaterThanOrEqual(1);
-
-    const routes = new Set<string>();
-    for (const site of jsonSites) {
-      const owner = site.owner!;
-      const label = functionName(owner) ?? 'anonymous';
-      const paths = reachable(owner);
-
-      // The site routes somewhere identifiable.
-      expect({ site: label, routes: paths.size > 0 }).toEqual({ site: label, routes: true });
-      // And nowhere that rejects on a non-zero exit, whether through a named
-      // binding or an inline `promisify(execFile)(…)`.
-      expect({ site: label, rejecting: [...paths].filter((p) => rejecting.has(p)) })
-        .toEqual({ site: label, rejecting: [] });
-      expect({
-        site: label,
-        inlinePromisify: callsIn(owner).some((c) => isPromisifiedExec(c.expression)),
-      }).toEqual({ site: label, inlinePromisify: false });
-
-      [...paths].filter((p) => runners.has(p)).forEach((p) => routes.add(p));
-    }
-
-    // All --json sites share one path. This is what closes the class: a new
-    // --json invocation added on a different path fails here even though no
-    // behavioral test knows the new command exists. A split is exactly what
-    // made SP-SP-023 possible, when v0.13 moved coverage and left parse and
-    // check where they were.
-    expect([...routes]).toHaveLength(1);
+    const { method, commands } = jsonCommandSites(sf);
+    expect(commands).toEqual(expect.arrayContaining(['parse', 'check', 'coverage']));
+    const paths = reachable(method);
+    expect([...paths].filter(name => rejecting.has(name))).toEqual([]);
+    expect(callsIn(method).some(call => isPromisifiedExec(call.expression))).toBe(false);
+    const routes = [...paths].filter(name => runners.has(name));
+    expect(routes).toHaveLength(1);
 
     // That shared path deals in all three of stdout, stderr, and the exit
     // code, rather than throwing the exit code and losing the document. Any
     // name, any shape.
-    const sharedName = [...routes][0];
+    const sharedName = routes[0];
     const shared = byName.get(sharedName)!.getText(sf);
     expect(shared).toMatch(/stdout/);
     expect(shared).toMatch(/stderr/);

@@ -3,7 +3,6 @@ package main
 import (
 	"go/ast"
 	"go/token"
-	"reflect"
 	"sort"
 	"testing"
 )
@@ -19,7 +18,7 @@ import (
 // changing the unmatched-case return from an error to nil left every other
 // test in the repository green.
 func TestUnroutedGateCodeReportsFailure(t *testing.T) {
-	t.Run("spec-sync/AC-21 the gate router refuses to report success it cannot justify", func(t *testing.T) {
+	t.Run("spec-sync/AC-21/the gate router refuses to report success it cannot justify", func(t *testing.T) {
 		// A code no case names. The routed non-zero codes call os.Exit and
 		// cannot be exercised in-process, which is what leaves this the only
 		// branch of the router a test can reach.
@@ -40,27 +39,6 @@ const gateRouterName = "exitOnGateCode"
 // The two functions AC-21 names. Neither may raise an exit of its own: a
 // command that does owns a second copy of the mapping.
 var gateRoutingCommands = []string{"coverageExitGates", "syncCmd"}
-
-// documentedForeignGateExits are the sites outside the router that raise a
-// code the router also raises, and are allowed to.
-//
-// One entry. `main` exits 2 on a recovered panic, and 2 is also the
-// annotation-rule gate's code. docs/EXIT_CODES.md section 1 carries that row
-// with the standing "Accidental collision" rather than Stable, and section 3
-// schedules the panic path onto the sysexits band. Until it moves, the
-// collision is real and known.
-//
-// Keyed by function AND resolved code. An earlier draft counted per function
-// and nothing else, so moving the panic path from 2 to 3 or to 20 still passed
-// while the comment above claimed the exemption was for 2. A count cannot say
-// which code was exempted, and which code it is was the whole content of the
-// exemption.
-//
-// Compared for equality rather than membership, so this cannot rot quietly: a
-// new foreign site fails, a different code at the same site fails, and so does
-// the panic path moving off the gate codes entirely while this map still claims
-// it is there.
-var documentedForeignGateExits = map[string][]string{"main": {"2"}}
 
 // gateRoutingScan reads `cmd/specter` and reports how exits are raised and
 // where the router is called, keyed by the top-level function containing each.
@@ -135,7 +113,7 @@ func gateRoutingScan(t *testing.T) (exits map[string][]string, callers map[strin
 // state C-11 forbids and the one that existed before the consolidation. Only a
 // read of the source distinguishes them.
 func TestGateRoutingHasOneOwner(t *testing.T) {
-	t.Run("spec-sync/AC-21 both commands route through one owner", func(t *testing.T) {
+	t.Run("spec-sync/AC-21/both commands route through one owner", func(t *testing.T) {
 		exits, callers := gateRoutingScan(t)
 
 		// The gate codes are whatever the router raises, read from the router
@@ -158,8 +136,7 @@ func TestGateRoutingHasOneOwner(t *testing.T) {
 			}
 		}
 
-		// No other function raises a gate code, except the one site the
-		// registry documents, and only with the code it documents.
+		// Only the router may raise a gate code.
 		foreign := map[string][]string{}
 		for fn, codes := range exits {
 			if fn == gateRouterName {
@@ -174,9 +151,8 @@ func TestGateRoutingHasOneOwner(t *testing.T) {
 		for fn := range foreign {
 			sort.Strings(foreign[fn])
 		}
-		if !reflect.DeepEqual(foreign, documentedForeignGateExits) {
-			t.Errorf("C-11: gate codes are raised outside %s at %v, want exactly %v. A site or a code that is not in the exemption owns a second route to a gate's exit. See docs/EXIT_CODES.md section 1 for why the one exemption exists",
-				gateRouterName, foreign, documentedForeignGateExits)
+		if len(foreign) != 0 {
+			t.Errorf("C-11: gate codes raised outside %s (function and codes): %v", gateRouterName, foreign)
 		}
 
 		// Both commands call it. Positive and exact: a zero count would pass a

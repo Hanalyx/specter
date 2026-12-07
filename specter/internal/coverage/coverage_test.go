@@ -49,7 +49,7 @@ func makeSpec(id string, tier int, acIDs ...string) schema.SpecAST {
 
 // @ac AC-01
 func TestAnnotationExtraction(t *testing.T) {
-	t.Run("spec-coverage/AC-01 annotation extraction", func(t *testing.T) {
+	t.Run("spec-coverage/AC-01/annotation extraction", func(t *testing.T) {
 		content := "// @spec user-auth\n// @ac AC-01\n// @ac AC-02\n"
 		matches := ExtractAnnotations(content, "test.ts")
 
@@ -67,7 +67,7 @@ func TestAnnotationExtraction(t *testing.T) {
 
 // @ac AC-01
 func TestCoverageMapping(t *testing.T) {
-	t.Run("spec-coverage/AC-01 coverage mapping", func(t *testing.T) {
+	t.Run("spec-coverage/AC-01/coverage mapping", func(t *testing.T) {
 		specs := []schema.SpecAST{
 			makeSpec("user-auth", 2, "AC-01", "AC-02", "AC-03"),
 		}
@@ -92,7 +92,7 @@ func TestCoverageMapping(t *testing.T) {
 
 // @ac AC-02
 func TestZeroCoverage(t *testing.T) {
-	t.Run("spec-coverage/AC-02 zero coverage", func(t *testing.T) {
+	t.Run("spec-coverage/AC-02/zero coverage", func(t *testing.T) {
 		specs := []schema.SpecAST{makeSpec("orphan", 2, "AC-01", "AC-02")}
 		report := BuildCoverageReport(specs, nil, checker.CoverageThresholdByTier)
 
@@ -107,7 +107,7 @@ func TestZeroCoverage(t *testing.T) {
 
 // @ac AC-03
 func TestTier1Below100Fails(t *testing.T) {
-	t.Run("spec-coverage/AC-03 tier 1 below 100 fails", func(t *testing.T) {
+	t.Run("spec-coverage/AC-03/tier 1 below 100 fails", func(t *testing.T) {
 		specs := []schema.SpecAST{makeSpec("payment", 1, "AC-01", "AC-02", "AC-03", "AC-04", "AC-05")}
 		anns := []AnnotationMatch{
 			{File: "test.ts", SpecID: "payment", ACIDs: []string{"AC-01", "AC-02", "AC-03", "AC-04"}},
@@ -127,7 +127,7 @@ func TestTier1Below100Fails(t *testing.T) {
 
 // @ac AC-04
 func TestTier3At60Passes(t *testing.T) {
-	t.Run("spec-coverage/AC-04 tier 3 at 60 passes", func(t *testing.T) {
+	t.Run("spec-coverage/AC-04/tier 3 at 60 passes", func(t *testing.T) {
 		specs := []schema.SpecAST{makeSpec("utils", 3, "AC-01", "AC-02", "AC-03", "AC-04", "AC-05")}
 		anns := []AnnotationMatch{
 			{File: "test.ts", SpecID: "utils", ACIDs: []string{"AC-01", "AC-02", "AC-03"}},
@@ -144,7 +144,7 @@ func TestTier3At60Passes(t *testing.T) {
 
 // @ac AC-09
 func TestGapACsCountAsUncovered(t *testing.T) {
-	t.Run("spec-coverage/AC-09 gap acs count as uncovered", func(t *testing.T) {
+	t.Run("spec-coverage/AC-09/gap acs count as uncovered", func(t *testing.T) {
 		// A spec where every AC is gap: true with no test annotations must fail
 		// its tier threshold — it has zero captured intent and cannot silently pass.
 		spec := schema.SpecAST{
@@ -179,7 +179,7 @@ func TestGapACsCountAsUncovered(t *testing.T) {
 
 // @ac AC-05
 func TestPythonAnnotations(t *testing.T) {
-	t.Run("spec-coverage/AC-05 python annotations", func(t *testing.T) {
+	t.Run("spec-coverage/AC-05/python annotations", func(t *testing.T) {
 		content := "# @spec user-auth\n# @ac AC-01\n"
 		matches := ExtractAnnotations(content, "test.py")
 
@@ -192,7 +192,7 @@ func TestPythonAnnotations(t *testing.T) {
 	})
 }
 
-// Regression: BUG-001 — multiple AC IDs on a single @ac line must all be registered.
+// Regression: annotation grouping — multiple AC IDs on a single @ac line must all be registered.
 func TestAnnotationExtraction_MultiACOnOneLine(t *testing.T) {
 	content := "// @spec deadman-timer\n// @ac AC-02 AC-03 AC-04\n"
 	matches := ExtractAnnotations(content, "timer_test.go")
@@ -213,7 +213,7 @@ func TestAnnotationExtraction_MultiACOnOneLine(t *testing.T) {
 
 // @ac AC-06
 func TestPerSpecCoverageThreshold_OverridesTierDefault(t *testing.T) {
-	t.Run("spec-coverage/AC-06 per spec coverage threshold overrides tier default", func(t *testing.T) {
+	t.Run("spec-coverage/AC-06/per spec coverage threshold overrides tier default", func(t *testing.T) {
 		// Tier 1 spec (default threshold 100%) with coverage_threshold: 75
 		// 4 of 5 ACs covered = 80%. Should PASS because 80 >= 75.
 		spec := makeSpec("payment", 1, "AC-01", "AC-02", "AC-03", "AC-04", "AC-05")
@@ -235,7 +235,7 @@ func TestPerSpecCoverageThreshold_OverridesTierDefault(t *testing.T) {
 
 // @ac AC-07
 func TestPassRateAwareCoverage_FailedResultNotCounted(t *testing.T) {
-	t.Run("spec-coverage/AC-07 pass rate aware coverage failed result not counted", func(t *testing.T) {
+	t.Run("spec-coverage/AC-07/pass rate aware coverage failed result not counted", func(t *testing.T) {
 		// Tier 1 spec: annotation exists but result entry says passed: false
 		spec := makeSpec("engine", 1, "AC-01")
 		anns := []AnnotationMatch{
@@ -254,7 +254,7 @@ func TestPassRateAwareCoverage_FailedResultNotCounted(t *testing.T) {
 
 // @ac AC-08
 func TestCheckDependencyCoverage_EmitsWarning(t *testing.T) {
-	t.Run("spec-coverage/AC-08 check dependency coverage emits warning", func(t *testing.T) {
+	t.Run("spec-coverage/AC-08/check dependency coverage emits warning", func(t *testing.T) {
 		// spec A depends on spec B; spec B is below threshold
 		specA := makeSpec("spec-a", 1, "AC-01")
 		specB := makeSpec("spec-b", 1, "AC-01")
@@ -326,7 +326,7 @@ func TestBar(t *testing.T) {}
 // template literal (backtick) must not be parsed as a real annotation. The
 // real `// @spec` on a proper comment line MUST still be detected.
 func TestAnnotationExtraction_TemplateLiteralNotHijacked(t *testing.T) {
-	t.Run("spec-coverage/AC-11 annotation extraction template literal not hijacked", func(t *testing.T) {
+	t.Run("spec-coverage/AC-11/annotation extraction template literal not hijacked", func(t *testing.T) {
 		content := "// @spec real-spec\n" +
 			"// @ac AC-01\n" +
 			"const payload = `\n" +
@@ -378,7 +378,7 @@ func TestAnnotationExtraction_TemplateLiteralNotHijacked(t *testing.T) {
 // SummarizeParseErrors groups entries by (type, path) and sorts by count desc.
 // Enables one-sentence drift diagnosis ("20 specs missing objective").
 func TestSummarizeParseErrors_GroupsAndSorts(t *testing.T) {
-	t.Run("spec-coverage/AC-13 summarize parse errors groups and sorts", func(t *testing.T) {
+	t.Run("spec-coverage/AC-13/summarize parse errors groups and sorts", func(t *testing.T) {
 		entries := []ParseErrorEntry{
 			{File: "a.yaml", Type: "required", Path: "spec.objective", Message: "missing"},
 			{File: "b.yaml", Type: "required", Path: "spec.objective", Message: "missing"},
@@ -429,7 +429,7 @@ func TestSummarizeParseErrors_EmptyInput(t *testing.T) {
 // @ac AC-11
 // Python multi-line string (triple-double) must not bleed annotations.
 func TestAnnotationExtraction_PythonTripleQuoteNotHijacked(t *testing.T) {
-	t.Run("spec-coverage/AC-11 annotation extraction python triple quote not hijacked", func(t *testing.T) {
+	t.Run("spec-coverage/AC-11/annotation extraction python triple quote not hijacked", func(t *testing.T) {
 		content := "# @spec real-py\n" +
 			"# @ac AC-01\n" +
 			"docstring = \"\"\"\n" +
@@ -477,7 +477,7 @@ func TestAnnotationExtraction_PythonTripleQuoteNotHijacked(t *testing.T) {
 // TypeScript consumer that declares `uncoveredACs: string[]` MUST never see
 // `null` at runtime — that's a silent contract violation class.
 func TestCoverageReport_EmitsEmptyArrayNotNull(t *testing.T) {
-	t.Run("spec-coverage/AC-14 coverage report emits empty array not null", func(t *testing.T) {
+	t.Run("spec-coverage/AC-14/coverage report emits empty array not null", func(t *testing.T) {
 		// One spec, both ACs covered by one annotation. Post-build entry.UncoveredACs
 		// will be a zero-valued slice; the JSON marshal MUST emit `[]`, not `null`.
 		spec := makeSpec("all-covered", 3, "AC-01", "AC-02")
@@ -506,7 +506,7 @@ func TestCoverageReport_EmitsEmptyArrayNotNull(t *testing.T) {
 // Omitempty fields stay absent (not null) when empty. parse_errors and
 // parse_error_patterns are optional on the top-level CoverageReport.
 func TestCoverageReport_OmitemptyFieldsAbsentNotNull(t *testing.T) {
-	t.Run("spec-coverage/AC-14 coverage report omitempty fields absent not null", func(t *testing.T) {
+	t.Run("spec-coverage/AC-14/coverage report omitempty fields absent not null", func(t *testing.T) {
 		report := &CoverageReport{
 			Entries: []SpecCoverageEntry{},
 			Summary: CoverageSummary{},

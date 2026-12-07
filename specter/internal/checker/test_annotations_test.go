@@ -22,7 +22,7 @@ func makeSpecWithACs(id string, acIDs ...string) schema.SpecAST {
 
 // @ac AC-09
 func TestCheckTestAnnotations_UnknownSpecRef(t *testing.T) {
-	t.Run("spec-check/AC-09 unknown spec reference in test emits diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-09/unknown spec reference in test emits diagnostic", func(t *testing.T) {
 		specs := []schema.SpecAST{makeSpecWithACs("real-spec", "AC-01")}
 		testFiles := map[string]string{
 			"foo_test.go": "// @spec bogus-spec\n// @ac AC-01\nfunc TestFoo(t *testing.T) {}\n",
@@ -52,7 +52,7 @@ func TestCheckTestAnnotations_UnknownSpecRef(t *testing.T) {
 
 // @ac AC-10
 func TestCheckTestAnnotations_UnknownAcRef(t *testing.T) {
-	t.Run("spec-check/AC-10 unknown AC reference in test emits diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-10/unknown AC reference in test emits diagnostic", func(t *testing.T) {
 		specs := []schema.SpecAST{makeSpecWithACs("real-spec", "AC-01")}
 		testFiles := map[string]string{
 			"foo_test.go": "// @spec real-spec\n// @ac AC-99\nfunc TestFoo(t *testing.T) {}\n",
@@ -82,7 +82,7 @@ func TestCheckTestAnnotations_UnknownAcRef(t *testing.T) {
 
 // @ac AC-11
 func TestCheckTestAnnotations_MalformedAcId(t *testing.T) {
-	t.Run("spec-check/AC-11 malformed AC id emits diagnostic for each occurrence", func(t *testing.T) {
+	t.Run("spec-check/AC-11/malformed AC id emits diagnostic for each occurrence", func(t *testing.T) {
 		specs := []schema.SpecAST{makeSpecWithACs("real-spec", "AC-01")}
 		testFiles := map[string]string{
 			"foo_test.go": "// @spec real-spec\n// @ac AC-1\n// @ac ac-01\nfunc TestFoo(t *testing.T) {}\n",
@@ -204,7 +204,7 @@ func TestCheckTestAnnotations_StringLiterals_NotFlagged(t *testing.T) {
 // AC-1A and similar suffixed forms must flag as malformed_ac_id, not be
 // silently skipped. Earlier loose regex `\d+\b` missed digit-then-letter.
 func TestCheckTestAnnotations_MalformedAcId_SuffixedForm(t *testing.T) {
-	t.Run("spec-check/AC-11 suffixed AC id (AC-1A) flags as malformed", func(t *testing.T) {
+	t.Run("spec-check/AC-11/suffixed AC id (AC-1A) flags as malformed", func(t *testing.T) {
 		specs := []schema.SpecAST{makeSpecWithACs("real-spec", "AC-01")}
 		testFiles := map[string]string{
 			"foo_test.go": "// @spec real-spec\n// @ac AC-1A\nfunc TestFoo(t *testing.T) {}\n",

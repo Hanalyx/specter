@@ -351,9 +351,17 @@ Rules:
 1. One test per AC.
 2. The test title carries [spec-id/AC-NN]:
    TypeScript:  it('[spec-id/AC-NN] brief description', () => { ... })
-   Python:      use a runtime print/log form; pytest function names do not
-                contain the `/` or `:` separator that ingest requires
-   Go:          t.Run("spec-id/AC-NN brief description", ...)
+   Python:      emit body markers into captured JUnit testcase <system-out>
+                for ingest; pytest function names cannot carry the pair.
+                When scanned (for example registration_test.py), the checker
+                reports unknown; test_registration.py is not scanned.
+                Verify the actual report and ingested pairs before using
+                # @reachable manual, which suppresses both reachability
+                diagnostics for every source AC in the file.
+                It also hides definite errors in other or later tests.
+                With zero-tolerance and --strict, exit 1 can become 0.
+                Prefer a small file checked against its actual report.
+   Go:          t.Run("spec-id/AC-NN/brief description", ...)
    AC-NN is zero-padded: AC-01, not AC-1.
 3. Above each test, add:
    // @spec [spec-id]
@@ -421,13 +429,30 @@ Run pytest with JUnit logging enabled:
 pytest --junitxml=test-results.xml -o junit_logging=all -o junit_log_passing_tests=True
 ```
 
+Inspect each testcase's `<system-out>` and verify that `specter ingest` selects
+the intended pair. When scanned, these Python tests still produce
+`unreachable_annotation_unknown`, even with verified ingest results. The checker
+cannot infer reporter transport from source. Names, output routes or test
+registration may exceed its static limits; adding a print does not resolve that
+warning. After checking the actual report and selected pairs, you can use
+`# @reachable manual` to suppress both reachability diagnostics for every source
+AC in the file. This also hides definite errors in other tests in the file,
+including tests added later. With `zero-tolerance` and `--strict`, a file with
+one definite error and one unknown warning changes from exit 1 to exit 0 after
+adding the marker. Prefer a small file whose actual report and ingested pairs
+you have checked.
+
+A clean `check --test` result does not mean a Python file was scanned. See
+[test discovery](TEST_ANNOTATION_REFERENCE.md#test-discovery) and
+[reachability diagnostics](TEST_ANNOTATION_REFERENCE.md#reachability-diagnostics).
+
 **Go**: use `t.Run` so each AC has its own runner-visible subtest title. `specter ingest` reads subtest names from `go test -json` output.
 ```go
 // @spec user-create
 // @ac AC-01
 // @ac AC-02
 func TestCreateUser(t *testing.T) {
-    t.Run("user-create/AC-01 valid credentials returns 201 with JWT", func(t *testing.T) {
+    t.Run("user-create/AC-01/valid credentials returns 201 with JWT", func(t *testing.T) {
         body := `{"email":"alice@example.com","password":"correct-horse-battery"}`
         rec := httptest.NewRecorder()
         req := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(body))
@@ -436,7 +461,7 @@ func TestCreateUser(t *testing.T) {
         assert.Contains(t, rec.Body.String(), "token")
     })
 
-    t.Run("user-create/AC-02 invalid email returns 400", func(t *testing.T) {
+    t.Run("user-create/AC-02/invalid email returns 400", func(t *testing.T) {
         body := `{"email":"not-an-email","password":"correct-horse-battery"}`
         rec := httptest.NewRecorder()
         req := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(body))
@@ -480,6 +505,8 @@ Open the Command Palette (`Ctrl+Shift+P`), type **Specter: Run Sync**. This runs
 
 When a spec changes (you edit a constraint or AC description), the extension highlights test files that reference that spec. This is the **intent drift** warning: your tests may no longer match the updated specification.
 
+The warning covers spec edits that are not committed yet. It does not appear for a change that is already committed. It can mark a criterion whose wording did not change, and its hover does not describe the change. To list the changes Specter detects in a spec since a commit, run `specter diff <spec>@<ref> <spec>`, for example `specter diff specs/user-create.spec.yaml@HEAD~1 specs/user-create.spec.yaml`.
+
 ---
 
 ## Phase 6: Lock It Into CI
@@ -488,9 +515,9 @@ Once `specter sync` passes locally, add it to your CI pipeline. This is the gate
 
 **GitHub Actions (composite action, pinned version, preferred):**
 ```yaml
-- uses: Hanalyx/specter/specter/.github/actions/specter-sync@v0.15.3
+- uses: Hanalyx/specter/specter/.github/actions/specter-sync@v0.16.0
   with:
-    version: 0.15.3
+    version: 0.16.0
 ```
 
 The action lives in the `specter/` subdirectory of the `Hanalyx/specter` repository, so the path
@@ -509,7 +536,7 @@ v0.15.3 do not run that check.
     set -euo pipefail
     case "${{ runner.os }}" in Linux) OS=linux ;; macOS) OS=darwin ;; *) echo "Unsupported OS: ${{ runner.os }}. Linux and macOS only." >&2; exit 1 ;; esac
     case "${{ runner.arch }}" in X64) ARCH=amd64 ;; ARM64) ARCH=arm64 ;; esac
-    VERSION=0.15.3   # pin a version; don't rely on "latest" in CI
+    VERSION=0.16.0   # pin a version; don't rely on "latest" in CI
     FILE="specter_${VERSION}_${OS}_${ARCH}.tar.gz"
     BASE="https://github.com/Hanalyx/specter/releases/download/v${VERSION}"
     curl -fsSLO "${BASE}/${FILE}"

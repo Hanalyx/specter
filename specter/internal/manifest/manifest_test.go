@@ -26,7 +26,7 @@ func readFixture(t *testing.T, path string) string {
 
 // @ac AC-01
 func TestParseManifest_FullManifest(t *testing.T) {
-	t.Run("spec-manifest/AC-01 parse manifest full manifest", func(t *testing.T) {
+	t.Run("spec-manifest/AC-01/parse manifest full manifest", func(t *testing.T) {
 		content := readFixture(t, "../../testdata/manifests/valid/full.specter.yaml")
 		m, err := ParseManifest(content)
 		if err != nil {
@@ -60,7 +60,7 @@ func TestParseManifest_MinimalManifest(t *testing.T) {
 
 // @ac AC-02
 func TestParseManifest_MissingName(t *testing.T) {
-	t.Run("spec-manifest/AC-02 parse manifest missing name", func(t *testing.T) {
+	t.Run("spec-manifest/AC-02/parse manifest missing name", func(t *testing.T) {
 		content := readFixture(t, "../../testdata/manifests/invalid/missing-name.specter.yaml")
 		_, err := ParseManifest(content)
 		if err == nil {
@@ -71,7 +71,7 @@ func TestParseManifest_MissingName(t *testing.T) {
 
 // @ac AC-03
 func TestParseManifest_BadTier(t *testing.T) {
-	t.Run("spec-manifest/AC-03 parse manifest bad tier", func(t *testing.T) {
+	t.Run("spec-manifest/AC-03/parse manifest bad tier", func(t *testing.T) {
 		content := readFixture(t, "../../testdata/manifests/invalid/bad-tier.specter.yaml")
 		_, err := ParseManifest(content)
 		if err == nil {
@@ -136,7 +136,7 @@ func TestParseManifest_RejectsOversizedInput(t *testing.T) {
 
 // @ac AC-08
 func TestDefaults(t *testing.T) {
-	t.Run("spec-manifest/AC-08 defaults", func(t *testing.T) {
+	t.Run("spec-manifest/AC-08/defaults", func(t *testing.T) {
 		m := Defaults()
 		if m.SpecsDir() != "specs" {
 			t.Errorf("default specs_dir = %q, want %q", m.SpecsDir(), "specs")
@@ -180,7 +180,7 @@ func TestSpecDomain_NotFound(t *testing.T) {
 
 // @ac AC-11
 func TestDomainCoverage(t *testing.T) {
-	t.Run("spec-manifest/AC-11 domain coverage", func(t *testing.T) {
+	t.Run("spec-manifest/AC-11/domain coverage", func(t *testing.T) {
 		m := &Manifest{
 			Domains: map[string]DomainConfig{
 				"payments": {Tier: 1, Specs: []string{"checkout", "webhooks"}},
@@ -224,7 +224,7 @@ func TestDomainCoverage(t *testing.T) {
 
 // @ac AC-12
 func TestScaffoldManifest_RoundTrip(t *testing.T) {
-	t.Run("spec-manifest/AC-12 scaffold manifest round trip", func(t *testing.T) {
+	t.Run("spec-manifest/AC-12/scaffold manifest round trip", func(t *testing.T) {
 		yamlStr := ScaffoldManifest("my-app", "A test application", []string{"auth", "payments"})
 		if yamlStr == "" {
 			t.Fatal("ScaffoldManifest returned empty string")
@@ -269,7 +269,7 @@ func TestCoverageThresholds_PartialOverride(t *testing.T) {
 
 // @ac AC-15
 func TestParseManifest_SettingsStrict(t *testing.T) {
-	t.Run("spec-manifest/AC-15 parse manifest settings strict", func(t *testing.T) {
+	t.Run("spec-manifest/AC-15/parse manifest settings strict", func(t *testing.T) {
 		content := `
 system:
   name: test-app
@@ -288,7 +288,7 @@ settings:
 
 // @ac AC-16
 func TestParseManifest_SettingsWarnOnDraft(t *testing.T) {
-	t.Run("spec-manifest/AC-16 parse manifest settings warn on draft", func(t *testing.T) {
+	t.Run("spec-manifest/AC-16/parse manifest settings warn on draft", func(t *testing.T) {
 		content := `
 system:
   name: test-app
@@ -324,7 +324,7 @@ system:
 
 // @ac AC-17
 func TestSpecTemplate_APIEndpoint(t *testing.T) {
-	t.Run("spec-manifest/AC-17 spec template api endpoint", func(t *testing.T) {
+	t.Run("spec-manifest/AC-17/spec template api endpoint", func(t *testing.T) {
 		tmpl, err := SpecTemplate("api-endpoint")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -386,7 +386,7 @@ func TestSpecTemplate_DataModel(t *testing.T) {
 
 // @ac AC-18
 func TestSpecTemplate_UnknownType(t *testing.T) {
-	t.Run("spec-manifest/AC-18 spec template unknown type", func(t *testing.T) {
+	t.Run("spec-manifest/AC-18/spec template unknown type", func(t *testing.T) {
 		_, err := SpecTemplate("nonexistent")
 		if err == nil {
 			t.Error("expected error for unknown template type, got nil")
@@ -397,7 +397,7 @@ func TestSpecTemplate_UnknownType(t *testing.T) {
 // @spec spec-manifest
 // @ac AC-19
 func TestTierOverrides_Parsing(t *testing.T) {
-	t.Run("spec-manifest/AC-19 tier overrides parsing", func(t *testing.T) {
+	t.Run("spec-manifest/AC-19/tier overrides parsing", func(t *testing.T) {
 		yaml := `
 system:
   name: test
@@ -421,7 +421,7 @@ settings:
 
 // @ac AC-20
 func TestCheckTierConflicts_EmitsWarning(t *testing.T) {
-	t.Run("spec-manifest/AC-20 check tier conflicts emits warning", func(t *testing.T) {
+	t.Run("spec-manifest/AC-20/check tier conflicts emits warning", func(t *testing.T) {
 		m, _ := ParseManifest(`system:
   name: test
 settings:
@@ -447,7 +447,7 @@ settings:
 
 // @ac AC-20
 func TestCheckTierConflicts_NoConflictWhenSpecTierZero(t *testing.T) {
-	t.Run("spec-manifest/AC-20 check tier conflicts no conflict when spec tier zero", func(t *testing.T) {
+	t.Run("spec-manifest/AC-20/check tier conflicts no conflict when spec tier zero", func(t *testing.T) {
 		m, _ := ParseManifest(`system:
   name: test
 settings:
@@ -465,7 +465,7 @@ settings:
 // @spec spec-manifest
 // @ac AC-21
 func TestScaffoldManifest_CanonicalGitHubURL(t *testing.T) {
-	t.Run("spec-manifest/AC-21 scaffold manifest canonical github url", func(t *testing.T) {
+	t.Run("spec-manifest/AC-21/scaffold manifest canonical github url", func(t *testing.T) {
 		out := ScaffoldManifest("my-app", "", nil)
 		if !strings.Contains(out, "https://github.com/Hanalyx/specter") {
 			t.Errorf("scaffold must contain canonical repo URL 'https://github.com/Hanalyx/specter', got:\n%s", out)
@@ -482,7 +482,7 @@ func TestScaffoldManifest_CanonicalGitHubURL(t *testing.T) {
 // with an "Add spec IDs here" description, so the operator sees where to
 // extend the manifest.
 func TestScaffoldManifest_Greenfield_EmitsDefaultDomainPlaceholder(t *testing.T) {
-	t.Run("spec-manifest/AC-22 scaffold manifest greenfield emits default domain placeholder", func(t *testing.T) {
+	t.Run("spec-manifest/AC-22/scaffold manifest greenfield emits default domain placeholder", func(t *testing.T) {
 		out := ScaffoldManifestWithContext("my-app", "", nil, 0)
 		if !strings.Contains(out, "domains:") {
 			t.Fatalf("greenfield scaffold must emit `domains:` section, got:\n%s", out)
@@ -508,7 +508,7 @@ func TestScaffoldManifest_Greenfield_EmitsDefaultDomainPlaceholder(t *testing.T)
 // Drift case: zero specs parsed but N candidates on disk → domain
 // description names the parse-failure mismatch and points at doctor.
 func TestScaffoldManifest_Drift_DescribesParseFailure(t *testing.T) {
-	t.Run("spec-manifest/AC-22 scaffold manifest drift describes parse failure", func(t *testing.T) {
+	t.Run("spec-manifest/AC-22/scaffold manifest drift describes parse failure", func(t *testing.T) {
 		out := ScaffoldManifestWithContext("my-app", "", nil, 3)
 		if !strings.Contains(out, "could not be parsed") {
 			t.Errorf("drift-case scaffold must name the parse-failure mismatch, got:\n%s", out)
@@ -528,7 +528,7 @@ func TestScaffoldManifest_Drift_DescribesParseFailure(t *testing.T) {
 // This is the "backward compatibility" contract: running specter in a
 // directory without specter.yaml must not fail.
 func TestDefaults_MatchesImplicitManifestBehavior(t *testing.T) {
-	t.Run("spec-manifest/AC-13 defaults matches implicit manifest behavior", func(t *testing.T) {
+	t.Run("spec-manifest/AC-13/defaults matches implicit manifest behavior", func(t *testing.T) {
 		implicit := Defaults()
 
 		// An explicit manifest with the documented defaults should produce the
@@ -569,7 +569,7 @@ settings:
 // I/O) but must itself be callable from tests, the reverse compiler,
 // and any future migration tooling without a working filesystem.
 func TestManifestPackage_HasNoForbiddenImports(t *testing.T) {
-	t.Run("spec-manifest/AC-14 manifest package has no forbidden imports", func(t *testing.T) {
+	t.Run("spec-manifest/AC-14/manifest package has no forbidden imports", func(t *testing.T) {
 		_, file, _, ok := runtime.Caller(0)
 		if !ok {
 			t.Fatal("cannot determine test file path")

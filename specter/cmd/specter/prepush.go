@@ -96,27 +96,32 @@ func pickDiffBase(p manifest.PushSpec) string {
 	return strings.TrimSpace(string(out))
 }
 
+// committedGit reads the same whole-repository diff or blob for the CLI and hook.
+// User diff drivers, display settings and submodule ignore rules cannot supply
+// or suppress the content that the classifier examines.
+func committedGit(operation string, args ...string) *exec.Cmd {
+	options := []string{operation, "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=none", "--submodule=short"}
+	return exec.Command("git", append(options, args...)...)
+}
+
 // gitDiffChanges lists the files changed between base and head with their
 // status letter, and reads both blobs of every modified implementation file
-// from the two commits. The working tree and the index are never consulted:
-// what is compared is what is being pushed. --no-renames keeps the letters
-// to A, M, and D, so a moved file reads as a delete and an add, both of
-// which count.
+// from the two commits. A rename contributes both its old and new paths.
+// --no-relative includes the whole repository when called from a subdirectory.
 func gitDiffChanges(base, head string) ([]manifest.FileChange, error) {
-	out, err := exec.Command("git", "diff", "--name-status", "--no-renames", base+".."+head).Output()
+	out, err := committedGit("diff", "--no-renames", "--name-status", "-z", base, head, "--").Output()
 	if err != nil {
 		return nil, err
 	}
 	var changes []manifest.FileChange
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if line == "" {
-			continue
+	for data := string(out); data != ""; {
+		status, rest, hasStatus := strings.Cut(data, "\x00")
+		path, remaining, hasPath := strings.Cut(rest, "\x00")
+		if !hasStatus || len(status) != 1 || !hasPath || path == "" {
+			return nil, fmt.Errorf("invalid git diff --name-status -z record after %d paths", len(changes))
 		}
-		parts := strings.SplitN(line, "\t", 2)
-		if len(parts) != 2 || parts[0] == "" {
-			return nil, fmt.Errorf("unexpected --name-status line %q", line)
-		}
-		c := manifest.FileChange{Path: parts[1], Status: parts[0][0]}
+		data = remaining
+		c := manifest.FileChange{Path: path, Status: status[0]}
 		if c.Status == 'M' && manifest.IsImplFile(c.Path) {
 			c.Base, c.Head, c.ReadError = readBlobPair(base, head, c.Path)
 		}
@@ -143,7 +148,7 @@ func readBlobPair(base, head, path string) (b, h []byte, readErr string) {
 // to the repository root. The git error text is kept, because
 // "unable to read" and "does not exist" are different facts to a reader.
 func gitShowBlob(rev, path string) ([]byte, error) {
-	cmd := exec.Command("git", "show", rev+":"+path)
+	cmd := committedGit("show", rev+":"+path, "--")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -157,7 +162,7 @@ func gitShowBlob(rev, path string) ([]byte, error) {
 // `-U0` keeps the diff small (no surrounding context); we only care about
 // added/removed annotation lines.
 func gitDiffUnified(base, head string) (string, error) {
-	out, err := exec.Command("git", "diff", "-U0", base+".."+head).Output()
+	out, err := committedGit("diff", "--text", "--find-renames", "-U0", base, head, "--").Output()
 	if err != nil {
 		return "", err
 	}

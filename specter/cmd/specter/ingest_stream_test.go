@@ -115,7 +115,7 @@ func withoutLabels(t *testing.T, path string) string {
 // C-14: --stream labels every entry, an absent flag labels none, and an empty
 // value is refused.
 func TestIngestStreamFlag(t *testing.T) {
-	t.Run("spec-ingest/AC-14 --stream labels every entry it writes", func(t *testing.T) {
+	t.Run("spec-ingest/AC-14/--stream labels every entry it writes", func(t *testing.T) {
 		dir := t.TempDir()
 		junit := writeFixture(t, dir, "j.xml", junitTwoCases)
 
@@ -166,7 +166,7 @@ func TestIngestStreamFlag(t *testing.T) {
 // C-15: --merge builds from the named files alone. The stale-criterion case is
 // the one behavior that separates it from accumulation.
 func TestIngestMergeFlag(t *testing.T) {
-	t.Run("spec-ingest/AC-15 --merge builds from the named inputs alone", func(t *testing.T) {
+	t.Run("spec-ingest/AC-15/--merge builds from the named inputs alone", func(t *testing.T) {
 		dir := t.TempDir()
 		// Both inputs carry streams blocks, and b declares e2e as ran-but-empty.
 		// Without these the merge could drop all top-level metadata, losing the
@@ -276,7 +276,7 @@ func TestIngestMergeFlag(t *testing.T) {
 // C-16: the streams entry is written when a run names a stream, even when
 // nothing was extracted, and an unlabeled run writes no block at all.
 func TestIngestStreamMetadata(t *testing.T) {
-	t.Run("spec-ingest/AC-16 the streams entry records what the run observed", func(t *testing.T) {
+	t.Run("spec-ingest/AC-16/the streams entry records what the run observed", func(t *testing.T) {
 		dir := t.TempDir()
 		// A runner file that scans cases and matches no annotation.
 		nothing := writeFixture(t, dir, "none.xml", `<?xml version="1.0"?>
@@ -370,7 +370,7 @@ func padResultsTo(n int) []byte {
 // command reaches it. A future change routing --merge around the helper, or
 // swallowing its error, would leave that test green and this one red.
 func TestIngestMergeSizeCapAtTheCommand(t *testing.T) {
-	t.Run("spec-ingest/AC-17 ingest --merge refuses an oversized input", func(t *testing.T) {
+	t.Run("spec-ingest/AC-17/ingest --merge refuses an oversized input", func(t *testing.T) {
 		dir := t.TempDir()
 		const cap16MiB = 16 << 20
 

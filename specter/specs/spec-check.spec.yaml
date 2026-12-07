@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "5.0.0"
+  version: "9.2.0"
   status: approved
   tier: 1
 
@@ -12,6 +12,8 @@ spec:
       and validates semantic consistency across specs. MVP focuses on deterministic,
       structural checks. AI-assisted semantic checks are deferred to a later phase.
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-parse.spec.yaml"
       - "spec-resolve.spec.yaml"
     assumptions:
@@ -59,7 +61,7 @@ spec:
       enforcement: error
 
     - id: C-05
-      description: "Orphan-constraint, duplicate-id, dangling-reference, version-mismatch and duplicate-AC-id detection MUST NOT produce false positives on valid specs. Structural-conflict detection is excluded from that promise and carries the weaker one stated in C-15, because the promise is unsatisfiable for it. Two reasons, each sufficient. C-03 in this spec requires the check to detect conflicts at all, and the only implementation literally producing zero false positives emits nothing, so C-05 as originally written contradicted C-03. And no lexical rule can separate a conflict from an enforcement: `Process checkout when email is absent` and `Registration fails when email is absent` share subject, absence expression and clause structure, and differ only in the polarity of the outcome verb, which lies outside everything the rule examines. Measured 2026-08-23: 40 of this repository's 408 acceptance criteria are enforcement-shaped, carrying both an absence keyword and a failure verb. Rationale: the original text promised zero and the shipped scan produced false positives that failed builds (`SP-SP-004`, P0). A promise no implementation can keep is not a constraint."
+      description: "Orphan-constraint, duplicate-id, dangling-reference, version-mismatch and duplicate-AC-id detection MUST NOT produce false positives on valid specs. Structural-conflict detection is excluded from that promise and carries the weaker one stated in C-15, because the promise is unsatisfiable for it. Two reasons, each sufficient. C-03 in this spec requires the check to detect conflicts at all, and the only implementation literally producing zero false positives emits nothing, so C-05 as originally written contradicted C-03. And no lexical rule can separate a conflict from an enforcement: `Process checkout when email is absent` and `Registration fails when email is absent` share subject, absence expression and clause structure, and differ only in the polarity of the outcome verb, which lies outside everything the rule examines. Measured 2026-08-23: 40 of this repository's 408 acceptance criteria are enforcement-shaped, carrying both an absence keyword and a failure verb. Rationale: the original text promised zero and the shipped scan produced false positives that failed builds (structural conflict false positives, P0). A promise no implementation can keep is not a constraint."
       type: technical
       enforcement: error
 
@@ -79,12 +81,57 @@ spec:
       enforcement: error
 
     - id: C-09
-      description: "MUST support opt-in test-annotation cross-reference mode (`check --test` / `-t`) that scans test files for `@spec <id>` and `@ac AC-NN` source comments, and emits diagnostics for references that do not resolve. Diagnostic kinds: `unknown_spec_ref` (no spec with that id), `unknown_ac_ref` (spec exists but AC id is not declared), `malformed_ac_id` (AC id fails `^AC-\\d{2,}$`). Scanner skips lines inside multi-line string literals (TS/JS template, Python triple-quote) — annotations there are payload. Cascade rule: when `@spec` is unknown, child `@ac` lines under it are not separately checked. Ordering rule: `@ac` lines before any `@spec` are not checked. Repeat `@ac` mentions of the same id emit one diagnostic per occurrence (no dedup). **What enables the scan is named here, and `settings.strict` is not one of them.** The scan runs when `check --test` is passed, and on `sync` when `--strict` is passed. The manifest key `settings.strict` MUST NOT enable it. Rationale, and it is a scope rule rather than a preference: `settings.strict` is a severity setting, and a severity setting cannot decide which defects are discovered. Measured before this clause existed, at 96c75ad: a workspace whose test file references a spec id that does not exist failed `sync` with `settings.strict: true` and passed it with the key removed, because the key alone decided whether the cross-reference ran. `unknown_spec_ref` carries a hardcoded error severity, so no promotion was involved; removing one manifest key made a broken reference invisible. That is the defect `bugs/SP-SP-047` finding 3 records, and it lives at one site: `sync`. `check` gates the scan on its own `--test` flag alone and never reads the key. So there are two supported ways to enter the scan, `check --test` and `sync --strict`, and one defective one. The flag keeps its own behavior: `sync --strict` still routes the scan through, which AC-12 binds and this clause does not weaken. The two are therefore **not** equivalent, and any documentation saying they are is wrong."
+      description: "MUST support opt-in test-annotation cross-reference mode (`check --test` / `-t`) that scans test files for `@spec <id>` and `@ac AC-NN` source comments, and emits diagnostics for references that do not resolve. For check --test, the shared test-file selector MUST apply settings.tests_glob when declared and use the default test walk otherwise. Diagnostic kinds: `unknown_spec_ref` (no spec with that id), `unknown_ac_ref` (spec exists but AC id is not declared), `malformed_ac_id` (AC id fails `^AC-\\d{2,}$`). Scanner skips lines inside multi-line string literals (TS/JS template, Python triple-quote) — annotations there are payload. The scanner finds where those literals end by the rule of spec-coverage C-11: in a `.go` file a raw string ends at the next backtick and a backslash inside it is ordinary text, while a backslash in a TS/JS template literal still escapes the next character. Measured at b922e3d: after a Go raw string holding one backslash, `check --test` exited 0 on a test file whose next lines named a spec that does not exist, and the same value as an interpreted string reported unknown_spec_ref and exited 1. The same rule reads a TS/JS regex literal as data, so a backtick, quote or triple quote inside one opens no string. Measured at 83bff24: after `const re = /`/;`, `check --test` exited 0 on a test file whose next lines named a spec that does not exist. Cascade and ordering rules: valid AC references are checked only after a known spec declaration; malformed AC-like candidates are diagnosed independently of that resolution context. Repeat `@ac` mentions of the same id emit one diagnostic per occurrence (no dedup). **What enables the scan is named here, and `settings.strict` is not one of them.** The scan runs when `check --test` is passed, and on `sync` when `--strict` is passed. The manifest key `settings.strict` MUST NOT enable it. Rationale, and it is a scope rule rather than a preference: `settings.strict` is a severity setting, and a severity setting cannot decide which defects are discovered. Measured before this clause existed, at 96c75ad: a workspace whose test file references a spec id that does not exist failed `sync` with `settings.strict: true` and passed it with the key removed, because the key alone decided whether the cross-reference ran. `unknown_spec_ref` carries a hardcoded error severity, so no promotion was involved; removing one manifest key made a broken reference invisible. That is the defect diagnostic severity handling finding 3 records, and it lives at one site: `sync`. `check` gates the scan on its own `--test` flag alone and never reads the key. So there are two supported ways to enter the scan, `check --test` and `sync --strict`, and one defective one. The flag keeps its own behavior: `sync --strict` still routes the scan through, which AC-12 binds and this clause does not weaken. The two are therefore **not** equivalent, and any documentation saying they are is wrong. Shared recognition is governed by spec-annotation Source (including //, # and * markers, exact ASCII spacing, CRLF and complete raw tokens), after the existing lexical masking. No invalid spec token may resolve through a valid prefix: emit unknown_spec_ref with the whole candidate, or the empty string for an empty recognized payload. Resolution accumulates all preceding valid, known spec declarations and checks valid AC candidates against their union; an unknown or invalid declaration does not erase earlier known declarations. Valid ACs before any known declaration are cascade-suppressed. Every valid AC candidate is checked, including repeated candidates on the same line. Invalid candidates matching the existing AC-like detector (?i)\\bac[-_]?\\d+\\w*\\b emit malformed_ac_id with the complete raw token; other prose and empty AC payloads are ignored. Malformed candidates are diagnosed even before a spec declaration or under an unknown spec; the ordering and cascade rules above concern valid references. All three reference diagnostic kinds retain error severity. This amendment changes recognition, not enablement, union resolution, lexical masking or severity."
       type: technical
       enforcement: error
 
     - id: C-10
-      description: "Under `check --test` / `-t`, MUST detect source-comment `@ac` annotations that will NOT be visible to `specter ingest`'s runner-output regex and emit an `unreachable_annotation` diagnostic naming `file:line`. A source annotation is unreachable when the test in which it lives produces no runner-visible token matching `<spec-id>/<AC-NN>` — either in the runner-visible test title (Convention A) or in a runtime-emitted `// @spec` / `// @ac` line (Convention B). Language-aware reachability MUST be implemented for Go (`testing.T.Run` subtest names, `t.Log` / `fmt.Println` calls inside the test body), TS/Jest/Vitest (`describe` / `it` / `test` titles, `console.log` calls), and Python (function names cannot carry `/` or `:`; reachability inferred from `print` / `logging` calls inside the function body). For unsupported test shapes (custom runners, non-standard test helpers), the checker MUST emit `unreachable_annotation_unknown` (a softer diagnostic) rather than a false-positive `unreachable_annotation`. Severity routing: under `settings.strictness: zero-tolerance`, `unreachable_annotation` is `error`; under `threshold`, `warning`; under `annotation`, suppressed. `unreachable_annotation_unknown` is always `warning` regardless of strictness mode."
+      description: >-
+        Under check --test / -t, MUST forecast whether each valid source @ac
+        candidate in the files selected under C-09 can reach ingest as its exact active spec/AC pair.
+        Both scans MUST consume the same selected file contents. Source
+        records use spec-annotation's Source context on original marked source
+        lines after existing language masking; stripped Go AST comment interiors
+        MUST NOT be given synthetic markers. Bare @spec or @ac block-comment
+        interiors are unrecognized, while canonical leading * lines are recognized; all valid AC siblings and duplicate occurrences are inspected
+        separately at the original 1-based line. The most recent recognized
+        @spec supplies the reachability association; an invalid or empty spec
+        clears it. This differs deliberately from C-09's resolution union.
+        Without a valid active spec or an attributable supported test, report
+        unreachable_annotation_unknown. Invalid AC candidates are C-09's concern,
+        not additional reachability diagnostics.
+        For supported static test records, MUST use spec-annotation go-name for
+        Go names, generic Name for other names, and Body with spec-ingest C-12 selection: the first valid name pair wins;
+        otherwise the first valid classname pair wins if a classname is known;
+        otherwise select the first valid body spec and every valid candidate,
+        including duplicates, of the first AC record containing a valid candidate.
+        Reachability requires the target pair in that selected result, not merely
+        somewhere in the candidate text. Both valid body markers are required,
+        in either order, with any of //, # or *; markers can span emission calls
+        belonging to the same runner record. Bare pairs in body logs, one-marker
+        bodies, invalid IDs and later unselected pairs MUST NOT establish reachability.
+        C-23 defines which static records can be constructed. This is a forecast
+        of supported literal routes, not execution or a guarantee that branches
+        execute or tests pass. Reporter-dependent body transport is unsupported
+        when checker inputs do not establish its channel and record attachment.
+        When supported routes determine that no selected pair matches, emit unreachable_annotation
+        naming file:line and the exact target pair. Unsupported or dynamic
+        routes that prevent that determination emit unreachable_annotation_unknown,
+        never a claim of reachability from a coincidental literal argument.
+        Messages MUST describe the static forecast, not claim that a test ran.
+        A definite negative MUST say that no supported static route selects the
+        exact target pair. An unknown MUST say that static reachability cannot
+        be determined. It MUST allow for limits in names, output routes or test
+        registration, without claiming an exact cause the forecast did not retain.
+        It MUST NOT blame only an unrecognized test shape or imply that adding
+        a runtime print establishes script reachability. Preserve file:line and
+        the source AC in both messages, and the exact pair in definite negatives.
+        These wording rules change no diagnostic kind, severity, field shape,
+        source association, scan scope or exit decision.
+        Severity routing remains: zero-tolerance gives unreachable_annotation
+        error, threshold gives warning, annotation suppresses it.
+        unreachable_annotation_unknown remains warning in every strictness
+        mode and is not promoted by --strict; C-11 suppresses both kinds.
       type: technical
       enforcement: error
 
@@ -94,7 +141,15 @@ spec:
       enforcement: error
 
     - id: C-12
-      description: "When reading test files for the annotation scanners (`CheckTestAnnotations` per C-09 and `CheckUnreachableAnnotations` per C-10), the CLI MUST refuse to read any test file whose on-disk size exceeds `MaxTestFileBytes` (4 MiB). The check MUST use `os.Stat` BEFORE `os.ReadFile`, so an oversized file is never buffered into memory. Files at or under the cap continue to scan as before. Oversized files MUST be skipped (not fatal — `check --test` proceeds with the remaining files) and the skip MUST emit a stderr warning naming the file path and byte count so the operator knows that file was not scanned. Rationale: the unreachable scanner reads every discovered test file via `os.ReadFile` and passes the full string to `go/parser.ParseFile` (Go), `strings.Split` over regex (TS / Python). A 4 GiB malicious or accidental test file OOMs Specter; `go/parser` allocates an AST proportional to file size. The 4 MiB cap is conservative — real test files are well under that. Mirrors the existing `parser.maxSpecBytes` (1 MiB) and `coverage.MaxResultsFileBytes` (16 MiB) pattern; v0.13 security audit surfaced this as the H5 gap because the unreachable scanner was the only v0.13 surface that didn't inherit a size cap."
+      description: >
+        For both annotation scanners under check --test, the per-file content cap
+        MaxTestFileBytes MUST be 4 MiB (4194304 bytes). Apply spec-security C-01 to
+        the opened file. A regular file exactly at the cap remains eligible. Skip an
+        oversized file, use none of its contents, warn on stderr with the discovered
+        path, the reason and the byte count, and continue with the remaining files.
+        For a size rejection report the observed file size. When the bounded read
+        detects growth, report the observed count as a lower bound on the final size.
+        A skip alone MUST NOT fail the command.
       type: business
       enforcement: error
 
@@ -104,7 +159,7 @@ spec:
       enforcement: error
 
     - id: C-14
-      description: "`specter check --json` MUST exit with the same process exit code that `specter check` produces for the same workspace, the same flags, and the same manifest settings. The exit code is a function of the diagnostics the run produced, not of how they are rendered. Per the documented check contract, the code is 1 when the run reports one or more error-severity diagnostics, counted after tier routing (C-02) and after any `--strict` upgrade (C-07), and 0 otherwise. A run whose worst severity is warning or info therefore exits 0 in both formats, and a `--strict` run that upgrades those warnings to errors exits 1 in both. No diagnostic kind is exempt, including kinds added later. The JSON document MUST be written to stdout in full before the exit-code decision runs, and stdout MUST carry that document alone, so one invocation gives a caller both the diagnostics and a usable verdict. Human-readable notices stay on stderr. This is the `check` instance of the parity rule spec-coverage C-29 states for `coverage`, where the same defect was found in the v0.13 D3 audit. Rationale: a CI job that uses `--json` to capture structured diagnostics has a check gate that never fails, at any severity, for any kind. The document is correct and the exit code, which is the one thing an automated caller reads, reports a passing run. **A run that cannot reach the structural rules still writes the document.** Three states end a run early: one or more specs fail to parse, the resolver reports an error, or the manifest fails to load. In each of them `--json` MUST still write one complete document to stdout, carrying diagnostics that say why the run stopped, and MUST take its exit code from the same verdict the ordinary path uses. Writing nothing is this constraint's own failure one step earlier: a caller reading stdout gets an empty stream and cannot distinguish a broken workspace from a crashed process, which is the state `bugs/SP-SP-032` records. The document MUST be assembled and rendered on one path rather than by adding an emitter to each early return, because three emitters are three places for the next early return to be forgotten, and this defect began as exactly that omission."
+      description: "`specter check --json` MUST exit with the same process exit code that `specter check` produces for the same workspace, the same flags, and the same manifest settings. The exit code is a function of the diagnostics the run produced, not of how they are rendered. For completed discovery, the code is 1 when the run reports one or more error-severity diagnostics, counted after tier routing (C-02) and after any `--strict` upgrade (C-07), and 0 otherwise. A run whose worst severity is warning or info therefore exits 0 in both formats, and a `--strict` run that upgrades those warnings to errors exits 1 in both. A discovery failure takes the configuration verdict in C-25. The JSON document MUST be written to stdout in full before the exit-code decision runs, and stdout MUST carry that document alone, so one invocation gives a caller both the diagnostics and a usable verdict. Human-readable notices stay on stderr. This is the `check` instance of the parity rule spec-coverage C-29 states for `coverage`, where the same defect was found in the v0.13 D3 audit. Rationale: a CI job that uses `--json` to capture structured diagnostics has a check gate that never fails, at any severity, for any kind. The document is correct and the exit code, which is the one thing an automated caller reads, reports a passing run. **A run that cannot reach the structural rules still writes the document.** After discovery, three states end a run early: one or more specs fail to parse, the resolver reports an error, or the manifest fails to load. In each of them `--json` MUST still write one complete document to stdout, carrying diagnostics that say why the run stopped, and MUST take its exit code from the same verdict the ordinary path uses. Writing nothing is this constraint's own failure one step earlier: a caller reading stdout gets an empty stream and cannot distinguish a broken workspace from a crashed process, and leaves stdout empty. The document MUST be assembled and rendered on one path rather than by adding an emitter to each early return, because three emitters are three places for the next early return to be forgotten, and this defect began as exactly that omission."
       type: business
       enforcement: error
 
@@ -119,13 +174,13 @@ spec:
       enforcement: error
 
     - id: C-17
-      description: "The concreteness rule of C-16 MUST be opt-in and MUST NOT run without `--concrete`. Rationale, and it is the whole of the design. `inputs` and `expected_output` are optional in the canonical schema, whose `required` list for an acceptance criterion is `id` and `description`. A criterion carrying neither is therefore valid, and failing a build on it is a gate failing on correct input, which is the priority framework's P0 row and the defect `SP-SP-004` spent this cycle removing. The tier gradient makes the rule survivable for **this** repository, whose Tier 1 gaps were backfilled before the rule shipped; it says nothing about an adopter whose Tier 1 specs have the same gaps and who upgrades. The precedent is `settings.annotation` in this same cycle, which introduced a comparable new demand on previously valid workspaces and shipped opt-in for the same reason. A flag rather than a manifest key because a manifest key is a schema change and would need its own brief, and the flag costs nothing the key would have bought. Reconsideration trigger: a v0.18 pre-lock pass that makes concreteness unconditional, which is where the roadmap already places enforcement across all tiers."
+      description: "The concreteness rule of C-16 MUST be opt-in and MUST NOT run without `--concrete`. Rationale, and it is the whole of the design. `inputs` and `expected_output` are optional in the canonical schema, whose `required` list for an acceptance criterion is `id` and `description`. A criterion carrying neither is therefore valid, and failing a build on it is a gate failing on correct input, which is the priority framework's P0 row and the defect structural conflict false positives spent this cycle removing. The tier gradient makes the rule survivable for **this** repository, whose Tier 1 gaps were backfilled before the rule shipped; it says nothing about an adopter whose Tier 1 specs have the same gaps and who upgrades. The precedent is `settings.annotation` in this same cycle, which introduced a comparable new demand on previously valid workspaces and shipped opt-in for the same reason. A flag rather than a manifest key because a manifest key is a schema change and would need its own brief, and the flag costs nothing the key would have bought. Reconsideration trigger: a v0.18 pre-lock pass that makes concreteness unconditional, which is where the roadmap already places enforcement across all tiers."
       type: business
       enforcement: error
 
 
     - id: C-18
-      description: "A `structural_conflict` diagnostic MUST NOT present the downstream spec id beside the upstream spec's constraint id as though the two belonged together. The header line reads `<spec> <constraint-id>`, and today the spec is the downstream one while the constraint id belongs to the upstream spec, so a reader looking up that id in the named spec finds nothing, or finds a different constraint that happens to share it. The constraint id MUST therefore be qualified with its owning spec wherever the two appear together. Rationale: the header is what a terminal scan and an editor problem list show, and both truncate the message body that names the specs correctly (`SP-SP-014`)."
+      description: "A `structural_conflict` diagnostic MUST NOT present the downstream spec id beside the upstream spec's constraint id as though the two belonged together. The header line reads `<spec> <constraint-id>`, and today the spec is the downstream one while the constraint id belongs to the upstream spec, so a reader looking up that id in the named spec finds nothing, or finds a different constraint that happens to share it. The constraint id MUST therefore be qualified with its owning spec wherever the two appear together. Rationale: the header is what a terminal scan and an editor problem list show, and both truncate the message body that names the specs correctly."
       type: technical
       enforcement: error
 
@@ -151,7 +206,187 @@ spec:
       enforcement: error
 
 
+    - id: C-23
+      description: >-
+        Static reachability MUST decode supported literal values before applying
+        the grammar, and model runner names rather than source spelling.
+        Supported Go routes are testing.T.Run with a literal name and literal
+        callback, and single-string-argument t.Log, fmt.Print and fmt.Println
+        in standard Test functions or their subtests. Go interpreted and raw
+        string literals use Go decoding; subtest names use testing's whitespace
+        and non-printable-character rewriting and parent/name joining before
+        go-name selection. Literal canonical suffix chains have the reserved
+        ownership of spec-annotation C-10, including on ancestor path segments.
+        Generated duplicate suffixes have the same pair selection as the
+        corresponding literal projections, so predicting the runner's uniqueness
+        counter is not required. Raw record boundaries and body bytes MUST NOT
+        merge because two names project to the same pair or text. Unsupported
+        dynamic names remain unknown. Registration eligibility and body
+        selection are separate decisions. An unsupported registration MUST
+        remain unknown even when its literal title contains a complete pair.
+        A supported registration's complete name selection remains authoritative
+        despite unknown body output, including when it selects a different pair.
+        Supported Go roots are receiver-free, nongeneric top-level functions
+        with no results and exactly one nonvariadic *testing.T parameter,
+        using the concrete unaliased testing.T form. The name is Test alone
+        or Test followed by a Unicode rune that is not lowercase. This includes
+        TestMain with *testing.T; TestMain with *testing.M is a harness entrypoint,
+        not a test record. Import aliases and general type resolution are not
+        added to the supported syntax. Wrong signatures, generic functions,
+        lowercase-name functions and receiver methods MUST NOT supply a
+        projected standard go test record, even if their bodies contain markers.
+        Source annotations on or inside those declarations remain attached to
+        their own declaration and yield unknown at their original line. They
+        MUST NOT be transferred to a nearby eligible test. Runner rejection of
+        an invalid declaration is distinct from successful non-registration;
+        neither is a supported runner record. Third-party suite registration
+        remains unsupported.
+        Print appends no newline; Log and Println append one.
+        Go body projection MUST preserve runner framing that changes annotation
+        tokens: Log adds its source-location prefix and continuation indentation,
+        and the runner's terminal status line follows the last emitted bytes
+        without an invented newline. In go test -json an unterminated Print
+        payload can be a separate Output event from the terminal line, but ingest
+        concatenates them byte-for-byte. In particular an AC-01 token at the end
+        of such a payload becomes AC-01--- when followed by --- PASS:, and does
+        not select AC-01. A trailing spec token can similarly acquire hyphens.
+        Status labels and elapsed times are not predicted; their framing and
+        token boundaries are modeled. Body projection is not just the decoded
+        user strings. A Log after an unterminated Print inserts the Log prefix,
+        so it cannot be modeled as a plain continuation of the user's string.
+        Supported TS/JS name routes are single-line literal, unmodified
+        it/test/describe headers;
+        inherited describe titles precede the test title with a space in outer
+        to inner order. Modifiers such as .each, .skip and .only are unsupported
+        test shapes and yield unknown. Supported source shapes supply no reliable
+        JUnit classname pair, so their static classname input is empty; the
+        classname fallback describes the shared selection policy, not a guessed
+        classname derived from a filename.
+        Python source attribution recognizes existing test functions; their names
+        supply no name pair. No Python body route is statically supported.
+        TS/JS and Python ordinary single/double-quoted literals MUST decode
+        escaped quote, backslash, n, r, t, b, f, ASCII hex and Unicode escapes
+        used by the corpus wrappers. Python raw literals preserve their content.
+        Literal decoding alone MUST NOT establish transport. The checker receives
+        source text, not a verified reporter configuration. TS/JS console
+        log/info/debug/warn/error and Python print or methods named debug, info, warning, warn, error, critical,
+        log or exception on any receiver are possible output routes. They MUST
+        therefore make body selection unknown, even with complete literal
+        markers. A logging-like method name on an arbitrary receiver, including
+        warnings.warn, MUST NOT establish a logging channel. Unknown applies
+        to one-marker, bare-pair, invalid-marker and ordinary payloads too.
+        The checker MUST NOT synthesize a script body by joining calls in source
+        order or assume stdout, stderr, logs and warnings share one testcase.
+        A real reporter may omit these bytes, attach them to a suite or another
+        channel, add framing, or group channels in a different order. The same
+        source can thus produce different ingest selections. Actual JUnit ingest
+        still selects from testcase name, classname and testcase system-out;
+        suite output and system-err do not become testcase body evidence.
+        A no-output test, inert assignment or ordinary assertion with no
+        material helper argument remains a definite negative. No reporter API
+        or Python name support is introduced.
+        Go body streams remain supported for straight-line literal emission
+        calls in lexical order. A conditional
+        or loop containing an emission or candidate test registration is unknown;
+        conditions are not evaluated, even when written as literal booleans.
+        This includes braceless and same-line conditions and short-circuit
+        expressions. Callback-dependent calls and calls inside ordinary nested
+        functions, arrows or lambdas MUST NOT be flattened into their enclosing
+        record. Candidate output in these bodies makes body selection unknown,
+        even when the closure is uncalled. Go defer and go statements containing
+        output are also unknown; lexical order does not establish execution order.
+        These limits apply to registration as well as output. A test registered
+        through a conditional, short-circuit, ordinary callback/closure, defer
+        or go statement has unsupported registration, even with a complete name.
+        A Python test function nested inside an ordinary function is likewise
+        not a supported registration. Supported literal test/subtest callbacks
+        and literal describe callbacks retain their record and title rules;
+        they are not ordinary helper callbacks. Do not execute or expand helpers
+        or infer that a literal true/false, a synchronous forEach, a deferred
+        call or a channel wait makes these routes statically supported.
+        Other escape forms, template interpolation, concatenation, formatting or
+        nonliteral arguments in a recognized output or test-registration call
+        are unknown. An otherwise unrecognized call is an uncertain helper only
+        when a literal argument contains a recognized Body marker or a valid
+        pair in the language's name context: go-name for Go, generic Name for
+        TS/JS and Python. Go reserved suffix ownership applies to these helper
+        arguments as well as direct test names. That literal MUST NOT itself
+        establish reachability; helper calls are not executed or expanded.
+        Ordinary calls and assertions without such arguments do not make the
+        forecast unknown. Discarded fmt.Sprintf results are known non-emissions,
+        even when their literal contains markers or a pair. Passing a computed
+        result to a recognized output call is unknown, not a discarded result.
+        A known complete name selection from a supported registration takes
+        precedence over uncertain body output; no body uncertainty changes its selected pair. Without a name
+        selection, any uncertain output/helper route in that record makes body
+        selection unknown, rather than treating an incomplete stream as definitive.
+        Body selection MUST NOT concatenate arbitrary literal arguments or
+        assume formatting away. These are syntactic forecasts: the checker does
+        not execute calls or analyze whether earlier assertions return or panic.
+        Each runner test/subtest is a separate record. Body markers from siblings,
+        independent tests, or parent and child MUST NOT be combined. For Go,
+        annotations attached to a top-level Test declaration or lying in its
+        body outside every subtest callback belong to that outer test and may
+        be satisfied by its own record or any descendant record, each selected
+        independently. This includes a body comment immediately before t.Run.
+        An annotation inside a subtest callback uses only that subtest record;
+        parent, sibling or descendant output cannot satisfy it. Other languages
+        preserve existing test attribution. Preserve lexical masking outside
+        these record boundaries. TS/JS test bodies, callbacks and control
+        scopes are found from code only. A string, template literal, comment
+        or regex literal is data, so a brace, parenthesis or quote inside it
+        neither opens nor closes a scope. Regex literals are recognized by the
+        rule of spec-coverage C-11. Measured at 83bff24: one
+        `const re = /[{]/;` between two annotated tests turned the definite
+        unreachable_annotation for a later test with no pair into
+        unreachable_annotation_unknown, so zero-tolerance exited 0 on a real
+        defect. The same regex inside the first test's body made a later,
+        correctly named test report unreachable_annotation, and zero-tolerance
+        exited 1. Full TS lexing beyond these regions, additional test-file
+        discovery and sync reachability wiring are outside this amendment.
+      type: technical
+      enforcement: error
+
+    - id: C-24
+      description: >
+        Every diagnostic check emits MUST have the same position on every run over
+        the same input. This lets reviewers compare findings across runs.
+        On a completed check, emit diagnostics in rule order: draft status, orphan
+        constraints, structural conflicts, duplicate criterion ids, concreteness,
+        manifest tier overrides, domain tiers, test annotation references, then
+        annotation reachability. Kinds emitted by the same rule share its position.
+        Within each spec-file rule, diagnostics MUST be emitted in ascending spec
+        id order, so their order does not depend on map iteration. Within one spec,
+        preserve declaration order, including repeated occurrences. For structural
+        conflicts use the downstream spec, then its dependency declaration order,
+        upstream constraint order and downstream criterion order. For multiple
+        domain warnings for one spec use domain name order, then the domain's spec
+        list order.
+        Within each test-file rule, emit findings in ascending workspace-relative
+        path order, then numeric source line and left-to-right token position,
+        including repeated occurrences. This order applies to every reported spec id.
+        On an early exit, check MUST forward diagnostics in the producing phase's
+        order (C-14 and AC-46). For resolver diagnostics use the order produced by
+        resolve under spec-resolve C-07. Both text and JSON MUST preserve the
+        diagnostic order, including after strict promotion.
+        The existing channels, JSON fields, severities, counts and exit rules apply.
+      type: technical
+      enforcement: error
+
+    - id: C-25
+      description: >-
+        If spec discovery or any test walk requested by --test fails under
+        spec-manifest C-44, check MUST exit 78 in text and JSON and write the failing
+        path and OS error on stderr. In JSON, emit the normal check document with a
+        discovery_error diagnostic at error severity whose message names the same path
+        and cause. A partial input set cannot support a successful structural verdict.
+      type: technical
+      enforcement: error
+
   depends_on:
+    - spec_id: spec-annotation
+      version_range: "^1.1.0"
+      relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
@@ -284,9 +519,9 @@ spec:
       priority: critical
 
     - id: AC-14
-      description: "Go: a test that uses `t.Run(\"foo-spec/AC-01 ...\", ...)` is reachable (no diagnostic emitted). A Go test that declares `// @ac AC-01` but uses a subtest name without `foo-spec/AC-01` AND does NOT print `// @spec` / `// @ac` from the body is unreachable."
+      description: "Go: a test that uses `t.Run(\"foo-spec/AC-01/...\", ...)` is reachable (no diagnostic emitted). A Go test that declares `// @ac AC-01` but uses a subtest name without `foo-spec/AC-01` AND does NOT print `// @spec` / `// @ac` from the body is unreachable."
       inputs:
-        reachable_via_subtest: "test body: t.Run(\"foo-spec/AC-01 valid input\", ...)"
+        reachable_via_subtest: "test body: t.Run(\"foo-spec/AC-01/valid input\", ...)"
         reachable_via_runtime_print: "test body: fmt.Println(\"// @spec foo-spec\"); fmt.Println(\"// @ac AC-01\")"
         unreachable: "source comments only; subtest name does not carry the pair; no body prints"
       expected_output:
@@ -296,24 +531,27 @@ spec:
       priority: high
 
     - id: AC-15
-      description: "Python: a test that prints `// @spec foo-spec` and `// @ac AC-01` to stdout (Convention B) is reachable when JUnit XML is generated with `-o junit_logging=all`. A Python test declaring source comments only (no runtime prints) is unreachable — pytest function names cannot carry `/` or `:` so Convention A is structurally unavailable for Python."
+      description: "Python: a test that prints `// @spec foo-spec` and `// @ac AC-01` to stdout has unknown static transport. A pytest capture option is not an input to this checker. A Python test declaring source comments only (no runtime prints) is unreachable — the supported Python function-name projection supplies no pair. Runtime parameter IDs may carry a pair, but projecting them is outside this contract."
       inputs:
-        reachable: "Python test function body: print('// @spec foo-spec'); print('// @ac AC-01')"
+        body_transport_unknown: "Python test function body: print('// @spec foo-spec'); print('// @ac AC-01')"
         unreachable: "Python test with source `# @ac AC-01` comment only, no print calls"
       expected_output:
-        reachable_case_no_diagnostic: true
+        body_case_unknown_warnings: 1
+        body_case_unreachable_diagnostics: 0
         unreachable_case_emits_unreachable_annotation: true
       references_constraints: ["C-10"]
       priority: high
 
     - id: AC-16
-      description: "TS/Jest/Vitest: a test that uses `it('[foo-spec/AC-01] desc', ...)` or `describe('foo-spec/AC-01', ...)` is reachable. A TS test declaring `// @ac AC-01` in source comments but using a title that does not carry the pair AND no `console.log('// @spec ...')` body call is unreachable."
+      description: "TS/Jest/Vitest: a test that uses `it('[foo-spec/AC-01] desc', ...)` or `describe('foo-spec/AC-01', ...)` is reachable. A neutral-title test with runtime console output has unknown transport. A TS test declaring `// @ac AC-01` in source comments but using a title that does not carry the pair AND no possible output or material helper route is unreachable."
       inputs:
         reachable_via_title: "it('[foo-spec/AC-01] valid input returns 200', ...)"
-        reachable_via_runtime_log: "console.log('// @spec foo-spec'); console.log('// @ac AC-01')"
+        unknown_via_runtime_log: "console.log('// @spec foo-spec'); console.log('// @ac AC-01')"
         unreachable: "source comments only; title does not carry the pair; no body logs"
       expected_output:
-        reachable_cases_no_diagnostic: true
+        title_case_no_diagnostic: true
+        runtime_log_unknown_warnings: 1
+        runtime_log_unreachable_diagnostics: 0
         unreachable_case_emits_unreachable_annotation: true
       references_constraints: ["C-10"]
       priority: high
@@ -358,7 +596,7 @@ spec:
       priority: high
 
     - id: AC-20
-      description: "A test file larger than `MaxTestFileBytes` (4 MiB) discovered during `check --test` MUST be skipped — the file is NOT read into memory (size check via `os.Stat` precedes `os.ReadFile`), no diagnostics are produced for any `@ac` it contains, and a stderr warning names the file path and byte count. The check MUST NOT exit non-zero on the skip alone; remaining test files continue to scan. Files at or under the cap behave unchanged."
+      description: "A test file larger than `MaxTestFileBytes` (4 MiB) discovered during `check --test` MUST be skipped — the opened regular file already exceeds the cap at the size check and receives zero content-read attempts (spec-security C-01), no diagnostics are produced for any `@ac` it contains, and a stderr warning names the file path and byte count. The check MUST NOT exit non-zero on the skip alone; remaining test files continue to scan. Files at or under the cap behave unchanged."
       inputs:
         scenario_oversize: "test file of 5 MiB (1 MiB over the cap)"
         scenario_at_cap: "test file of exactly 4 MiB"
@@ -879,12 +1117,1446 @@ spec:
       priority: high
 
 
+    - id: AC-49
+      description: Shared source recognition preserves whole tokens and diagnostic policy.
+      inputs:
+        invocation: check --test --json on otherwise valid isolated workspaces
+        records: >-
+          With known specs a declaring AC-01 and b declaring AC-02, scan each
+          marker //, # and * using supported source comment locations. Exercise
+          @spec a!, @spec A, @spec a_b and empty @spec payloads; no prefix may
+          resolve. After valid @spec a and @spec b, use @ac AC-01,AC-02;AC-99
+          AC-99 AC-1 ac-01 AC_01 AC-01x (AC-01) prose acceleration. Also exercise
+          valid and malformed ACs before any spec and after only an unknown
+          spec, then an unknown declaration after known a. Preserve literal
+          masking with Go raw strings, TS templates and Python triple strings.
+      expected_output:
+        invalid_spec_diagnostics: One unknown_spec_ref per record, preserving the raw candidate or empty string.
+        union_line_unknown_ac_refs: 2
+        union_line_malformed_ac_ids: 5
+        union_line_valid_ac_refs: 0
+        prose_diagnostics: 0
+        valid_ac_without_known_spec_diagnostics: 0
+        malformed_ac_without_known_spec_diagnostics: One per AC-like candidate.
+        earlier_known_spec_survives_unknown_declaration: true
+        masked_literal_diagnostics: 0
+        reference_severity: error
+        reference_diagnostic_message: Contains file and original 1-based line and whole offending token.
+        reference_failure_exit_code: 1 in text and JSON
+      references_constraints: [C-09, C-14]
+      priority: critical
+
+    - id: AC-50
+      description: One marker and a bare body pair cannot establish reachability.
+      inputs:
+        fixtures: >-
+          Isolated Go, TS and Python tests with source ma-spec/AC-01
+          and neutral test names. Bodies separately emit only // @ac AC-01,
+          only // @spec ma-spec, or the bare text ma-spec/AC-01. Positive controls
+          emit both valid marker records in separate calls, in both orders,
+          using mixed //, # and * markers. Further negatives pair one valid
+          marker with invalid spec MA or invalid AC-1. Source IDs are valid in
+          the workspace. Go uses t.Log or fmt.Println, TS console.log, Python print.
+      expected_output:
+        go_negative_diagnostic: One unreachable_annotation per source AC occurrence.
+        go_positive_diagnostics: 0
+        go_unknown_diagnostics: 0
+        script_cases: One unreachable_annotation_unknown warning per source AC occurrence, for every listed body.
+        go_negative_message: Contains original file:line and ma-spec/AC-01.
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-51
+      description: Reachability uses ingest's selected exact pairs rather than any textual match.
+      inputs:
+        cases: >-
+          Supported name routes and Go body routes with target ma-spec/AC-01.
+          Names separately contain ma-spec/AC-01, ma-spec:AC-01, ma-spec/AC-010, ma-spec/AC-01x,
+          and ma-spec/AC-02/ma-spec/AC-01. Neutral-name bodies separately emit
+          first spec other-spec then ma-spec with AC-01; first AC record AC-02
+          then AC-01; invalid-only spec and AC records followed by valid records;
+          and one AC record AC-02,AC-01;AC-01 AC-1 prose. A name selecting AC-02
+          overrides body markers selecting AC-01. For the multi-ID body annotate
+          AC-01,AC-02,AC-03,AC-03 on one source line. Repeat with star source markers
+          in Go/TS block comments and hash source markers in Python. Script body
+          cases without a selected name have unknown transport, including each
+          occurrence on the multi-ID source line.
+      expected_output:
+        exact_slash_and_colon_name_targets: reachable
+        suffix_and_later_name_targets: unreachable
+        go_later_body_spec_or_record_target: unreachable
+        go_invalid_records_before_valid_target: reachable
+        go_selected_multi_id_body_targets: AC-01 and AC-02 reachable; two AC-03 diagnostics at the same original line.
+        name_precedence_target: unreachable
+        script_body_only_targets: One unknown warning per valid source AC occurrence; four warnings for the multi-ID source line.
+        recognized_invalid_or_empty_source_spec: Clears active reachability association and yields unknown for following valid ACs.
+        invalid_source_ac_candidates: No reachability diagnostics; C-09 handles malformed candidates.
+      references_constraints: [C-09, C-10, C-23]
+      priority: critical
+
+    - id: AC-52
+      description: Decode literal emissions and distinguish output from source spelling.
+      inputs:
+        literal_controls: >-
+          In each language emit a single literal containing // @spec ma-spec
+          followed by an escaped newline and // @ac AC-01. Use escaped ASCII
+          hex or Unicode characters in the spec and AC IDs, and escaped quotes,
+          backslashes, tabs, CR, backspace and form feed in surrounding text.
+          Go also uses a raw literal; Python uses raw literals where backslash-n
+          remains two characters. Compare the decoded output with the literal's
+          actual language runtime before asserting Go checker/ingest pair equality.
+          For scripts, retain the decoded-byte checks but require unknown static body transport.
+        go_join_controls: >-
+          fmt.Print("// @spec ma-"); fmt.Println("spec");
+          fmt.Println("// @ac AC-01") selects ma-spec/AC-01. Replacing Print
+          with Println makes the selected spec ma-, so ma-spec/AC-01 is unreachable.
+        non_emitters_and_dynamic: >-
+          fmt.Sprintf("// @spec ma-spec\n// @ac AC-01"), a custom helper given
+          "ma-spec/AC-01", formatted emission with variable substitution,
+          dynamic t.Run names, TS interpolated titles and Python f-string output
+          cannot prove reachability. Include a plain no-output test, a discarded
+          fmt.Sprintf result, an ordinary assertion with no pair/marker argument,
+          and a complete literal name with dynamic body as controls. Compare a
+          conditional or loop containing literal emissions with a straight-line
+          version; use both a literal boolean and a dynamic condition. Also pass
+          a computed fmt.Sprintf result to fmt.Println as an unknown output route.
+      expected_output:
+        decoded_go_literal_selected_target: reachable
+        decoded_script_literal_targets: unreachable_annotation_unknown, warning
+        literal_runtime_roundtrip_mismatches: 0
+        go_print_join_target: reachable
+        go_println_split_target: unreachable
+        unsupported_material_routes: unreachable_annotation_unknown, warning
+        plain_no_output: unreachable_annotation
+        discarded_sprintf_and_ordinary_assertion_only: unreachable_annotation
+        conditional_or_loop_emission: unreachable_annotation_unknown, even with a literal boolean condition.
+        straight_line_complete_go_emission: reachable
+        straight_line_complete_script_emission: unreachable_annotation_unknown, warning
+        computed_output_and_pair_bearing_custom_helper: unreachable_annotation_unknown
+        complete_literal_name_target_with_dynamic_body: reachable
+        complete_literal_name_selecting_other_pair_with_dynamic_body: unreachable_annotation
+      references_constraints: [C-10, C-23]
+      priority: high
+
+    - id: AC-53
+      description: Test records and runtime-normalized names bound Go reachability.
+      inputs:
+        names: >-
+          t.Run names ma-spec/AC-01 prose and ma-spec/AC-01/prose; run the Go
+          fixtures and inspect actual Test fields. Include escaped whitespace
+          and non-printable characters in literal names, comparing against
+          testing's emitted Test fields rather than invented names.
+        isolated_records: >-
+          Parent emits only @spec and child emits only @ac; two sibling subtests
+          separately emit the markers; two independent tests separately emit
+          the markers. None has a name pair. A positive control emits both
+          markers in one child. Annotate that child, its parent and a sibling
+          separately. Compare an annotation on the top-level Test declaration
+          with one in its body immediately before a t.Run whose literal name
+          selects the target: both belong to the outer test. Move that body
+          annotation inside a neutral-name sibling callback with no output;
+          it must no longer be satisfied by the named sibling. Also put it
+          inside a neutral-name callback whose own child selects the target;
+          the callback annotation remains confined to its own record.
+          Include nested subtests whose own target differs from the first
+          valid pair inherited through the parent name.
+      expected_output:
+        whitespace_suffix_name: unreachable
+        slash_description_name: reachable
+        projected_name_mismatches_with_go_test: 0
+        split_record_target: unreachable
+        complete_child_target: reachable for the child and attached outer annotation, unreachable for the sibling.
+        outer_declaration_and_outer_body_before_run: Both reachable through the independently selected named child record.
+        annotation_moved_inside_neutral_sibling: unreachable_annotation
+        annotation_inside_neutral_callback_with_named_descendant: unreachable_annotation
+        inherited_first_name_pair: Wins over later child pair and body evidence.
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-54
+      description: Corpus projections preserve grammar checks and distinguish verified routes from unknown script transport.
+      inputs:
+        corpus: testdata/annotation/contract.json at spec-annotation 1.0.0, all 149 cases
+        body_construction: >-
+          Transport every case's text as one ordinary quoted literal emission
+          in an isolated Go, TS/JS and Python test with neutral name. This uses
+          the text as Body input regardless of its original corpus context;
+          source/name/ID expectations are not mistaken for body expectations.
+          Use fmt.Print in Go and console.log/print in TS/Python, retaining
+          their added newline in the runner body. Check the literal's language
+          runtime round trip before comparing verdicts. Obtain Go output through
+          real go test -json. For TS/Python use a verified literal runtime output
+          in testcase system-out, with XML escaping that round trips exactly.
+          For every target in the independent inventory below, add a source
+          annotation in an isolated wrapper and compare exact pair membership
+          with public ingest's selected results for supported Go routes. For
+          each script body query require exactly one unknown warning instead.
+          Retain the synthetic JUnit selection checks; they test parser inputs,
+          not reporter transport. Unknown is not a false pair-membership result. Include all actual selected
+          pairs outside that inventory and an absent valid sentinel pair.
+          A dropped result MUST NOT remove its candidate target from the checks.
+          The existing ingest corpus criteria independently bind selection to
+          recorded grammar expectations; parity alone cannot bless two wrong consumers.
+        name_construction: >-
+          Additionally wrap all 39 name-context texts as Go subtest names and
+          TS ordinary quoted test titles. Verify language literal decoding and
+          Go testing name rewriting against actual emitted names. Feed those
+          resulting names through public ingest; compare the same independent
+          target inventory, actual selected extras and absent sentinel with
+          checker verdicts. Use a separate
+          runner record per case so duplicate-name suffixes cannot alter the
+          projection. Go constructions may share one compiled fixture package,
+          using unique top-level Test functions and isolated subtest parents;
+          this does not require a separate Go build per target or case.
+        independent_target_inventory: >-
+          Build the spec-ID inventory from every recorded expected.valid_specs,
+          expected.pairs spec component, and valid spec-id case text. Build the
+          AC-ID inventory analogously from expected.valid_acs, expected.pairs
+          AC components and valid ac-id case text. Assert the exact six spec IDs
+          and five AC IDs below. Check their full Cartesian product of 30 pairs
+          for every construction, including constructions where ingest selects
+          nothing. Also check each actual selected pair absent from that product
+          (for example a---/AC-01 produced by terminal framing), and one sentinel
+          absent from both inventory and selected results. The inventories come
+          from stored corpus expectations, never checker or ingest output. Reuse
+          each actual runner record for all these checker queries; no additional
+          runner execution is needed per target.
+        runtime_projection_evidence: >-
+          The test phase MUST generate and retain measured TS/Python projection
+          fixtures containing case ID, exact source literal, decoded value and
+          emitted body or title, plus the generator and runtime versions used.
+          A reproducible script verifies these fixtures against Node and Python
+          outside the ordinary Go suite. The Go suite MUST load the stored
+          fixtures, assert their corpus IDs/counts and exact expected decoded
+          strings and newline behavior, and construct lossless JUnit inputs from
+          them. No silent runtime skip is allowed. Node/Python need not be
+          installed for ordinary Go tests; fixture generation and independent
+          runtime verification are required before freezing the test phase and
+          again when changing their corpus or literal construction. Go projections
+          continue to come from actual go test -json during the parity suite.
+        transport_limits: >-
+          Every Go body and name construction is required. JUnit cannot carry
+          XML 1.0 forbidden controls; exclude exactly the seven corpus IDs listed
+          below from TS/Python body constructions and the two listed name IDs
+          from TS name constructions. Never strip or replace forbidden characters.
+          Tab, CR and LF remain supported with exact XML round trips. Re-run all
+          constructions twice. Corpus revisions require an explicit inventory review.
+      expected_output:
+        go_body_constructions: 149
+        go_name_constructions: 39
+        ts_body_constructions: 142
+        python_body_constructions: 142
+        ts_name_constructions: 37
+        junit_excluded_body_case_ids: [AC-11-069, AC-11-073, AC-11-079, AC-12-084, AC-12-085, AC-05-138, AC-11-146]
+        junit_excluded_name_case_ids: [AC-12-084, AC-12-085]
+        independent_spec_ids: [a, a-, a--b, a0, b, spec-coverage]
+        independent_ac_ids: [AC-00, AC-001, AC-01, AC-02, AC-03]
+        independent_pairs_per_construction: 30
+        constructions_per_run: 509
+        independent_inventory_verdicts_per_run: 15270
+        actual_selected_extra_pairs_and_absent_sentinel: Also checked for every construction.
+        transport_roundtrip_mismatches: 0
+        supported_checker_ingest_pair_membership_mismatches: 0
+        supported_constructions_per_run: 225
+        script_body_unknown_constructions_per_run: 284
+        script_body_unknown_inventory_queries_per_run: 8520
+        script_body_unknown_per_query: Exactly one warning, including extra selected pairs and the absent sentinel.
+        supported_name_and_go_wrapper_unknown_diagnostics: 0
+        differences_between_runs: 0
+        deliberate_divergence: Wrong supported selection, script reachability or a definite script body negative fails a runtime assertion.
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-55
+      description: Tightened reachability preserves public verdicts and manual suppression.
+      inputs:
+        invocation: check --test in text and JSON, with and without --strict
+        fixture: >-
+          An otherwise clean workspace with one supported Go test whose only output
+          is // @ac AC-01 and one unsupported dynamic test. Compare zero-tolerance,
+          threshold and annotation strictness. Then add the language-appropriate
+          @reachable manual marker to each file. Keep a separate unknown-spec
+          reference in a manual-marked file to show C-11 does not disable C-09.
+      expected_output:
+        zero_tolerance: One error unreachable_annotation and one warning unreachable_annotation_unknown; exit 1.
+        threshold: Two warnings; exit 0, or one error and one warning with --strict and exit 1.
+        annotation: Only the unknown warning; exit 0 even with --strict.
+        unknown_promotion: Never promoted.
+        json_diagnostic_fields: kind, severity, spec_id and nonempty message; unreachable message names original file:line and target pair.
+        json_summary: errors, warnings and info equal final diagnostic counts.
+        text_json_exit_parity: true
+        manual_marker: Removes both reachability kinds in every mode, including --strict.
+        manual_reference_error: unknown_spec_ref remains error and exits 1 in both formats.
+      references_constraints: [C-07, C-09, C-10, C-11, C-14]
+      priority: critical
+
+    - id: AC-56
+      description: C-09 consumes every shared source corpus record without losing recognition or validity.
+      inputs:
+        corpus: All 61 source-context cases in testdata/annotation/contract.json.
+        construction: >-
+          Run each text through CheckTestAnnotations in isolation, with a known
+          declaration before it when AC resolution requires context. Project
+          expected diagnostics from the recorded expected.records, not from a
+          second call to annotation.Source. Supply workspace specs declaring
+          selected valid IDs and omit others to exercise both known and unknown
+          references. For spec records, test known valid candidates and absent
+          or invalid candidates. For AC records retain every candidate and use
+          C-09's AC-like policy for invalid ones. Filter no candidate merely
+          because a valid sibling exists. Inputs remain exact bytes; source
+          records are not reclassified as Body records. Add explicit literal
+          masking controls separately so string payloads stay excluded.
+      expected_output:
+        corpus_cases: 61
+        mismatches_against_projected_records: 0
+        reference_severity: error
+        diagnostic_coordinates: Original corpus line plus the known declaration prefix line count.
+        duplicate_unknown_candidates: One diagnostic per occurrence.
+        invalid_raw_tokens: Preserved whole in diagnostic messages.
+        differences_between_repeated_runs: 0
+      references_constraints: [C-09]
+      priority: high
+
+    - id: AC-57
+      description: Source anchoring and TS title inheritance do not invent runner evidence.
+      inputs:
+        source_comment_controls: >-
+          Go and TS block comments separately contain bare @spec/@ac lines and
+          canonical * @spec/* @ac lines. Preserve original line numbers; use
+          ma-spec and AC-01. Bare lines produce neither references nor source
+          reachability annotations. Star lines behave like canonical slash lines.
+        inherited_titles: >-
+          An outer describe("ma-spec/AC-02", ...) contains an inner
+          describe("ma-spec/AC-03", ...) containing it("ma-spec/AC-01", ...)
+          with neutral body. Compare separate source annotations for AC-01,
+          AC-02 and AC-03. Positive control uses neutral describes around the
+          AC-01 test. Give the source filename a different valid pair and ensure
+          it cannot supply a classname fallback. Compare a neutral-title test
+          with complete body markers against the filename pair. Exercise .skip,
+          .only and .each headers separately as unsupported shapes.
+      expected_output:
+        bare_block_source_diagnostics: 0
+        canonical_star_source: Same pair verdict and original source line as canonical slash comments.
+        inherited_title_selected_pair: ma-spec/AC-02
+        inherited_target_ac01_and_ac03: unreachable_annotation
+        neutral_describes_ac01_target: reachable
+        filename_pair_target: unreachable_annotation
+        neutral_title_complete_body_target: unreachable_annotation_unknown, warning
+        modified_test_headers: unreachable_annotation_unknown
+      references_constraints: [C-09, C-10, C-23]
+      priority: high
+
+    - id: AC-58
+      description: Go runner framing cannot turn a dropped body candidate into a reachable annotation.
+      inputs:
+        actual_runner: >-
+          Execute standard Go tests through go test -json and pass the complete
+          emitted stream through public ingest. Compare the source checker for
+          both selected and independently specified candidate targets below.
+        terminal_seam: >-
+          A neutral-name Test emits fmt.Print("// @spec a\n// @ac AC-01")
+          without a final newline. The positive control adds that newline.
+          Also emit fmt.Print("// @ac AC-01\n// @spec a") without a final
+          newline, and its newline-terminated control. Go terminal output
+          joins the unterminated token despite occupying a separate JSON event.
+        log_seam: >-
+          A neutral-name Test emits fmt.Print("// @spec ma-"); t.Log("spec");
+          t.Log("// @ac AC-01"). Compare targets ma-spec/AC-01 and ma-/AC-01.
+          The positive join control uses fmt.Println("spec") instead of t.Log.
+      expected_output:
+        unterminated_ac_candidate_a_ac01: unreachable_annotation; ingest selects no pair.
+        terminated_ac_candidate_a_ac01: reachable; ingest selects a/AC-01.
+        unterminated_spec_candidate_a_ac01: unreachable_annotation; ingest selects a---/AC-01.
+        unterminated_spec_selected_a_hyphens_ac01: reachable.
+        terminated_spec_candidate_a_ac01: reachable; ingest selects a/AC-01.
+        log_prefix_seam_ma_spec_ac01: unreachable_annotation; ingest selects ma-/AC-01.
+        log_prefix_seam_ma_hyphen_ac01: reachable.
+        println_join_ma_spec_ac01: reachable; ingest selects ma-spec/AC-01.
+        unsupported_unknown_diagnostics: 0
+        actual_runner_checker_ingest_membership_mismatches: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-59
+      description: Static Go names select the same reserved suffix ownership as Go ingest without accepting malformed bases.
+      inputs:
+        construction: >-
+          For each listed literal, independently construct a Go TestX importing
+          testing, with t.Run(literal, func(t *testing.T) { ... }). Inside that
+          callback put // @spec user-create then // @ac AC-03 on separate lines.
+          Emit no user output. Supply a workspace spec declaring user-create/AC-03
+          and run reachability at threshold. Compare with the exact selected
+          pair from ingest of a real go test -json -count=1 run of that fixture.
+        names: ["user-create/AC-03", "user-create/AC-03#01", "user-create#01/AC-03", "user-create/AC-03#01#01", "user-create/AC-03/row#01", "user-create/AC-03#100", "user-create/AC-03#001", "user-create/AC-03#00", "user-create/AC-03#1", "user-create/AC-3#01", "user-create/AC-03x#01", "User-create/AC-03#01", "user-create/AC-03#01x"]
+      expected_output:
+        reachable: [true, true, true, true, true, true, false, false, false, false, false, false, false]
+        unreachable_warning_counts: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1]
+        unknown_counts_each: 0
+        checker_ingest_pair_membership_mismatches: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-60
+      description: Go-name priority, record ownership and dynamic uncertainty remain consistent with ingest.
+      inputs:
+        fixture: >-
+          Construct independent Go Test functions with literal callbacks. In each
+          callback place source // @spec user-create and // @ac AC-03 comments.
+          The first case uses t.Run("user-create/AC-03#01", callback) whose body
+          logs "// @spec other\n// @ac AC-09" through one t.Log call. The second
+          uses t.Run("other/AC-09#01/user-create/AC-03#01", callback) and logs
+          "// @spec user-create\n// @ac AC-03". The third uses two sequential
+          t.Run("user-create", callbacks), each containing t.Run("AC-03", leaf)
+          with the source comments inside its leaf. The fourth uses two
+          t.Run("plain", callbacks): the first callback logs only "// @spec
+          user-create" and the second only "// @ac AC-03"; both callbacks carry
+          their own source comments. The fifth uses name := "user-create/AC-03#01"
+          then t.Run(name, callback) with no body emission. Use threshold
+          strictness and known specs declaring user-create/AC-03 and other/AC-09.
+      expected_output:
+        first_case_reachability_diagnostics: 0
+        second_case_unreachable_warnings: 1
+        third_case_reachability_diagnostics: 0
+        fourth_case_unreachable_warnings: 2
+        fifth_case_unknown_warnings: 1
+        fifth_case_unreachable_warnings: 0
+        first_four_cases_checker_ingest_pair_membership_mismatches: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-61
+      description: The Go-name corpus is exercised through static projection and real runner names with independently recorded ownership.
+      inputs:
+        corpus: The 31 go-name inputs listed in spec-annotation AC-13 and AC-14, recorded in testdata/annotation/contract.json.
+        construction: >-
+          For each input, create an independent Go TestX using that exact string
+          as a literal t.Run name with a literal callback and no user output.
+          For each target below, place source @spec and @ac comments inside the
+          callback in the existing // marker syntax. Run CheckUnreachableAnnotations
+          at threshold and real go test -json -count=1 followed by Go ingest.
+          Obtain the expected selected pair from the first recorded expected.pairs
+          entry, or none; never call the grammar to compute the expectation.
+          Check all targets independently, including pairs later in the name
+          which must lose first-pair selection. Check the decoded requested name
+          reaches the runner unchanged except the existing Go whitespace
+          rewriting of the one space-bearing negative case. Do not infer new
+          expected pairs from that rewriting or silently exclude a case.
+        targets: [[a, AC-01], [a, AC-03], [b, AC-02], [user-create, AC-03], [absent, AC-99]]
+      expected_output:
+        name_constructions: 31
+        target_checks: 155
+        unknown_diagnostics: 0
+        checker_reachable: Exactly when the target equals the first recorded pair.
+        ingest_selected_pair: The first recorded pair, or none.
+        checker_ingest_membership_mismatches: 0
+        input_exclusions: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-62
+      description: Go helper arguments use Go-name material recognition without making helper calls statically reachable.
+      inputs:
+        go_source_template: |
+          package fixture
+          import "testing"
+          func helper(t *testing.T, name string) {
+              t.Run(name, func(t *testing.T) { t.Log("ordinary") })
+          }
+          func TestActual(t *testing.T) {
+              // @spec user-create
+              // @ac AC-03
+              helper(t, "user-create/AC-03#01")
+          }
+        go_arguments: >-
+          In independent fixtures replace only the literal argument of the
+          TestActual helper call with each of "user-create/AC-03#01",
+          "user-create/AC-03", "user-create/AC-03#001",
+          "user-create/AC-03#01x", "ordinary", and
+          "// @spec user-create\n// @ac AC-03" in that order.
+        script_source_template: |
+          test("ordinary", () => {
+              // @spec user-create
+              // @ac AC-03
+              helper("user-create/AC-03#01");
+          });
+        script_arguments: >-
+          Use independent fixture.test.ts files with the shown literal and
+          with "user-create/AC-03". These source-only controls preserve generic
+          Name recognition; Go suffix ownership does not apply to script helpers.
+        checks: >-
+          Supply a valid workspace spec declaring user-create/AC-03. Run
+          check --test --json at both threshold and zero-tolerance strictness
+          for every fixture. Run each Go fixture through go test -json -count=1
+          and public ingest --go-test using the complete emitted stream.
+          Inspect exact result pairs independently of the static forecast.
+      expected_output:
+        go_unknown_warning_counts: [1, 1, 0, 0, 0, 1]
+        go_unreachable_counts: [0, 0, 1, 1, 1, 0]
+        go_threshold_exit_codes: [0, 0, 0, 0, 0, 0]
+        go_zero_tolerance_exit_codes: [0, 0, 1, 1, 1, 0]
+        go_ingest_selected_pairs: ["user-create/AC-03", "user-create/AC-03", none, none, none, none]
+        go_runner_and_ingest_exit_codes_each: 0
+        script_unknown_warning_counts: [0, 1]
+        script_unreachable_counts: [1, 0]
+        script_threshold_exit_codes: [0, 0]
+        script_zero_tolerance_exit_codes: [1, 0]
+        unreachable_severity: Warning at threshold; error at zero-tolerance.
+        unknown_severity: Warning in both modes, including when real Go ingest selects the target pair.
+        other_diagnostics_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-63
+      description: A reserved Go name keeps priority over uncertain output, while a malformed name leaves that output unknown.
+      inputs:
+        source_template: |
+          package fixture
+          import "testing"
+          func TestActual(t *testing.T) {
+              t.Run("user-create/AC-03#01", func(t *testing.T) {
+                  // @spec user-create
+                  // @ac AC-03
+                  t.Logf("%s", "ordinary")
+              })
+          }
+        names: >-
+          Construct independent fixtures using "user-create/AC-03#01" and
+          "user-create/AC-03#001" as the literal t.Run name, in that order.
+          Keep the source comments inside the callback and the Logf statement
+          after them. Logf is unsupported output even with literal arguments.
+        checks: >-
+          Supply a valid workspace spec declaring user-create/AC-03. Run
+          check --test --json at threshold and zero-tolerance strictness.
+          Execute each fixture through go test -json -count=1 and public
+          ingest --go-test using the complete emitted stream. Assert the exact
+          selected pairs as well as all reachability diagnostic counts; an
+          exit-code-only assertion cannot detect a spurious unknown warning.
+      expected_output:
+        unknown_warning_counts_both_modes: [0, 1]
+        unreachable_counts_both_modes: [0, 0]
+        other_diagnostics_each: 0
+        check_exit_codes_each_both_modes: 0
+        ingest_selected_pairs: ["user-create/AC-03", none]
+        runner_and_ingest_exit_codes_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-64
+      description: Real reporter records expose channels that source-only script forecasts cannot establish.
+      inputs:
+        evidence: >-
+          Store a portable recipe and measured artifacts in
+          testdata/annotation/transport/. Include source, pinned dependency
+          versions and lock information, reporter configs, exact invocations,
+          exit codes, raw JUnit and Go JSON, and normalized ingest results.
+          Retain each testcase name, classname, system-out and system-err,
+          including absent fields, and suite output. Tests assert a reviewed
+          manifest of those fields and selected pairs, not expectations computed
+          by the production selector. Preserve raw artifacts; when replay paths
+          or timestamps change, document only those normalization rules.
+        js_ts_matrix: >-
+          Use Node 24.14.1, Jest 29.7.0 with jest-junit 17.0.0, and Vitest
+          4.1.12. Run Jest defaults, includeConsoleOutput true, and that option
+          with verbose false. Repeat the buffered case with TypeScript 5.9.3
+          and ts-jest 29.4.9. Run Vitest with both JS and TS wrappers.
+          In separate neutral-name tests emit // @spec transport-spec and
+          // @ac AC-01 through each console method log, info, debug, warn,
+          error. Use separate calls and valid source markers for that target.
+          Pair each with a literal transport-spec/AC-01 title emitting
+          other-spec/AC-02 to stderr. Also use a describe title carrying the
+          target around a neutral test.
+        python_matrix: >-
+          Use Python 3.12.3 and pytest 9.0.2 with -c /dev/null -q --junitxml,
+          default fd capture, xunit2, and junit_log_passing_tests true. Test
+          default junit_logging, explicit no, all, system-out, system-err,
+          using log_format=%(message)s; also test all with default log format.
+          Separate neutral test functions emit both target markers through
+          print, logging.warning, warnings.warn, and a unittest.mock.Mock
+          receiver's warn method. Each has source transport-spec/AC-01.
+          A runtime name control uses pytest.mark.parametrize with one value
+          and ids=['transport-spec/AC-01']; its body prints other-spec/AC-02.
+          Parameter IDs are a runtime ingest control, not a supported static
+          name route. Use the TS name controls and the Go control below as
+          supported static positive controls for Python body uncertainty too.
+        go_control: >-
+          Run Go 1.27.3 go test -json -count=1 with a neutral TestComplete
+          that emits both target markers through separate t.Log calls. A
+          TestName subtest named transport-spec/AC-01 emits other-spec/AC-02.
+          Feed complete raw streams to public ingest and check their exact pairs.
+      expected_output:
+        jest_body_pairs_each: []
+        jest_testcase_output_fields_each: Both system-out and system-err absent.
+        jest_buffered_capture: Console entries occur only in suite system-out; no testcase gains body evidence.
+        vitest_log_info_debug_pairs_each: [[transport-spec, AC-01]]
+        vitest_warn_error_pairs_each: []
+        vitest_channels: log/info/debug in testcase system-out; warn/error in testcase system-err.
+        python_default_no_pairs_each: []
+        python_all_print_and_logging_pairs_each: [[transport-spec, AC-01]]
+        python_system_out_print_pairs: [[transport-spec, AC-01]]
+        python_system_out_logging_pairs: []
+        python_system_err_pairs_each: []
+        python_warnings_and_mock_pairs_each: []
+        python_default_log_format: Same pairs as all with the message-only format.
+        supported_ts_name_controls_pairs_each: [[transport-spec, AC-01]]
+        supported_ts_name_controls_diagnostics: 0
+        python_runtime_name_control_pairs_each: [[transport-spec, AC-01]]
+        script_body_static_diagnostics: Exactly one unknown warning per source occurrence in every configuration, even when actual ingest selects the target.
+        go_controls_pairs_each: [[transport-spec, AC-01]]
+        go_controls_reachability_diagnostics: 0
+        runner_and_ingest_exit_codes_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-65
+      description: Actual capture order and record boundaries determine ingest pairs without granting script transport certainty.
+      inputs:
+        reporters: The exact JS, TS and Python versions and configurations in AC-64.
+        ts_mixed_order: >-
+          In one neutral test emit console.log('// @spec transport-spec'),
+          console.warn('// @spec other-spec'),
+          console.error('// @ac AC-02,AC-01;AC-01'), then
+          console.info('// @ac AC-01'), in that order.
+        ts_first_record: >-
+          In one neutral test emit through console.log, in order:
+          // @spec other-spec, // @spec transport-spec,
+          // @ac AC-02,AC-01;AC-01, then // @ac AC-01.
+        python_mixed_order: >-
+          In one neutral test print // @spec transport-spec, log at warning
+          // @spec other-spec, log at warning // @ac AC-02, then print
+          // @ac AC-01, in that order.
+        python_duplicate_order: >-
+          In one neutral test print // @spec transport-spec, log at warning
+          // @spec other-spec, print // @ac AC-01 AC-01, log at warning
+          // @ac AC-02 AC-02, print // @spec other-spec, then print
+          // @ac AC-02. Preserve this source order.
+        record_isolation: >-
+          In each script language two independent tests emit one marker each:
+          the first emits // @spec transport-spec, the second // @ac AC-01.
+          In JS/TS also emit the spec marker from describe's registration body
+          and the AC marker from its child test. Use neutral titles throughout.
+          In Go emit the spec marker from TestSplit and the AC marker from
+          TestSplit/child. Put source target markers on both records. Pair
+          these with the complete Go body and supported TS names in AC-64.
+        checker_queries: >-
+          For each script body record, independently query source targets
+          transport-spec/AC-01, other-spec/AC-02 and other-spec/AC-01.
+          Duplicate each source AC once to prove occurrences remain separate.
+          Read parser results before writer deduplication, then verify CLI
+          normalized results collapse only duplicate selected pairs.
+      expected_output:
+        jest_mixed_and_first_record_pairs: []
+        vitest_mixed_pairs: [[transport-spec, AC-01]]
+        vitest_first_record_parser_pairs: [[other-spec, AC-02], [other-spec, AC-01], [other-spec, AC-01]]
+        vitest_first_record_cli_pair_set: [[other-spec, AC-01], [other-spec, AC-02]]
+        python_all_mixed_pairs: [[other-spec, AC-02]]
+        python_system_out_mixed_pairs: [[transport-spec, AC-01]]
+        python_all_duplicate_parser_pairs: [[other-spec, AC-02], [other-spec, AC-02]]
+        python_system_out_duplicate_parser_pairs: [[transport-spec, AC-01], [transport-spec, AC-01]]
+        python_all_duplicate_cli_pairs: [[other-spec, AC-02]]
+        python_system_out_duplicate_cli_pairs: [[transport-spec, AC-01]]
+        python_default_no_and_system_err_pairs: []
+        python_all_default_format: Same selection as all with message-only format.
+        python_all_capture_order: Captured logging precedes captured stdout in testcase system-out.
+        split_script_records_pairs_each: []
+        split_go_records_pairs_each: []
+        split_go_unreachable_diagnostics: One per source occurrence in each record.
+        script_checker_queries: Exactly two unknown warnings per query at the duplicate source line; no definite unreachable diagnostic.
+        runner_and_ingest_exit_codes_each: 0
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-66
+      description: Supported names win over unknown transport without granting new registration support.
+      inputs:
+        ts_template: |
+          // @spec transport-spec
+          // @ac AC-01
+          test("transport-spec/AC-01", () => {
+              console.warn("// @spec other-spec");
+              console.error("// @ac AC-02");
+          });
+        cases: >-
+          Independently keep the shown title, replace it with other-spec/AC-02,
+          and replace it with neutral. Run each with the shown body and with
+          console.log(value) instead. Keep all source lines unchanged.
+          Repeat the three titles with a literal describe parent named
+          transport-spec/AC-01 and a literal child test. The inherited first
+          pair wins. Repeat with the existing unsupported .skip, .only and
+          .each registration headers; those remain unknown despite title pairs.
+          Supply both specs and criteria to avoid reference errors.
+        go_control: >-
+          Use a standard Test function with t.Run("transport-spec/AC-01", a
+          literal callback) and t.Logf("%s", "ordinary") in that callback.
+          Place source markers for transport-spec/AC-01 inside the callback.
+          Preserve AC-59 through AC-63, including reserved suffix and helper cases.
+      expected_output:
+        ts_plain_titles_in_order: [reachable, unreachable_annotation, unreachable_annotation_unknown]
+        same_verdict_for_both_bodies: true
+        inherited_first_pair_cases: No reachability diagnostic.
+        unsupported_headers: Exactly one unknown warning per source occurrence.
+        go_control: No reachability diagnostic.
+        unknown_severity: warning
+        source_coordinates: Original file and line 2 for each plain TS template.
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-67
+      description: Script transport uncertainty preserves diagnostics, exits and definite no-output controls.
+      inputs:
+        ts_source: |
+          // @spec transport-spec
+          // @ac AC-01 AC-01
+          test("neutral", () => {
+              console.log("// @spec transport-spec");
+              console.log("// @ac AC-01");
+          });
+        python_source: |
+          # @spec transport-spec
+          # @ac AC-01 AC-01
+          def test_neutral():
+              print('// @spec transport-spec')
+              print('// @ac AC-01')
+        cli_matrix: >-
+          Test each source alone in an otherwise clean workspace with a valid
+          transport-spec declaring AC-01. Use check --test in text and JSON,
+          with and without --strict. Set settings.strictness to threshold,
+          zero-tolerance and annotation in turn. Leave settings.annotation
+          unset; it does not control this strictness matrix. Then prepend the
+          language's @reachable manual comment. Keep a separate manual-marked
+          source file with @spec absent, where absent is an unknown spec ID,
+          to verify C-09 remains active.
+        no_output_controls: >-
+          For each language replace the two output calls with an empty body
+          (pass in Python), an inert assignment containing both marker strings,
+          and ordinary('plain') in turn. Each valid source occurrence remains
+          a definite negative. Also test Python custom.warn('plain') and
+          custom.warn('// @spec transport-spec\n// @ac AC-01') separately:
+          the method shape is possible output, not proof of a logging channel.
+      expected_output:
+        script_output_unknown_warnings_each: 2
+        script_output_unreachable_diagnostics_each: 0
+        script_output_errors_each: 0
+        script_output_exit_codes_each: 0
+        script_output_coordinates: Both warnings name the original file and line 2.
+        strict_unknown_promotion: Never, in any strictness mode.
+        manual_marker: No reachability diagnostics; exit 0 in both formats.
+        manual_reference_error: One unknown_spec_ref error; exit 1 in both formats.
+        no_output_threshold: Two unreachable warnings; exit 0, or two errors and exit 1 with --strict.
+        no_output_zero_tolerance: Two unreachable errors; exit 1, with or without --strict.
+        no_output_annotation: No reachability diagnostics; exit 0, with or without --strict.
+        custom_warn_cases: Two unknown warnings each, with no definite unreachable diagnostic.
+        json_fields: Each diagnostic has kind, severity, spec_id and a nonempty message.
+        json_summary: Errors, warnings and info match the final diagnostic counts.
+        text_json_verdict_parity: true
+      references_constraints: [C-07, C-09, C-10, C-11, C-14, C-23]
+      priority: critical
+
+    - id: AC-68
+      description: Reachability messages state static limits without inventing a cause or runtime remedy.
+      inputs:
+        workspace: >-
+          Use an otherwise clean workspace with a valid transport-spec declaring
+          AC-01. Run check --test in text and JSON, with and without --strict,
+          under settings.strictness threshold and zero-tolerance.
+        output_unknown: |
+          # @spec transport-spec
+          # @ac AC-01
+          def test_neutral():
+              print('// @spec transport-spec')
+              print('// @ac AC-01')
+        no_output: >-
+          Save output_unknown as transport_test.py, then replace both print
+          calls with pass for a separate run. Keep source lines unchanged.
+        unsupported_control: |
+          // @spec transport-spec
+          // @ac AC-01
+          test.skip("transport-spec/AC-01", () => {});
+        supported_control: >-
+          Save unsupported_control as transport.test.ts in a separate workspace.
+          Replace test.skip with test for a separate supported-name control.
+        measurement: >-
+          At 71961d3, the Python output case reports unknown at line 2 but claims
+          only that the test shape is unrecognized. The pass case reports a
+          definite negative at line 2 and describes runtime print as a route.
+          Both exit 0 at threshold without --strict, in text and JSON.
+      expected_output:
+        output_and_unsupported: >-
+          One unreachable_annotation_unknown warning at file:2, naming AC-01.
+          The message says static reachability cannot be determined and allows
+          for limits in names, output routes or test registration. It does not
+          assign an exact cause or claim only the test shape is unrecognized.
+        no_output: >-
+          One unreachable_annotation at transport_test.py:2, naming AC-01 and
+          transport-spec/AC-01. The message says no supported static route selects
+          that pair for the enclosing test. It does not claim runtime execution
+          or imply that adding a print would establish script reachability.
+        supported_control: No reachability diagnostic; exit 0.
+        unknown_modes: Warning and exit 0 in every listed mode, including --strict.
+        no_output_modes: Warning and exit 0 at threshold without --strict; error and exit 1 otherwise.
+        formats: Text and JSON carry the same message, kind and severity for each case.
+        scope: Existing JSON fields, source coordinates and diagnostic counts remain unchanged.
+      references_constraints: [C-10, C-23, C-07, C-14]
+      priority: critical
+
+    - id: AC-69
+      description: TS body wrappers remain unknown while supported names keep their selection.
+      inputs:
+        workspace: >-
+          Use isolated valid workspaces declaring flow-spec/AC-01. Save each
+          source as fixture.test.ts. Put // @spec flow-spec and // @ac AC-01
+          on lines 1 and 2, then test("neutral", () => { BODY }); across lines.
+          BODY emits console.log("// @spec flow-spec\n// @ac AC-01").
+        body_variants: >-
+          Run the emission alone; after if (false) on the next line; after
+          if (false) on the same line; after false &&; inside
+          [1].forEach(() => { EMIT }); inside an uncalled function unused();
+          inside an uncalled const unused = () => { EMIT }; and after
+          if (true) on the same line. Keep each function or arrow body in braces.
+          Also run an empty body. Repeat the false braceless if, short-circuit,
+          forEach and both closure cases with title flow-spec/AC-01.
+        runner: >-
+          Run Node, Jest, jest-junit, ts-jest and TypeScript with versions
+          pinned in the fixture evidence, node environment, runInBand, no cache,
+          includeConsoleOutput true and verbose false. Transform .ts files
+          with ts-jest and append const compilerControl: number = 1 to prove
+          transformation runs. Feed the complete JUnit report to public ingest.
+          Run check --test in text and JSON. Preserve portable source, versions,
+          configs, dependency lock information, commands, raw streams, exits,
+          normalized pairs and diagnostic coordinates for this and AC-70..75.
+          No test may depend on a reviewer's temporary directory.
+      expected_output:
+        neutral_body_variants: One unknown warning at fixture.test.ts:2 each; no definite negative.
+        neutral_jest_ingest: No selected pairs for all variants, including straight-line and executing callbacks.
+        neutral_jest_channels: Both testcase output fields absent; executing console calls occur only in suite output.
+        dead_bodies: False conditions and uncalled closures emit no marker bytes in suite or testcase output.
+        executing_bodies: Straight-line, forEach and true-if cases emit both markers into suite output.
+        named_controls: Each selects exactly flow-spec/AC-01 in ingest and has zero reachability diagnostics.
+        empty_body: One unreachable_annotation at line 2; no ingest pair.
+        runner_and_ingest_exits: 0 for every case.
+        threshold_check_exits: 0 in text and JSON without --strict.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-70
+      description: Conditional and callback TS registrations cannot use a complete title to bypass unknown.
+      inputs:
+        template: |
+          // @spec flow-spec
+          // @ac AC-01
+          test("flow-spec/AC-01", () => {});
+          test("sentinel", () => {});
+        wrappers: >-
+          In independent fixture.test.ts files leave the first test unconditional;
+          guard it with if (false) on the preceding line; with if (false) on
+          the same line; with if (true); with false &&; with true &&; put it
+          inside [1].forEach(() => { ... }); inside an uncalled function
+          unused() { ... }; or inside an uncalled const unused = () => { ... }.
+          Leave the two source comments at lines 1 and 2 and the sentinel
+          unconditional. Use the Jest/ts-jest runner and evidence recipe in
+          AC-69, with a valid flow-spec/AC-01 in each workspace.
+        inherited_control: >-
+          Separately wrap test("other-spec/AC-02", () => {}) in a literal
+          describe("flow-spec/AC-01", () => { ... }). Place source flow-spec/AC-01
+          comments immediately above the child test inside describe, and provide
+          both workspace specs. The inherited first name pair remains authoritative.
+      expected_output:
+        wrapped_diagnostics: Exactly one unreachable_annotation_unknown warning at fixture.test.ts:2 for every wrapper.
+        unconditional_diagnostics: 0
+        wrapped_definite_negatives: 0
+        no_registration_pairs: False-if, false-short-circuit and both uncalled closure cases select no pair.
+        executed_registration_pairs: True-if, true-short-circuit and forEach cases select exactly flow-spec/AC-01.
+        controls_pairs: Unconditional and inherited controls each select exactly flow-spec/AC-01.
+        inherited_control_diagnostics: 0
+        sentinel_pairs: None; no target may be borrowed from the sentinel.
+        runner_ingest_and_threshold_check_exits: 0 in each case, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-71
+      description: Python nested bodies and registration guards remain unknown without changing discovery or transport.
+      inputs:
+        body_template: |
+          # @spec flow-spec
+          # @ac AC-01
+          def test_neutral():
+              print('// @spec flow-spec\n// @ac AC-01')
+        body_variants: >-
+          Save separate fixture_test.py files. Keep the print alone; guard it
+          with if False; guard it with if True; use False and print(...);
+          put it inside an uncalled nested def unused(); use
+          unused = lambda: print(...); or execute
+          list(map(lambda _: print(...), [1])). Also replace the print with pass.
+        registration_variants: >-
+          In separate files put the same source comments at lines 1 and 2,
+          followed by if False: with def test_candidate(): pass inside it;
+          repeat with if True:. Also nest def test_candidate(): pass inside
+          an uncalled def unused(). Append an unannotated top-level
+          def test_sentinel(): pass in each file. Do not add parameterization,
+          conftest hooks, new discovery patterns or match/while/try/with cases.
+        runner: >-
+          Use Python and pytest with versions pinned in the fixture evidence,
+          explicit fixture_test.py,
+          -c /dev/null -q --junitxml=runner.xml, default fd capture,
+          junit_family=xunit2, junit_logging=system-out and
+          junit_log_passing_tests=true. Ingest the complete report. Check
+          each workspace declaring flow-spec/AC-01 in text and JSON.
+        supported_control: >-
+          In a separate fixture.test.ts use // @spec flow-spec and // @ac AC-01
+          before unconditional test("flow-spec/AC-01", () => {}). Run the
+          Jest configuration from AC-69 and public ingest and check.
+      expected_output:
+        body_diagnostics: One unknown warning at fixture_test.py:2 for every print variant; no definite negative.
+        print_ingest_pairs: Straight-line, true-if and executing map each select exactly flow-spec/AC-01; other variants select none.
+        pass_control: One unreachable_annotation at line 2; ingest selects no pair.
+        registration_diagnostics: One unknown warning at fixture_test.py:2 for each registration variant, with no definite negative.
+        registration_records: Only test_sentinel for false-if and uncalled nested def; test_candidate and test_sentinel for true-if.
+        registration_ingest_pairs: None in all three variants.
+        supported_control: Exactly flow-spec/AC-01 in ingest; zero reachability diagnostics.
+        runner_ingest_and_threshold_check_exits: 0 for all cases, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-72
+      description: Go callback, deferred and concurrent body output requires unknown despite measured execution.
+      inputs:
+        workspace: >-
+          Supply ma-spec declaring AC-01 and AC-02. Use Go and a go.mod that selects the toolchain pinned in the fixture
+          evidence, package fixture and import "testing" in each fixture_test.go.
+          Place // @spec ma-spec and // @ac AC-01 on lines 3 and 4 above
+          func TestExample(t *testing.T). Run go test -json -count=1, ingest
+          the full stream, and check --test in text and JSON.
+        straight_control: >-
+          Emit t.Log("// @spec ma-spec"), t.Log("// @ac AC-01") and
+          t.Log("// @ac AC-02") in that source order.
+        deferred_variants: >-
+          First defer each of the three control calls in the same source order.
+          Separately defer only the spec and AC-01 calls. Do not reorder the
+          source to match execution. Neither deferred route is statically supported.
+        concurrent_variant: |
+          first := make(chan bool)
+          second := make(chan bool)
+          go func() {
+              <-first
+              t.Log("// @spec ma-spec")
+              t.Log("// @ac AC-01")
+              close(second)
+          }()
+          go func() {
+              t.Log("// @ac AC-02")
+              close(first)
+          }()
+          <-second
+        ordinary_closure_variants: >-
+          In separate neutral TestExample bodies replace the straight control
+          with unused := func() { t.Log("// @spec ma-spec");
+          t.Log("// @ac AC-01") }; _ = unused. Do not call unused.
+          Separately use run := func(f func()) { f() }; then
+          run(func() { t.Log("// @spec ma-spec"); t.Log("// @ac AC-01") }).
+          Keep the outer source annotation on line 4. These ordinary function
+          bodies are not test/subtest callbacks.
+        name_controls: >-
+          Put a source annotation inside an unconditional literal
+          t.Run("ma-spec/AC-01", func(t *testing.T) { ... }) callback.
+          Its body separately defers t.Log("// @ac AC-02") and runs
+          done := make(chan bool); go func() { t.Log("// @ac AC-02");
+          close(done) }(); <-done. Repeat with subtest title ma-spec/AC-02,
+          retaining source target AC-01. Keep the source line for each query.
+      expected_output:
+        body_unknowns: Exactly one unknown warning at fixture_test.go:4 for each deferred, concurrent or ordinary closure variant; no definite negative.
+        straight_control: Selects exactly ma-spec/AC-01; zero reachability diagnostics.
+        deferred_three_calls: Selects exactly ma-spec/AC-02 in actual ingest.
+        deferred_two_calls: Selects exactly ma-spec/AC-01 in actual ingest.
+        concurrent_variant: Selects exactly ma-spec/AC-02 in actual ingest; channels force AC-02 before spec and AC-01.
+        matching_name_controls: Select exactly ma-spec/AC-01 and have zero reachability diagnostics.
+        other_name_controls: Select exactly ma-spec/AC-02 and have one unreachable_annotation for the source AC-01 at its original line.
+        uncalled_closure: One runner test, zero selected pairs, one dropped testcase.
+        executing_helper: One runner test selecting exactly ma-spec/AC-01, zero dropped testcases.
+        ordered_body_testcase_counts: One runner test and one selected pair per straight, deferred or concurrent fixture.
+        name_testcase_counts: Two runner tests, one selected pair and one dropped parent per fixture.
+        runner_ingest_and_threshold_check_exits: 0 for all cases, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-73
+      description: Deferred or concurrent Go registration stays unknown before name selection.
+      inputs:
+        workspace: >-
+          Supply ma-spec/AC-01 and independent fixture_test.go files
+          with package fixture and import "testing". In TestExample put
+          // @spec ma-spec and // @ac AC-01 inside the literal callback of
+          t.Run("ma-spec/AC-01", func(t *testing.T) { ... }). Keep their
+          original lines in each source. Execute go test -json -count=1,
+          public ingest and check --test in text and JSON.
+        registration_variants: >-
+          Use the t.Run as a plain statement; under if false; under if true;
+          as defer t.Run(...); and as go t.Run(...). In the direct go case
+          create done := make(chan bool) before registration, defer close(done)
+          in the callback and wait on <-done in the parent. Separately put
+          t.Run inside go func() { t.Run(...); close(done) }() and wait on done.
+          Also invoke a local helper run := func(f func()) { f() } with
+          run(func() { t.Run(...) }). Retain the full literal name in each case.
+      expected_output:
+        plain_control: Exactly ma-spec/AC-01 in ingest and zero reachability diagnostics.
+        unsupported_registrations: One unknown warning per source occurrence at its original callback line, including true-if and executing helpers.
+        unsupported_definite_negatives: 0
+        false_if_records: One parent test; zero selected pairs; one dropped testcase.
+        other_records: Two tests; exactly ma-spec/AC-01; one dropped parent.
+        runner_ingest_and_threshold_check_exits: 0 for every case, with text/JSON check parity.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-74
+      description: Standard Go registration eligibility cannot transfer annotations to a nearby real test.
+      inputs:
+        workspace: >-
+          Use independent fixture_test.go files with package fixture,
+          import "testing", and a valid ma-spec/AC-01 workspace. An annotated
+          declaration has // @spec ma-spec then // @ac AC-01 directly above it.
+          Its body calls t.Log("// @spec ma-spec") and t.Log("// @ac AC-01").
+          Execute go test -json -count=1 and public ingest, then check --test
+          in text and JSON independently of whether the runner accepted the file.
+        valid_controls: >-
+          Use receiver-free func NAME(t *testing.T) with no results or type
+          parameters. NAME is separately Test, TestUpper, Test_underscore,
+          TestÉ and TestMain. These use the concrete unaliased testing.T form.
+        nonregistered_declarations: >-
+          Use Testlower and Testé with the same signature; also use a receiver
+          method func (s *Suite) TestExample(t *testing.T), with type Suite struct{}.
+          Append an unannotated genuine func TestExample(t *testing.T) that emits
+          both markers. Repeat Testlower and the receiver method with empty
+          annotated bodies while keeping that neighbor. Repeat Testé alone.
+          Keep the source comment attached to its own declaration. For lowercase
+          names also run -vet=off: default vet rejects them before registration.
+        inside_annotation_controls: >-
+          In the empty-body Testlower neighbor case put package fixture on
+          line 1, import "testing" on line 2, the source spec on line 3,
+          the source AC on line 4, func Testlower(t *testing.T) { on line 5,
+          another // @ac AC-01 on line 6, } on line 7, then the genuine
+          emitting TestExample on line 8. For the empty receiver method insert
+          type Suite struct{} on line 3 and use func (s *Suite) TestExample
+          with the same parameter on line 6. Its source ACs are then on
+          lines 5 and 7; the genuine emitting top-level TestExample is line 9.
+          Preserve both source occurrences rather than dropping either one.
+        invalid_declarations: >-
+          Separately use func TestExample(t *testing.T, n int),
+          func TestExample(t, u *testing.T), func TestExample(t *testing.T) int
+          with return 0, and func TestExample[P any](t *testing.T).
+          Also use func TestExample(t *testing.B) and func TestExample(t ...*testing.T)
+          with empty bodies. Keep annotations on each original declaration.
+        unsupported_controls: >-
+          An annotated func TestMain(m *testing.M) {} is a harness entrypoint,
+          not a test record. Separately import tt "testing" and use
+          func TestExample(t *tt.T) with both emissions. The alias runs as a
+          real test but remains outside this amendment's supported syntax.
+      expected_output:
+        valid_controls: One runner test selecting exactly ma-spec/AC-01; zero reachability diagnostics.
+        nonregistered_annotations: Exactly one unknown warning at each original AC line, with either body; no borrowed neighbor result or definite negative.
+        neighbor_records: Only the genuine top-level TestExample appears, selecting exactly ma-spec/AC-01.
+        inside_annotation_controls: Exactly two unknown warnings, at lines 4 and 6 for Testlower and lines 5 and 7 for the receiver method; no definite negative or lost occurrence.
+        lone_lowercase: With -vet=off, exit 0 and no runner test or ingest pair; default vet exits 1.
+        lowercase_with_neighbor: With -vet=off, exit 0 and only the neighbor record; default vet exits 1.
+        receiver_runner_exit: 0
+        invalid_declarations: Runner exits 1 with setup failure and no test records; checker emits one unknown warning at the original AC line.
+        harness_control: Runner exits 0 with no test records or pairs; checker emits one unknown warning.
+        alias_control: Runner exits 0 with one test selecting ma-spec/AC-01; checker emits one unknown warning.
+        ingest_exits: 0, including empty failed-runner streams.
+        checker_exits: 0 at threshold in text and JSON; reference diagnostics are absent.
+      references_constraints: [C-10, C-23, C-14]
+      priority: critical
+
+    - id: AC-75
+      description: New flow and registration unknowns preserve occurrence counts, manual suppression and public gates.
+      inputs:
+        unknown_fixtures: >-
+          Use the TS false && registration from AC-70, Python uncalled nested
+          registration from AC-71, and deferred Go body from AC-72 in separate
+          otherwise valid workspaces. Duplicate the source AC on its original
+          line, as @ac AC-01 AC-01. Run check --test in text and JSON under
+          threshold, zero-tolerance and annotation strictness, each with and
+          without --strict. Repeat with the language's @reachable manual
+          marker appended at end of file, preserving the AC line.
+        definite_controls: >-
+          In separate TS and Python files use the empty-body/pass controls from
+          AC-69 and AC-71 with duplicate source ACs. Keep reference IDs valid.
+          Repeat the same strictness, strict flag, format and manual matrix.
+        reference_control: >-
+          In a separate manual-marked file declare @spec absent, where absent
+          is not a workspace spec, and @ac AC-01. Run the same CLI matrix.
+      expected_output:
+        unknown_diagnostics: Exactly two unreachable_annotation_unknown warnings at the original AC line, zero errors and zero definite negatives.
+        unknown_exits: 0 in all modes and both formats, including --strict.
+        definite_threshold: Two warnings and exit 0 without --strict; two errors and exit 1 with --strict.
+        definite_zero_tolerance: Two errors and exit 1 with or without --strict.
+        definite_annotation: No reachability diagnostics and exit 0 with or without --strict.
+        manual: No reachability diagnostics and exit 0 in every listed mode and format.
+        reference_control: Exactly one unknown_spec_ref error and exit 1, despite the manual marker.
+        json: Existing kind, severity, spec_id and nonempty message fields remain; summary counts equal final diagnostics.
+        coordinates_and_messages: Both formats preserve the source file, original line and AC; unknown messages say static reachability cannot be determined.
+        text_json_verdict_parity: true
+      references_constraints: [C-07, C-09, C-10, C-11, C-14, C-23]
+      priority: critical
+
+    - id: AC-76
+      description: "Text and JSON emit the complete expected sequence, even when filename, spec id and constraint id orders disagree."
+      inputs:
+        spec_ids_by_filename: {a.spec.yaml: zulu, b.spec.yaml: beta, c.spec.yaml: alpha}
+        specs: "All three are valid tier 2 drafts with no dependencies. In each, declare C-01, C-09 and C-02 in that order. AC-01 and AC-02 cite only C-01."
+        settings: {warn_on_draft: true, tier_overrides: {alpha: 1, beta: 1, zulu: 1}}
+        commands: ["check", "check --json"]
+      expected_output:
+        ordered_rows_in_both_formats:
+          - [draft_spec, alpha]
+          - [draft_spec, beta]
+          - [draft_spec, zulu]
+          - [orphan_constraint, alpha, C-09]
+          - [orphan_constraint, alpha, C-02]
+          - [orphan_constraint, beta, C-09]
+          - [orphan_constraint, beta, C-02]
+          - [orphan_constraint, zulu, C-09]
+          - [orphan_constraint, zulu, C-02]
+          - [tier_conflict, alpha]
+          - [tier_conflict, beta]
+          - [tier_conflict, zulu]
+        summary: {errors: 0, warnings: 12, info: 0}
+        exit_codes: [0, 0]
+      references_constraints: [C-24]
+      priority: high
+
+    - id: AC-77
+      description: "Repeated CLI runs and direct calls to the checker preserve the same sequence."
+      inputs:
+        cli: "Run each command from AC-76 in a fresh process 20 times on its unchanged workspace. Compare complete stdout bytes separately for each format."
+        checker: "In internal/checker run CheckSpecs 20 times over the same three specs, with WarnOnDraft enabled, no extra diagnostics and a graph built in zulu, beta, alpha insertion order."
+      expected_output:
+        distinct_text_outputs: 1
+        distinct_json_outputs: 1
+        checker_diagnostics_each_call: "Exactly the first nine ordered rows of AC-76, with all findings at warning severity."
+      references_constraints: [C-24]
+      priority: high
+
+    - id: AC-78
+      description: "Reference and reachability diagnostics each follow source order, even when the first file refers to the last spec id."
+      inputs:
+        workspace: "Use AC-76 with its existing criteria AC-01 and AC-02, threshold strictness and two additional Go files. Neither file has a test function."
+        a_test.go: "// @spec zulu\n// @ac AC-98 AC-97\npackage sample\n\n\n\n\n\n\n// @ac AC-96\n"
+        z_test.go: "// @spec alpha\n// @ac AC-98 AC-97\npackage sample\n"
+        commands: ["check --test", "check --test --json"]
+      expected_output:
+        prefix: "Exactly the twelve ordered rows in AC-76."
+        remaining_rows_in_both_formats:
+          - [unknown_ac_ref, zulu, a_test.go, 2, AC-98]
+          - [unknown_ac_ref, zulu, a_test.go, 2, AC-97]
+          - [unknown_ac_ref, zulu, a_test.go, 10, AC-96]
+          - [unknown_ac_ref, alpha, z_test.go, 2, AC-98]
+          - [unknown_ac_ref, alpha, z_test.go, 2, AC-97]
+          - [unreachable_annotation_unknown, "", a_test.go, 2, AC-98]
+          - [unreachable_annotation_unknown, "", a_test.go, 2, AC-97]
+          - [unreachable_annotation_unknown, "", a_test.go, 10, AC-96]
+          - [unreachable_annotation_unknown, "", z_test.go, 2, AC-98]
+          - [unreachable_annotation_unknown, "", z_test.go, 2, AC-97]
+        row_fields: "Kind, reported spec id, and the path, line and AC token identified by the existing message."
+        summary: {errors: 5, warnings: 17, info: 0}
+        exit_codes: [1, 1]
+      references_constraints: [C-24]
+      priority: high
+
+    - id: AC-79
+      description: "On an early resolver failure, both check formats report duplicate ids in the same sequence as resolve."
+      inputs:
+        spec_ids_by_filename: {a.spec.yaml: zulu, b.spec.yaml: alpha, c.spec.yaml: zulu, d.spec.yaml: alpha}
+        workspace: "Four individually valid specs with the given ids and no dependencies."
+        commands: ["resolve", "check", "check --json"]
+      expected_output:
+        duplicate_id_sequence:
+          - ["zulu", "a.spec.yaml", "c.spec.yaml"]
+          - ["alpha", "b.spec.yaml", "d.spec.yaml"]
+        comparison: >-
+          Read the duplicate_id diagnostics from stderr for all three commands and
+          from the diagnostics array on check --json stdout. Each sequence must
+          equal the two rows above in order. Each row identifies the duplicate id
+          in the message and the original and repeated filenames.
+        check_text_stdout: ""
+        check_json_summary: {errors: 2, warnings: 0, info: 0}
+        exit_codes: [1, 1, 1]
+      references_constraints: [C-14, C-24]
+      priority: high
+
+    - id: AC-80
+      description: "Both check formats list domain tier conflicts by spec id, then by domain name for each spec."
+      inputs:
+        spec_tiers: {alpha: 2, zulu: 2}
+        domains:
+          core: {tier: 1, specs: [zulu, alpha]}
+          extra: {tier: 3, specs: [alpha, zulu]}
+        commands: ["check", "check --json"]
+      expected_output:
+        domain_tier_conflict_rows_in_each_format:
+          - [alpha, core]
+          - [alpha, extra]
+          - [zulu, core]
+          - [zulu, extra]
+        row_fields: [spec_id, domain_name]
+        exit_codes: [0, 0]
+      references_constraints: [C-24]
+      priority: high
+
+    - id: AC-81
+      description: "Check distinguishes failed spec walks from completed empty and excluded walks in both formats."
+      inputs:
+        workspaces_in_order: "spec-manifest AC-84 root, child, empty, missing and excluded, with its permission probe."
+        commands: ["check", "check --json"]
+      expected_output:
+        exit_codes_for_each_command: [78, 78, 0, 0, 0]
+        failed_cases: "stderr names specs or specs/private respectively and the OS error. Text prints no success verdict."
+        json_each_failure: {diagnostic_kind: discovery_error, severity: error, message_has_path_and_os_error: true, summary_errors: 1}
+        successful_text_in_order: ["All 0 specs passed structural checks.", "All 0 specs passed structural checks.", "All 1 specs passed structural checks."]
+        successful_json_summary_errors: [0, 0, 0]
+      references_constraints: [C-14, C-25]
+      priority: high
+
+    - id: AC-82
+      description: "The opt-in test walk reports its own directory error."
+      inputs:
+        workspace: "spec-manifest AC-85, with its permission probe and the valid annotated sample outside tests/private."
+        commands: ["check --test", "check --test --json"]
+        cases: ["unreadable tests/private", "same directory excluded by name"]
+      expected_output:
+        exit_codes_for_each_command: [78, 0]
+        failure_stderr_and_json_message: "Identify tests/private and the OS error."
+        failure_json_diagnostic: {kind: discovery_error, severity: error}
+        regular_check_without_test_exit: 0
+      references_constraints: [C-09, C-14, C-25]
+      priority: high
+
+    - id: AC-83
+      description: Both opt-in scans report annotations only from files selected by the manifest.
+      inputs:
+        workspace: One valid approved parcel spec declaring AC-01 through AC-03. Use threshold strictness and settings.tests_glob set to tests/**/*.py.
+        file: "One Python file containing '# @spec parcel' on line 1, '# @ac AC-99' on line 2 and an empty test_parcel function. The spec has no AC-99."
+        paths_in_order: [tests/test_parcel.py, other/test_parcel.py, other/parcel_test.py]
+        action: Run check --test --strict in text and JSON with the same file contents at each location. The last name also matches the default test walk.
+      expected_output:
+        exit_codes_in_order: [1, 0, 0]
+        diagnostic_kinds_in_order: [[unknown_ac_ref, unreachable_annotation], [], []]
+        selected_diagnostics: Both are errors naming tests/test_parcel.py, line 2 and AC-99.
+        strict_without_test_on_selected_file: Exit 0 with no diagnostics.
+      references_constraints: [C-07, C-09, C-10]
+      priority: high
+
+    - id: AC-84
+      description: A Go raw string that ends in a backslash does not hide a broken reference after it.
+      inputs:
+        workspace: "Tier 1 spec demo declaring AC-01 and AC-02. No spec named nosuch. Manifest with settings.strictness annotation and no tests_glob."
+        file_x_test_go: "Line 3 '// @spec demo', line 4 '// @ac AC-01', line 5 a TestA whose subtest named demo/AC-01 calls strings.HasPrefix(\"a\", `\\`), line 6 '// @spec nosuch', line 7 a TestB with a subtest named nosuch. No line annotates an AC after line 6. The raw string on line 5 holds one backslash."
+        variants_in_order: ["the raw string `\\` on line 5", "the interpreted string \"\\\\\" on line 5, the same one-byte value"]
+        typescript_file_a_test_ts: "In a workspace with the same spec and manifest and no Go file: line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01') whose body assigns the template literal `a\\`b` (an escaped backtick), line 4 '// @spec nosuch', line 5 test('nosuch')."
+        command: check --test --json, once per Go variant and once for the TypeScript file
+      expected_output:
+        exit_codes_in_order: [1, 1]
+        diagnostic_kinds_in_order: [[unknown_spec_ref], [unknown_spec_ref]]
+        unknown_spec_ref: "an error with spec_id nosuch whose message names x_test.go:6"
+        typescript_file: "exit 1 with one unknown_spec_ref, spec_id nosuch, whose message names a.test.ts:4: the escaped backtick does not end the template literal"
+      references_constraints: [C-09]
+      priority: high
+
+    - id: AC-85
+      description: A backtick inside a TypeScript regex literal or block comment does not hide a broken reference after it, and a division slash does not expose payload.
+      inputs:
+        workspace: "Same spec and manifest as AC-84, with no Go file."
+        file_a_test_ts: "Line 1 '// @spec demo', line 2 '// @ac AC-01', line 3 test('demo/AC-01'), line 4 'const re = /`/;', line 5 '// @spec nosuch', line 6 test('nosuch')."
+        if_file: "The same file with line 4 \"const ok = true, s = 'a'; if (ok) /`/.test(s);\"."
+        block_comment_file: "The same file with line 4 'const m = /* a ` */ 3;'."
+        continued_line_file: "Lines 1 to 3, line 4 \"const s = 'a'; const ok = true &&\", line 5 '  /`/.test(s);', line 6 '// @spec nosuch', line 7 test('nosuch')."
+        division_files_in_order: ["The three AC-104 division files of spec-coverage, with '// @spec nosuch' in place of '// @ac AC-02'."]
+        command: check --test --json, once per file
+      expected_output:
+        file_a_test_ts_if_file_and_block_comment_file: "exit 1 with one unknown_spec_ref, spec_id nosuch, whose message names a.test.ts:5"
+        continued_line_file: "exit 1 with one unknown_spec_ref, spec_id nosuch, whose message names a.test.ts:6"
+        each_division_file: "exit 0 and no diagnostic that names nosuch: the nosuch line is inside the template literal"
+        measured_before_this_criterion: "At 83bff24 a.test.ts and the if, block comment and continued-line files gave exit 0 and no diagnostic. The three division files already gave the expected result."
+      references_constraints: [C-09]
+      priority: high
+
+    - id: AC-86
+      description: A brace, quote or backtick inside a TypeScript regex literal or block comment between two tests does not change the later test's reachability verdict.
+      inputs:
+        workspace: "Tier 1 spec demo declaring AC-01 and AC-02. Manifest with settings.strictness zero-tolerance and no tests_glob. One test file, a.test.ts."
+        file_a_test_ts: "Line 1 '// @spec demo', line 2 \"import { test, expect } from 'vitest';\", line 4 '// @ac AC-01', lines 5 to 7 test('demo/AC-01 before') with the body 'expect(1).toBe(1);', line 9 the variant line, line 11 '// @ac AC-02', lines 12 to 14 test('demo/AC-02 after') with the same body. Lines 3, 8 and 10 are blank."
+        negative_control: "The same file with the line 12 title 'second case has no token', which carries no pair."
+        failing_variants_in_order: ["const re = /\\{/;", "const re = /a{/;", "const re = /[{]/;", "const re = /a\\/b{/;", "const re = /status=\\{isDown\\s*\\?\\s*['\"]down['\"]\\}/;", "const re = /invalidateQueries\\(\\{\\s*queryKey:\\s*NOTIFICATIONS_KEY/;", "const re = /`/;", "const m = /* a ` */ 3;"]
+        control_variants_in_order: ["const re = /invalidateQueries\\x28\\x7b\\s*queryKey:\\s*NOTIFICATIONS_KEY/;", "const re = /invalidateQueries\\(/;", "const re = /onClick=[(]/;", "const re = /[}]/;", "const re = /\\x7b/;", "const s = '{(dirty || scanDirty) && (';", "const x = 6 / 2 / 3;"]
+        commands: ["check --test --json", "check --test", "coverage --json --strictness annotation"]
+      expected_output:
+        every_variant: "check --test --json exits 0 with no diagnostic"
+        every_variant_with_negative_control: "check --test --json exits 1 with exactly one diagnostic, an unreachable_annotation error whose message names a.test.ts:11 and demo/AC-02, and no unreachable_annotation_unknown. This is the result for the file with line 9 blank."
+        text_and_json_agree: "For the /[{]/ variant and its negative control, check --test gives the same exit code as --json and the same diagnostics by kind, severity, file, line and pair. The negative control's text output has one line starting 'error [unreachable_annotation]' that names a.test.ts:11 and demo/AC-02. The variant's text output has no diagnostic line."
+        coverage: "exit 0 and demo 100 percent for every variant, with and without the negative control. The criterion rows for AC-01 and AC-02 each list files [a.test.ts]."
+        measured_before_this_criterion: "At 83bff24 the first six failing variants gave one unreachable_annotation_unknown warning for a.test.ts:11 in both forms, in text and JSON alike, so the negative control exited 0. /`/ and the block comment variant gave no diagnostic in either form and coverage 50 percent. The control variants already gave the expected results; the hex spelling of the OpenWatch pattern gave the definite error and exit 1 for the negative control."
+      references_constraints: [C-10, C-23]
+      priority: critical
+
+    - id: AC-87
+      description: A brace inside a TypeScript regex literal in a test body does not end that test early.
+      inputs:
+        workspace: "Same workspace as AC-86."
+        file_a_test_ts: "The AC-86 file with line 9 blank, where line 6 holds the body variant instead of 'expect(1).toBe(1);'."
+        body_variants_in_order: ["expect('a{').toMatch(/[{]/);", "return /[{]/.test('a{');"]
+        negative_control: "Each variant file with the line 12 title 'second case has no token'."
+        commands: ["check --test --json", "coverage --json --strictness annotation"]
+      expected_output:
+        each_variant: "check --test exits 0 with no diagnostic"
+        each_variant_with_negative_control: "check --test exits 1 with exactly one unreachable_annotation error whose message names a.test.ts:11 and demo/AC-02"
+        coverage: "exit 0 and demo 100 percent in every file. The criterion rows for AC-01 and AC-02 each list files [a.test.ts]."
+        measured_before_this_criterion: "At 83bff24 both variants gave an unreachable_annotation error for a.test.ts:11 and exit 1, though the line 12 title carries demo/AC-02."
+      references_constraints: [C-10, C-23]
+      priority: critical
+
   changelog:
+    - version: "9.2.0"
+      date: "2026-12-04"
+      author: "specter-team"
+      type: minor
+      description: "Read a TypeScript or JavaScript regex literal as data in both scans. C-09 applies the regex rule of spec-coverage C-11, and AC-85 binds it. C-23 finds TS/JS test bodies and scopes from code only, and AC-86 and AC-87 bind a regex or block comment between tests and a regex inside a test body, including the full OpenWatch pattern and text and JSON agreement."
+    - version: "9.1.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: minor
+      description: "End a Go raw string at the next backtick in the test-annotation scan, as spec-coverage C-11 does. AC-84 binds it."
+    - version: "9.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Use manifest-selected test files for both opt-in annotation scans. Existing workspaces with a test glob can gain or lose diagnostics and change exit code."
+    - version: "8.5.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Report a failed spec or test-file walk in both formats. Reserve exit 78 for discovery failures under C-25."
+    - version: "8.4.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "C-24 orders spec-file findings by spec id and declaration within each rule, and test-file findings by source position within each rule. AC-76 through AC-79 cover exact and repeated output and forwarding early diagnostics in producer order. AC-80 checks domain warnings in both formats."
+    - version: "8.3.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Keep the 4 MiB cap and skip warning in C-12. Apply spec-security C-01 to file type checks, bounded reads and growth detection. Align AC-20 with the opened-file check."
+    - version: "8.2.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "8.2.0"
+      date: "2026-11-12"
+      author: "specter-team"
+      type: minor
+      description: >-
+        Clarify C-23 registration eligibility and unmodeled control flow; add
+        AC-69 through AC-75. Registration support is checked before name
+        selection. Supported names still win over uncertain body output.
+        Deferred, concurrent, short-circuit and ordinary callback routes stay
+        unknown, with original source attribution and existing gates. Standard
+        Go roots exclude receivers, lowercase name boundaries and invalid
+        signatures; TestMain with *testing.T remains a real test. Aliased
+        testing imports remain outside the supported syntax. At 36df545,
+        real Go runs selected AC-02 from conflicting deferred markers
+        while the checker accepted AC-01. Jest registrations behind
+        false && or uncalled closures produced no target record while the
+        checker accepted their titles. Python with pytest exposed
+        a definite negative for an uncalled nested test declaration. Reported
+        TS/Python body false reachability did not reproduce after the transport
+        change: those cases already warned unknown and remain guard cases.
+        Actual Jest output stayed suite-only; pytest system-out capture selected
+        markers only from executing bodies. This amendment adds bounded clauses
+        and criteria without removing existing obligations. Pair selection,
+        transport policy, record isolation and assertion-success scope do not
+        change. Test coverage is expected to drop until the separate test phase.
+
+    - version: "8.1.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        Add truthful static forecast wording to C-10 and AC-68. Script output
+        uncertainty must not blame only an unrecognized test shape. A definite
+        negative must not offer runtime print as proof of script reachability.
+        Preserve diagnostic kinds, severity, fields, locations and exits. No
+        scanner or verdict change. Existing AC-64 and AC-65 govern replay checks
+        for each Go control and reporter record; their evidence repairs need no
+        new behavior. The ^8.0.0 dependent ranges still accept this minor version.
+
+    - version: "8.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Restrict static script forecasts to supported names. Source-only inputs
+        do not establish reporter channels, testcase attachment or capture order.
+        C-10 and C-23 now require unknown for script output without a selected
+        supported name. Amend AC-15, AC-16, AC-50, AC-51, AC-52, AC-54 and AC-57;
+        clarify AC-55's Go negative control. Preserve the grammar corpus and all
+        509 AC-54 constructions, while separating 284 unknown script body routes
+        from 225 supported routes. These changes require a reviewed test-phase
+        amendment to old checker expectations. Preserve Go framing, name suffixes,
+        helper uncertainty, source lines, duplicates, severity and manual markers.
+        Add AC-64 through AC-67 for measured transport, ordering, name priority
+        and public diagnostics. No ingest, discovery or registration behavior changes.
+
+    - version: "7.1.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        Clarify Go-name material recognition for helper arguments while keeping
+        generic Name recognition for script helpers. Add AC-62 and AC-63 for
+        helper uncertainty and reserved-name priority over uncertain output,
+        with real Go ingest controls and both strictness modes. Preserve AC-60
+        and the existing limits of the static forecast.
+
+    - version: "7.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Use the Go-name suffix context for supported static Go names, matching
+        ingest 7.0.0 priority and literal ownership. Major because a reserved
+        Go name may now displace body evidence and change the forecast. Preserve
+        raw record isolation and existing dynamic unknown policy.
+
+    - version: "6.0.0"
+      date: "2026-11-11"
+      author: "specter-team"
+      type: major
+      description: >-
+        Consume spec-annotation for C-09 references and C-10 reachability;
+        add C-23 and AC-49 through AC-58. Recognition retains raw invalid tokens,
+        all valid siblings, union resolution and existing diagnostic policy.
+        Reachability uses exact ingest selection over decoded, attributable
+        runner records. Both body markers are required; bare logged pairs and
+        later unselected pairs no longer establish reachability. Bound static
+        literal routes and classify unsupported emission as unknown. Corpus
+        parity covers all 149 texts as bodies and name-context runtime projections,
+        with explicit XML transport exclusions and literal round trips. The
+        parity target inventory is independent of ingest output, so dropped
+        candidates remain checked. Go runner terminal framing and Log prefixes
+        participate in body projection rather than silently adding a newline
+        or concatenating user arguments across a runner prefix.
+        Measured before amendment on bf731e8 with a fresh binary: only-AC,
+        only-spec, bare t.Log pair, later body AC, non-first name pair, arbitrary
+        helper argument and whitespace-suffixed Go name all incorrectly exited
+        0 without diagnostics under zero-tolerance; complete-pair controls also
+        passed. AC-14 now separates its description with a slash: Go rewrites
+        its old space separator to underscore, invalidating the complete AC token.
+        Major because this changes an existing criterion input and replaces the
+        old unrestricted runtime-token promise with an explicit static boundary.
+        Sync wiring and sibling TS lexing work are excluded.
+
     - version: "5.0.0"
       date: "2026-09-01"
       author: "specter-team"
       type: major
-      description: "C-09 names what enables the test-annotation scan, `check --test` and `sync --strict`, and states that `settings.strict` is not one of them. AC-47 binds that and AC-48 binds the other half, that the key promotes severity and changes nothing about which diagnostics are discovered. Measured at 96c75ad, on a workspace whose test file references a spec id that does not exist: `sync` with `settings.strict: true` exits 1 and the same workspace with the key removed exits 0, because the key alone decided whether the cross-reference ran. `unknown_spec_ref` carries a hardcoded error severity, so no promotion was involved: removing one manifest key made a broken reference invisible. A severity setting cannot decide which defects are discovered. MAJOR, and this is the point on which the classifier and the rule disagree. `specter diff` reports [additive], because structurally this adds a clause and two criteria. `docs/SPEC_SCHEMA_REFERENCE.md` lists 'narrowing scope in a way that invalidates existing implementations' as MAJOR, and the new MUST NOT invalidates syncCmd's `SyncInput.CheckTestAnnotations` initializer today. The document governs; the classifier sees structure and cannot see an implementation it invalidates. Both dependents cascade: spec-sync and spec-vscode raise their floors from ^4.0.0 to ^5.0.0 and take patch bumps. `resolve dependents spec-check` names exactly those two, checked rather than assumed. C-07 names the three surfaces that check rather than saying every command, because an unnamed surface is one a criterion forgets: `watch` was missing from the first draft of the clause even though it already routes the key, and AC-48 would have stayed green if that routing were deleted. Measured on `watch` for the same fixture: without the key the first cycle reports coverage, which means it reached past the check phase, and with the key it reports FAIL check (1 error(s)). `bugs/SP-SP-047` finding 3."
+      description: "C-09 names what enables the test-annotation scan, `check --test` and `sync --strict`, and states that `settings.strict` is not one of them. AC-47 binds that and AC-48 binds the other half, that the key promotes severity and changes nothing about which diagnostics are discovered. Measured at 96c75ad, on a workspace whose test file references a spec id that does not exist: `sync` with `settings.strict: true` exits 1 and the same workspace with the key removed exits 0, because the key alone decided whether the cross-reference ran. `unknown_spec_ref` carries a hardcoded error severity, so no promotion was involved: removing one manifest key made a broken reference invisible. A severity setting cannot decide which defects are discovered. MAJOR, and this is the point on which the classifier and the rule disagree. `specter diff` reports [additive], because structurally this adds a clause and two criteria. `docs/SPEC_SCHEMA_REFERENCE.md` lists 'narrowing scope in a way that invalidates existing implementations' as MAJOR, and the new MUST NOT invalidates syncCmd's `SyncInput.CheckTestAnnotations` initializer today. The document governs; the classifier sees structure and cannot see an implementation it invalidates. Both dependents cascade: spec-sync and spec-vscode raise their floors from ^4.0.0 to ^5.0.0 and take patch bumps. `resolve dependents spec-check` names exactly those two, checked rather than assumed. C-07 names the three surfaces that check rather than saying every command, because an unnamed surface is one a criterion forgets: `watch` was missing from the first draft of the clause even though it already routes the key, and AC-48 would have stayed green if that routing were deleted. Measured on `watch` for the same fixture: without the key the first cycle reports coverage, which means it reached past the check phase, and with the key it reports FAIL check (1 error(s)). diagnostic severity handling finding 3."
 
     - version: "4.0.0"
       date: "2026-08-30"
@@ -896,7 +2568,7 @@ spec:
       date: "2026-08-30"
       author: "specter-team"
       type: minor
-      description: "C-14 gains the three states that end a `check` run before any structural rule executes, and AC-46 binds them. Measured at b3d02c9: a schema-valid spec depending on a spec that does not exist gives `check --json` rc=1 with zero bytes on stdout, and a parse failure and a rejected manifest do the same. C-14 already required the document to be written in full before the exit-code decision, so this is a conformance failure rather than a gap, and the constraint now says so instead of leaving it to be inferred from a rule about severity routing. The cost is not limited to CI: the VS Code extension's jsonDocumentFrom throws on an empty stream, and extension.ts runs parse and check through Promise.all, so one unparseable spec discards the parse result that succeeded and freezes on-save diagnostics and the coverage tree for every file in the workspace. A workspace with a broken cross-spec reference gets no Problems-panel entry for it at all. AC-46 asserts one render site rather than three emitters, because the defect is an omission at an early return and adding an emitter per branch leaves the next early return to be forgotten the same way. Minor: a new clause and a new criterion, with no criterion removed and no `inputs` changed on an existing one. `bugs/SP-SP-032`."
+      description: "C-14 gains the three states that end a `check` run before any structural rule executes, and AC-46 binds them. Measured at b3d02c9: a schema-valid spec depending on a spec that does not exist gives `check --json` rc=1 with zero bytes on stdout, and a parse failure and a rejected manifest do the same. C-14 already required the document to be written in full before the exit-code decision, so this is a conformance failure rather than a gap, and the constraint now says so instead of leaving it to be inferred from a rule about severity routing. The cost is not limited to CI: the VS Code extension's jsonDocumentFrom throws on an empty stream, and extension.ts runs parse and check through Promise.all, so one unparseable spec discards the parse result that succeeded and freezes on-save diagnostics and the coverage tree for every file in the workspace. A workspace with a broken cross-spec reference gets no Problems-panel entry for it at all. AC-46 asserts one render site rather than three emitters, because the defect is an omission at an early return and adding an emitter per branch leaves the next early return to be forgotten the same way. Minor: a new clause and a new criterion, with no criterion removed and no `inputs` changed on an existing one."
 
     - version: "3.1.0"
       date: "2026-08-30"
@@ -917,7 +2589,7 @@ spec:
       date: "2026-08-27"
       author: "specter-team"
       type: major
-      description: "Retract version-change classification from this spec. Remove C-04, AC-04 and AC-05, the objective summary's promise to detect breaking changes between spec versions, the matching `scope.includes` entry, and the `deep-diff` differ dependency that existed only for them. `bugs/SP-SP-018`: no production caller populates `CheckOptions.PreviousVersions`, so the branch calling `ClassifyChanges` was unreachable and `check` emitted no change diagnostic on a constraint rewritten to the opposite meaning. The three criteria nonetheless reported covered, because the only callers were tests invoking the pure function directly, which is why the record is graded P1 false confidence rather than a lower defect. Retracted rather than reworded: `spec-diff` owns version comparison and carries the constraints, the corpora and the tests for it, so a rewritten checker-owned criterion would invent a second version policy and recreate the defect under new wording. Any future previous-version feature reuses `internal/diff`. Major because constraints and criteria are removed."
+      description: "Retract version-change classification from this spec. Remove C-04, AC-04 and AC-05, the objective summary's promise to detect breaking changes between spec versions, the matching `scope.includes` entry, and the `deep-diff` differ dependency that existed only for them. change classification: no production caller populates `CheckOptions.PreviousVersions`, so the branch calling `ClassifyChanges` was unreachable and `check` emitted no change diagnostic on a constraint rewritten to the opposite meaning. The three criteria nonetheless reported covered, because the only callers were tests invoking the pure function directly, which is why the record is graded P1 false confidence rather than a lower defect. Retracted rather than reworded: `spec-diff` owns version comparison and carries the constraints, the corpora and the tests for it, so a rewritten checker-owned criterion would invent a second version policy and recreate the defect under new wording. Any future previous-version feature reuses `internal/diff`. Major because constraints and criteria are removed."
     - version: "1.11.1"
       date: "2026-08-23"
       author: "specter-team"
@@ -932,7 +2604,7 @@ spec:
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-18/C-19/C-20 and AC-39..41, roadmap 2A4. The structural-conflict header stops attributing the upstream constraint id to the downstream spec (SP-SP-014). The dead required-keywords are removed rather than activated, because activating them widens a false-positive surface C-05 declines to bound on a check that is advisory under C-15. And detection scans every dependency edge rather than only `requires`, because a conflicts_with edge is where a contradiction check has the strongest reason to look and the one place it did not."
+      description: "Add C-18/C-19/C-20 and AC-39..41, roadmap 2A4. The structural-conflict header stops attributing the upstream constraint id to the downstream spec. The dead required-keywords are removed rather than activated, because activating them widens a false-positive surface C-05 declines to bound on a check that is advisory under C-15. And detection scans every dependency edge rather than only `requires`, because a conflicts_with edge is where a contradiction check has the strongest reason to look and the one place it did not."
     - version: "1.9.0"
       date: "2026-08-23"
       author: "specter-team"
@@ -942,12 +2614,12 @@ spec:
       date: "2026-08-23"
       author: "specter-team"
       type: minor
-      description: "Add C-15/AC-34..36 and amend C-03, C-05 and C-07: `structural_conflict` becomes advisory. Always info, `--strict` does not upgrade it, the upstream enforcement field does not raise it, and it never contributes to a non-zero exit. C-05 no longer promises zero false positives for it, because that promise contradicted C-03 and because no lexical rule separates a conflict from an enforcement. Roadmap 2A1, closing the build-failure half of bugs/SP-SP-004."
+      description: "Add C-15/AC-34..36 and amend C-03, C-05 and C-07: `structural_conflict` becomes advisory. Always info, `--strict` does not upgrade it, the upstream enforcement field does not raise it, and it never contributes to a non-zero exit. C-05 no longer promises zero false positives for it, because that promise contradicted C-03 and because no lexical rule separates a conflict from an enforcement. Roadmap 2A1, closing the build-failure half of structural conflict false positives."
     - version: "1.7.0"
       date: "2026-08-16"
       author: "specter-team"
       type: minor
-      description: "v0.15, exit-code parity between `check` and `check --json` (bugs/SP-SP-021). Add C-14 and AC-28 through AC-33. On a workspace with one error, `specter check` exits 1 and `specter check --json` exits 0. The diagnostics are present and correct in the document, so only the verdict is lost, and the verdict is the part an automated caller reads. A CI job that uses `--json` for structured diagnostics has a check gate that never fails, for any kind, at any severity. Three decisions are recorded here. First, the existing `exit_code_nonzero` criteria did not already cover this. Each of them names its invocation in `inputs`, and none of those invocations carries `--json`. The current binary satisfies all of them as written, so the contract was silent. This is a gap rather than a conformance failure. That reading matches how the identical case was settled for `coverage` in the v0.13 D3 audit, which added spec-coverage C-29 instead of declaring the older criteria violated. Second, the rule is scoped to `check`. Per-command parity constraints are the existing house form (spec-coverage C-29, spec-sync C-07). A constraint in this spec also cannot bind a command this spec does not describe. A format-parity rule would not catch the separate `diff` defect either, because that exit code is wrong in both formats. Third, C-14 defines the JSON exit code as the code text mode produces, so it never restates severity routing. Warning-only and info-only runs exit 0 in both formats, and a `--strict` run that upgrades warnings to errors exits 1 in both. AC-33 states what the document must hold on a non-zero exit, in terms of the diagnostics and stdout, and mandates no new field."
+      description: "v0.15, exit-code parity between `check` and `check --json`. Add C-14 and AC-28 through AC-33. On a workspace with one error, `specter check` exits 1 and `specter check --json` exits 0. The diagnostics are present and correct in the document, so only the verdict is lost, and the verdict is the part an automated caller reads. A CI job that uses `--json` for structured diagnostics has a check gate that never fails, for any kind, at any severity. Three decisions are recorded here. First, the existing `exit_code_nonzero` criteria did not already cover this. Each of them names its invocation in `inputs`, and none of those invocations carries `--json`. The current binary satisfies all of them as written, so the contract was silent. This is a gap rather than a conformance failure. That reading matches how the identical case was settled for `coverage` in the v0.13 D3 audit, which added spec-coverage C-29 instead of declaring the older criteria violated. Second, the rule is scoped to `check`. Per-command parity constraints are the existing house form (spec-coverage C-29, spec-sync C-07). A constraint in this spec also cannot bind a command this spec does not describe. A format-parity rule would not catch the separate `diff` defect either, because that exit code is wrong in both formats. Third, C-14 defines the JSON exit code as the code text mode produces, so it never restates severity routing. Warning-only and info-only runs exit 0 in both formats, and a `--strict` run that upgrades warnings to errors exits 1 in both. AC-33 states what the document must hold on a non-zero exit, in terms of the diagnostics and stdout, and mandates no new field."
     - version: "1.6.0"
       date: "2026-08-16"
       author: "specter-team"

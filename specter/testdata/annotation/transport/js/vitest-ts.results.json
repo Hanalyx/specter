@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "spec_id": "other-spec",
+      "ac_id": "AC-01",
+      "status": "passed",
+      "passed": true
+    },
+    {
+      "spec_id": "other-spec",
+      "ac_id": "AC-02",
+      "status": "passed",
+      "passed": true
+    },
+    {
+      "spec_id": "transport-spec",
+      "ac_id": "AC-01",
+      "status": "passed",
+      "passed": true
+    }
+  ]
+}

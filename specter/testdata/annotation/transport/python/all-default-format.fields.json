@@ -1,0 +1,95 @@
+{
+  "mode": "all-default-format",
+  "command": [
+    "/usr/bin/python3",
+    "-m",
+    "pytest",
+    "-c",
+    "/dev/null",
+    "-q",
+    "/tmp/runner-transport-python-go-measure/test_transport.py",
+    "--junitxml=/tmp/runner-transport-python-go-measure/all-default-format.xml",
+    "-o",
+    "junit_logging=all"
+  ],
+  "runner_exit": 0,
+  "ingest_exit": 0,
+  "cases": [
+    {
+      "name": "test_print",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_logging",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\nWARNING  root:test_transport.py:15 // @spec transport-spec\nWARNING  root:test_transport.py:16 // @ac AC-01\n--------------------------------- Captured Out ---------------------------------\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_warning",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_mock",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_interleave",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\nWARNING  root:test_transport.py:35 // @spec other-spec\nWARNING  root:test_transport.py:36 // @ac AC-02\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_duplicate",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\nWARNING  root:test_transport.py:43 // @spec other-spec\nWARNING  root:test_transport.py:45 // @ac AC-02 AC-02\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n// @ac AC-01 AC-01\n// @spec other-spec\n// @ac AC-02\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_split_spec",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec transport-spec\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_split_ac",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @ac AC-01\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_name[transport-spec/AC-01]",
+      "classname": "",
+      "system-out": "--------------------------------- Captured Log ---------------------------------\n\n--------------------------------- Captured Out ---------------------------------\n// @spec other-spec\n// @ac AC-02\n\n",
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    }
+  ],
+  "suite_output": [
+    {
+      "out": null,
+      "err": null
+    }
+  ],
+  "results": {
+    "results": [
+      {
+        "spec_id": "other-spec",
+        "ac_id": "AC-02",
+        "status": "passed",
+        "passed": true
+      },
+      {
+        "spec_id": "transport-spec",
+        "ac_id": "AC-01",
+        "status": "passed",
+        "passed": true
+      }
+    ]
+  }
+}

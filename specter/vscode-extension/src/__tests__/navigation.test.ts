@@ -7,7 +7,7 @@ import {
   resolveDefinitionTarget,
 } from '../navigation';
 
-import type { SpecIndex } from '../types';
+import type { HoverResult, SpecIndex } from '../types';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -65,54 +65,58 @@ const specIndex: SpecIndex = {
 
 // @ac AC-06
 describe('[spec-vscode/AC-06] buildConstraintHover', () => {
+  // The inputs of spec-vscode 10.0.0 (C-38): the criteria the report measured
+  // covered and the criteria it measured uncovered, as two lists.
+  // HOVER-INTERFACE.md states the shape. The cast keeps the other criteria
+  // of this file compiling whatever the helper declares, so a helper that
+  // does not take these inputs fails the assertions below and not the type
+  // check.
+  const constraintHover = buildConstraintHover as unknown as (
+    index: SpecIndex,
+    specID: string,
+    constraintID: string,
+    ctx: { coveredACIDs: string[]; uncoveredACIDs: string[] },
+  ) => HoverResult;
+  // AC-01 is measured covered and AC-02 is measured uncovered.
+  const measured = { coveredACIDs: ['AC-01'], uncoveredACIDs: ['AC-02'] };
+
   it('shows the constraint description on hover over a constraint ID', () => {
-    const hover = buildConstraintHover(specIndex, 'payment-create-intent', 'C-01', {
-      coveredACIDs: ['AC-01'],
-    });
+    const hover = constraintHover(specIndex, 'payment-create-intent', 'C-01', measured);
     expect(hover.contents).toContain('MUST validate currency against ISO 4217');
   });
 
   it('lists the AC IDs that reference this constraint', () => {
-    const hover = buildConstraintHover(specIndex, 'payment-create-intent', 'C-01', {
-      coveredACIDs: ['AC-01'],
-    });
+    const hover = constraintHover(specIndex, 'payment-create-intent', 'C-01', measured);
     expect(hover.contents).toContain('AC-01');
     expect(hover.contents).toContain('AC-02');
   });
 
   it('indicates coverage status for each referencing AC', () => {
-    const hover = buildConstraintHover(specIndex, 'payment-create-intent', 'C-01', {
-      coveredACIDs: ['AC-01'], // AC-02 is not covered
-    });
-    // AC-01 is covered, AC-02 is not
-    expect(hover.contents.toLowerCase()).toMatch(/ac-01.*covered|covered.*ac-01/i);
-    expect(hover.contents.toLowerCase()).toMatch(/ac-02.*uncovered|uncovered.*ac-02/i);
+    const hover = constraintHover(specIndex, 'payment-create-intent', 'C-01', measured);
+    const lines = hover.contents.split('\n');
+    expect(lines).toContain('  - AC-01 (covered)');
+    expect(lines).toContain('  - AC-02 (uncovered)');
   });
 
   it('warns prominently when no AC references the constraint', () => {
-    const hover = buildConstraintHover(specIndex, 'payment-create-intent', 'C-03', {
-      coveredACIDs: [],
-    });
-    expect(hover.contents).toContain('No AC references this constraint');
+    const hover = constraintHover(specIndex, 'payment-create-intent', 'C-03', measured);
+    expect(hover.contents).toContain('No AC references this constraint.');
   });
 
   it('returns empty hover for unknown spec', () => {
-    const hover = buildConstraintHover(specIndex, 'nonexistent-spec', 'C-01', {
-      coveredACIDs: [],
-    });
+    const hover = constraintHover(specIndex, 'nonexistent-spec', 'C-01', measured);
     expect(hover.contents).toBe('');
   });
 
   it('returns empty hover for unknown constraint ID', () => {
-    const hover = buildConstraintHover(specIndex, 'payment-create-intent', 'C-99', {
-      coveredACIDs: [],
-    });
+    const hover = constraintHover(specIndex, 'payment-create-intent', 'C-99', measured);
     expect(hover.contents).toBe('');
   });
 
   it('shows all referencing ACs when constraint is referenced by multiple', () => {
-    const hover = buildConstraintHover(specIndex, 'payment-create-intent', 'C-01', {
+    const hover = constraintHover(specIndex, 'payment-create-intent', 'C-01', {
       coveredACIDs: ['AC-01', 'AC-02'],
+      uncoveredACIDs: [],
     });
     // Both AC-01 and AC-02 reference C-01
     expect(hover.contents).toContain('AC-01');

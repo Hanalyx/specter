@@ -57,3 +57,25 @@ var worstOrder = map[Status]int{
 	StatusFailed:  2,
 	StatusErrored: 3,
 }
+
+// RunnerFile holds the test occurrences observed before criterion pairs are merged.
+// One completed case may select several pairs but contributes just one test name.
+type RunnerFile struct {
+	Results               []TestResult
+	ExtractedTests        []string
+	DroppedTests          []string
+	ZeroTestEventPackages int
+}
+
+func (f RunnerFile) Scanned() int {
+	return len(f.ExtractedTests) + len(f.DroppedTests)
+}
+
+func (f *RunnerFile) record(name string, selected []TestResult) {
+	if len(selected) == 0 {
+		f.DroppedTests = append(f.DroppedTests, name)
+		return
+	}
+	f.ExtractedTests = append(f.ExtractedTests, name)
+	f.Results = append(f.Results, selected...)
+}

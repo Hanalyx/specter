@@ -1,5 +1,6 @@
 // @spec spec-vscode
 
+import { verdictFromLists } from './coverage';
 import type { SpecIndex, HoverResult, DefinitionTarget } from './types';
 
 // ---------------------------------------------------------------------------
@@ -7,13 +8,16 @@ import type { SpecIndex, HoverResult, DefinitionTarget } from './types';
 // ---------------------------------------------------------------------------
 
 export interface ConstraintHoverContext {
+  /** The covered and uncovered lists of the spec's measured report entry (C-38). */
   coveredACIDs: string[];
+  uncoveredACIDs: string[];
 }
 
 /**
  * Builds a hover card for a constraint ID in a .spec.yaml file, showing:
  *   • Constraint description
- *   • Which ACs reference it, with their coverage status
+ *   • Which ACs reference it, each covered, uncovered or, when it is in
+ *     neither list, not measured
  *   • A prominent warning if no AC references the constraint
  */
 export function buildConstraintHover(
@@ -40,9 +44,7 @@ export function buildConstraintHover(
   } else {
     lines.push('Referenced by:');
     for (const acID of referencingACs) {
-      const isCovered = ctx.coveredACIDs.includes(acID);
-      const status = isCovered ? 'covered' : 'uncovered';
-      lines.push(`  - ${acID} (${status})`);
+      lines.push(`  - ${acID} (${verdictFromLists(ctx.coveredACIDs, ctx.uncoveredACIDs, acID)})`);
     }
   }
 

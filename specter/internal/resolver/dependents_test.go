@@ -13,7 +13,7 @@ import (
 //
 // @ac AC-10
 func TestDependentsOf_DirectDependents_Sorted(t *testing.T) {
-	t.Run("spec-resolve/AC-10 dependents returns sorted direct dependents", func(t *testing.T) {
+	t.Run("spec-resolve/AC-10/dependents returns sorted direct dependents", func(t *testing.T) {
 		// Graph: spec-c → spec-a, spec-b → spec-a, spec-c → spec-b
 		// (spec-a has dependents spec-b and spec-c)
 		inputs := []SpecInput{
@@ -38,7 +38,7 @@ func TestDependentsOf_DirectDependents_Sorted(t *testing.T) {
 //
 // @ac AC-11
 func TestDependentsOf_LeafNode_EmptyResult(t *testing.T) {
-	t.Run("spec-resolve/AC-11 leaf node returns empty slice with no error", func(t *testing.T) {
+	t.Run("spec-resolve/AC-11/leaf node returns empty slice with no error", func(t *testing.T) {
 		// Graph: spec-b → spec-a. spec-b has NO dependents.
 		inputs := []SpecInput{
 			{Spec: makeSpec("spec-a")},
@@ -60,7 +60,7 @@ func TestDependentsOf_LeafNode_EmptyResult(t *testing.T) {
 //
 // @ac AC-12
 func TestDependentsOf_UnknownSpec_ReturnsError(t *testing.T) {
-	t.Run("spec-resolve/AC-12 unknown spec id returns error", func(t *testing.T) {
+	t.Run("spec-resolve/AC-12/unknown spec id returns error", func(t *testing.T) {
 		inputs := []SpecInput{
 			{Spec: makeSpec("spec-a")},
 		}
@@ -81,7 +81,7 @@ func TestDependentsOf_UnknownSpec_ReturnsError(t *testing.T) {
 //
 // @ac AC-14
 func TestDependentsOf_DeterministicOrder(t *testing.T) {
-	t.Run("spec-resolve/AC-14 dependents output is sorted lexicographically", func(t *testing.T) {
+	t.Run("spec-resolve/AC-14/dependents output is sorted lexicographically", func(t *testing.T) {
 		// 5 dependents in mixed-case-insensitive order
 		inputs := []SpecInput{
 			{Spec: makeSpec("base")},

@@ -1,4 +1,4 @@
-// parse_required_test.go -- CLI integration test for bugs/SP-SP-093: a spec
+// parse_required_test.go -- CLI integration test for missing required fields: a spec
 // missing several required fields gets one required error per field
 // (spec-parse 1.5.0, AC-22).
 //
@@ -29,7 +29,7 @@ func readMissingThreeFixture(t *testing.T) string {
 // @spec spec-parse
 // @ac AC-22
 func TestParseJSONTypesEachMissingFieldRequired(t *testing.T) {
-	t.Run("spec-parse/AC-22 parse --json gives one required error per missing field", func(t *testing.T) {
+	t.Run("spec-parse/AC-22/parse --json gives one required error per missing field", func(t *testing.T) {
 		dir := parseProbeWorkspace(t, readMissingThreeFixture(t))
 		out, stderr, code := runCLISplit(t, dir, "parse", "--json")
 		if code != 1 {
@@ -74,7 +74,7 @@ func TestParseJSONTypesEachMissingFieldRequired(t *testing.T) {
 // @spec spec-parse
 // @ac AC-22
 func TestDoctorPatternNamesMissingFieldsRequired(t *testing.T) {
-	t.Run("spec-parse/AC-22 doctor reports the pattern as required, not validation", func(t *testing.T) {
+	t.Run("spec-parse/AC-22/doctor reports the pattern as required, not validation", func(t *testing.T) {
 		dir := t.TempDir()
 		body := readMissingThreeFixture(t)
 		writeSpec(t, dir, "pay-a.spec.yaml", body)

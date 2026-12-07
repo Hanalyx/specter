@@ -15,7 +15,7 @@ import (
 //
 // @ac AC-46
 func TestParseManifest_SpecsDir_RejectsAbsolutePath(t *testing.T) {
-	t.Run("spec-manifest/AC-46 specs_dir rejects absolute Unix path", func(t *testing.T) {
+	t.Run("spec-manifest/AC-46/specs_dir rejects absolute Unix path", func(t *testing.T) {
 		_, err := ParseManifest("system: { name: x }\nsettings:\n  specs_dir: /etc\n")
 		if err == nil {
 			t.Fatal("expected error for absolute path, got nil")
@@ -46,7 +46,7 @@ settings:
 
 // @ac AC-46
 func TestParseManifest_SpecsDir_RejectsParentTraversal(t *testing.T) {
-	t.Run("spec-manifest/AC-46 specs_dir rejects path containing .. segments", func(t *testing.T) {
+	t.Run("spec-manifest/AC-46/specs_dir rejects path containing .. segments", func(t *testing.T) {
 		_, err := ParseManifest("system: { name: x }\nsettings:\n  specs_dir: ../../../home/victim\n")
 		if err == nil {
 			t.Fatal("expected error for parent-traversal path, got nil")
@@ -56,7 +56,7 @@ func TestParseManifest_SpecsDir_RejectsParentTraversal(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-46 specs_dir rejects lexically-cleaned escape", func(t *testing.T) {
+	t.Run("spec-manifest/AC-46/specs_dir rejects lexically-cleaned escape", func(t *testing.T) {
 		// foo/../../../home/victim cleans to ../../home/victim — still
 		// escapes the workspace. The check must catch this even though
 		// the raw string starts with foo/ (not ..).
@@ -82,7 +82,7 @@ func TestParseManifest_SpecsDir_AcceptsRelative(t *testing.T) {
 		{"current-dir with subdir", "./src/specs"},
 	}
 	for _, tc := range cases {
-		t.Run("spec-manifest/AC-46 specs_dir accepts safe relative "+tc.name, func(t *testing.T) {
+		t.Run("spec-manifest/AC-46/specs_dir accepts safe relative "+tc.name, func(t *testing.T) {
 			m, err := ParseManifest("system: { name: x }\nsettings:\n  specs_dir: " + tc.path + "\n")
 			if err != nil {
 				t.Errorf("unexpected error for %q: %v", tc.path, err)
@@ -97,7 +97,7 @@ func TestParseManifest_SpecsDir_AcceptsRelative(t *testing.T) {
 
 // @ac AC-46
 func TestParseManifest_SpecsDir_DefaultUnchanged(t *testing.T) {
-	t.Run("spec-manifest/AC-46 unset specs_dir defaults to specs (no error)", func(t *testing.T) {
+	t.Run("spec-manifest/AC-46/unset specs_dir defaults to specs (no error)", func(t *testing.T) {
 		m, err := ParseManifest("system: { name: x }\n")
 		if err != nil {
 			t.Fatalf("ParseManifest with default settings: %v", err)

@@ -33,7 +33,7 @@ func readManifest(t *testing.T, dir string) string {
 // `specter init --refresh` updates only domains.default.specs and preserves
 // every other field — settings, custom domains, system metadata.
 func TestInit_Refresh_PreservesOtherFields(t *testing.T) {
-	t.Run("spec-manifest/AC-23 refresh preserves other fields", func(t *testing.T) {
+	t.Run("spec-manifest/AC-23/refresh preserves other fields", func(t *testing.T) {
 		dir := t.TempDir()
 		// Pre-existing manifest: domains.default.specs lists spec-a; custom
 		// domains.auth.specs lists spec-b; settings.strict is true.
@@ -94,7 +94,7 @@ domains:
 // Specs that used to be in domains.default.specs but are no longer on disk
 // get removed. The summary line names the change counts.
 func TestInit_Refresh_RemovesDeletedSpecs(t *testing.T) {
-	t.Run("spec-manifest/AC-24 refresh removes deleted specs", func(t *testing.T) {
+	t.Run("spec-manifest/AC-24/refresh removes deleted specs", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestRaw(t, dir, `system:
   name: test
@@ -132,7 +132,7 @@ domains:
 // @ac AC-25
 // `--dry-run` prints the diff but writes nothing.
 func TestInit_Refresh_DryRun_DoesNotWrite(t *testing.T) {
-	t.Run("spec-manifest/AC-25 refresh dry run does not write", func(t *testing.T) {
+	t.Run("spec-manifest/AC-25/refresh dry run does not write", func(t *testing.T) {
 		dir := t.TempDir()
 		original := `system:
   name: test
@@ -173,7 +173,7 @@ domains:
 // --refresh and --force are mutually exclusive. Attempting both fails with
 // a clear message and writes nothing.
 func TestInit_Refresh_ForceConflict_Errors(t *testing.T) {
-	t.Run("spec-manifest/AC-26 refresh force conflict errors", func(t *testing.T) {
+	t.Run("spec-manifest/AC-26/refresh force conflict errors", func(t *testing.T) {
 		dir := t.TempDir()
 		original := `system:
   name: test
@@ -209,11 +209,11 @@ domains:
 // @spec spec-manifest
 // @ac AC-77
 //
-// bugs/SP-SP-093: init's drift note compared the pattern's error count with
+// missing required fields: init's drift note compared the pattern's error count with
 // the number of failing files. Each spec here carries three required errors at
 // spec, so the count is six for two files and the note used to go silent.
 func TestInit_DriftNote_CountsFilesNotErrors(t *testing.T) {
-	t.Run("spec-manifest/AC-77 drift note fires when each failing spec has several errors of one pattern", func(t *testing.T) {
+	t.Run("spec-manifest/AC-77/drift note fires when each failing spec has several errors of one pattern", func(t *testing.T) {
 		data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "invalid", "missing-three-required.spec.yaml"))
 		if err != nil {
 			t.Fatalf("read fixture: %v", err)

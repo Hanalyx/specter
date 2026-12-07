@@ -4,6 +4,7 @@ name: Pre-Release Test Suite
 # Tier 1: Unit tests (go vet, go test, build)
 # Tier 2: Dogfood (specter validates its own specs)
 # Tier 3: Real-world validation against 12 open-source repos
+# Release gate: make release-gate on a toolchain the job installs itself
 
 on:
   # Tag push: catch-all safety net before the GitHub Release publishes.
@@ -32,7 +33,7 @@ jobs:
     name: "Tier 1: Unit Tests"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: specter/go.mod
@@ -59,7 +60,7 @@ jobs:
         run: go test ./...
 
       - name: Test (race detector)
-        run: go test -race ./...
+        run: make test-race
 
       - name: Vulnerability scan
         run: |
@@ -81,7 +82,7 @@ jobs:
     needs: tier1-unit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Download binary
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -119,6 +120,40 @@ jobs:
         # --strictness annotation keeps this step independent of the
         # results file.
         run: bin/specter sync --strictness annotation
+
+  # --- Release gate ---
+  # specs/spec-release-gate.spec.yaml. C-08: the job declares its own
+  # toolchain and builds the candidate from this checkout. It never runs the
+  # gate on the downloaded tier1 binary. C-07: the gate step runs exactly
+  # `make release-gate` in specter, and neither the step nor the job has an
+  # `if` or `continue-on-error` key. `release-gate check-callers` enforces both.
+  release-gate:
+    name: "Release gate"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: specter/go.mod
+          cache-dependency-path: specter/go.sum
+
+      # The Node major matches ci.yml's setup-node step.
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: specter/vscode-extension/package-lock.json
+
+      - name: VS Code extension, install
+        working-directory: specter/vscode-extension
+        run: npm ci
+
+      - name: Build the candidate binary
+        run: make build
+
+      - name: Release gate
+        run: make release-gate
 
   # --- Tier 3: Real-World Validation ---
   tier3-realworld:
@@ -193,7 +228,7 @@ jobs:
             min_specs: 130
             min_assertions: 1100
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Download binary
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1

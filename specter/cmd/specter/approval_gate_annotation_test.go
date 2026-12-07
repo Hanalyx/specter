@@ -1,4 +1,4 @@
-// approval_gate_annotation_test.go -- CLI integration tests for SP-071: the
+// approval_gate_annotation_test.go -- CLI integration tests for approval gate parity: the
 // approval gate under `settings.annotation` (spec-coverage 1.20.0 C-40/AC-67,
 // spec-sync 2.2.0 AC-19).
 //
@@ -10,8 +10,8 @@
 // `sync` is exercised alongside `coverage` on purpose rather than trusted to
 // inherit. It used to carry its own gate sequence instead of calling the one
 // `coverage` uses, which is why these criteria exist: a one-sided fix would
-// have left the two disagreeing, the shape of bugs/done/SP-SP-066. The copy is
-// gone as of the SP-071 fix and both now route through coverage.GateVerdict.
+// have left the two disagreeing, the shape of annotation gate exit status. The copy is
+// gone as of the approval gate parity fix and both now route through coverage.GateVerdict.
 // The assertions stay, because what stops the copy coming back is a test that
 // fails when the two surfaces disagree, not the absence of the copy today.
 //
@@ -76,9 +76,9 @@ const (
 //
 // C-40: the approval gate fires under the annotation model, permissive does not
 // soften it, and a run holding both violations exits 2 while naming both.
-// bugs/SP-SP-071.
+// approval gate parity.
 func TestApprovalGateUnderAnnotation(t *testing.T) {
-	t.Run("spec-coverage/AC-67 the approval gate fires under settings.annotation", func(t *testing.T) {
+	t.Run("spec-coverage/AC-67/the approval gate fires under settings.annotation", func(t *testing.T) {
 		// C-40(a): permissive governs rule 1 and nothing else, so both values
 		// produce the same code here.
 		for _, c := range []struct {
@@ -140,9 +140,9 @@ func TestApprovalGateUnderAnnotation(t *testing.T) {
 //
 // C-11: sync returns the code coverage returns, and names the same causes.
 // Asserted rather than inherited, because sync carries its own gate sequence.
-// bugs/SP-SP-071.
+// approval gate parity.
 func TestApprovalGateUnderAnnotation_SyncParity(t *testing.T) {
-	t.Run("spec-sync/AC-19 sync matches coverage on the annotation-model approval gate", func(t *testing.T) {
+	t.Run("spec-sync/AC-19/sync matches coverage on the annotation-model approval gate", func(t *testing.T) {
 		for _, c := range []struct {
 			name     string
 			settings string

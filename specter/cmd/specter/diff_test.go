@@ -150,7 +150,7 @@ func execInDir(dir, name string, args ...string) (string, error) {
 
 // @ac AC-01
 func TestDiff_ParseRefSyntax(t *testing.T) {
-	t.Run("spec-diff/AC-01 parse ref syntax", func(t *testing.T) {
+	t.Run("spec-diff/AC-01/parse ref syntax", func(t *testing.T) {
 		// AC-01: path@HEAD~1 is parsed as path=the-path, ref=HEAD~1
 		// We test the readSpecAtRef helper directly (package-level function).
 		dir, _, cleanup := setupGitRepo(t, specV1, specV2)
@@ -183,7 +183,7 @@ func TestDiff_ParseRefSyntax(t *testing.T) {
 
 // @ac AC-02
 func TestDiff_AddedAC(t *testing.T) {
-	t.Run("spec-diff/AC-02 added ac", func(t *testing.T) {
+	t.Run("spec-diff/AC-02/added ac", func(t *testing.T) {
 		// AC-02: AC added between revisions appears as +AC-03: <description>
 		dir, _, cleanup := setupGitRepo(t, specV1, specV2)
 		defer cleanup()
@@ -200,7 +200,7 @@ func TestDiff_AddedAC(t *testing.T) {
 
 // @ac AC-03
 func TestDiff_RemovedAC(t *testing.T) {
-	t.Run("spec-diff/AC-03 removed ac", func(t *testing.T) {
+	t.Run("spec-diff/AC-03/removed ac", func(t *testing.T) {
 		// AC-03: AC removed between revisions appears as -AC-02: <description>
 		dir, _, cleanup := setupGitRepo(t, specV1, specV2)
 		defer cleanup()
@@ -217,7 +217,7 @@ func TestDiff_RemovedAC(t *testing.T) {
 
 // @ac AC-04
 func TestDiff_AddedConstraint(t *testing.T) {
-	t.Run("spec-diff/AC-04 added constraint", func(t *testing.T) {
+	t.Run("spec-diff/AC-04/added constraint", func(t *testing.T) {
 		// AC-04: Constraint added appears as +C-02: <description>
 		dir, _, cleanup := setupGitRepo(t, specV1, specV2)
 		defer cleanup()
@@ -234,7 +234,7 @@ func TestDiff_AddedConstraint(t *testing.T) {
 
 // @ac AC-05
 func TestDiff_DepVersionChange(t *testing.T) {
-	t.Run("spec-diff/AC-05 dep version change", func(t *testing.T) {
+	t.Run("spec-diff/AC-05/dep version change", func(t *testing.T) {
 		// AC-05: depends_on version_range changed appears as ~depends_on auth: any → ^1.0.0
 		dir, _, cleanup := setupGitRepo(t, specV1, specV2)
 		defer cleanup()
@@ -251,7 +251,7 @@ func TestDiff_DepVersionChange(t *testing.T) {
 
 // @ac AC-06
 func TestDiff_RemoveACIsBreaking(t *testing.T) {
-	t.Run("spec-diff/AC-06 remove ac is breaking", func(t *testing.T) {
+	t.Run("spec-diff/AC-06/remove ac is breaking", func(t *testing.T) {
 		// AC-06: Removing an AC is classified as breaking
 		dir, _, cleanup := setupGitRepo(t, specV1, specV2)
 		defer cleanup()
@@ -268,7 +268,7 @@ func TestDiff_RemoveACIsBreaking(t *testing.T) {
 
 // @ac AC-07
 func TestDiff_AddACIsAdditive(t *testing.T) {
-	t.Run("spec-diff/AC-07 add ac is additive", func(t *testing.T) {
+	t.Run("spec-diff/AC-07/add ac is additive", func(t *testing.T) {
 		// AC-07: Adding an AC is classified as additive.
 		// Use specV1 -> a version with AC-03 added but nothing removed.
 		const specOnlyAdd = `spec:
@@ -312,7 +312,7 @@ func TestDiff_AddACIsAdditive(t *testing.T) {
 
 // @ac AC-08
 func TestDiff_DescriptionOnlyIsPatch(t *testing.T) {
-	t.Run("spec-diff/AC-08 description only is patch", func(t *testing.T) {
+	t.Run("spec-diff/AC-08/description only is patch", func(t *testing.T) {
 		// AC-08: Only description changes is classified as patch
 		const specDescChange = `spec:
   id: example
@@ -353,7 +353,7 @@ func TestDiff_DescriptionOnlyIsPatch(t *testing.T) {
 
 // @ac AC-09
 func TestDiff_GitShowFailure(t *testing.T) {
-	t.Run("spec-diff/AC-09 git show failure", func(t *testing.T) {
+	t.Run("spec-diff/AC-09/git show failure", func(t *testing.T) {
 		// AC-09: git show failure exits 1 with a clear error message
 		dir := t.TempDir()
 
@@ -374,7 +374,7 @@ func TestDiff_GitShowFailure(t *testing.T) {
 
 // @ac AC-10 (also covered in internal/diff package, duplicated here for CLI smoke test)
 func TestDiff_NoChanges(t *testing.T) {
-	t.Run("spec-diff/AC-10 no changes", func(t *testing.T) {
+	t.Run("spec-diff/AC-10/no changes", func(t *testing.T) {
 		// AC-10: Two identical specs produce "no changes" output.
 		dir, _, cleanup := setupGitRepo(t, specV1, specV3)
 		defer cleanup()

@@ -221,6 +221,9 @@ func (m *Manifest) GoverningStrictness() string {
 	return m.Settings.Strictness
 }
 
+// HasAnnotationPolicy reports whether the manifest declares the annotation block.
+func (m *Manifest) HasAnnotationPolicy() bool { return m.Settings.Annotation != nil }
+
 // SpecsDir returns the configured specs directory or the default "specs".
 func (m *Manifest) SpecsDir() string {
 	if m.Settings.SpecsDir != "" {

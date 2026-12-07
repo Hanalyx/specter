@@ -1,0 +1,91 @@
+{
+  "mode": "system-err",
+  "command": [
+    "/usr/bin/python3",
+    "-m",
+    "pytest",
+    "-c",
+    "/dev/null",
+    "-q",
+    "/tmp/runner-transport-python-go-measure/test_transport.py",
+    "--junitxml=/tmp/runner-transport-python-go-measure/system-err.xml",
+    "-o",
+    "junit_logging=system-err",
+    "-o",
+    "log_format=%(message)s"
+  ],
+  "runner_exit": 0,
+  "ingest_exit": 0,
+  "cases": [
+    {
+      "name": "test_print",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_logging",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_warning",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_mock",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_interleave",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_duplicate",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_split_spec",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_split_ac",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    },
+    {
+      "name": "test_name[transport-spec/AC-01]",
+      "classname": "",
+      "system-out": null,
+      "system-err": "--------------------------------- Captured Err ---------------------------------\n\n"
+    }
+  ],
+  "suite_output": [
+    {
+      "out": null,
+      "err": null
+    }
+  ],
+  "results": {
+    "results": [
+      {
+        "spec_id": "transport-spec",
+        "ac_id": "AC-01",
+        "status": "passed",
+        "passed": true
+      }
+    ]
+  }
+}

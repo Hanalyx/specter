@@ -64,7 +64,7 @@ func TestCheckConcrete_SeverityFollowsTier(t *testing.T) {
 		{3, "info", false},
 	}
 	for _, c := range cases {
-		t.Run("spec-check/AC-37 tier severity", func(t *testing.T) {
+		t.Run("spec-check/AC-37/tier severity", func(t *testing.T) {
 			dir := concreteWorkspace(t, bareCriterionSpec("bare", c.tier))
 			out, code := runCLI(t, dir, "check", "--concrete")
 
@@ -94,7 +94,7 @@ func TestCheckConcrete_EitherFieldSatisfies(t *testing.T) {
 		{"both", "      inputs:\n        payload: \"one\"\n      expected_output:\n        status: \"ok\"\n"},
 	}
 	for _, c := range cases {
-		t.Run("spec-check/AC-37 "+c.name, func(t *testing.T) {
+		t.Run("spec-check/AC-37/"+c.name, func(t *testing.T) {
 			dir := concreteWorkspace(t, bareCriterionSpec("ok", 1)+c.extra)
 			out, code := runCLI(t, dir, "check", "--concrete")
 			if strings.Contains(out, "vague_criterion") {
@@ -113,7 +113,7 @@ func TestCheckConcrete_EitherFieldSatisfies(t *testing.T) {
 // The strict half is the one that matters. A rule that is silent by default and
 // armed by --strict is not opt-in, because --strict is what CI passes.
 func TestCheckConcrete_OptInAndSilentByDefault(t *testing.T) {
-	t.Run("spec-check/AC-38 opt-in and silent by default", func(t *testing.T) {
+	t.Run("spec-check/AC-38/opt-in and silent by default", func(t *testing.T) {
 		for _, args := range [][]string{{"check"}, {"check", "--strict"}} {
 			dir := concreteWorkspace(t, bareCriterionSpec("bare", 1))
 			out, code := runCLI(t, dir, args...)

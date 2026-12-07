@@ -5,8 +5,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
+	"io/fs"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +47,7 @@ const legacySpecWithTrustLevel = `spec:
 // @ac AC-12
 // doctor --fix strips trust_level and the file parses cleanly afterwards.
 func TestDoctor_Fix_StripsTrustLevel(t *testing.T) {
-	t.Run("spec-doctor/AC-12 fix strips trust_level and file parses cleanly", func(t *testing.T) {
+	t.Run("spec-doctor/AC-12/fix strips trust_level and file parses cleanly", func(t *testing.T) {
 		dir := t.TempDir()
 		specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
 		_ = os.MkdirAll(filepath.Dir(specPath), 0755)
@@ -72,7 +78,7 @@ func TestDoctor_Fix_StripsTrustLevel(t *testing.T) {
 // @ac AC-13
 // doctor --fix --dry-run prints the plan but writes nothing.
 func TestDoctor_Fix_DryRun_DoesNotWrite(t *testing.T) {
-	t.Run("spec-doctor/AC-13 dry-run prints plan and leaves file byte-identical", func(t *testing.T) {
+	t.Run("spec-doctor/AC-13/dry-run prints plan and leaves file byte-identical", func(t *testing.T) {
 		dir := t.TempDir()
 		specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
 		_ = os.MkdirAll(filepath.Dir(specPath), 0755)
@@ -98,7 +104,7 @@ func TestDoctor_Fix_DryRun_DoesNotWrite(t *testing.T) {
 // Regression guard for C-07 — drift surfaces in the parse-error pattern
 // analysis, but the filesystem stays untouched.
 func TestDoctor_NoFix_DoesNotWrite(t *testing.T) {
-	t.Run("spec-doctor/AC-14 plain doctor does not modify any files", func(t *testing.T) {
+	t.Run("spec-doctor/AC-14/plain doctor does not modify any files", func(t *testing.T) {
 		dir := t.TempDir()
 		specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
 		_ = os.MkdirAll(filepath.Dir(specPath), 0755)
@@ -115,7 +121,7 @@ func TestDoctor_NoFix_DoesNotWrite(t *testing.T) {
 // @ac AC-15
 // doctor --fix on a clean workspace (all specs parse) prints "no changes".
 func TestDoctor_Fix_NoChanges_Exits0(t *testing.T) {
-	t.Run("spec-doctor/AC-15 fix on clean workspace prints no changes", func(t *testing.T) {
+	t.Run("spec-doctor/AC-15/fix on clean workspace prints no changes", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "clean.spec.yaml", minimalValidSpec("clean", 3, "AC-01"))
 
@@ -145,7 +151,7 @@ domains:
 // schema_version: 1 at the top. ParseManifest then reports SchemaVersion=1
 // and original content is byte-preserved after the new line.
 func TestDoctor_Fix_Manifest_AddsSchemaVersion(t *testing.T) {
-	t.Run("spec-doctor/AC-16 fix prepends schema_version to manifest lacking it", func(t *testing.T) {
+	t.Run("spec-doctor/AC-16/fix prepends schema_version to manifest lacking it", func(t *testing.T) {
 		dir := t.TempDir()
 		manifestPath := filepath.Join(dir, "specter.yaml")
 		if err := os.WriteFile(manifestPath, []byte(manifestWithoutSchemaVersion), 0644); err != nil {
@@ -196,7 +202,7 @@ func TestDoctor_Fix_Manifest_AddsSchemaVersion(t *testing.T) {
 // doctor --fix on a manifest that already declares schema_version leaves
 // the file byte-unchanged.
 func TestDoctor_Fix_Manifest_AlreadyCanonical_IsNoOp(t *testing.T) {
-	t.Run("spec-doctor/AC-17 fix on already-canonical manifest is byte no-op", func(t *testing.T) {
+	t.Run("spec-doctor/AC-17/fix on already-canonical manifest is byte no-op", func(t *testing.T) {
 		dir := t.TempDir()
 		canonical := "schema_version: 1\n" + manifestWithoutSchemaVersion
 		manifestPath := filepath.Join(dir, "specter.yaml")
@@ -252,7 +258,7 @@ const legacySpecBlockScalarTrustLevel = `spec:
 // scalar emits the `needs manual edit` summary block, leaves the file
 // byte-unchanged, and does NOT include the file in the rewritten count.
 func TestDoctor_Fix_BlockScalar_PrintsManualEditSummary(t *testing.T) {
-	t.Run("spec-doctor/AC-19 block scalar trust_level produces manual-edit summary", func(t *testing.T) {
+	t.Run("spec-doctor/AC-19/block scalar trust_level produces manual-edit summary", func(t *testing.T) {
 		dir := t.TempDir()
 		specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
 		_ = os.MkdirAll(filepath.Dir(specPath), 0755)
@@ -295,7 +301,7 @@ func TestDoctor_Fix_BlockScalar_PrintsManualEditSummary(t *testing.T) {
 // doctor --fix in a workspace with NO specter.yaml does not create one.
 // The manifest canonicalization is a silent no-op when no manifest exists.
 func TestDoctor_Fix_NoManifest_DoesNotCreate(t *testing.T) {
-	t.Run("spec-doctor/AC-18 fix without manifest does not create one", func(t *testing.T) {
+	t.Run("spec-doctor/AC-18/fix without manifest does not create one", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "clean.spec.yaml", minimalValidSpec("clean", 3, "AC-01"))
 
@@ -331,7 +337,7 @@ func TestDoctor_Fix_BetaGate_YesProceeds(t *testing.T) {
 		{"YES", "YES\n"},
 	}
 	for _, tc := range cases {
-		t.Run("spec-doctor/AC-24 interactive "+tc.name+" proceeds", func(t *testing.T) {
+		t.Run("spec-doctor/AC-24/interactive "+tc.name+" proceeds", func(t *testing.T) {
 			var stderr bytes.Buffer
 			proceed, err := confirmFixWithUser(strings.NewReader(tc.stdin), true, &stderr)
 			if err != nil {
@@ -360,19 +366,79 @@ func TestDoctor_Fix_BetaGate_YesProceeds(t *testing.T) {
 	}
 }
 
+// Only the CLI child for a typed-answer case overrides the descriptor check.
+// It still reads the supplied bytes and takes the normal doctor --fix path.
+func init() {
+	if os.Getenv("SPECTER_TEST") == "1" && os.Getenv("SPECTER_TEST_DOCTOR_TTY") == "1" {
+		stdinIsTTY = func() bool { return true }
+	}
+}
+
+func doctorPromptWorkspace(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeSpec(t, dir, "legacy.spec.yaml", legacySpecWithTrustLevel)
+	writeFixture(t, dir, "sentinel.txt", "keep this file\n")
+	return dir
+}
+
+func doctorWorkspaceFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	tree := os.DirFS(dir)
+	files := make(map[string]string)
+	err := fs.WalkDir(tree, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(tree, path)
+		if err == nil {
+			files[path] = string(data)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func doctorNullInput(t *testing.T) *os.File {
+	t.Helper()
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
+func runDoctorFixPrompt(t *testing.T, dir string, stdin io.Reader, typedAnswer bool, flags ...string) (string, string, int) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], append([]string{"doctor", "--fix"}, flags...)...)
+	cmd.Dir = dir
+	tty := "0"
+	if typedAnswer {
+		tty = "1"
+	}
+	cmd.Env = append(os.Environ(), "SPECTER_TEST=1", "SPECTER_TEST_DOCTOR_TTY="+tty)
+	cmd.Stdin = stdin
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var exitErr *exec.ExitError
+	if err := cmd.Run(); err != nil && !errors.As(err, &exitErr) {
+		t.Fatal(err)
+	}
+	return stdout.String(), stderr.String(), cmd.ProcessState.ExitCode()
+}
+
 // @ac AC-25
-// confirmFixWithUser with TTY stdin and any non-affirmative answer
-// (empty, n, N, no, NO, unrecognized string) → returns proceed=false.
-// The CLI integration layer turns proceed=false into "Aborted. No files
-// modified." and exit 0 — that wiring is covered by the live AC-26 test
-// (--yes proceeds) and AC-27 test (non-TTY refuses) which cross-check
-// the file is byte-unchanged.
 func TestDoctor_Fix_BetaGate_DeclineAborts(t *testing.T) {
 	declineInputs := []struct {
 		name  string
 		stdin string
 	}{
 		{"empty (Enter)", "\n"},
+		{"n then EOF", "n"},
 		{"n", "n\n"},
 		{"N", "N\n"},
 		{"no", "no\n"},
@@ -380,14 +446,24 @@ func TestDoctor_Fix_BetaGate_DeclineAborts(t *testing.T) {
 		{"unrecognized", "maybe later\n"},
 	}
 	for _, tc := range declineInputs {
-		t.Run("spec-doctor/AC-25 decline aborts ("+tc.name+")", func(t *testing.T) {
+		t.Run("spec-doctor/AC-25/decline aborts ("+tc.name+")", func(t *testing.T) {
 			var stderr bytes.Buffer
 			proceed, err := confirmFixWithUser(strings.NewReader(tc.stdin), true, &stderr)
 			if err != nil {
-				t.Fatalf("unexpected error from helper with TTY+%q: %v", tc.stdin, err)
+				t.Errorf("unexpected error from helper with TTY+%q: %v", tc.stdin, err)
 			}
 			if proceed {
 				t.Errorf("expected proceed=false for non-affirmative %q, got true", tc.stdin)
+			}
+
+			dir := doctorPromptWorkspace(t)
+			before := doctorWorkspaceFiles(t, dir)
+			out, stderrCLI, code := runDoctorFixPrompt(t, dir, strings.NewReader(tc.stdin), true)
+			if code != 0 || !slices.Contains(strings.Split(out, "\n"), "Aborted. No files modified.") {
+				t.Errorf("typed %q: exit %d, stdout %q, stderr %q", tc.stdin, code, out, stderrCLI)
+			}
+			if after := doctorWorkspaceFiles(t, dir); !maps.Equal(before, after) {
+				t.Errorf("typed %q: workspace changed: before %q, after %q", tc.stdin, before, after)
 			}
 		})
 	}
@@ -396,35 +472,56 @@ func TestDoctor_Fix_BetaGate_DeclineAborts(t *testing.T) {
 // @ac AC-26
 // `--yes` (and `-y`) bypass the warning AND prompt; rewrite proceeds.
 func TestDoctor_Fix_BetaGate_YesFlagBypasses(t *testing.T) {
-	for _, flag := range []string{"--yes", "-y"} {
-		t.Run("spec-doctor/AC-26 "+flag+" bypasses warning and prompt", func(t *testing.T) {
-			dir := t.TempDir()
-			specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
-			_ = os.MkdirAll(filepath.Dir(specPath), 0755)
-			_ = os.WriteFile(specPath, []byte(legacySpecWithTrustLevel), 0644)
+	for _, tc := range []struct{ flag, source string }{
+		{"--yes", "null device"}, {"--yes", "pipe"}, {"-y", "pipe"},
+	} {
+		t.Run("spec-doctor/AC-26/"+tc.flag+" with "+tc.source, func(t *testing.T) {
+			dir := doctorPromptWorkspace(t)
+			want := doctorWorkspaceFiles(t, dir)
+			const path = "specs/legacy.spec.yaml"
+			want[path] = strings.Replace(want[path], "  trust_level: high\n", "", 1)
 
-			out, _ := runCLI(t, dir, "doctor", "--fix", flag)
-
-			if strings.Contains(out, "[BETA]") {
-				t.Errorf("%s must suppress [BETA] warning; got:\n%s", flag, out)
+			var stdin io.Reader = strings.NewReader("n\n")
+			if tc.source == "null device" {
+				stdin = doctorNullInput(t)
 			}
-			if strings.Contains(out, "Continue? (y/N)") {
-				t.Errorf("%s must suppress prompt; got:\n%s", flag, out)
+			out, stderr, code := runDoctorFixPrompt(t, dir, stdin, false, tc.flag)
+			if code != 0 || strings.Contains(out+stderr, "[BETA]") || strings.Contains(out+stderr, "Continue? (y/N)") {
+				t.Errorf("exit %d, stdout %q, stderr %q", code, out, stderr)
 			}
-			after, _ := os.ReadFile(specPath)
-			if strings.Contains(string(after), "trust_level") {
-				t.Errorf("%s must rewrite the file; trust_level still present", flag)
+			if got := doctorWorkspaceFiles(t, dir); !maps.Equal(got, want) {
+				t.Errorf("workspace after repair: got %q, want %q", got, want)
 			}
 		})
 	}
 }
 
 // @ac AC-27
-// Non-TTY stdin (no input available) without --yes → error, file unchanged,
-// exit non-zero. runCLI's default behavior gives the child process EOF on
-// stdin immediately (no input piped), which simulates the CI scenario.
+func TestDoctor_Fix_BetaGate_NullInput(t *testing.T) {
+	t.Run("spec-doctor/AC-27/EOF on null device refuses repair", func(t *testing.T) {
+		dir := doctorPromptWorkspace(t)
+		before := doctorWorkspaceFiles(t, dir)
+		out, stderr, code := runDoctorFixPrompt(t, dir, doctorNullInput(t), false)
+		if code != 1 {
+			t.Errorf("exit %d, want 1", code)
+		}
+		const refusal = "--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively"
+		if !strings.Contains(stderr, refusal) {
+			t.Errorf("missing refusal %q in stderr %q", refusal, stderr)
+		}
+		if slices.Contains(strings.Split(out, "\n"), "Aborted. No files modified.") {
+			t.Errorf("unexpected decline line in stdout %q", out)
+		}
+		if after := doctorWorkspaceFiles(t, dir); !maps.Equal(before, after) {
+			t.Errorf("workspace changed: before %q, after %q", before, after)
+		}
+	})
+}
+
+// @ac AC-27
+// Keep the empty-pipe control alongside the real null-device case.
 func TestDoctor_Fix_BetaGate_NonTTY_WithoutYes_Errors(t *testing.T) {
-	t.Run("spec-doctor/AC-27 non-tty stdin without --yes errors with guidance", func(t *testing.T) {
+	t.Run("spec-doctor/AC-27/non-tty stdin without --yes errors with guidance", func(t *testing.T) {
 		dir := t.TempDir()
 		specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
 		_ = os.MkdirAll(filepath.Dir(specPath), 0755)
@@ -449,7 +546,7 @@ func TestDoctor_Fix_BetaGate_NonTTY_WithoutYes_Errors(t *testing.T) {
 // `--fix --dry-run` skips the BETA warning and prompt entirely (preview
 // mode is read-only). Summary still prints.
 func TestDoctor_Fix_BetaGate_DryRun_SkipsPrompt(t *testing.T) {
-	t.Run("spec-doctor/AC-28 dry-run skips warning and prompt", func(t *testing.T) {
+	t.Run("spec-doctor/AC-28/dry-run skips warning and prompt", func(t *testing.T) {
 		dir := t.TempDir()
 		specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
 		_ = os.MkdirAll(filepath.Dir(specPath), 0755)
@@ -487,7 +584,7 @@ func TestDoctor_Fix_BetaGate_DryRun_SkipsPrompt(t *testing.T) {
 // content; (b) the exec.Cmd integration test verifies the wiring
 // produces the same error message + non-zero exit + byte-unchanged file.
 func TestDoctor_Fix_BetaGate_NonTTY_WithContent_Errors(t *testing.T) {
-	t.Run("spec-doctor/AC-29 helper non-tty with piped content refuses", func(t *testing.T) {
+	t.Run("spec-doctor/AC-29/helper non-tty with piped content refuses", func(t *testing.T) {
 		piped := []string{"y\n", "yes\n", "Y\n", "arbitrary content from CI\n"}
 		for _, content := range piped {
 			var stderr bytes.Buffer
@@ -504,7 +601,7 @@ func TestDoctor_Fix_BetaGate_NonTTY_WithContent_Errors(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-doctor/AC-29 cli non-tty with piped y refuses", func(t *testing.T) {
+	t.Run("spec-doctor/AC-29/cli non-tty with piped y refuses", func(t *testing.T) {
 		dir := t.TempDir()
 		specPath := filepath.Join(dir, "specs", "legacy.spec.yaml")
 		_ = os.MkdirAll(filepath.Dir(specPath), 0755)
@@ -526,7 +623,7 @@ func TestDoctor_Fix_BetaGate_NonTTY_WithContent_Errors(t *testing.T) {
 }
 
 // legacySpecWithTrustLevelAndOwner carries trust_level beside a second
-// unknown field under spec:, the shape bugs/SP-SP-091 measured.
+// unknown field under spec:, the shape the report on unknown field ordering measured.
 const legacySpecWithTrustLevelAndOwner = `spec:
   id: legacy-spec
   version: "1.0.0"
@@ -554,7 +651,7 @@ const legacySpecWithTrustLevelAndOwner = `spec:
 // fields at random, and 20 runs all applying the rewrite had odds near one
 // in a million.
 func TestDoctor_Fix_StripsTrustLevelBesideAnotherUnknownField(t *testing.T) {
-	t.Run("spec-doctor/AC-34 rewrite applies on every run beside another unknown field", func(t *testing.T) {
+	t.Run("spec-doctor/AC-34/rewrite applies on every run beside another unknown field", func(t *testing.T) {
 		const runs = 20
 		var dryMissed, fixMissed, ownerLost, ownerUnreported int
 		for i := 0; i < runs; i++ {

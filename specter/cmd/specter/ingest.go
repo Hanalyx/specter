@@ -10,19 +10,57 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
+	"github.com/Hanalyx/specter/internal/coverage"
 	"github.com/Hanalyx/specter/internal/ingest"
 	"github.com/spf13/cobra"
 )
 
+type runnerInput struct {
+	File string `json:"file"`
+	Kind string `json:"kind"`
+}
+
+type runnerInputSummary struct {
+	runnerInput
+	runnerContribution
+}
+
+// Expand each occurrence into adjacent report rows, including repeated paths.
+func expandRunnerInputs(patterns []runnerInput) ([]runnerInputSummary, error) {
+	// Keep the existing precedence when both flag kinds have invalid globs.
+	matches := make([][]string, len(patterns))
+	for _, kind := range []string{"junit", "go-test"} {
+		for i, pattern := range patterns {
+			if pattern.Kind != kind {
+				continue
+			}
+			files, err := expandPaths([]string{pattern.File}, "--"+kind)
+			if err != nil {
+				return nil, err
+			}
+			matches[i] = files
+		}
+	}
+
+	var summaries []runnerInputSummary
+	for i, files := range matches {
+		for _, file := range files {
+			input := runnerInput{File: file, Kind: patterns[i].Kind}
+			summaries = append(summaries, runnerInputSummary{runnerInput: input})
+		}
+	}
+	return summaries, nil
+}
+
 func ingestCmd() *cobra.Command {
 	var mergePaths []string
 	var streamName string
-	var junitPaths []string
-	var goTestPaths []string
+	var runnerPatterns []runnerInput
 	var outputPath string
-	var verbose bool
+	var verbose, jsonOutput bool
 
 	cmd := &cobra.Command{
 		Use:   "ingest",
@@ -41,6 +79,9 @@ Diagnostics:
   Emits a summary line to stderr on every run:
     Scanned N test cases; extracted M (spec_id, ac_id) pairs; dropped K with no runner-visible annotation.
 
+  With two or more runner files and no --stream, ingest names each file
+  that supplied zero results and shows how many test cases it scanned.
+
   --verbose adds a per-case drop reason for each dropped testcase so
   operators can see which tests need migration to Convention A/B.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -50,94 +91,92 @@ Diagnostics:
 			// depend on flag order.
 			if len(mergePaths) > 0 {
 				var conflicts []string
-				if len(junitPaths) > 0 {
+				if cmd.Flags().Changed("junit") {
 					conflicts = append(conflicts, "--junit")
 				}
-				if len(goTestPaths) > 0 {
+				if cmd.Flags().Changed("go-test") {
 					conflicts = append(conflicts, "--go-test")
 				}
 				if cmd.Flags().Changed("stream") {
 					conflicts = append(conflicts, "--stream")
 				}
 				if len(conflicts) > 0 {
-					fmt.Fprintf(os.Stderr, "error: --merge cannot be combined with %s. --merge builds the output from the files it names; the others build it from runner output\n",
-						strings.Join(conflicts, ", "))
-					return errSilent
+					msg := fmt.Sprintf("--merge cannot be combined with %s. --merge builds the output from the files it names; the others build it from runner output", strings.Join(conflicts, ", "))
+					return refuseCoverage(jsonOutput, false, coverage.StopInvalidFlag, msg)
 				}
 				if outputPath == "" {
 					outputPath = ".specter-results.json"
 				}
-				return runMerge(mergePaths, outputPath)
+				return runMerge(mergePaths, outputPath, jsonOutput)
 			}
 
-			if len(junitPaths) == 0 && len(goTestPaths) == 0 {
-				fmt.Fprintln(os.Stderr, "error: at least one of --junit, --go-test or --merge is required")
-				return errSilent
+			if len(runnerPatterns) == 0 {
+				return refuseCoverage(jsonOutput, false, coverage.StopInvalidFlag, "at least one of --junit, --go-test or --merge is required")
 			}
 			// C-14: an empty name is refused, so a producer that meant to name
 			// a stream learns it from the run rather than from a coverage
 			// report weeks later.
 			if cmd.Flags().Changed("stream") && streamName == "" {
-				fmt.Fprintln(os.Stderr, "error: --stream requires a non-empty name")
-				return errSilent
+				return refuseCoverage(jsonOutput, false, coverage.StopInvalidFlag, "--stream requires a non-empty name")
 			}
 			if outputPath == "" {
 				outputPath = ".specter-results.json"
 			}
 
-			// C-11: expand each --junit / --go-test entry as a glob. A literal
-			// path with no wildcard passes through. A pattern with no matches
-			// is a hard failure — silently producing an empty result would
-			// hide an operator typo.
-			junitFiles, err := expandPaths(junitPaths, "--junit")
+			summaries, err := expandRunnerInputs(runnerPatterns)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "error: %v\n", err)
-				return errSilent
-			}
-			goTestFiles, err := expandPaths(goTestPaths, "--go-test")
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "error: %v\n", err)
-				return errSilent
+				return refuseIngestExpansion(jsonOutput, err)
 			}
 
 			var results []ingest.TestResult
 			var totalScanned int
 			var totalDropped []string
+			var junitSuffixDrops []string
 			// C-16: named for what was observed. Not "failed to build", which
 			// ingest cannot tell from a filtered-out package or one with none.
 			var silentPackages int
 
-			for _, p := range junitFiles {
-				data, readErr := os.ReadFile(p)
-				if readErr != nil {
-					fmt.Fprintf(os.Stderr, "error: read %s: %v\n", p, readErr)
-					return errSilent
-				}
-				jResults, jScanned, jDropped, err := ingest.ParseJUnitStats(data)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "error: parse junit %s: %v\n", p, err)
-					return errSilent
-				}
-				results = append(results, jResults...)
-				totalScanned += jScanned
-				totalDropped = append(totalDropped, jDropped...)
-			}
+			// Fill each file's row in place. Reading JUnit first preserves the
+			// existing parse-error and verbose drop order across runner kinds.
+			for _, kind := range []string{"junit", "go-test"} {
+				for i := range summaries {
+					input := &summaries[i]
+					if input.Kind != kind {
+						continue
+					}
+					data, err := os.ReadFile(input.File)
+					if err != nil {
+						return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, fmt.Sprintf("read %s: %v", input.File, err))
+					}
 
-			for _, p := range goTestFiles {
-				data, readErr := os.ReadFile(p)
-				if readErr != nil {
-					fmt.Fprintf(os.Stderr, "error: read %s: %v\n", p, readErr)
-					return errSilent
+					var file ingest.RunnerFile
+					if kind == "junit" {
+						file, err = ingest.ReadJUnitCases(data)
+						junitSuffixDrops = append(junitSuffixDrops, ingest.JUnitDuplicateSuffixDrops(file.DroppedTests)...)
+					} else {
+						file, err = ingest.ReadGoTestCases(data)
+					}
+					if err != nil {
+						return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, fmt.Sprintf("parse %s %s: %v", kind, input.File, err))
+					}
+					filePairs := ingest.MergeResults(file.Results)
+					input.Scanned = file.Scanned()
+					input.Extracted = len(filePairs)
+					input.Dropped = len(file.DroppedTests)
+					input.ZeroTestEventPackages = file.ZeroTestEventPackages
+					input.ExtractedTests = file.ExtractedTests
+					input.DroppedTests = file.DroppedTests
+					if input.ExtractedTests == nil {
+						input.ExtractedTests = []string{}
+					}
+					if input.DroppedTests == nil {
+						input.DroppedTests = []string{}
+					}
+					results = append(results, filePairs...)
+					totalScanned += input.Scanned
+					silentPackages += input.ZeroTestEventPackages
+					totalDropped = append(totalDropped, input.DroppedTests...)
 				}
-				gResults, gScanned, gDropped, gSilent, err := ingest.ParseGoTestStreamStats(data)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "error: parse go-test %s: %v\n", p, err)
-					return errSilent
-				}
-				results = append(results, gResults...)
-				totalScanned += gScanned
-				totalDropped = append(totalDropped, gDropped...)
-				silentPackages += gSilent
 			}
 
 			// C-14: one invocation writes one stream.
@@ -150,26 +189,48 @@ Diagnostics:
 			// C-16: the block is written only when the run names a stream.
 			// C-14 promises an unlabeled run writes exactly the file it wrote
 			// before, and even an empty array would break that.
+			extracted := len(ingest.MergeResults(results))
+			totals := ingestTotals{Scanned: totalScanned, Extracted: extracted, Dropped: len(totalDropped)}
 			var streams []ingest.StreamInfo
 			if streamName != "" {
 				streams = []ingest.StreamInfo{{
 					Name:                  streamName,
 					Scanned:               totalScanned,
-					Extracted:             len(ingest.MergeResults(results)),
+					Extracted:             extracted,
 					ZeroTestEventPackages: silentPackages,
 				}}
 			}
 
 			if err := ingest.WriteResultsFileWithStreams(outputPath, results, streams); err != nil {
-				fmt.Fprintf(os.Stderr, "error: write %s: %v\n", outputPath, err)
-				return errSilent
+				return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, fmt.Sprintf("write %s: %v", outputPath, err))
 			}
 
 			// C-09: default summary on stderr. Extracted count reflects pairs
 			// after worst-status-wins merging (C-08).
-			extracted := len(ingest.MergeResults(results))
 			fmt.Fprintf(os.Stderr, "Scanned %d test cases; extracted %d (spec_id, ac_id) pairs; dropped %d with no runner-visible annotation.\n",
-				totalScanned, extracted, len(totalDropped))
+				totals.Scanned, totals.Extracted, totals.Dropped)
+
+			if streamName == "" && len(summaries) >= 2 {
+				for _, input := range summaries {
+					if input.Extracted == 0 {
+						fmt.Fprintf(os.Stderr, "warn: input %q scanned %d test cases; extracted 0 results\n", input.File, input.Scanned)
+					}
+				}
+			}
+
+			// C-21: warnings describe only actual JUnit drops and keep one
+			// invocation-wide cap, independent of verbose drop reporting.
+			const warningLimit = 5
+			for _, name := range junitSuffixDrops[:min(len(junitSuffixDrops), warningLimit)] {
+				fmt.Fprintf(os.Stderr, "Warning: dropped JUnit testcase %s has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).\n", strconv.Quote(name))
+			}
+			if omitted := len(junitSuffixDrops) - warningLimit; omitted > 0 {
+				if omitted == 1 {
+					fmt.Fprintln(os.Stderr, "Warning: 1 additional JUnit duplicate-suffix warning omitted.")
+				} else {
+					fmt.Fprintf(os.Stderr, "Warning: %d additional JUnit duplicate-suffix warnings omitted.\n", omitted)
+				}
+			}
 
 			if verbose {
 				for _, name := range totalDropped {
@@ -177,14 +238,25 @@ Diagnostics:
 				}
 			}
 
-			fmt.Printf("Wrote %d result entries to %s\n", extracted, outputPath)
-			return nil
+			report := ingestReport{Mode: "runner", OutputFile: outputPath, EntriesWritten: extracted, Totals: totals, Inputs: summaries}
+			if jsonOutput {
+				report.Streams = runnerStreams(streamName, totals, summaries)
+			}
+			return report.render(jsonOutput)
 		},
 	}
 
-	cmd.Flags().StringArrayVar(&junitPaths, "junit", nil, "Path to JUnit XML file. Accepts glob patterns; may be repeated.")
-	cmd.Flags().StringArrayVar(&goTestPaths, "go-test", nil, "Path to go test -json output file. Accepts glob patterns; may be repeated.")
+	// Record each flag as it is parsed so interleaved runner kinds keep their order.
+	addRunnerFlag := func(kind, usage string) {
+		cmd.Flags().Func(kind, usage, func(path string) error {
+			runnerPatterns = append(runnerPatterns, runnerInput{File: path, Kind: kind})
+			return nil
+		})
+	}
+	addRunnerFlag("junit", "JUnit XML `path` (vitest, jest, pytest, playwright). Accepts glob patterns; may be repeated.")
+	addRunnerFlag("go-test", "Output `path` from go test -json. Accepts glob patterns; may be repeated.")
 	cmd.Flags().StringVar(&outputPath, "output", "", "Output path (default: .specter-results.json)")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Report input contributions as JSON on stdout")
 	cmd.Flags().BoolVar(&verbose, "verbose", false, "Emit one line per dropped testcase (testcases without a (spec_id, ac_id) annotation)")
 	cmd.Flags().StringVar(&streamName, "stream", "", "Label every entry this run produces with a stream name. Omit for an unlabeled file, which reads as the default stream.")
 	cmd.Flags().StringArrayVar(&mergePaths, "merge", nil, "Build the output from the named results files alone, never accumulating into an existing output. May be repeated.")
@@ -213,6 +285,14 @@ func expandPaths(inputs []string, flagName string) ([]string, error) {
 	return out, nil
 }
 
+func refuseIngestExpansion(jsonOutput bool, err error) error {
+	kind := coverage.StopUnmetPrecondition
+	if errors.Is(err, filepath.ErrBadPattern) {
+		kind = coverage.StopInvalidFlag
+	}
+	return refuseCoverage(jsonOutput, false, kind, err.Error())
+}
+
 func hasGlobMeta(p string) bool {
 	return strings.ContainsAny(p, "*?[")
 }
@@ -223,11 +303,10 @@ func hasGlobMeta(p string) bool {
 // previous run and produced no entry in this one would keep its stale passing
 // entry, which hides exactly the absence the stream foundation exists to make
 // visible. A stream re-run is a stream replaced.
-func runMerge(paths []string, outputPath string) error {
+func runMerge(paths []string, outputPath string, jsonOutput bool) error {
 	files, err := expandPaths(paths, "--merge")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
-		return errSilent
+		return refuseIngestExpansion(jsonOutput, err)
 	}
 
 	var results []ingest.TestResult
@@ -237,14 +316,17 @@ func runMerge(paths []string, outputPath string) error {
 	// declared empty block beside a labeled entry is the artifact C-44
 	// rejects, so losing it here is what let `--merge` write one.
 	var blocks []ingest.StreamBlock
+	sources := streamSources{}
 	for _, p := range files {
 		r, block, readErr := ingest.ReadResultsFile(p)
 		if readErr != nil {
-			fmt.Fprintf(os.Stderr, "error: read %s: %v\n", p, readErr)
-			return errSilent
+			return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, fmt.Sprintf("read %s: %v", p, readErr))
 		}
 		results = append(results, r...)
 		blocks = append(blocks, block)
+		if jsonOutput {
+			sources.addFile(p, r, block)
+		}
 	}
 
 	merged := ingest.MergeStreams(blocks)
@@ -253,16 +335,19 @@ func runMerge(paths []string, outputPath string) error {
 	// there when it declines to.
 	if err := ingest.WriteMergedResultsFile(outputPath, results, merged); err != nil {
 		if errors.Is(err, ingest.ErrMergeWouldBeRefused) || errors.Is(err, ingest.ErrMergeTooLarge) {
-			fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			fmt.Fprintf(os.Stderr, "       %s was not written, and any existing file at that path is unchanged.\n", outputPath)
-			return errSilent
+			detail := fmt.Sprintf("       %s was not written, and any existing file at that path is unchanged.", outputPath)
+			return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, err.Error(), detail)
 		}
-		fmt.Fprintf(os.Stderr, "error: write %s: %v\n", outputPath, err)
-		return errSilent
+		return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, fmt.Sprintf("write %s: %v", outputPath, err))
 	}
 
-	entries := len(ingest.MergeResults(results))
+	survivors := ingest.MergeResults(results)
+	entries := len(survivors)
 	fmt.Fprintf(os.Stderr, "Merged %d file(s) into %d result entries across %d stream(s).\n", len(files), entries, merged.Len())
-	fmt.Printf("Wrote %d result entries to %s\n", entries, outputPath)
-	return nil
+	report := ingestReport{Mode: "merge", OutputFile: outputPath, EntriesWritten: entries, InputFiles: files}
+	if jsonOutput {
+		report.Totals = map[string]*int{"scanned": nil, "extracted": nil, "dropped": nil}
+		report.Streams = sources.rows(survivors, merged)
+	}
+	return report.render(jsonOutput)
 }

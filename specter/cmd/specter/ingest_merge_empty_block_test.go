@@ -81,7 +81,7 @@ func streamsKeyPresent(t *testing.T, path string) (present bool, n int) {
 // C-15: key presence survives read, merge and serialization, so the validator
 // sees the artifact a consumer would.
 func TestIngestMergePreservesStreamsKeyPresence(t *testing.T) {
-	t.Run("spec-ingest/AC-18 a declared empty block beside a labeled entry is refused", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/a declared empty block beside a labeled entry is refused", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFixture(t, dir, "empty_labeled.json", emptyBlockWithLabel)
 		in := filepath.Join(dir, "empty_labeled.json")
@@ -111,7 +111,7 @@ func TestIngestMergePreservesStreamsKeyPresence(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 a refused merge leaves an existing output byte for byte", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/a refused merge leaves an existing output byte for byte", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFixture(t, dir, "empty_labeled.json", emptyBlockWithLabel)
 		in := filepath.Join(dir, "empty_labeled.json")
@@ -134,7 +134,7 @@ func TestIngestMergePreservesStreamsKeyPresence(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 a declared empty block with no labels survives as an empty array", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/a declared empty block with no labels survives as an empty array", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFixture(t, dir, "empty_nolabel.json", emptyBlockNoLabel)
 		out := filepath.Join(dir, "out.json")
@@ -151,7 +151,7 @@ func TestIngestMergePreservesStreamsKeyPresence(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 a null block beside a labeled entry is refused", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/a null block beside a labeled entry is refused", func(t *testing.T) {
 		// The shape 3.0.0 left open. Measured before this test was written:
 		// reading an explicit null as absent restores the laundering path and
 		// the whole suite still passes, so the empty-block cases above do not
@@ -173,7 +173,7 @@ func TestIngestMergePreservesStreamsKeyPresence(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 a null block with no labels is declared and normalized to an empty array", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/a null block with no labels is declared and normalized to an empty array", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFixture(t, dir, "null_plain.json", nullBlockNoLabel)
 		out := filepath.Join(dir, "null_plain_out.json")
@@ -199,7 +199,7 @@ func TestIngestMergePreservesStreamsKeyPresence(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 an input with no streams key does not grow one", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/an input with no streams key does not grow one", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFixture(t, dir, "legacy.json", legacyNoKey)
 		out := filepath.Join(dir, "out.json")

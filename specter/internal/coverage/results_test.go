@@ -56,7 +56,7 @@ func TestParseResultsFile_RejectsOversizedInput(t *testing.T) {
 //
 // @ac AC-35
 func TestResultsFile_InvalidStatuses(t *testing.T) {
-	t.Run("spec-coverage/AC-35 InvalidStatuses returns map of unrecognized values to counts", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/InvalidStatuses returns map of unrecognized values to counts", func(t *testing.T) {
 		// Three entries with the same typo, one with a different typo,
 		// one valid entry. Expected: {"pass": 3, "OK": 1}.
 		body := []byte(`{"results": [
@@ -86,7 +86,7 @@ func TestResultsFile_InvalidStatuses(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-35 InvalidStatuses empty when all entries use documented enum values or boolean back-compat", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/InvalidStatuses empty when all entries use documented enum values or boolean back-compat", func(t *testing.T) {
 		body := []byte(`{"results": [
 			{"spec_id": "a", "ac_id": "AC-01", "status": "passed"},
 			{"spec_id": "a", "ac_id": "AC-02", "status": "failed"},
@@ -104,7 +104,7 @@ func TestResultsFile_InvalidStatuses(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-35 InvalidStatuses tolerates nil receiver", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/InvalidStatuses tolerates nil receiver", func(t *testing.T) {
 		var rf *ResultsFile
 		got := rf.InvalidStatuses()
 		if len(got) != 0 {
@@ -112,7 +112,7 @@ func TestResultsFile_InvalidStatuses(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-35 unrecognized status still derives Passed=false (preserves today's demotion behavior)", func(t *testing.T) {
+	t.Run("spec-coverage/AC-35/unrecognized status still derives Passed=false (preserves today's demotion behavior)", func(t *testing.T) {
 		body := []byte(`{"results": [
 			{"spec_id": "a", "ac_id": "AC-01", "status": "pass"}
 		]}`)

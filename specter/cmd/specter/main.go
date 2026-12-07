@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
@@ -14,6 +16,7 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -77,11 +80,19 @@ const exitDiffBreaking = 10
 // code and the stream violations are still reported.
 const exitStreamValidation = 20
 
+const exitDiscovery = 78
+
+var errDiscovery = errors.New("incomplete discovery")
+
 // noSpecsMessage is used by parse/resolve/sync when discovery turns up
 // nothing. Explains where specter looked and what to try next — users often
 // keep specs in a non-default directory and need the hint.
 func noSpecsMessage() string {
 	m, manifestRoot, _ := loadManifest()
+	return noSpecsMessageWithManifest(m, manifestRoot)
+}
+
+func noSpecsMessageWithManifest(m *manifest.Manifest, manifestRoot string) string {
 	var searched string
 	if manifestRoot == "" {
 		searched = "current directory and subdirectories (no specter.yaml found)"
@@ -179,7 +190,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "\n\nUnexpected error: %v\n", r)
 			fmt.Fprintf(os.Stderr, "This looks like a bug in Specter. Please report it:\n")
 			fmt.Fprintf(os.Stderr, "  %s\n\n", bugReportURL(fmt.Sprintf("panic: %v\n\nStack trace:\n```\n%s```", r, stack)))
-			os.Exit(2)
+			os.Exit(70)
 		}
 	}()
 
@@ -203,6 +214,7 @@ func main() {
 	root.AddCommand(parseCmd())
 	root.AddCommand(resolveCmd())
 	root.AddCommand(checkCmd())
+	root.AddCommand(classifyCmd())
 	root.AddCommand(coverageCmd())
 	root.AddCommand(syncCmd())
 	root.AddCommand(reverseCmd())
@@ -221,6 +233,9 @@ func main() {
 		// Everything else is a Cobra-surfaced error (unknown command, bad
 		// flag, wrong args) that we DO need to print — SilenceErrors=true
 		// suppresses Cobra's own printing of them, so we have to do it.
+		if errors.Is(err, errDiscovery) {
+			os.Exit(exitDiscovery)
+		}
 		if err != errSilent {
 			fmt.Fprintf(os.Stderr, "error: %s\n", err.Error())
 			fmt.Fprintln(os.Stderr, "\nRun `specter --help` to see available commands.")
@@ -309,99 +324,92 @@ func pluralize(word string, n int) string {
 	return word + "s"
 }
 
-func discoverSpecs(patterns ...string) []string {
-	if len(patterns) > 0 && patterns[0] != "" {
-		return patterns
-	}
-	// Load manifest to honor settings.exclude and specs_dir.
-	m, manifestRoot, _ := loadManifest()
-	excludePatterns := m.ExcludePatterns()
-	// spec-doctor C-10 / GH #93: when no specter.yaml is found, walk
-	// recursively from cwd instead of the manifest default `specs`.
-	// AC-02 reports manifest as WARN/optional; if discovery then required
-	// specs to live under ./specs/, the optional framing is a lie. When a
-	// manifest IS present (manifestRoot != ""), honor settings.specs_dir
-	// as before so explicit configurations stay authoritative (AC-11).
-	var root string
-	if manifestRoot == "" {
-		root = "."
-	} else {
-		root = m.SpecsDir()
-	}
+// Commands that enforce complete discovery supply their already-loaded
+// manifest and a destination for walk errors. Other callers scan best effort.
+type discoveryConfig struct {
+	manifest *manifest.Manifest
+	root     string
+	walkErr  *error
+}
 
+func discoverySettings(config []discoveryConfig) discoveryConfig {
+	if len(config) != 0 {
+		return config[0]
+	}
+	m, root, _ := loadManifest()
+	return discoveryConfig{manifest: m, root: root}
+}
+
+func discoverSpecs(config ...discoveryConfig) []string {
+	settings := discoverySettings(config)
+	// Without specter.yaml, doctor walks from the working directory (spec-doctor C-10).
+	root := "."
+	if settings.root != "" {
+		root = settings.manifest.SpecsDir()
+	}
+	patterns := settings.manifest.ExcludePatterns()
+	skip := func(path, name string) bool {
+		return manifestExcludesDir(patterns, path, name) ||
+			strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
+			strings.HasPrefix(path, "testdata")
+	}
+	files, err := walkMatchingFiles(root, skip, nil, func(path string, _ bool) bool {
+		return strings.HasSuffix(path, specFileExt)
+	})
+	// A configured specs directory may not have been created yet. Never
+	// turn a missing entry below a readable root into a completed walk.
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) && pathErr.Path == root && errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	return discoveryMatches(files, err, settings.walkErr)
+}
+
+func discoverTestFiles(glob string, config ...discoveryConfig) []string {
+	settings := discoverySettings(config)
+	patterns := settings.manifest.ExcludePatterns()
+	selection := testSelection{pattern: glob, excluded: func(path, name string) bool {
+		return manifestExcludesDir(patterns, filepath.ToSlash(path), name)
+	}}
+	files, err := walkMatchingFiles(".", selection.skipDir, selection.excluded, func(path string, isDir bool) bool {
+		return !isDir && selection.matches(path)
+	})
+	if glob != "" {
+		slices.Sort(files)
+	}
+	return discoveryMatches(files, err, settings.walkErr)
+}
+
+// selectTestFiles applies the CLI override, manifest globs, or default test walk.
+func selectTestFiles(override string, discovery discoveryConfig) []string {
+	globs := discovery.manifest.Settings.TestsGlob
+	if override != "" || len(globs) == 0 {
+		return discoverTestFiles(override, discovery)
+	}
 	var files []string
-	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
+	seen := make(map[string]bool)
+	for _, glob := range globs {
+		matches := discoverTestFiles(glob, discovery)
+		if discovery.walkErr != nil && *discovery.walkErr != nil {
 			return nil
 		}
-		if info.IsDir() {
-			// spec-manifest C-29: the one shared exclusion predicate, which
-			// discoverTestFiles calls too.
-			if manifestExcludesDir(excludePatterns, path, info.Name()) {
-				return filepath.SkipDir
-			}
-			// Skip by path prefix for entries like "tests/fixtures", "testdata"
-			if strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
-				strings.HasPrefix(path, "testdata") {
-				return filepath.SkipDir
+		for _, path := range matches {
+			if !seen[path] {
+				seen[path] = true
+				files = append(files, path)
 			}
 		}
-		if strings.HasSuffix(path, specFileExt) {
-			files = append(files, path)
-		}
-		return nil
-	})
+	}
 	return files
 }
 
-func discoverTestFiles(glob string) []string {
-	// spec-manifest C-29 governs the default walk only. settings.tests_glob
-	// overrides discovery entirely, so exclude patterns are not applied to it:
-	// narrowing an explicit override with a separate setting would surprise
-	// anyone who set the glob precisely to say what they meant.
-	if glob != "" {
-		return globMatchWalk(glob)
-	}
-
-	// Load the manifest for settings.exclude. discoverSpecs honored it and this
-	// walk did not, which let a workspace exclude a vendored copy from spec
-	// discovery and still have its test files counted (bugs/SP-SP-016).
-	m, _, _ := loadManifest()
-	excludePatterns := m.ExcludePatterns()
-
-	// Default: walk the repo for all recognized test file suffixes.
-	var files []string
-	_ = filepath.Walk(".", func(path string, info os.FileInfo, err error) error {
+func discoveryMatches(files []string, err error, walkErr *error) []string {
+	if walkErr != nil {
+		*walkErr = err
 		if err != nil {
 			return nil
 		}
-		if info.IsDir() {
-			// This walk's own skips, deliberately not in the shared predicate.
-			//
-			// They add less than they look like they do: all three are already
-			// in the default list ExcludePatterns() returns, so with no
-			// settings.exclude declared the predicate below skips them anyway.
-			// They matter only under a custom settings.exclude, because a
-			// non-empty list REPLACES the defaults, and then spec discovery
-			// stops skipping node_modules while this walk keeps doing so.
-			// Moving them into the shared predicate would change spec
-			// discovery under exactly that configuration.
-			if info.Name() == "node_modules" || info.Name() == "dist" || info.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			// spec-manifest C-29, the same predicate discoverSpecs calls.
-			if manifestExcludesDir(excludePatterns, path, info.Name()) {
-				return filepath.SkipDir
-			}
-		}
-		for _, ext := range testFileExts {
-			if strings.HasSuffix(path, ext) {
-				files = append(files, path)
-				break
-			}
-		}
-		return nil
-	})
+	}
 	return files
 }
 
@@ -468,7 +476,10 @@ func parseCmd() *cobra.Command {
 			// anything computed against defaults.
 			warnManifestRejected()
 
-			files := discoverSpecs(args...)
+			files := args
+			if len(files) == 0 || files[0] == "" {
+				files = discoverSpecs()
+			}
 			if len(files) == 0 {
 				fmt.Print(noSpecsMessage())
 				return errSilent
@@ -488,7 +499,7 @@ func parseCmd() *cobra.Command {
 				// C-11: the verdict is taken before the rendering branch, so
 				// the two modes cannot disagree about it. It used to be set
 				// inside the text branch only, and the JSON branch continued
-				// past it (`bugs/SP-SP-022`).
+				// past it.
 				if !result.OK {
 					hasErrors = true
 				}
@@ -543,18 +554,19 @@ func resolveCmd() *cobra.Command {
 			}
 
 			graph := resolver.ResolveSpecs(inputs)
+			var nodeIDs []string
+			if dotOutput || mermaidOutput {
+				nodeIDs = slices.Sorted(maps.Keys(graph.Nodes))
+			}
 
 			if jsonOutput {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
 				_ = enc.Encode(graph)
-				return nil
-			}
-
-			if dotOutput {
+			} else if dotOutput {
 				fmt.Println("digraph specs {")
 				fmt.Println("  rankdir=BT;")
-				for id := range graph.Nodes {
+				for _, id := range nodeIDs {
 					fmt.Printf("  %q;\n", id)
 				}
 				for _, e := range graph.Edges {
@@ -568,7 +580,8 @@ func resolveCmd() *cobra.Command {
 			} else if mermaidOutput {
 				// C-09: Mermaid flowchart output (renders natively in GitHub PRs)
 				fmt.Println("graph BT")
-				for id, node := range graph.Nodes {
+				for _, id := range nodeIDs {
+					node := graph.Nodes[id]
 					fmt.Printf("    %s[\"%s@%s\"]\n", id, id, node.Spec.Version)
 				}
 				for _, e := range graph.Edges {
@@ -609,7 +622,10 @@ func resolveCmd() *cobra.Command {
 				if !dotOutput && !mermaidOutput && !jsonOutput {
 					fmt.Println("No dependency issues found.")
 				}
-			} else {
+				return nil
+			}
+			// JSON already carries every diagnostic in the graph document.
+			if !jsonOutput {
 				for _, d := range graph.Diagnostics {
 					fmt.Fprintf(os.Stderr, "error [%s] %s\n", d.Kind, d.Message)
 					// C-10: dangling-reference suggestions
@@ -622,9 +638,8 @@ func resolveCmd() *cobra.Command {
 						}
 					}
 				}
-				return errSilent
 			}
-			return nil
+			return errSilent
 		},
 	}
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
@@ -737,7 +752,13 @@ func checkCmd() *cobra.Command {
 		Use:   "check",
 		Short: "Run type-checking rules across the spec graph",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			files := discoverSpecs()
+			m, manifestRoot, mErr := loadManifestWithNotices()
+			var walkErr error
+			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
+			files := discoverSpecs(discovery)
+			if walkErr != nil {
+				return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+			}
 			inputs, _, hasErrors := parseAllSpecs(files)
 			if hasErrors {
 				// AC-46: parseAllSpecs already named every violation on
@@ -778,7 +799,6 @@ func checkCmd() *cobra.Command {
 				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput)
 			}
 
-			m, _, mErr := loadManifest()
 			if mErr != nil {
 				// The stderr line stays: text mode's output is unchanged by
 				// AC-46, which is about what stdout carries.
@@ -789,7 +809,6 @@ func checkCmd() *cobra.Command {
 					Message:  mErr.Error(),
 				}), false, 0, jsonOutput)
 			}
-			warnAnnotationStrictnessConflict(m)
 
 			_, specs, _ := parseAllSpecs(files)
 
@@ -797,7 +816,7 @@ func checkCmd() *cobra.Command {
 			// spec-check C-14 elsewhere is a different constraint) and the
 			// domain-tier assertion (C-35).
 			//
-			// bugs/SP-SP-002: these were once computed after the checker
+			// JSON tier-conflict diagnostics: these were once computed after the checker
 			// returned, printed by the text path, and counted separately at
 			// the summary line, but never appended to result.Diagnostics, so
 			// no JSON consumer saw them and the two modes disagreed on the
@@ -819,14 +838,7 @@ func checkCmd() *cobra.Command {
 					SpecID:   tc.SpecID,
 				})
 			}
-			for _, dc := range manifest.CheckDomainTierConflicts(specs, m) {
-				extra = append(extra, checker.CheckDiagnostic{
-					Kind:     "domain_tier_conflict",
-					Severity: "warning",
-					Message:  dc.Message,
-					SpecID:   dc.SpecID,
-				})
-			}
+			extra = append(extra, manifest.DomainTierDiagnostics(specs, m)...)
 
 			// C-09 and C-10: the opt-in test-annotation scans. They are
 			// computed here, before the check runs, for the reason the tier
@@ -836,22 +848,14 @@ func checkCmd() *cobra.Command {
 			// --strict` exited 0. They join `extra` and the checker owns both
 			// the upgrade and the summary.
 			if testAnnotations {
-				testFiles := discoverTestFiles("")
+				testFiles := selectTestFiles("", discovery)
+				if walkErr != nil {
+					return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+				}
 				contents := make(map[string]string, len(testFiles))
 				for _, path := range testFiles {
-					// spec-check C-12 / AC-20: refuse to read test files
-					// over MaxTestFileBytes (4 MiB). os.Stat first so an
-					// oversized file is never buffered. Skip is per-file
-					// (not fatal); emit a stderr warning naming the file
-					// so the operator knows that file was not scanned.
-					if info, statErr := os.Stat(path); statErr == nil && info.Size() > checker.MaxTestFileBytes {
-						fmt.Fprintf(os.Stderr,
-							"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-							path, checker.MaxTestFileBytes, info.Size())
-						continue
-					}
-					data, err := os.ReadFile(path)
-					if err != nil {
+					data, ok := readAnnotationFile(path)
+					if !ok {
 						continue
 					}
 					contents[path] = string(data)
@@ -878,13 +882,6 @@ func checkCmd() *cobra.Command {
 				// governs the strictness routing, so the manifest's own
 				// strictness value stops changing this severity.
 				extra = append(extra, checker.CheckUnreachableAnnotations(contents, m.GoverningStrictness())...)
-			}
-
-			// spec-manifest C-36: the deprecated tier keys warn once per key.
-			// They change no exit code, so they are written to stderr and are
-			// not diagnostics.
-			for _, msg := range manifest.DeprecatedTierKeys(m) {
-				fmt.Fprintf(os.Stderr, "warn: %s\n", msg)
 			}
 
 			opts := &checker.CheckOptions{
@@ -923,7 +920,7 @@ func checkCmd() *cobra.Command {
 // three early returns that end a run before the structural rules execute, and
 // the ordinary path. An encoder per early return would produce identical output
 // for every input while leaving the next early return to be forgotten, which is
-// how bugs/SP-SP-032 began.
+// how missing JSON diagnostics began.
 //
 // The document is written in full, then the exit code is taken from
 // checkExitVerdict, the same function the text path ends on. The verdict is a
@@ -933,7 +930,7 @@ func checkCmd() *cobra.Command {
 // nothing to stdout when it did not, because stderr already carries the
 // human-readable reason and a second account of it would change output that
 // existing callers parse. --json writes the document either way, which is the
-// point: SP-SP-032 is stdout being empty in exactly those states.
+// point: missing JSON diagnostics is stdout being empty in exactly those states.
 func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool) error {
 	if jsonOutput {
 		enc := json.NewEncoder(os.Stdout)
@@ -949,24 +946,40 @@ func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int,
 		return nil
 	}
 	for _, d := range result.Diagnostics {
-		prefix := "error"
-		if d.Severity == "warning" {
-			prefix = "warn"
-		} else if d.Severity == "info" {
-			prefix = "info"
-		}
-		cid := ""
-		if d.ConstraintID != "" {
-			cid = " " + d.ConstraintID
-		}
-		ctype := ""
-		if d.ConstraintType != "" {
-			ctype = " (" + d.ConstraintType + ")"
-		}
-		fmt.Printf("%s [%s] %s%s%s: %s\n", prefix, d.Kind, d.SpecID, cid, ctype, d.Message)
+		fmt.Println(formatCheckDiagnostic(d))
 	}
 	fmt.Printf("\n%d error(s), %d warning(s), %d info\n", result.Summary.Errors, result.Summary.Warnings, result.Summary.Info)
 	return checkExitVerdict(result)
+}
+
+func formatCheckDiagnostic(d checker.CheckDiagnostic) string {
+	prefix := "error"
+	if d.Severity == "warning" {
+		prefix = "warn"
+	} else if d.Severity == "info" {
+		prefix = "info"
+	}
+	cid := ""
+	if d.ConstraintID != "" {
+		cid = " " + d.ConstraintID
+	}
+	ctype := ""
+	if d.ConstraintType != "" {
+		ctype = " (" + d.ConstraintType + ")"
+	}
+	return fmt.Sprintf("%s [%s] %s%s%s: %s", prefix, d.Kind, d.SpecID, cid, ctype, d.Message)
+}
+
+func discoveryMessage(err error) string {
+	return fmt.Sprintf("discovery failed: %v", err)
+}
+
+func refuseCheckDiscovery(jsonOutput, strict bool, err error) error {
+	msg := discoveryMessage(err)
+	fmt.Fprintln(os.Stderr, "error:", msg)
+	result := earlyCheckResult(strict, checker.CheckDiagnostic{Kind: "discovery_error", Severity: "error", Message: msg})
+	_ = renderCheckResult(result, false, 0, jsonOutput)
+	return errDiscovery
 }
 
 // earlyCheckResult builds the document for a run that stopped before the
@@ -1003,12 +1016,12 @@ type coverageGateInputs struct {
 // Every return from coverageCmd routes here: the seven refusals and the
 // ordinary path. An encoder per early return satisfies every observable
 // assertion while leaving the next early return to be forgotten, which is how
-// bugs/SP-SP-032 began.
+// missing JSON diagnostics began.
 //
 // The verdict comes from coverageExitGates, called from exactly one site, so
 // this stays a renderer WITH a verdict rather than a JSON wrapper around
 // several. Two call sites would be two decisions for one workspace, which is
-// how the text and JSON codes diverged in bugs/SP-SP-066.
+// how the text and JSON codes diverged in annotation gate exit status.
 //
 // renderText prints the human table. It runs only when the run measured and
 // the format is text, which is what keeps text output byte-identical: a
@@ -1018,12 +1031,19 @@ type coverageGateInputs struct {
 // mutation that discarded the error survived the whole suite, because nothing
 // could make Encode fail through the CLI.
 func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.CoverageReport,
-	gates *coverageGateInputs, renderText func()) error {
+	gates *coverageGateInputs, renderText func(), refusal ...error) error {
 
 	if jsonOutput {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(report); err != nil {
+		var document any = report
+		if report.SpecCandidatesCount < 0 {
+			document = struct {
+				*coverage.CoverageReport
+				UnknownCount *int `json:"spec_candidates_count,omitempty"`
+			}{CoverageReport: report}
+		}
+		if err := enc.Encode(document); err != nil {
 			// Reported, not discarded. A dropped encoder error leaves a
 			// caller with a truncated document and a verdict computed as
 			// though it had been written whole, which is a worse lie than
@@ -1036,13 +1056,21 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 	// A refusal. Nothing was measured, so there is no verdict to compute and
 	// no table to print.
 	if gates == nil {
+		if len(refusal) > 0 {
+			return refusal[0]
+		}
 		return errSilent
+	}
+	if !jsonOutput {
+		if !gates.hasParseErrors && renderText != nil {
+			renderText()
+		}
+		if report.Constraints != nil {
+			printConstraintEvidence(w, report.Constraints)
+		}
 	}
 	if gates.hasParseErrors {
 		return errSilent
-	}
-	if !jsonOutput && renderText != nil {
-		renderText()
 	}
 	return coverageExitGates(report, gates.specs, gates.results, gates.m, gates.strictness)
 }
@@ -1057,16 +1085,30 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 // The placeholders are set here rather than by each caller: entries is an
 // empty list and never nil, because a nil slice marshals as `null` and C-10
 // requires the key to carry an empty array.
-func refuseCoverage(jsonOutput bool, kind coverage.StopKind, msg string, extraStderr ...string) error {
+func refuseCoverage(jsonOutput, showConstraints bool, kind coverage.StopKind, msg string, extraStderr ...string) error {
+	report := coverageRefusal(showConstraints, kind, msg, 0, extraStderr...)
+	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
+}
+
+func refuseCoverageDiscovery(jsonOutput, showConstraints bool, err error, count int) error {
+	report := coverageRefusal(showConstraints, coverage.StopUnmetPrecondition, discoveryMessage(err), count)
+	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil, errDiscovery)
+}
+
+func coverageRefusal(showConstraints bool, kind coverage.StopKind, msg string, count int, extraStderr ...string) *coverage.CoverageReport {
 	fmt.Fprintf(os.Stderr, "error: %s\n", msg)
 	for _, line := range extraStderr {
 		fmt.Fprintln(os.Stderr, line)
 	}
 	report := &coverage.CoverageReport{
-		Entries:    []coverage.SpecCoverageEntry{},
-		StopReason: &coverage.StopReason{Kind: kind, Message: msg},
+		SpecCandidatesCount: count,
+		Entries:             []coverage.SpecCoverageEntry{},
+		StopReason:          &coverage.StopReason{Kind: kind, Message: msg},
 	}
-	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
+	if showConstraints {
+		report.Constraints = []coverage.ConstraintEvidence{}
+	}
+	return report
 }
 
 // coverageExitGates runs the coverage exit gates in the order C-38(b)
@@ -1078,7 +1120,7 @@ func refuseCoverage(jsonOutput bool, kind coverage.StopKind, msg string, extraSt
 // carry a gate sequence each, and the JSON one was missing the annotation
 // rule: a workspace whose tier threshold was met exited 2 in text mode and 0
 // under --json, so a CI consumer reading JSON got a green build on a workspace
-// `coverage` fails (bugs/SP-SP-066). The JSON copy even carried a comment
+// `coverage` fails. The JSON copy even carried a comment
 // saying it mirrored the text checks, which was true when it was written.
 func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) error {
@@ -1104,8 +1146,7 @@ func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 	}
 	// C-40: the approval gate fires under both models, so it is counted under
 	// both. It used to be counted inside the zero-tolerance branch alone, which
-	// is why it went silent when a workspace declared settings.annotation
-	// (bugs/SP-SP-071).
+	// is why it went silent when a workspace declared settings.annotation.
 	if annotationDeclared || zeroTolerance {
 		in.ApprovalGateViolations = coverage.CountApprovalGateViolations(specs)
 	}
@@ -1123,7 +1164,7 @@ func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 // One enumeration, shared. `coverage` and `sync` each carried their own switch
 // over the same codes, and a code the shared verdict can return but a switch
 // does not name falls through: to 0 on one command and to a bare 1 on the
-// other. That is bugs/done/SP-SP-073's shape one level up. The verdict was
+// other. That is the duplicated gate verdicts report's shape one level up. The verdict was
 // shared and the propagation was not.
 //
 // The codes stay named rather than computed. `spec-sync` AC-17 refuses an
@@ -1166,7 +1207,7 @@ func printGateViolations(violations []coverage.GateViolation) {
 }
 
 func coverageCmd() *cobra.Command {
-	var jsonOutput bool
+	var jsonOutput, showConstraints bool
 	var testsGlob string
 	var failingOnly bool
 	var strict bool
@@ -1177,14 +1218,21 @@ func coverageCmd() *cobra.Command {
 		Use:   "coverage",
 		Short: "Generate spec-to-test traceability matrix",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			m, manifestRoot, mErr := loadManifestWithNotices()
 			// AC-25: --scope without --strict is an operator mistake.
 			// Fail-fast rather than silently degrading to annotation counting.
 			if scope != "" && !strict {
-				return refuseCoverage(jsonOutput, coverage.StopInvalidFlag,
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopInvalidFlag,
 					"--scope requires --strict")
 			}
 
-			files := discoverSpecs()
+			var walkErr error
+			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
+			files := discoverSpecs(discovery)
+			if walkErr != nil {
+				// A count of -1 marks an incomplete spec walk. JSON omits spec_candidates_count.
+				return refuseCoverageDiscovery(jsonOutput, showConstraints, walkErr, -1)
+			}
 			inputs, specs, parseErrors, hasErrors := parseAllSpecsDetailed(files)
 
 			// Build specID → source-file map so the CLI can populate
@@ -1195,53 +1243,29 @@ func coverageCmd() *cobra.Command {
 				specFileByID[in.Spec.ID] = in.File
 			}
 
-			m, _, mErr := loadManifest()
 			if mErr != nil {
-				return refuseCoverage(jsonOutput, coverage.StopManifestError, mErr.Error())
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopManifestError, mErr.Error())
 			}
 
-			warnAnnotationStrictnessConflict(m)
-
-			// C-25: when --tests is unset, fall back to settings.tests_glob.
-			// Manifest may carry multiple globs as a list; iterate and union
-			// the matches (deduped). Empty manifest list + no --tests falls
-			// through to discoverTestFiles("") which walks "." for known
-			// test-file extensions.
-			var testFiles []string
-			switch {
-			case testsGlob != "":
-				testFiles = discoverTestFiles(testsGlob)
-			case len(m.Settings.TestsGlob) > 0:
-				seen := map[string]bool{}
-				for _, g := range m.Settings.TestsGlob {
-					for _, f := range discoverTestFiles(g) {
-						if !seen[f] {
-							seen[f] = true
-							testFiles = append(testFiles, f)
-						}
-					}
-				}
-			default:
-				testFiles = discoverTestFiles("")
+			testFiles := selectTestFiles(testsGlob, discovery)
+			if walkErr != nil {
+				return refuseCoverageDiscovery(jsonOutput, showConstraints, walkErr, len(files))
 			}
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
-				// spec-check C-12: same per-file size cap as `check --test`.
-				// Coverage's annotation extractor (ExtractAnnotations) reads
-				// the full file content; an unbounded read is the same DoS
-				// surface as the unreachable scanner. Skip oversized files
-				// per-file (not fatal); emit a stderr warning.
-				if info, statErr := os.Stat(f); statErr == nil && info.Size() > checker.MaxTestFileBytes {
+				data, ok := readAnnotationFile(f)
+				if !ok {
+					continue
+				}
+				// spec-coverage C-53: a Go test file whose scan ends inside a raw
+				// string returns no annotations, and the warning says why.
+				matches, open := coverage.ExtractAnnotationsChecked(string(data), f)
+				if open != nil {
 					fmt.Fprintf(os.Stderr,
-						"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-						f, checker.MaxTestFileBytes, info.Size())
-					continue
+						"warning: %s:%d: raw string opens here and does not close before the end of the file; no annotation from %s counts\n",
+						open.File, open.Line, open.File)
 				}
-				data, err := os.ReadFile(f)
-				if err != nil {
-					continue
-				}
-				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
+				allAnnotations = append(allAnnotations, matches...)
 			}
 
 			// Validate the CLI flag against the same enum as settings.strictness.
@@ -1250,45 +1274,34 @@ func coverageCmd() *cobra.Command {
 			if strictnessFlag != "" {
 				validStrictness := map[string]bool{"annotation": true, "threshold": true, "zero-tolerance": true}
 				if !validStrictness[strictnessFlag] {
-					return refuseCoverage(jsonOutput, coverage.StopInvalidFlag,
+					return refuseCoverage(jsonOutput, showConstraints, coverage.StopInvalidFlag,
 						fmt.Sprintf("--strictness %q is not a valid value (allowed: annotation, threshold, zero-tolerance)", strictnessFlag))
 				}
 			}
 
-			// Resolve effective strictness: CLI flag overrides manifest setting.
-			//
-			// spec-manifest C-34(d): with a settings.annotation block declared,
-			// GoverningStrictness returns the interim level rather than the
-			// declared settings.strictness, so the run does not vary with a
-			// value the block has superseded. The flag still wins over both,
-			// which is its behavior until v1.0.0 per SSRB-104 section 1.
-			effectiveStrictness := m.GoverningStrictness()
-			if strictnessFlag != "" {
-				effectiveStrictness = strictnessFlag
+			// Resolve once, retaining the existing diagnostic order for invalid flags,
+			// empty annotations, unknown scopes and malformed results.
+			var scopedSpecs map[string]bool
+			if domain, ok := m.Domains[scope]; scope != "" && ok {
+				scopedSpecs = make(map[string]bool, len(domain.Specs))
+				for _, id := range domain.Specs {
+					scopedSpecs[id] = true
+				}
 			}
-			if effectiveStrictness == "" {
-				effectiveStrictness = "threshold"
-			}
+			results, resultsErr := readCoverageResults()
+			resolved := coverage.Resolve(m, strictnessFlag, scopedSpecs, specs, allAnnotations, m.CoverageThresholds(), results)
+			effectiveStrictness := resolved.Strictness
 
 			// C-24: --strict combined with strictness=annotation is incoherent
 			// (annotation mode is for new adopters; strict requires runner-visible
 			// annotations). Fail-fast with a clear message.
 			if strict && effectiveStrictness == "annotation" {
-				return refuseCoverage(jsonOutput, coverage.StopInvalidFlag,
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopInvalidFlag,
 					"--strict requires settings.strictness >= threshold; current strictness is annotation",
 					"       set settings.strictness to 'threshold' or 'zero-tolerance' in specter.yaml, or pass --strictness <level>")
 			}
 
-			// C-31: the strict path keys on the EFFECTIVE strictness, not
-			// just the --strict boolean. `--strictness threshold` (or the
-			// manifest default `threshold`, per spec-manifest C-24) routes
-			// through BuildCoverageReportStrict exactly as --strict does —
-			// the same routing sync's coverage phase uses (spec-sync C-07).
-			// Pre-1.15.0 this keyed solely on the flag, so `--strictness
-			// threshold` silently tolerated missing results and counted
-			// failed Tier 2/3 annotations as covered while `sync` failed
-			// the same workspace.
-			strictPath := strict || effectiveStrictness == "threshold" || effectiveStrictness == "zero-tolerance"
+			strictPath := resolved.Mode.Strict
 
 			// C-27: empty test discovery under the strict path surfaces a
 			// warning. Under zero-tolerance, the warning becomes a hard error.
@@ -1296,39 +1309,28 @@ func coverageCmd() *cobra.Command {
 				fmt.Fprintln(os.Stderr, "warn: no test files contained @spec/@ac annotations — coverage will report 0% for every spec")
 				fmt.Fprintln(os.Stderr, "      set settings.tests_glob in specter.yaml or pass --tests <glob>")
 				if effectiveStrictness == "zero-tolerance" {
-					return refuseCoverage(jsonOutput, coverage.StopUnmetPrecondition,
+					return refuseCoverage(jsonOutput, showConstraints, coverage.StopUnmetPrecondition,
 						"zero-tolerance strictness requires at least one annotated test file")
 				}
 			}
 
 			// AC-25: resolve --scope domain to a set of spec IDs.
 			// Unknown domain → fail-fast listing valid names.
-			var scopedSpecs map[string]bool
 			if scope != "" {
-				domain, ok := m.Domains[scope]
+				_, ok := m.Domains[scope]
 				if !ok {
 					var validNames []string
 					for name := range m.Domains {
 						validNames = append(validNames, name)
 					}
 					sort.Strings(validNames)
-					return refuseCoverage(jsonOutput, coverage.StopUnknownScope,
+					return refuseCoverage(jsonOutput, showConstraints, coverage.StopUnknownScope,
 						fmt.Sprintf("unknown domain %q. valid domains: %s",
 							scope, strings.Join(validNames, ", ")))
 				}
-				scopedSpecs = make(map[string]bool, len(domain.Specs))
-				for _, s := range domain.Specs {
-					scopedSpecs[s] = true
-				}
 			}
-
-			var results *coverage.ResultsFile
-			if data, err := os.ReadFile(".specter-results.json"); err == nil {
-				var pErr error
-				results, pErr = coverage.ParseResultsFile(data)
-				if pErr != nil {
-					fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", pErr)
-				}
+			if resultsErr != nil {
+				fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", resultsErr)
 			}
 
 			// AC-23 / C-22: under --strict, a parseable-but-empty results
@@ -1342,26 +1344,16 @@ func coverageCmd() *cobra.Command {
 				fmt.Fprintln(os.Stderr, "      see docs/explainer/v0.10-ci-gated-coverage.md, Conventions A and B")
 			}
 
-			// C-39: zero-tolerance reaches classification, so the gate
-			// demotion is part of building the report rather than a pass over
-			// it afterward.
-			report, strictErr := coverage.BuildCoverageReportMode(specs, allAnnotations, m.CoverageThresholds(), results,
-				coverage.ClassifyMode{
-					Strict:        strictPath,
-					ZeroTolerance: effectiveStrictness == "zero-tolerance",
-					ScopedSpecs:   scopedSpecs,
-				})
-			if strictErr != nil {
-				// C-32: when the strict path came from --strictness or the
-				// manifest (not the --strict flag), the missing-results
-				// failure names the active strictness mode and offers both
-				// remedies — mirroring spec-sync C-08. The C-20 wording is
-				// preserved when the operator explicitly passed --strict.
-				msg := strictErr.Error()
-				if errors.Is(strictErr, coverage.ErrMissingResults) && !strict {
-					msg = fmt.Sprintf("strictness %q requires .specter-results.json — run 'specter ingest' first, or use --strictness annotation for structural coverage", effectiveStrictness)
+			if resolved.MissingResults {
+				msg := coverage.ErrMissingResults.Error()
+				if !strict {
+					msg = resolved.MissingResultsHint(true, false)
 				}
-				return refuseCoverage(jsonOutput, coverage.StopUnmetPrecondition, msg)
+				return refuseCoverage(jsonOutput, showConstraints, coverage.StopUnmetPrecondition, msg)
+			}
+			report := resolved.Report
+			if showConstraints {
+				report.Constraints = coverage.BuildConstraintEvidence(specs, allAnnotations, results)
 			}
 			// C-37: order the flat list before it is emitted or grouped, so
 			// two runs on an unchanged workspace write the same document.
@@ -1417,8 +1409,8 @@ func coverageCmd() *cobra.Command {
 			// takes the verdict. The json branch, the --failing early exit and
 			// the ordinary path each ended on their own gate call before; three
 			// verdicts for one workspace is how the codes diverged in
-			// bugs/SP-SP-066, and the --failing one silently skipped every gate
-			// added after the threshold (bugs/SP-SP-074).
+			// annotation gate exit status, and the --failing one silently skipped every gate
+			// added after the threshold.
 			gates := &coverageGateInputs{
 				specs:          specs,
 				results:        results,
@@ -1483,8 +1475,7 @@ func coverageCmd() *cobra.Command {
 						// skipped every gate added afterward that reports without
 						// moving a coverage percentage: the approval gate under a
 						// declared annotation block, and streams validation. Both
-						// exited 0 here and non-zero without the flag
-						// (bugs/SP-SP-074).
+						// exited 0 here and non-zero without the flag.
 						fmt.Printf("All %d specs at 100%% coverage.\n", len(report.Entries))
 						return
 					}
@@ -1552,6 +1543,7 @@ func coverageCmd() *cobra.Command {
 			return renderCoverageResult(os.Stdout, jsonOutput, report, gates, renderText)
 		},
 	}
+	cmd.Flags().BoolVar(&showConstraints, "constraints", false, "Show each constraint with its citing criteria, annotations, run results and approvals")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
 	cmd.Flags().StringVar(&testsGlob, "tests", "", "Glob pattern for test files")
 	cmd.Flags().BoolVar(&failingOnly, "failing", false, "Show only specs below 100% coverage in the table (summary header still reflects the full report)")
@@ -1560,6 +1552,19 @@ func coverageCmd() *cobra.Command {
 	cmd.Flags().StringVar(&strictnessFlag, "strictness", "", "Override settings.strictness in specter.yaml (annotation | threshold | zero-tolerance). threshold and zero-tolerance route through the same strict path as --strict; --strict is equivalent to --strictness threshold under the default manifest strictness and does not override a manifest-set level.")
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "Suppress per-AC source-only hints under --strict (the diagnostic_hints array still appears in --json output)")
 	return cmd
+}
+
+func refuseSyncDiscovery(jsonOutput bool, err error) error {
+	msg := discoveryMessage(err)
+	fmt.Fprintln(os.Stderr, "error:", msg)
+	if jsonOutput {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(specsync.SyncResult{StoppedAt: "discovery", Phases: []specsync.PhaseResult{{Phase: "discovery", Message: msg}}}); err != nil {
+			return err
+		}
+	}
+	return errDiscovery
 }
 
 func syncCmd() *cobra.Command {
@@ -1572,6 +1577,7 @@ func syncCmd() *cobra.Command {
 		Use:   "sync",
 		Short: "Run full validation pipeline (parse + resolve + check + coverage)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			m, manifestRoot, mErr := loadManifestWithNotices()
 			if onlyPhase != "" && !validSyncPhases[onlyPhase] {
 				fmt.Fprintf(os.Stderr, "error: --only must be one of: parse, resolve, check, coverage\n")
 				return errSilent
@@ -1586,12 +1592,20 @@ func syncCmd() *cobra.Command {
 				}
 			}
 
-			specFiles := discoverSpecs()
+			var walkErr error
+			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
+			specFiles := discoverSpecs(discovery)
+			if walkErr != nil {
+				return refuseSyncDiscovery(jsonOutput, walkErr)
+			}
 			if len(specFiles) == 0 {
-				fmt.Print(noSpecsMessage())
+				fmt.Print(noSpecsMessageWithManifest(m, manifestRoot))
 				return errSilent
 			}
-			testFiles := discoverTestFiles(testsGlob)
+			testFiles := selectTestFiles(testsGlob, discovery)
+			if walkErr != nil {
+				return refuseSyncDiscovery(jsonOutput, walkErr)
+			}
 
 			var specContents []specsync.FileContent
 			for _, f := range specFiles {
@@ -1600,75 +1614,38 @@ func syncCmd() *cobra.Command {
 			}
 			var testContents []specsync.FileContent
 			for _, f := range testFiles {
-				// spec-sync C-10: same per-file size cap as `check --test`
-				// (spec-check C-12). Sync buffers every test file for the
-				// check and coverage phases; an unbounded read is the same
-				// OOM surface the v0.13 H5 fix closed for check, coverage,
-				// and explain. os.Stat first so an oversized file is never
-				// buffered. Skip is per-file (not fatal); emit a stderr
-				// warning naming the file.
-				if info, statErr := os.Stat(f); statErr == nil && info.Size() > checker.MaxTestFileBytes {
-					fmt.Fprintf(os.Stderr,
-						"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-						f, checker.MaxTestFileBytes, info.Size())
-					continue
-				}
-				data, err := os.ReadFile(f)
-				if err != nil {
-					// spec-sync C-10: unreadable test file — warn and skip
-					// rather than silently appending empty content.
-					fmt.Fprintf(os.Stderr, "warn: could not read test file %s: %v; skipping\n", f, err)
+				data, ok := readAnnotationFile(f)
+				if !ok {
 					continue
 				}
 				testContents = append(testContents, specsync.FileContent{Path: f, Content: string(data)})
 			}
 
-			m, _, mErr := loadManifest()
 			if mErr != nil {
 				fmt.Fprintln(os.Stderr, "error:", mErr)
 				return errSilent
 			}
-			warnAnnotationStrictnessConflict(m)
 
 			checkOpts := &checker.CheckOptions{
 				Strict:      strict || m.Settings.Strict,
 				WarnOnDraft: m.Settings.WarnOnDraft,
 			}
 
-			// spec-sync C-06: --strictness wins over --strict; fall back
-			// to manifest setting; ultimate default is "annotation". The
-			// legacy --strict bool maps to "zero-tolerance" when
-			// --strictness is not set.
-			//
-			// spec-manifest C-34(d): the manifest fallback reads
-			// GoverningStrictness, so a declared settings.annotation block
-			// supersedes the declared settings.strictness value here too.
-			effectiveStrictness := strictnessFlag
-			if effectiveStrictness == "" {
-				if strict {
-					effectiveStrictness = "zero-tolerance"
-				} else {
-					effectiveStrictness = m.GoverningStrictness()
-				}
+			override := strictnessFlag
+			if override == "" && strict {
+				override = "zero-tolerance"
 			}
-
-			var results *coverage.ResultsFile
-			if data, err := os.ReadFile(".specter-results.json"); err == nil {
-				var parseErr error
-				results, parseErr = coverage.ParseResultsFile(data)
-				if parseErr != nil {
-					fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", parseErr)
-				}
-			}
+			results := loadCoverageResults()
 
 			result := specsync.RunSync(specsync.SyncInput{
+				Manifest:             m,
 				SpecFiles:            specContents,
 				TestFiles:            testContents,
 				Thresholds:           m.CoverageThresholds(),
 				CheckOpts:            checkOpts,
 				OnlyPhase:            onlyPhase,
 				Results:              results,
-				Strictness:           effectiveStrictness,          // spec-sync C-06: route coverage phase per strictness
+				Strictness:           override,                     // spec-sync C-06: route coverage phase per strictness
 				AnnotationDeclared:   m.Settings.Annotation != nil, // spec-sync C-11
 				AnnotationPermissive: m.Settings.Annotation != nil && m.Settings.Annotation.Permissive,
 				// spec-check C-09/AC-12: the flag routes the scan through, and
@@ -1676,7 +1653,7 @@ func syncCmd() *cobra.Command {
 				// made a severity setting decide which defects were discovered:
 				// removing one manifest key made a broken spec reference
 				// invisible, and no promotion was involved because
-				// unknown_spec_ref is hardcoded to error. bugs/SP-SP-047.
+				// unknown_spec_ref is hardcoded to error.
 				CheckTestAnnotations: strict,
 			})
 
@@ -1687,8 +1664,8 @@ func syncCmd() *cobra.Command {
 			// structured state before the exit (spec-coverage C-29 pattern).
 			// One verdict, shared with `coverage`. This used to carry its own
 			// ordering, messages and codes, which is what let the approval gate
-			// go silent under settings.annotation while the ladder still fired
-			// (bugs/SP-SP-071). Renamed from zeroToleranceExit because the
+			// go silent under settings.annotation while the ladder still fired.
+			// Renamed from zeroToleranceExit because the
 			// gates it reports are no longer the ladder's alone.
 			gateExit := func() {
 				// One verdict, computed once inside RunSync and carried here.
@@ -1697,7 +1674,7 @@ func syncCmd() *cobra.Command {
 				// threshold was the last gate and its code matched the silent
 				// fallback. Stream validation is ordered after the threshold,
 				// which is exactly the shape that would have made them
-				// disagree (bugs/SP-SP-073).
+				// disagree.
 				violations, code := result.GateViolations, result.GateCode
 				// spec-coverage C-40(e): every violation is named before the
 				// process leaves, so one run tells the operator everything.
@@ -1731,6 +1708,13 @@ func syncCmd() *cobra.Command {
 					status = "FAIL"
 				}
 				fmt.Printf("  %s %s: %s\n", status, p.Phase, p.Message)
+				if p.Phase == "check" {
+					for _, diagnostic := range result.CheckResult.Diagnostics {
+						if diagnostic.Kind == "domain_tier_conflict" {
+							fmt.Printf("    %s\n", formatCheckDiagnostic(diagnostic))
+						}
+					}
+				}
 			}
 			fmt.Println()
 
@@ -2065,28 +2049,38 @@ func loadManifest() (*manifest.Manifest, string, error) {
 //
 // The commands that already fail on a rejected manifest (`check`, `coverage`,
 // `sync`, `init --refresh`) keep their non-zero exit and do not call this.
-func warnManifestRejected() {
-	if _, _, err := loadManifest(); err != nil {
+func warnManifestRejected() *manifest.Manifest {
+	m, _, err := loadManifest()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "warn:", err)
 		fmt.Fprintln(os.Stderr, "      the manifest was ignored; default settings are in effect")
 	}
+	return m
 }
 
-// warnAnnotationStrictnessConflict writes the spec-manifest C-34 warning to
-// stderr when the manifest declares both `settings.strictness` and a
-// `settings.annotation` block. Silent otherwise.
-//
-// C-34(c) binds `check`, `coverage`, and `sync`, the three commands that read
-// a strictness level. It goes to stderr rather than following the tier-conflict
-// precedent's stdout, because `coverage --json` and `check --json` write a
-// machine-read document to stdout and a warning line would corrupt it.
-//
-// The warning changes no exit code. The declared `settings.strictness` is
-// ignored either way; the line only says so out loud.
-func warnAnnotationStrictnessConflict(m *manifest.Manifest) {
-	if w := manifest.CheckAnnotationStrictnessConflict(m); w != nil {
-		fmt.Fprintf(os.Stderr, "warn [annotation_conflict] %s\n", w.Message)
+// Load once at command entry so early exits see the same notices as a full run.
+// Callers keep their existing error precedence when the manifest is invalid.
+func loadManifestWithNotices() (*manifest.Manifest, string, error) {
+	m, root, err := loadManifest()
+	if err == nil {
+		for _, line := range manifestWarnings(m) {
+			fmt.Fprintln(os.Stderr, line)
+		}
 	}
+	return m, root, err
+}
+
+// manifestWarnings returns the C-34 and C-36 notices in display order.
+// These go to stderr in both formats and do not enter the check summary.
+func manifestWarnings(m *manifest.Manifest) []string {
+	var lines []string
+	if conflict := manifest.CheckAnnotationStrictnessConflict(m); conflict != nil {
+		lines = append(lines, "warn [annotation_conflict] "+conflict.Message)
+	}
+	for _, message := range manifest.DeprecatedTierKeys(m) {
+		lines = append(lines, "warn: "+message)
+	}
+	return lines
 }
 
 func initCmd() *cobra.Command {
@@ -2647,11 +2641,11 @@ func doctorCmd() *cobra.Command {
 			}
 
 			// --- Check 4: @spec/@ac annotations in test files (C-04, AC-05) ---
-			testFiles := discoverTestFiles("")
+			testFiles := selectTestFiles("", discoveryConfig{manifest: m})
 			annotationCount := 0
 			for _, f := range testFiles {
-				data, err := os.ReadFile(f)
-				if err != nil {
+				data, ok := readAnnotationFile(f)
+				if !ok {
 					continue
 				}
 				annotations := coverage.ExtractAnnotations(string(data), f)
@@ -2677,34 +2671,30 @@ func doctorCmd() *cobra.Command {
 				} else {
 					var allAnnotations []coverage.AnnotationMatch
 					for _, f := range testFiles {
-						data, err := os.ReadFile(f)
-						if err != nil {
+						data, ok := readAnnotationFile(f)
+						if !ok {
 							continue
 						}
 						allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
 					}
-					thresholds := m.CoverageThresholds()
-					report := coverage.BuildCoverageReport(specs, allAnnotations, thresholds)
-
-					belowThreshold := 0
-					for _, e := range report.Entries {
-						if !e.PassesThreshold {
-							belowThreshold++
-						}
-					}
-
-					if belowThreshold > 0 {
-						printCheck("coverage", "FAIL", fmt.Sprintf("%d spec(s) below tier coverage threshold", belowThreshold))
-						for _, e := range report.Entries {
-							if !e.PassesThreshold {
-								threshold := thresholds[e.Tier]
-								fmt.Printf("    %s: %s coverage (T%d requires %d%%)\n",
-									e.SpecID, coverage.FormatCoveragePct(e.CoveragePct), e.Tier, threshold)
-							}
-						}
+					resolved := resolveDisplayCoverage(m, specs, allAnnotations)
+					if resolved.MissingResults {
+						printCheck("coverage", "FAIL", resolved.MissingResultsHint(false, m.Settings.Annotation != nil))
 						anyFail = true
 					} else {
-						printCheck("coverage", "PASS", fmt.Sprintf("All %d spec(s) meet coverage thresholds", len(report.Entries)))
+						report := resolved.Report
+						covered, total := coverageCounts(report)
+						if report.Summary.Failing > 0 {
+							printCheck("coverage", "FAIL", fmt.Sprintf("%d spec(s) below tier coverage threshold (%d/%d ACs covered)", report.Summary.Failing, covered, total))
+							for _, e := range report.Entries {
+								if !e.PassesThreshold {
+									fmt.Printf("    %s: %s coverage (T%d requires %d%%)\n", e.SpecID, coverage.FormatCoveragePct(e.CoveragePct), e.Tier, e.Threshold)
+								}
+							}
+							anyFail = true
+						} else {
+							printCheck("coverage", "PASS", fmt.Sprintf("All %d spec(s) meet coverage thresholds (%d/%d ACs covered)", len(report.Entries), covered, total))
+						}
 					}
 				}
 			} else {
@@ -2760,15 +2750,9 @@ func doctorCmd() *cobra.Command {
 	return cmd
 }
 
-// stdinIsTTY reports whether os.Stdin is connected to a character device
-// (terminal). Returns false for pipes, redirects, /dev/null, and any
-// CI-like environment without a controlling terminal.
-//
-// Implementation: os.Stdin.Stat() returns a FileInfo whose Mode includes
-// os.ModeCharDevice when the underlying fd points at a terminal. Stat()
-// failing returns false (treat unknown as non-TTY — safer default for a
-// destructive operation gate). spec-doctor C-16 (1.8.0+).
-func stdinIsTTY() bool {
+// stdinIsTTY checks for a character device before the fix prompt reads stdin.
+// A null device also passes this check but returns EOF on its first read.
+var stdinIsTTY = func() bool {
 	fi, err := os.Stdin.Stat()
 	if err != nil {
 		return false
@@ -2776,18 +2760,8 @@ func stdinIsTTY() bool {
 	return fi.Mode()&os.ModeCharDevice != 0
 }
 
-// confirmFixWithUser prints the spec-doctor C-16 BETA warning and prompts
-// the operator on the supplied stderr writer for confirmation.
-//
-// Returns (true, nil) on affirmative TTY input ("y" / "yes",
-// case-insensitive); (false, nil) on any other TTY input (decline);
-// (false, err) when isTTY=false — the gate refuses BEFORE reading
-// content so piped affirmative data (echo y | specter doctor --fix)
-// cannot bypass the BETA acknowledgment. spec-doctor C-16 (1.8.0+).
-//
-// The (stdin, isTTY, stderr) signature exists for unit-testing: tests
-// inject a strings.NewReader and a synthetic isTTY value; the CLI path
-// passes os.Stdin, stdinIsTTY(), and os.Stderr.
+// confirmFixWithUser refuses piped input before reading it. On a character
+// device, any bytes read form an answer, even if EOF ends the line (C-16).
 func confirmFixWithUser(stdin io.Reader, isTTY bool, stderr io.Writer) (bool, error) {
 	fmt.Fprintln(stderr, "[BETA] specter doctor --fix")
 	fmt.Fprintln(stderr)
@@ -2801,21 +2775,19 @@ func confirmFixWithUser(stdin io.Reader, isTTY bool, stderr io.Writer) (bool, er
 	fmt.Fprintln(stderr)
 	fmt.Fprintf(stderr, "Continue? (y/N): ")
 
-	if !isTTY {
-		// Refuse before reading any stdin content. Closes the regression
-		// where echo y | specter doctor --fix bypassed the gate by
-		// arriving as content rather than EOF.
-		fmt.Fprintln(stderr)
-		return false, fmt.Errorf("--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively")
+	if isTTY {
+		line, err := bufio.NewReader(stdin).ReadString('\n')
+		if err != nil && err != io.EOF {
+			return false, fmt.Errorf("read stdin: %w", err)
+		}
+		if len(line) > 0 {
+			answer := strings.ToLower(strings.TrimSpace(line))
+			return answer == "y" || answer == "yes", nil
+		}
 	}
 
-	reader := bufio.NewReader(stdin)
-	line, err := reader.ReadString('\n')
-	if err != nil && err != io.EOF {
-		return false, fmt.Errorf("read stdin: %w", err)
-	}
-	answer := strings.ToLower(strings.TrimSpace(line))
-	return answer == "y" || answer == "yes", nil
+	fmt.Fprintln(stderr)
+	return false, errors.New("--fix requires interactive confirmation; run with --yes (or -y) for non-interactive use, or run interactively")
 }
 
 // doctorFixApplied is one (file, rewrites) tuple produced by runDoctorFix.
@@ -2982,7 +2954,8 @@ func printDoctorFixSummary(applied []doctorFixApplied, unhandled []doctorFixUnha
 //
 // @spec spec-explain
 func explainCmd() *cobra.Command {
-	return &cobra.Command{
+	var jsonOutput bool
+	cmd := &cobra.Command{
 		Use:   "explain <spec-id>[:<ac-id>] | annotation | schema [<field-path>]",
 		Short: "Read-only diagnostic surfaces: AC coverage, annotation reference, schema reference",
 		Long: "Read-only verb with four surfaces:\n" +
@@ -2995,12 +2968,18 @@ func explainCmd() *cobra.Command {
 			// Dispatch on first arg: reference keyword or spec-id.
 			switch args[0] {
 			case "annotation":
+				if jsonOutput {
+					return fmt.Errorf("--json is supported for spec and criterion lookups")
+				}
 				if len(args) != 1 {
 					return fmt.Errorf("explain annotation takes no arguments")
 				}
 				fmt.Print(explain.AnnotationReference())
 				return nil
 			case "schema":
+				if jsonOutput {
+					return fmt.Errorf("--json is supported for spec and criterion lookups")
+				}
 				schemaJSON, err := parser.SchemaBytes()
 				if err != nil {
 					return fmt.Errorf("load schema: %w", err)
@@ -3036,7 +3015,7 @@ func explainCmd() *cobra.Command {
 			// C-31: surface a rejected manifest. The reference surfaces
 			// above (`explain annotation`, `explain schema`) never read the
 			// manifest, so the warning belongs on this branch alone.
-			warnManifestRejected()
+			m := warnManifestRejected()
 
 			// Load all specs
 			specFiles := discoverSpecs()
@@ -3051,91 +3030,99 @@ func explainCmd() *cobra.Command {
 				}
 			}
 			if targetSpec == nil {
-				fmt.Fprintf(os.Stderr, "error: spec %q not found\n", specID)
-				fmt.Fprintf(os.Stderr, "  searched %d spec files\n", len(specFiles))
+				details := []string{fmt.Sprintf("  searched %d spec files", len(specFiles))}
 				if len(specs) > 0 {
-					fmt.Fprintf(os.Stderr, "  available specs:")
-					for _, s := range specs {
-						fmt.Fprintf(os.Stderr, " %s", s.ID)
+					ids := make([]string, 0, len(specs))
+					for _, spec := range specs {
+						ids = append(ids, spec.ID)
 					}
-					fmt.Fprintln(os.Stderr)
+					details = append(details, "  available specs: "+strings.Join(ids, " "))
 				}
-				return errSilent
+				return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("spec %q not found", specID), details...)
 			}
 
 			// Discover test files and build coverage
-			testFiles := discoverTestFiles("")
+			testFiles := selectTestFiles("", discoveryConfig{manifest: m})
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
-				// spec-check C-12: same per-file size cap as `check --test`.
-				// Coverage's annotation extractor (ExtractAnnotations) reads
-				// the full file content; an unbounded read is the same DoS
-				// surface as the unreachable scanner. Skip oversized files
-				// per-file (not fatal); emit a stderr warning.
-				if info, statErr := os.Stat(f); statErr == nil && info.Size() > checker.MaxTestFileBytes {
-					fmt.Fprintf(os.Stderr,
-						"warn: test file %s exceeds %d byte limit (got %d bytes); skipping\n",
-						f, checker.MaxTestFileBytes, info.Size())
-					continue
-				}
-				data, err := os.ReadFile(f)
-				if err != nil {
+				data, ok := readAnnotationFile(f)
+				if !ok {
 					continue
 				}
 				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
 			}
 
-			// Determine which ACs are covered and by which files
-			coveredBy := make(map[string][]string) // acID -> []file
-			for _, ann := range allAnnotations {
-				if ann.SpecID != specID {
-					continue
+			resolved := resolveDisplayCoverage(m, []schema.SpecAST{*targetSpec}, allAnnotations)
+			var rows []coverage.CriterionRow
+			var hint string
+			if resolved.MissingResults {
+				hint = resolved.MissingResultsHint(false, resolved.Mode.AnnotationDeclared)
+				rows = make([]coverage.CriterionRow, 0, len(resolved.Verdicts))
+				for _, v := range resolved.Verdicts {
+					rows = append(rows, v.Row(resolved.Mode, true))
 				}
-				for _, id := range ann.ACIDs {
-					coveredBy[id] = append(coveredBy[id], ann.File)
+			} else {
+				rows = resolved.Report.Entries[0].Criteria
+			}
+			var selected *schema.AcceptanceCriterion
+			if acID != "" {
+				for i := range targetSpec.AcceptanceCriteria {
+					if targetSpec.AcceptanceCriteria[i].ID == acID {
+						selected = &targetSpec.AcceptanceCriteria[i]
+						rows = rows[i : i+1]
+						break
+					}
+				}
+				if selected == nil {
+					ids := make([]string, 0, len(rows))
+					for _, row := range rows {
+						ids = append(ids, row.ACID)
+					}
+					return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("%s not found in spec %q", acID, specID), "  available ACs: "+strings.Join(ids, " "))
 				}
 			}
-
-			// Detect annotation style from test file extensions
-			langs := detectAnnotationLanguages(testFiles)
-
-			if acID == "" {
-				// List mode: show all ACs with status
-				return explainListMode(targetSpec, coveredBy, testFiles, langs)
+			if jsonOutput {
+				doc := struct {
+					SpecID   string                  `json:"spec_id"`
+					Criteria []coverage.CriterionRow `json:"criteria"`
+					Hint     string                  `json:"hint,omitempty"`
+				}{specID, rows, hint}
+				enc := json.NewEncoder(os.Stdout)
+				enc.SetIndent("", "  ")
+				return enc.Encode(doc)
 			}
-			// Detail mode: one AC
-			return explainDetailMode(targetSpec, acID, coveredBy, testFiles, langs)
+			if selected == nil {
+				return explainListMode(targetSpec, resolved, rows, hint, testFiles)
+			}
+			return explainDetailMode(targetSpec, selected, rows[0], hint, testFiles, detectAnnotationLanguages(testFiles))
 		},
 	}
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Write a spec card or criterion detail as JSON")
+	return cmd
+}
+
+func explainLookupFailure(jsonOutput bool, count int, message string, details ...string) error {
+	report := coverageRefusal(false, coverage.StopUnknownScope, message, count, details...)
+	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
 }
 
 // explainListMode renders the spec card: tier, coverage %, and per-AC status
 // with the test file(s) covering each AC.
-func explainListMode(spec *schema.SpecAST, coveredBy map[string][]string, testFiles []string, langs []string) error {
-	covered := 0
-	total := len(spec.AcceptanceCriteria)
-	for _, ac := range spec.AcceptanceCriteria {
-		if len(coveredBy[ac.ID]) > 0 {
-			covered++
-		}
-	}
-	// C-35: `explain` reads the same number the table and the JSON document
-	// read. It used to divide integers here, so one spec printed 66 while the
-	// table printed 67 and the gate compared 66.6.
-	pct := coverage.FormatCoveragePct(coverage.CoveragePercent(covered, total))
-
+func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []coverage.CriterionRow, hint string, testFiles []string) error {
 	fmt.Printf("specter explain %s\n\n", spec.ID)
-	fmt.Printf("  Tier: %d    Coverage: %s (%d/%d ACs)\n\n", spec.Tier, pct, covered, total)
+	if resolved.MissingResults {
+		fmt.Printf("  Tier: %d    Coverage: NO RESULTS\n%s\n\n", spec.Tier, hint)
+	} else {
+		entry := resolved.Report.Entries[0]
+		fmt.Printf("  Tier: %d    Coverage: %s (%d/%d ACs)\n\n", spec.Tier, coverage.FormatCoveragePct(entry.CoveragePct), len(entry.CoveredACs), entry.TotalACs)
+	}
 	fmt.Printf("  %-8s %-8s  %-40s  %s\n", "Status", "AC", "Description", "Test files")
 	fmt.Println("  " + strings.Repeat("-", 90))
 
-	for _, ac := range spec.AcceptanceCriteria {
-		status := "UNCOVERED"
-		files := ""
-		if len(coveredBy[ac.ID]) > 0 {
-			status = "COVERED"
-			files = strings.Join(coveredBy[ac.ID], ", ")
-		}
+	for i, ac := range spec.AcceptanceCriteria {
+		row := rows[i]
+		status := explainStatus(row.Status)
+		files := strings.Join(row.Files, ", ")
 		desc := ac.Description
 		if len(desc) > maxDescLen {
 			desc = desc[:maxDescLen-3] + "..."
@@ -3149,39 +3136,28 @@ func explainListMode(spec *schema.SpecAST, coveredBy map[string][]string, testFi
 }
 
 // explainDetailMode shows full details and annotation example for one AC.
-func explainDetailMode(spec *schema.SpecAST, acID string, coveredBy map[string][]string, testFiles []string, langs []string) error {
-	// Find the AC
-	var targetAC *schema.AcceptanceCriterion
-	for i := range spec.AcceptanceCriteria {
-		if spec.AcceptanceCriteria[i].ID == acID {
-			targetAC = &spec.AcceptanceCriteria[i]
-			break
-		}
-	}
-	if targetAC == nil {
-		fmt.Fprintf(os.Stderr, "error: %s not found in spec %q\n", acID, spec.ID)
-		fmt.Fprintf(os.Stderr, "  available ACs:")
-		for _, ac := range spec.AcceptanceCriteria {
-			fmt.Fprintf(os.Stderr, " %s", ac.ID)
-		}
-		fmt.Fprintln(os.Stderr)
-		return errSilent
-	}
-
-	files := coveredBy[acID]
-
+func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterion, row coverage.CriterionRow, hint string, testFiles, langs []string) error {
+	acID := targetAC.ID
+	files := row.Files
 	fmt.Printf("specter explain %s:%s\n\n", spec.ID, acID)
 	fmt.Printf("  Spec:   %s (v%s, tier %d)\n", spec.ID, spec.Version, spec.Tier)
 	fmt.Printf("  %s:  %s\n", acID, targetAC.Description)
 
+	status := explainStatus(row.Status)
+	fmt.Printf("  Status: %s\n\n", status)
+	if hint != "" {
+		fmt.Println(hint)
+	}
 	if len(files) > 0 {
-		fmt.Printf("  Status: COVERED\n\n")
-		fmt.Println("  Covered in:")
+		if status == "COVERED" {
+			fmt.Println("  Covered in:")
+		} else {
+			fmt.Println("  Annotated in:")
+		}
 		for _, f := range files {
 			fmt.Printf("    %s\n", f)
 		}
 	} else {
-		fmt.Printf("  Status: UNCOVERED\n\n")
 		fmt.Println("  To cover this AC, add annotations in your test file:")
 		fmt.Println()
 		for _, lang := range langs {
@@ -3329,21 +3305,8 @@ func watchCmd() *cobra.Command {
 			}
 			defer func() { _ = watcher.Close() }()
 
-			// Watch the specs directory and current directory (for test files).
-			for _, dir := range []string{specsDir, "."} {
-				_ = filepath.Walk(dir, func(path string, info os.FileInfo, walkErr error) error {
-					if walkErr != nil || !info.IsDir() {
-						return nil
-					}
-					if info.Name() == "node_modules" || info.Name() == ".git" || info.Name() == "dist" {
-						return filepath.SkipDir
-					}
-					if addErr := watcher.Add(path); addErr != nil {
-						fmt.Fprintf(os.Stderr, "warn: could not watch %s: %v\n", path, addErr)
-					}
-					return nil
-				})
-			}
+			tree := watchTree{watcher: watcher}
+			tree.configure(m)
 
 			sig := make(chan os.Signal, 1)
 			signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -3364,16 +3327,7 @@ func watchCmd() *cobra.Command {
 					if !ok {
 						return nil
 					}
-					name := event.Name
-					isSpec := strings.HasSuffix(name, specFileExt)
-					isTest := false
-					for _, ext := range testFileExts {
-						if strings.HasSuffix(name, ext) {
-							isTest = true
-							break
-						}
-					}
-					if isSpec || isTest {
+					if tree.changed(event) {
 						debounce = time.After(watchDebounce)
 					}
 				case err, ok := <-watcher.Errors:
@@ -3383,6 +3337,16 @@ func watchCmd() *cobra.Command {
 					fmt.Fprintf(os.Stderr, "watch error: %v\n", err)
 				case <-debounce:
 					debounce = nil
+					next, _, err := loadManifest()
+					if err != nil {
+						fmt.Printf("[%s] FAIL  manifest  (%s)\n", time.Now().Format("15:04:05"), err)
+						continue
+					}
+					if m.SpecsDir() != next.SpecsDir() || !slices.Equal(m.Settings.TestsGlob, next.Settings.TestsGlob) ||
+						!slices.Equal(m.ExcludePatterns(), next.ExcludePatterns()) {
+						tree.configure(next)
+					}
+					m = next
 					runWatchCycle(m)
 				}
 			}
@@ -3396,7 +3360,7 @@ func watchCmd() *cobra.Command {
 // C-03: timestamped summary, C-07: continues on FAIL.
 func runWatchCycle(m *manifest.Manifest) {
 	specFiles := discoverSpecs()
-	testFiles := discoverTestFiles("")
+	testFiles := selectTestFiles("", discoveryConfig{manifest: m})
 
 	timestamp := time.Now().Format("15:04:05")
 
@@ -3439,22 +3403,20 @@ func runWatchCycle(m *manifest.Manifest) {
 	// Coverage
 	var allAnnotations []coverage.AnnotationMatch
 	for _, f := range testFiles {
-		data, err := os.ReadFile(f)
-		if err != nil {
+		data, ok := readAnnotationFile(f)
+		if !ok {
 			continue
 		}
 		allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
 	}
 
-	thresholds := m.CoverageThresholds()
-	report := coverage.BuildCoverageReport(specs, allAnnotations, thresholds)
-
-	totalACs := 0
-	coveredACs := 0
-	for _, e := range report.Entries {
-		totalACs += e.TotalACs
-		coveredACs += len(e.CoveredACs)
+	resolved := resolveDisplayCoverage(m, specs, allAnnotations)
+	if resolved.MissingResults {
+		fmt.Printf("[%s] FAIL  coverage  (%s)\n", timestamp, resolved.MissingResultsHint(false, m.Settings.Annotation != nil))
+		return
 	}
+	report := resolved.Report
+	coveredACs, totalACs := coverageCounts(report)
 
 	passing := report.Summary.Passing
 	failing := report.Summary.Failing

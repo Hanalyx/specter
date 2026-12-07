@@ -1,0 +1,31 @@
+spec:
+  id: parcel
+  version: "1.0.0"
+  status: approved
+  tier: 2
+  context: {system: parcel, feature: delivery labels}
+  objective: {summary: Produce the requested parcel label.}
+  constraints:
+    - id: C-01
+      description: "The label MUST match the request."
+      type: technical
+      enforcement: error
+  acceptance_criteria:
+    - id: AC-01
+      description: "Return the standard label."
+      inputs: {requested: standard}
+      expected_output: {label: standard}
+      priority: high
+      references_constraints: [C-01]
+    - id: AC-02
+      description: "Return the express label."
+      inputs: {requested: express}
+      expected_output: {label: express}
+      priority: high
+      references_constraints: [C-01]
+    - id: AC-03
+      description: "Return the freight label."
+      inputs: {requested: freight}
+      expected_output: {label: freight}
+      priority: high
+      references_constraints: [C-01]

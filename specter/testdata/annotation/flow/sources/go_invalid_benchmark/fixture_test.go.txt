@@ -1,0 +1,5 @@
+package fixture
+import "testing"
+// @spec ma-spec
+// @ac AC-01
+func TestExample(t *testing.B){}

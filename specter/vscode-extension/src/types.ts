@@ -48,7 +48,16 @@ export interface SpecSummary {
 // Coverage report — from specter coverage --json
 // ---------------------------------------------------------------------------
 
+export interface CoverageCriterion {
+  acID: string;
+  status: 'covered' | 'uncovered' | 'no_test';
+  /** Worst recorded status across streams, or null when no result was recorded. */
+  resultStatus: string | null;
+  files: string[];
+}
+
 export interface SpecCoverageEntry {
+  criteria: CoverageCriterion[];
   specID: string;
   tier: number;
   totalACs: number;
@@ -137,6 +146,18 @@ export interface CoverageStopReason {
   message: string;
 }
 
+export interface SourceOnlyHint {
+  specID: string;
+  acID: string;
+  file: string;
+  line: number;
+}
+
+export interface InvalidStatusWarning {
+  status: string;
+  count: number;
+}
+
 export interface CoverageReport {
   entries: SpecCoverageEntry[];
   summary: SpecSummary;
@@ -160,6 +181,10 @@ export interface CoverageReport {
    * empty).
    */
   parseErrors?: CoverageParseError[];
+  /** Source annotations with no matching result. The client supplies [] when omitted. */
+  diagnosticHints?: SourceOnlyHint[];
+  /** Unrecognized result statuses and their counts. The client supplies [] when omitted. */
+  invalidStatusWarnings?: InvalidStatusWarning[];
   /**
    * spec-coverage C-44 violations from the results file's `streams` block.
    * The CLI omits the key when the block is absent or consistent, and
@@ -246,7 +271,7 @@ export interface CoverageParseError {
  *
  * Until v1.9.0 this declared `col` and `code`, which the CLI names `column`
  * and `type`, and declared `file` and `line` as required. Both reads yielded
- * `undefined`, and the arithmetic on them yielded `NaN` (SP-SP-025).
+ * `undefined`, and the arithmetic on them yielded `NaN`.
  */
 export interface SpecterParseError {
   path: string;
@@ -262,11 +287,11 @@ export interface SpecterParseError {
  * reads (C-32). The CLI emits `kind`, `severity`, `message`, and `spec_id` on
  * every diagnostic, and the three optional fields only when non-empty. There
  * were four until spec-check 2.0.0 retracted version-change classification and
- * `changeType` went with it (bugs/done/SP-SP-018).
+ * `changeType` went with it.
  *
  * A check diagnostic carries no position of any kind and names no file, so
  * neither is declared. Until v1.9.0 both were declared as required, alongside
- * a `specID` the unconverted document never carried (SP-SP-025).
+ * a `specID` the unconverted document never carried.
  */
 export interface SpecterCheckDiagnostic {
   kind: string;
@@ -277,7 +302,7 @@ export interface SpecterCheckDiagnostic {
   constraintType?: string;
   // No `changeType`. spec-check 2.0.0 retracted version-change classification,
   // so no check diagnostic carries `change_type`, and C-32 forbids declaring a
-  // member no document carries (bugs/SP-SP-018).
+  // member no document carries.
   details?: string;
 }
 
@@ -315,6 +340,23 @@ export interface HoverResult {
   contents: string;
 }
 
+/**
+ * What a hover says about a criterion's coverage (spec-vscode C-38). It is
+ * read from the owning folder's report and from nothing else.
+ */
+export type CoverageVerdict = 'covered' | 'uncovered' | 'not measured';
+
+/**
+ * One test file's annotations for one spec, as the CLI's coverage attributes
+ * them. A file has one record per spec it selects, and a spec selected with
+ * no criterion under it has a record with no IDs.
+ */
+export interface AnnotationEvidence {
+  file: string;
+  specID: string;
+  acIDs: string[];
+}
+
 // ---------------------------------------------------------------------------
 // Quick-fix result
 // ---------------------------------------------------------------------------
@@ -330,7 +372,7 @@ export interface QuickFixResult {
 // ---------------------------------------------------------------------------
 
 // No 'gap'. spec-vscode 5.0.0 retracted the gray-dash rendering, and a kind
-// nothing can produce is a declaration that reads as a guarantee (SP-SP-019).
+// nothing can produce is a declaration that reads as a guarantee.
 export type DecorationKind = 'covered' | 'uncovered';
 
 export interface ACDecoration {

@@ -1,0 +1,8 @@
+package fixture
+import "testing"
+// @spec ma-spec
+// @ac AC-01
+func Testlower(t *testing.T){
+// @ac AC-01
+}
+func TestExample(t *testing.T){t.Log("// @spec ma-spec");t.Log("// @ac AC-01")}

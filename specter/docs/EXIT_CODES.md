@@ -10,8 +10,8 @@ reading `cmd/specter/main.go` or by running `bin/specter`, and
 [Appendix A](#appendix-a-how-each-claim-was-checked) says which.
 
 **Claims added after that sweep name their own verification, in the section that
-makes them.** Code 10's behavior was measured on 2026-08-24. The SP-069 and
-SP-070 enforcement claims were verified against `515e6df` on 2026-08-25. Code 20's
+makes them.** Code 10's behavior was measured on 2026-08-24. The constant exit code checks and
+exit code reachability enforcement claims were verified against `515e6df` on 2026-08-25. Code 20's
 row, its band entry, and the precedence claim about it were measured against
 `622a172` on 2026-08-26: a workspace carrying an inconsistent `streams` block and
 nothing else exits 20 on `coverage`, `sync` and `sync --json`, and the same
@@ -54,9 +54,9 @@ that any number in it is in use.
 
 ## Section 1: the codes Specter emits today
 
-Specter emits six codes. There is no seventh.
+Specter emits ten distinct codes.
 
-The count was five until code 20 shipped. It is stated as a number rather than
+The count is stated as a number rather than
 left to the table because a reader who skims the table and miscounts is exactly
 who this document is for, and `spec-sync` AC-16 and AC-18 make the two agree in
 both directions: every code the binary can emit has a row, and every code with a
@@ -68,10 +68,13 @@ Stable row is reachable.
 | `1` | all | Everything else. See the breakdown below. | Shipped, overloaded, frozen |
 | `2` | `coverage`, `sync` | Effective strictness `zero-tolerance`, and at least one annotated acceptance criterion has a results-file status other than `passed`. | Stable |
 | `2` | `coverage`, `sync` | A `settings.annotation` block is declared with `permissive: false`, and at least one acceptance criterion has no test at all. | Stable |
-| `2` | all | The process recovered a panic on the main goroutine. | Accidental collision |
 | `3` | `coverage`, `sync` | At least one acceptance criterion carries `approval_gate: true` with an unset `approval_date`, under effective strictness `zero-tolerance` **or** under a declared `settings.annotation` block. | Stable |
 | `10` | `diff` | `--exit-code` was passed and the change class is `breaking`. Without the flag, `diff` exits 0. | Stable |
+| `11` | `classify` | All file comparisons succeeded and at least one bucket named by `--forbid` contains a file. | Stable |
+| `12` | `classify` | Specter could not read or parse a listed file for comparison. This takes precedence over exit 11. The report includes the path and reason. | Stable |
 | `20` | `coverage`, `sync` | The results file carries a `streams` block that breaks one of `spec-coverage` C-44's five consistency rules, and no gate that shipped earlier also failed. | Stable |
+| `70` | all | The CLI recovered a panic on the main goroutine. | Stable |
+| `78` | `check`, `coverage`, `sync` | A required spec or test-file discovery walk failed. The diagnostic identifies the path and OS error. | Stable |
 
 ### Code 0
 
@@ -87,8 +90,7 @@ lists them. Do not read a 0 from this table as a contract that the work was done
 
 ### Code 1
 
-Code 1 is the unclassified failure. At least six unrelated conditions produce it,
-which is `bugs/SP-SP-020`.
+Code 1 is the unclassified failure. At least six unrelated conditions produce it.
 
 | Producer | Site | Example |
 |---|---|---|
@@ -104,11 +106,11 @@ never ran". Until code 1 is re-carved, a driver has to read stderr. Cobra usage
 errors are the one class that is easy to separate: they print `error: ` followed
 by a hint to run `specter --help`, and no gate does that.
 
-**Code 1 is frozen.** Do not add a new condition to it. `bugs/SP-SP-020` defers
-the re-carve to the v1.0 contract release, because moving conditions off 1 breaks
+**Code 1 is frozen.** Do not add a new condition to it. The release plan defers
+separating these cases to the v1.0 contract release, because moving conditions off 1 breaks
 callers that read it today.
 
-### Code 2 has two triggers, and they do not overlap
+### Code 2 has two gate triggers
 
 Added 2026-08-22, when `docs/ssrb/SSRB-104.md` section 7.5 was promoted from an
 observation to a decision and roadmap item 1D-b shipped.
@@ -119,9 +121,8 @@ observation to a decision and roadmap item 1D-b shipped.
 | Annotation model | A `settings.annotation` block is declared with `permissive: false`, and a criterion has **no test at all** |
 
 **The two cannot both describe one criterion**, because a criterion with no test
-has no results-file status to be wrong. So a caller reading 2 knows the run
-failed a contract gate and must read the message to know which, exactly as it
-must today between the ladder's own gates.
+has no results-file status to be wrong. On exit 2, stderr identifies the
+failing gate or shows a Go runtime panic.
 
 **Why the model needed a second trigger rather than reusing code 1.** Under the
 ladder, a criterion with no test and a criterion whose test failed were the same
@@ -150,30 +151,12 @@ That string is the golden value for the propagation parity test in roadmap item
 `coverage.GateVerdict` builds it and both commands print what the verdict
 returns.
 
-### Code 2, the panic path
-
-The `recover()` in `main` catches a panic on the main goroutine, prints a pre-filled bug
-report link, and calls `os.Exit(2)`.
-
-**This collides with the zero-tolerance gate.** A caller that sees 2 from
-`coverage` or `sync` cannot tell a failing acceptance criterion from a crash. The
-sentence on stderr differs, so the two are separable by message and not by code.
-
-The collision is a defect, not an allocation. It belongs at `70` under
-[Section 3](#section-3-band-allocation). This document does not fix it; the fix
-needs its own bug and its own change.
-
-A panic on any other goroutine is not caught by that `recover`, because a
-deferred recover only covers its own goroutine. The Go runtime ends the process
-instead. Specter starts goroutines for the spinner and the file watcher. Which
-status the runtime produces in that case is not verified here.
-
 ### Code 3, the approval-gate violation
 
 Emitted by `coverage` from the same `coverageExitGates`, and by `sync`.
 
 The gate fires under both strictness models, which is what `spec-coverage`
-C-40 requires and what `bugs/done/SP-SP-071` was filed for: counting the
+C-40 requires. Counting the
 violations inside the zero-tolerance branch alone made the gate silent for a
 workspace that declared `settings.annotation`. So there are two sentences, one
 per model, and a run prints the one that matches how it was configured.
@@ -213,7 +196,7 @@ Without the flag, `diff` exits 0 on a breaking change, and that is deliberate.
 `spec-diff` C-10 calls the command a diagnostic surface rather than a gate, and
 changing a shipped exit code silently breaks every caller, so the failing exit
 arrived as an opt-in flag on git's own pattern. `spec-diff` C-14 states the rule
-and AC-19 asserts it. The history is `bugs/done/SP-SP-012`.
+and AC-19 asserts it.
 
 Measured on `release/v0.15.0`:
 
@@ -225,14 +208,14 @@ Measured on `release/v0.15.0`:
 
 **This document registered code 10 in one place and contradicted it in five.
 The five were repaired on 2026-08-24.** Section 3 named the allocation when
-SP-SP-012 closed. The count opening Section 1, the table in Section 1, the 0-or-1
+the breaking-change exit status was fixed. The count opening Section 1, the table in Section 1, the 0-or-1
 list below, the Section 2 row for `diff`, and the "nothing occupies 10 to 29"
 line in Section 3 all kept describing a binary that no longer existed. `spec-sync` C-12 is the rule
 this broke, and it was unenforced here. The parity test matched `os.Exit(`
 followed by literal digits, and this site returns a named constant, so the test
 stayed green over a registry contradicting the binary in five places.
 
-**Enforced 2026-08-25**, as `bugs/done/SP-SP-069`. The scan now reads the syntax
+**Enforced 2026-08-25**, by checking constant exit codes. The scan now reads the syntax
 tree, resolves a named constant through the `const` declarations in scope, and
 refuses an argument it cannot resolve instead of skipping it. `spec-sync` AC-17
 states the rule and pins the property that matters: the number of sites resolved
@@ -247,33 +230,57 @@ row for 1, 2, 3, or 10 now fails the test. Code 0 still survives a rename, corre
 It is registered and it is not an `os.Exit` call, so only AC-16's converse could
 reach it, and the converse exempts it for that reason.
 
-**Both directions are enforced as of 2026-08-25**, the converse as
-`bugs/done/SP-SP-070`. `spec-sync` AC-18 states the three rules it needs. Stable
-is an exact match on the Standing cell, because `Shipped, overloaded, frozen` and
-`Accidental collision` are the other values in use and neither is a weaker form
-of stable. A code is required to be reachable when any one of its rows is Stable,
-because standing belongs to a row while the claim is about a code, and code 2
-carries three rows of differing standing. Code 0 is exempt, and the exemption is
+**Both directions are enforced as of 2026-08-25.** `spec-sync` AC-18 states the three rules it needs. A code with a row marked
+Stable must be reachable, even when several rows share that code. Code 0 is exempt, and the exemption is
 guarded: the assertion fails if anything ever calls `os.Exit(0)`.
 
 Adding a Stable row here for a code nothing emits now fails the build. That was
 verified by doing it, not by reading the assertion.
 
-### Commands that can only emit 0 or 1
+### Codes 11 and 12 for `classify`
 
-`parse`, `resolve`, `resolve dependents`, `check`, `reverse`, `init`, `doctor`,
+A driver can read the same bucket report on exits 0, 11 and 12. Check the exit
+status before treating the report as a complete comparison. If the renderer
+returns a write error, either format exits 1 and reports it on stderr. On
+Unix, a closed output pipe can terminate the process with SIGPIPE before it
+prints a diagnostic.
+
+1. If Specter cannot compare a listed file's contents, it exits 12, even with
+   no `--forbid` option or with a forbidden hit. The file stays in
+   `implementation`. The report names the path and reason in `compare_failures`
+   and includes the other files and any forbidden hits.
+2. If all comparisons succeed and a selected bucket contains a file, Specter
+   exits 11. The report names each hit in `forbidden_buckets`.
+3. If all comparisons succeed and no selected bucket contains a file, it exits
+   0. This includes a valid empty range.
+
+An invalid range or selector, an unavailable commit or tree, or a listed path
+with invalid UTF-8 stops the command before classification. These refusals
+exit 1. See the [CLI reference](CLI_REFERENCE.md#specter-classify) for the
+stop document and worked commands.
+
+### Code 70, a recovered panic
+
+If a command panics on the main goroutine, the CLI prints the diagnostic and a
+bug report link to stderr and exits 70. Coverage and sync still exit 2 for the
+gate failures listed above. Main's recovery handler can only catch a panic on
+its own goroutine. With default runtime settings, an unrecovered panic in
+another goroutine exits 2 through Go and prints the runtime panic to stderr.
+
+### Commands with ordinary exit codes 0 and 1
+
+Apart from process-wide panic exits, these commands return 0 or 1:
+
+`parse`, `resolve`, `resolve dependents`, `reverse`, `init`, `doctor`,
 `explain`, `watch`, `diff coverage`, `ingest`, `feedback`, and `pre-push-check`.
-`diff` is not on this list: it emits 10 under `--exit-code`, per the section
-above. Verify with
+`diff --exit-code` can also emit 10. `classify` can emit 11 or 12.
+To locate the exit sites, run
 `grep -rn "os.Exit" --include="*.go" cmd/ internal/ | grep -v _test.go`, which
-finds exit sites in `main.go` only. No package under `internal/` calls
+includes the two sites in `classify.go`. No package under `internal/` calls
 `os.Exit`, which is what keeps the internal packages usable as a library.
 
-The `_test.go` filter is not cosmetic. Without it the command returns
-`cli_test.go`, whose `TestMain` calls `os.Exit(0)` and `os.Exit(m.Run())`, plus
-three test files that only mention the string. Those are outside the shipped
-binary and outside the `spec-sync` AC-16 scan, which skips `_test.go` for the
-same reason.
+The filter excludes test harness exits and mentions of `os.Exit` in test
+source. The registry check in spec-sync AC-16 also skips `_test.go` files.
 
 ## Section 2: where the code and the output disagree
 
@@ -283,20 +290,15 @@ another. They are recorded as current behavior, not as allocations.
 
 | Case | Behavior | Bug |
 |---|---|---|
-| `resolve --json` on a dependency error | The `dangling_reference` diagnostic appears in the document. Exit 0. Text mode exits 1. | Not filed as of 2026-08-17 |
-| `diff` on a change it labels `[breaking]`, without `--exit-code` | The classification is printed and correct. Exit 0. Intended, per `spec-diff` C-10. With `--exit-code` the same run exits 10. | `bugs/done/SP-SP-012`, resolved in v0.15.0 |
+| `diff` on a change it labels `[breaking]`, without `--exit-code` | The classification is printed and correct. Exit 0. Intended, per `spec-diff` C-10. With `--exit-code` the same run exits 10. | breaking-change exit status, resolved in v0.15.0 |
 | `diff coverage` on any delta | Exit 0 by design. Documented as a diagnostic surface, not a gate. | Intended |
-| `check` and `coverage` on an unreadable specs directory | Reported as a clean workspace with zero specs. Exit 0. `sync` exits 1, but names the wrong cause. | `bugs/SP-SP-026`, open |
-| `check --json` when a spec fails to parse, the resolver errors, or the manifest is rejected | Exit 1 with an empty stdout. No document at all. | `bugs/SP-SP-032`, open |
-| `coverage --json` when the manifest is rejected | Exit 1 with an empty stdout. | `bugs/SP-SP-032`, open |
-| A rejected `specter.yaml` | `check`, `coverage`, `sync`, `doctor`, and `watch` exit 1. `parse`, `resolve`, `resolve dependents`, and `explain` warn on stderr and exit 0, through the four `warnManifestRejected()` call sites. | `bugs/SP-SP-017`, open |
+| A rejected `specter.yaml` | `check`, `coverage`, `sync`, `doctor`, and `watch` exit 1. `parse`, `resolve`, `resolve dependents`, and `explain` warn on stderr and exit 0, through the four `warnManifestRejected()` call sites. | manifest rejection, open |
 
 `check --json` was the same defect until this cycle. It was fixed by
 `checkExitVerdict`, which both the text branch and the JSON branch now end on,
 so the verdict cannot differ by rendering.
 
-**`parse --json` was the third and last of the group, fixed 2026-08-25 as
-`bugs/done/SP-SP-022`.** Its row is gone from the table above rather than marked
+**`parse --json` was the third and last of the group, fixed on 2026-08-25.** Its row is gone from the table above rather than marked
 resolved, because Section 2 lists cases where the code and the output disagree
 today. `hasErrors` was set inside the text branch and the JSON branch hit
 `continue` above it, so the verdict now comes off the parse result before the
@@ -310,7 +312,7 @@ mirrored the text checks. That was true when written. `settings.annotation`
 shipped later in the same cycle, went into the text path, and the comment
 stayed, so a workspace whose tier threshold was met exited 2 in text and **0**
 under `--json`. A CI job reading JSON got a green build on a workspace
-`coverage` fails (`bugs/done/SP-SP-066`).
+`coverage` fails.
 
 It was fixed by deleting the private copy rather than by adding the missing
 check, and by a table test asserting the two surfaces agree across every
@@ -320,8 +322,9 @@ surface; a table can.**
 
 Those two functions are the pattern to copy. `parse` reaches the same result by
 the other route: it still renders in a branch, but the verdict is taken off the
-parse result above it, so the branch decides only the format. `resolve` and
-`reverse` still decide inside theirs.
+parse result above it, so the branch decides only the format. All four `resolve` renderers
+(text, JSON, DOT, and Mermaid) write their output and return the verdict from the
+graph diagnostics. `reverse` still decides its exit code inside its rendering branches.
 
 Two rules follow for anyone adding a gate:
 
@@ -344,10 +347,10 @@ reachable, which `spec-sync` AC-18 enforces.
 | `0` | Success | Shipped |
 | `1` | Unclassified failure. Frozen. | Shipped |
 | `2` to `9` | Spec and coverage contract | `2` and `3` shipped. `4` to `9` free. |
-| `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` to `19` free. |
+| `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` and `12` shipped (`classify`). `13` to `19` free. |
 | `20` to `29` | Evidence stream validation | `20` shipped (stream validation). `21` planned. `22` to `29` free. |
 | `30` to `63` | Unallocated | Reserved for a future track |
-| `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `70`, `78` and `64` planned, none emitted yet. Rest free. |
+| `64` to `78` | Usage, internal, and configuration errors, per `sysexits.h` | `70` shipped for a recovered panic and `78` for incomplete discovery. `64` planned. Rest free. |
 | `79` to `125` | Do not use | Reserved |
 | `126` and above | Do not use | Owned by the shell and the operating system |
 
@@ -363,20 +366,21 @@ streams-block refusal `spec-coverage` C-44 defines.
 **An exit status is eight bits.** POSIX truncates the value a process returns to
 its low byte. `os.Exit(256)` reports success. Never derive a code from a count.
 This is not hypothetical: a mutant that replaced the check verdict with
-`os.Exit(result.Summary.Errors)` survived the test suite, and is recorded in
-`bugs/SP-SP-021`.
+`os.Exit(result.Summary.Errors)` survived the test suite, before the JSON exit-status check was added.
 
 **Do not use 126 and above.** A shell reports 126 for a file that is not
 executable, 127 for a command not found, and 128 plus the signal number for a
 process killed by a signal. A binary that returns those numbers is
 indistinguishable from a failure to run it at all.
 
-**A band is not a promise, and a planned number is not an occupied one.** Two are
-occupied today: 10 by `diff --exit-code` and 20 by the streams-block refusal.
-Nothing occupies 11 to 19 or 21 to 29. Code 21 is planned in the table below and
-emitted by nothing, which is why it has no Section 1 row: that row asserts a code
-is reachable and `spec-sync` AC-18 fails the build when it is not. Anyone reading
-21 from a released binary has found a bug or a stale build.
+**A band is not a promise, and a planned number is not an occupied one.**
+Above 9, six codes are occupied. Code 10 reports a breaking diff. For `classify`,
+11 reports a forbidden bucket and 12 reports an incomplete file comparison.
+Code 20 reports a streams-block refusal, 70 reports a recovered panic, and 78
+reports incomplete spec or test discovery. Codes 21 and 64 are planned. Each
+takes a Section 1 row in the commit that first emits it. A Section 1 row
+asserts that the code is reachable, which `spec-sync` AC-18 checks. Seeing
+either planned code from a released binary indicates a bug or a stale build.
 
 ### Where the planned gates belong
 
@@ -396,11 +400,14 @@ of C-12 hold at every commit rather than only at the end of a cycle.
 | Planned gate | Roadmap | Band |
 |---|---|---|
 | Failing exit for `diff` on a breaking change | 2B3 | **Shipped as `10`** |
+| `classify --forbid` finds a nonempty selected bucket after a complete comparison | spec-classify C-05 | **Shipped as `11`** |
+| `classify` cannot compare a listed file, including when a forbidden bucket is also nonempty | spec-classify C-05 | **Shipped as `12`** |
 | Stream validation refusing an inconsistent artifact | 3A5 | **Shipped as `20`** |
 | Stream validation refusing a differential | 3B4 | Evidence stream, **`21`** |
-| The panic path, once it moves off 2 | Not scheduled | `sysexits.h`, `70` |
-| Configuration errors, once they move off 1 | v1.0, per `bugs/SP-SP-020` | `sysexits.h`, `78` |
-| Usage errors, once they move off 1 | v1.0, per `bugs/SP-SP-020` | `sysexits.h`, `64` |
+| Recovered main-goroutine panic | spec-system C-03 | **Shipped as `70`** |
+| Incomplete spec or test-file discovery in `check`, `coverage` or `sync` (spec-manifest C-44) | The command names the failing path and OS error on stderr. | **Shipped as `78`** |
+| Configuration errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `78` |
+| Usage errors, once they move off 1 | v1.0, per configuration exit codes | `sysexits.h`, `64` |
 
 ## Section 4: precedence
 
@@ -433,7 +440,7 @@ Items 6 through 10 carry no line reference per output mode, because there is no
 longer one per mode. All five are decided by `coverage.GateVerdict`, which
 `coverageExitGates` calls once and which the text path and the `--json` branch
 both reach. The pairs this list used to name were the two copies that diverged
-in `bugs/done/SP-SP-066`.
+in annotation gate exit status.
 
 **The order of items 6 through 10 is the order `GateVerdict` appends them**, and
 that is the whole mechanism behind the rule above: the verdict returns the first
@@ -446,7 +453,7 @@ code 1, and all of them run before the five gates below, which `GateVerdict`
 decides. A gate added at the end of that list preempts nothing.
 
 `sync` reaches the same gates in the same relative order. It no longer carries
-its own copy of them: `bugs/done/SP-SP-071` deleted that copy and routed both
+its own copy of them: the parity fix deleted that copy and routed both
 commands through `coverage.GateVerdict`, so the order lives in one function and
 `sync` inherits it rather than restating it.
 
@@ -475,7 +482,7 @@ because the integers agreed.
 The zero-tolerance exit logic used to exist in three hand-maintained copies: the
 `coverage` JSON branch, the `coverage` text branch, and a `sync` closure. They
 agreed because someone kept them in step, which is not a mechanism, and twice
-they stopped agreeing: `bugs/done/SP-SP-066` and `bugs/done/SP-SP-071`.
+they stopped agreeing: annotation gate exit status and approval gate parity.
 
 **There is one copy now.** `coverage.GateVerdict` is a pure function taking
 counts and returning every violation in order plus the code, and both commands
@@ -560,11 +567,6 @@ the message, which 1A4 requires, fails here today. Whether the fix is to give
 `sync` the specific message or to accept a documented exception is not settled by
 this document.
 
-The same shape appears in `bugs/SP-SP-026`. An unreadable specs directory makes
-`sync` exit 1 and report that no spec files were found, which is the message an
-empty workspace produces. The code is right and the diagnosis points away from
-the cause.
-
 ### 5.4 Two cases where propagation does not apply
 
 **`sync --only`.** `--only parse`, `--only resolve`, and `--only check` return
@@ -610,7 +612,7 @@ Follow this order.
 Every claim above is checkable. Build with `make build` from `specter/`, which
 writes `bin/specter`. Do not run `./specter` at the repository root. That binary
 is stale, and probing it has already produced one wrong bug severity and one
-false alarm, which `bugs/SP-SP-026` records.
+false alarm.
 
 **Read from source, by function name rather than by line.** Every reference
 above names a function or a greppable call site. An earlier revision carried 35
@@ -629,11 +631,12 @@ above.
 - The codes 0, 1, 2, and 3, on a fixture workspace with one valid spec and one
   annotated test.
 - `parse --json` returning 0 on a spec that fails to parse. **This result has
-  since reversed.** It was fixed on 2026-08-25 as `bugs/done/SP-SP-022`, and
+  since reversed.** It was fixed on 2026-08-25 for JSON parse failures, and
   `parse --json` now exits 1 and still writes its document. Recorded rather than
   deleted, because this appendix is a log of what was measured when, and a
   reader re-running it would otherwise get an answer it does not predict.
-- `resolve --json` returning 0 on a dangling `depends_on` reference.
+- `resolve --json` returned 0 on a dangling `depends_on` reference in that build.
+  Under spec-resolve 1.5.0 C-14 it writes the graph and exits 1.
 - `check --json` returning 1 with zero bytes on stdout, on a parse error and on a
   resolver error.
 - Codes 2 and 3 on `coverage` and `sync`, in text and JSON mode, with their
@@ -652,5 +655,6 @@ criterion and a major version bump returns 10 with `--exit-code`, 0 without the
 flag, and 0 when the two files are identical. The earlier sweep predates the
 code, which is why it says four.
 
-**Not verified.** The status the Go runtime produces when a goroutine other than
-the main one panics. It is stated as unverified in Section 1 rather than claimed.
+**Panic exits.** The child-process probes for spec-system AC-08 verify exit 70
+for a panic recovered by main and exit 2 for an unrecovered panic on another
+goroutine with default runtime settings.

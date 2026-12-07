@@ -96,7 +96,7 @@ func writeSixInvalidSpecs(t *testing.T, dir string) {
 //
 // @ac AC-53
 func TestCoverageJSONDeterminism_TestFilesAscending(t *testing.T) {
-	t.Run("spec-coverage/AC-53 test_files is ascending by path on five consecutive runs", func(t *testing.T) {
+	t.Run("spec-coverage/AC-53/test_files is ascending by path on five consecutive runs", func(t *testing.T) {
 		dir := t.TempDir()
 		writeEightTestFileWorkspace(t, dir)
 
@@ -134,7 +134,7 @@ func TestCoverageJSONDeterminism_TestFilesAscending(t *testing.T) {
 //
 // @ac AC-54
 func TestCoverageJSONDeterminism_ParseErrorPatternsTotalOrder(t *testing.T) {
-	t.Run("spec-coverage/AC-54 parse_error_patterns holds one fixed order over twenty consecutive runs", func(t *testing.T) {
+	t.Run("spec-coverage/AC-54/parse_error_patterns holds one fixed order over twenty consecutive runs", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSixInvalidSpecs(t, dir)
 
@@ -212,7 +212,7 @@ func TestCoverageJSONDeterminism_ParseErrorPatternsTotalOrder(t *testing.T) {
 //
 // @ac AC-55
 func TestCoverageJSONDeterminism_FiveRunsOneDocument(t *testing.T) {
-	t.Run("spec-coverage/AC-55 five consecutive runs write five byte-identical documents", func(t *testing.T) {
+	t.Run("spec-coverage/AC-55/five consecutive runs write five byte-identical documents", func(t *testing.T) {
 		dir := t.TempDir()
 		writeEightTestFileWorkspace(t, dir)
 		writeSixInvalidSpecs(t, dir)

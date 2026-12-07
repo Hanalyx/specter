@@ -12,7 +12,7 @@ import (
 // AC-35 backbone: re-running init replaces only the in-fence content;
 // out-of-fence content is preserved byte-for-byte.
 func TestFencedRegion_ReplaceFenced_PreservesOutOfFence(t *testing.T) {
-	t.Run("spec-manifest/AC-35 fenced replace preserves out-of-fence content", func(t *testing.T) {
+	t.Run("spec-manifest/AC-35/fenced replace preserves out-of-fence content", func(t *testing.T) {
 		original := "# User intro\n\nSome notes the user wrote.\n" +
 			"<!-- specter:begin v1 -->\nold body\n<!-- specter:end -->\n" +
 			"# Trailing user content\nMore of the user's notes.\n"

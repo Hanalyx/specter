@@ -5,7 +5,7 @@ import "testing"
 
 // @ac AC-07
 func TestDetectGaps_ConstraintWithNoMatchingAssertion(t *testing.T) {
-	t.Run("spec-reverse/AC-07 constraint with no matching assertion", func(t *testing.T) {
+	t.Run("spec-reverse/AC-07/constraint with no matching assertion", func(t *testing.T) {
 		constraints := []ExtractedConstraint{
 			{Field: "email", Rule: "format", Value: "email", SourceFile: "schema.ts", Line: 5},
 			{Field: "name", Rule: "required", SourceFile: "schema.ts", Line: 6},
@@ -34,7 +34,7 @@ func TestDetectGaps_ConstraintWithNoMatchingAssertion(t *testing.T) {
 
 // @ac AC-07
 func TestDetectGaps_AllConstraintsCovered(t *testing.T) {
-	t.Run("spec-reverse/AC-07 all constraints covered", func(t *testing.T) {
+	t.Run("spec-reverse/AC-07/all constraints covered", func(t *testing.T) {
 		constraints := []ExtractedConstraint{
 			{Field: "email", Rule: "format", Value: "email"},
 		}
@@ -51,7 +51,7 @@ func TestDetectGaps_AllConstraintsCovered(t *testing.T) {
 
 // @ac AC-07
 func TestDetectGaps_ErrorTestCoversConstraint(t *testing.T) {
-	t.Run("spec-reverse/AC-07 error test covers constraint", func(t *testing.T) {
+	t.Run("spec-reverse/AC-07/error test covers constraint", func(t *testing.T) {
 		constraints := []ExtractedConstraint{
 			{Field: "age", Rule: "min", Value: 18},
 		}
@@ -69,7 +69,7 @@ func TestDetectGaps_ErrorTestCoversConstraint(t *testing.T) {
 
 // @ac AC-07
 func TestDetectGaps_NoConstraints(t *testing.T) {
-	t.Run("spec-reverse/AC-07 no constraints", func(t *testing.T) {
+	t.Run("spec-reverse/AC-07/no constraints", func(t *testing.T) {
 		gaps := DetectGaps(nil, nil)
 		if len(gaps) != 0 {
 			t.Fatalf("expected 0 gaps for nil input, got %d", len(gaps))

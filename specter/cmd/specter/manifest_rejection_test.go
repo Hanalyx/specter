@@ -20,7 +20,7 @@
 // succeeds once the manifest is removed, so a non-zero exit under the manifest
 // can have no cause but the rejection. AC-51 ran on the two-spec workspace
 // until 1.13.0, where coverage and sync exited non-zero at 0 percent coverage
-// whether or not they honored the rejection (`bugs/SP-SP-041`).
+// whether or not they honored the rejection.
 //
 // @spec spec-manifest
 package main
@@ -127,7 +127,7 @@ func countSpecLines(stdout string) int {
 //
 // @ac AC-47
 func TestManifestRejection_ParseWarnsAndContinues(t *testing.T) {
-	t.Run("spec-manifest/AC-47 parse warns on a rejected manifest and parses with defaults", func(t *testing.T) {
+	t.Run("spec-manifest/AC-47/parse warns on a rejected manifest and parses with defaults", func(t *testing.T) {
 		dir := manifestWorkspace(t, rejectedManifest)
 		stdout, stderr, code := runCLISplit(t, dir, "parse")
 
@@ -149,7 +149,7 @@ func TestManifestRejection_ParseWarnsAndContinues(t *testing.T) {
 
 // @ac AC-48
 func TestManifestRejection_ResolveWarnsAndContinues(t *testing.T) {
-	t.Run("spec-manifest/AC-48 resolve warns on a rejected manifest and builds the graph from defaults", func(t *testing.T) {
+	t.Run("spec-manifest/AC-48/resolve warns on a rejected manifest and builds the graph from defaults", func(t *testing.T) {
 		dir := manifestWorkspace(t, rejectedManifest)
 		stdout, stderr, code := runCLISplit(t, dir, "resolve")
 
@@ -169,7 +169,7 @@ func TestManifestRejection_ResolveWarnsAndContinues(t *testing.T) {
 
 // @ac AC-49
 func TestManifestRejection_ExplainWarnsAndContinues(t *testing.T) {
-	t.Run("spec-manifest/AC-49 explain warns on a rejected manifest and still prints its table", func(t *testing.T) {
+	t.Run("spec-manifest/AC-49/explain warns on a rejected manifest and still prints its table", func(t *testing.T) {
 		dir := manifestWorkspace(t, rejectedManifest)
 		stdout, stderr, code := runCLISplit(t, dir, "explain", "demo-spec")
 
@@ -195,7 +195,7 @@ func TestManifestRejection_ExplainWarnsAndContinues(t *testing.T) {
 //
 // @ac AC-50
 func TestManifestRejection_ValidManifestProducesNoWarning(t *testing.T) {
-	t.Run("spec-manifest/AC-50 a valid manifest is honored and writes nothing to stderr", func(t *testing.T) {
+	t.Run("spec-manifest/AC-50/a valid manifest is honored and writes nothing to stderr", func(t *testing.T) {
 		dir := manifestWorkspace(t, acceptedManifest)
 		stdout, stderr, code := runCLISplit(t, dir, "parse")
 
@@ -255,7 +255,7 @@ func TestManifestRejection_HardFailingCommandsKeepFailing(t *testing.T) {
 	}
 
 	for _, c := range commands {
-		t.Run("spec-manifest/AC-51 "+strings.Join(c.args, " ")+" rejects a bad manifest", func(t *testing.T) {
+		t.Run("spec-manifest/AC-51/"+strings.Join(c.args, " ")+" rejects a bad manifest", func(t *testing.T) {
 			dir := manifestAllAnnotatedWorkspace(t, rejectedManifest)
 			before, err := os.ReadFile(filepath.Join(dir, "specter.yaml"))
 			if err != nil {
@@ -302,7 +302,7 @@ func TestManifestRejection_AllAnnotatedWorkspaceSucceedsWithoutTheManifest(t *te
 		{"coverage", "--strictness", "annotation"},
 		{"sync", "--strictness", "annotation"},
 	} {
-		t.Run("spec-manifest/AC-51 "+strings.Join(args, " ")+" exits 0 on the AC-51 workspace with no manifest", func(t *testing.T) {
+		t.Run("spec-manifest/AC-51/"+strings.Join(args, " ")+" exits 0 on the AC-51 workspace with no manifest", func(t *testing.T) {
 			dir := manifestAllAnnotatedWorkspace(t, "")
 			stdout, stderr, code := runCLISplit(t, dir, args...)
 			if code != 0 {
@@ -311,7 +311,7 @@ func TestManifestRejection_AllAnnotatedWorkspaceSucceedsWithoutTheManifest(t *te
 		})
 	}
 
-	t.Run("spec-manifest/AC-51 init --refresh reports the missing manifest as its own error", func(t *testing.T) {
+	t.Run("spec-manifest/AC-51/init --refresh reports the missing manifest as its own error", func(t *testing.T) {
 		dir := manifestAllAnnotatedWorkspace(t, "")
 		stdout, stderr, code := runCLISplit(t, dir, "init", "--refresh")
 		if code == 0 {

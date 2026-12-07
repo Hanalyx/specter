@@ -112,7 +112,7 @@ func severitiesByKind(t *testing.T, stdout string) (map[string]string, int, int)
 // C-07: the strict upgrade applies to every diagnostic the run reports,
 // whatever stage assembled it.
 func TestStrictReachesAssembledDiagnostics(t *testing.T) {
-	t.Run("spec-check/AC-45 plain check reports both kinds as warnings and exits 0", func(t *testing.T) {
+	t.Run("spec-check/AC-45/plain check reports both kinds as warnings and exits 0", func(t *testing.T) {
 		dir := strictWorkspace(t)
 		stdout, _, code := runCLISplit(t, dir, "check")
 
@@ -131,7 +131,7 @@ func TestStrictReachesAssembledDiagnostics(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-45 strict promotes both kinds and exits 1", func(t *testing.T) {
+	t.Run("spec-check/AC-45/strict promotes both kinds and exits 1", func(t *testing.T) {
 		dir := strictWorkspace(t)
 		stdout, _, code := runCLISplit(t, dir, "check", "--strict")
 
@@ -146,7 +146,7 @@ func TestStrictReachesAssembledDiagnostics(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-45 strict JSON agrees with strict text", func(t *testing.T) {
+	t.Run("spec-check/AC-45/strict JSON agrees with strict text", func(t *testing.T) {
 		dir := strictWorkspace(t)
 		stdout, _, code := runCLISplit(t, dir, "check", "--strict", "--json")
 
@@ -177,7 +177,7 @@ func TestStrictReachesAssembledDiagnostics(t *testing.T) {
 //
 // C-35: --strict promotes the domain tier conflict.
 func TestStrictPromotesDomainTierConflict(t *testing.T) {
-	t.Run("spec-manifest/AC-67 the domain tier conflict is an error under strict", func(t *testing.T) {
+	t.Run("spec-manifest/AC-67/the domain tier conflict is an error under strict", func(t *testing.T) {
 		dir := strictWorkspace(t)
 
 		plainOut, _, plainCode := runCLISplit(t, dir, "check")
@@ -281,7 +281,7 @@ func TestSomethingElse(t *testing.T) {
 	_ = 1
 }
 `
-	t.Run("spec-check/AC-45 an unreachable annotation promotes under --strict", func(t *testing.T) {
+	t.Run("spec-check/AC-45/an unreachable annotation promotes under --strict", func(t *testing.T) {
 		dir := strictAnnotationWorkspace(t, unreachable)
 
 		plainOut, _, plainCode := runCLISplit(t, dir, "check", "--test")
@@ -298,7 +298,7 @@ func TestSomethingElse(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-check/AC-45 the unknown form is not promoted", func(t *testing.T) {
+	t.Run("spec-check/AC-45/the unknown form is not promoted", func(t *testing.T) {
 		// A shape the reachability scanner cannot read: the annotation sits on
 		// a package-level var rather than inside a recognizable test function.
 		const unknown = `package p
@@ -338,7 +338,7 @@ var somethingUnrecognized = 1
 // green, while the non-promotable set has two definitions that will drift. Two
 // copies of that set are what this constraint exists to prevent.
 func TestStrictnessHasOneOwner(t *testing.T) {
-	t.Run("spec-check/AC-45 one promotion site, one summary site, and neither in the command", func(t *testing.T) {
+	t.Run("spec-check/AC-45/one promotion site, one summary site, and neither in the command", func(t *testing.T) {
 		fset := token.NewFileSet()
 		checkerFiles := parseProductionFiles(t, fset, filepath.Join("..", "..", "internal", "checker"))
 

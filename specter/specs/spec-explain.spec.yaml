@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "1.2.0"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -14,6 +14,8 @@ spec:
       write to stdout only; file-writing for AI tooling lives on `init --ai <tool>`.
       Part of the authoring loop: draft → check → explain → annotate → recheck.
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-coverage"
       - "spec-parse"
       - "spec-manifest"
@@ -26,14 +28,14 @@ spec:
     scope:
       includes:
         - "Look up a spec by ID from parsed specs"
-        - "Show all ACs with COVERED/UNCOVERED status when no AC ID given"
+        - "List every criterion with its coverage, missing-test or missing-results status on the spec card"
         - "Show annotation examples in language(s) detected from test files"
-        - "Show which test files cover a specific AC"
+        - "Show which test files annotate a specific AC"
         - "Show which test files were scanned"
         - "Exit 1 if spec ID not found"
         - "Print the test-annotation reference on `explain annotation`"
         - "Print the schema field reference on `explain schema` (full) or `explain schema <field-path>` (single field)"
-        - "Print a human-readable spec card on `explain <spec-id>` with tier, coverage %, and per-AC test-file list"
+        - "Print a human-readable spec card on `explain <spec-id>` with tier, coverage when measurable, and per-AC test-file lists"
       excludes:
         - "Writing or modifying any files"
         - "Running the full sync pipeline"
@@ -46,12 +48,21 @@ spec:
       enforcement: error
 
     - id: C-02
-      description: "MUST accept <spec-id> alone and list all ACs with COVERED/UNCOVERED status"
+      description: >-
+        For <spec-id> the card MUST list every declared criterion. When coverage can be evaluated, use
+        the shared verdict for COVERED or UNCOVERED. Under settings.annotation an unannotated criterion
+        reads NO TEST. If threshold mode lacks a results file the card and valid single-criterion detail
+        MUST label the evidence NO RESULTS, give the remedy once, and exit 0. Offer ingest and the
+        manifest setting for structural coverage when settings.annotation is absent. With the block
+        declared, offer ingest alone because the block overrides settings.strictness.
       type: technical
       enforcement: error
 
     - id: C-03
-      description: "MUST show ready-to-paste annotation examples for uncovered ACs in language(s) detected from test file extensions"
+      description: >-
+        In text detail, explain MUST show a ready-to-paste annotation example in the detected
+        test languages when the criterion has no annotation paths. When paths exist, list them
+        and omit the example, including when a failed measured result makes the criterion UNCOVERED.
       type: technical
       enforcement: error
 
@@ -81,7 +92,7 @@ spec:
       enforcement: error
 
     - id: C-09
-      description: "MUST print the test-annotation reference to stdout when invoked as `specter explain annotation`; content covers Convention A (runner-visible spec-id/AC-NN in the test title), Convention B (runner-visible spec-id/AC-NN via runtime log output), and the source-comment annotations (`// @spec`, `// @ac`) that pair with either convention"
+      description: "MUST print the test-annotation reference to stdout when invoked as `specter explain annotation`; content covers Convention A (runner-visible spec-id/AC-NN in the test title), Convention B (runtime output containing both `// @spec` and `// @ac` Body markers in one ingest-visible testcase record), and the source-comment annotations (`// @spec`, `// @ac`) that pair with either convention"
       type: technical
       enforcement: error
 
@@ -96,7 +107,11 @@ spec:
       enforcement: error
 
     - id: C-12
-      description: "MUST print a human-readable spec card to stdout when invoked as `specter explain <spec-id>` with no AC suffix; card contains tier, current coverage percentage, and per-AC test-file list"
+      description: >-
+        The spec card MUST print tier, the shared per-spec coverage percentage through FormatCoveragePct
+        when available, and each criterion’s annotation paths from its verdict. When required results are
+        missing print Coverage: NO RESULTS and omit the fraction and percentage. Both card and detail
+        MUST retain known annotation paths for missing evidence and for an annotated failure.
       type: technical
       enforcement: error
 
@@ -105,9 +120,27 @@ spec:
       type: business
       enforcement: error
 
+    - id: C-14
+      description: >-
+        For a spec or spec:AC lookup, --json MUST render the same lookup and verdict that feed
+        text mode. Select the renderer after lookup and classification and use the same exit
+        decision for both. Write one JSON document to stdout and send warnings to stderr.
+        A successful lookup returns spec_id and a criteria array. The card contains all declared
+        criteria in order and the detail contains the one requested criterion. For measured
+        coverage each row equals the corresponding spec-coverage C-52 row under the same policy.
+        Rows may gain fields. If required results are missing, preserve annotation paths, set
+        status to no_results and result_status to null, include the C-02 remedy once in the
+        top-level string hint, and exit 0. Omit hint on measured cards and details.
+        An unknown spec or criterion returns the spec-coverage C-10 stop document with empty
+        entries, zeroed summary and stop_reason carrying kind unknown_scope and a message
+        identifying the failed lookup. Use the text lookup's failure code.
+      type: technical
+      enforcement: error
+
   acceptance_criteria:
     - id: AC-01
-      description: "`specter explain my-spec` lists all ACs with COVERED or UNCOVERED label"
+      description: >-
+        When evidence is available, explain my-spec labels each criterion using the shared verdict.
       inputs:
         spec_id: "my-spec"
         ac_ids: ["AC-01", "AC-02"]
@@ -119,15 +152,15 @@ spec:
       priority: critical
 
     - id: AC-02
-      description: "`specter explain my-spec:AC-02` shows annotation example for uncovered AC"
+      description: A measured criterion without a source annotation shows the Go annotation example.
       inputs:
-        spec_id: "my-spec"
-        ac_id: "AC-02"
-        covered: false
+        command: "explain parcel:AC-01"
+        workspace: "Use AC-15's threshold workspace and failed AC-01 result. Remove only the AC-01 annotation from parcel_test.go."
       expected_output:
-        contains_annotation_example: true
-        contains_spec_annotation: "// @spec my-spec"
-        contains_ac_annotation: "// @ac AC-02"
+        detail_status: UNCOVERED
+        annotation_paths: []
+        example_comments: ["// @spec parcel", "// @ac AC-01"]
+        exit: 0
       references_constraints: ["C-01", "C-03"]
       priority: critical
 
@@ -164,11 +197,18 @@ spec:
 
     - id: AC-06
       description: "Output includes count of test files scanned"
+      inputs:
+        command: "specter explain user-auth"
+        spec: "user-auth, tier 2, AC-01"
+        test_files: ["tests/auth_test.go annotating user-auth AC-01", "tests/other_test.go annotating spec other"]
+      expected_output:
+        exit_code: 0
+        output_contains: "Scanned 2 test file(s)"
       references_constraints: ["C-04"]
       priority: high
 
     - id: AC-07
-      description: "`specter explain annotation` output contains both a 'Convention A' section (with runner-visible `t.Run(\"spec-id/AC-NN ...\", ...)` example) and a 'Convention B' section (with source comments `// @spec` and `// @ac`)"
+      description: "`specter explain annotation` output contains both a 'Convention A' section (with runner-visible `t.Run(\"spec-id/AC-NN/description\", ...)` example) and a 'Convention B' section (with runtime log markers `// @spec` and `// @ac`)"
       inputs:
         invocation: "specter explain annotation"
       expected_output:
@@ -200,7 +240,9 @@ spec:
       priority: high
 
     - id: AC-10
-      description: "`specter explain <spec-id>` (no AC suffix) renders a spec card containing tier, current coverage percentage, and per-AC test-file list"
+      description: >-
+        The spec card shows tier, the shared coverage percentage and the paths from each criterion
+        verdict.
       inputs:
         invocation: "specter explain my-spec"
       expected_output:
@@ -251,15 +293,202 @@ spec:
       references_constraints: ["C-13"]
       priority: medium
 
+    - id: AC-14
+      description: "In the declared annotation policy the status distinguishes a missing test from an annotated failure."
+      inputs:
+        workspace: "Approved parcel with settings.annotation.permissive false. AC-01 has no annotation or result. parcel_test.go annotates AC-02 and AC-03, with failed and passed results respectively."
+        command: "explain parcel"
+      expected_output:
+        status_by_id: {AC-01: "NO TEST", AC-02: UNCOVERED, AC-03: COVERED}
+        exit_code: 0
+      references_constraints: [C-02]
+      priority: high
+
+    - id: AC-15
+      description: "The card and detail retain the annotated path for a failed result. The detail omits the annotation example."
+      inputs:
+        workspace: "Tier 2 parcel with threshold 80. parcel_test.go annotates all three criteria. AC-01 failed, AC-02 and AC-03 passed."
+        commands: ["explain parcel", "explain parcel:AC-01"]
+      expected_output:
+        card_coverage: "66% (2/3 ACs)"
+        card_covered_ids: [AC-02, AC-03]
+        ac_01_in_both_views: {status: UNCOVERED, files: [parcel_test.go]}
+        ac_01_detail_annotation_example: absent
+        exits: [0, 0]
+      references_constraints: [C-02, C-03, C-12]
+      priority: high
+
+    - id: AC-16
+      description: >-
+        Explain can show a criterion and its annotation paths before ingest. Compare complete
+        status cells in declaration order and check the remedy once in each invocation.
+      inputs:
+        workspace: "Approved parcel, Tier 2. a_test.go annotates AC-01, b_test.go annotates AC-02, AC-03 has no annotation. No results file."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "settings.annotation: {permissive: true}, strictness omitted"
+        commands: ["explain parcel", "explain parcel:AC-01"]
+      expected_output:
+        card_header: "  Tier: 2    Coverage: NO RESULTS"
+        card_rows:
+          - {id: AC-01, status: "NO RESULTS", files: [a_test.go]}
+          - {id: AC-02, status: "NO RESULTS", files: [b_test.go]}
+          - {id: AC-03, status: "NO RESULTS", files: []}
+        detail_status_line: "  Status: NO RESULTS"
+        detail_annotation_paths: [a_test.go]
+        standalone_stdout_line_once_per_command_without_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+        standalone_stdout_line_once_per_command_with_block: "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        covered_rows: 0
+        coverage_fraction_or_percentage: absent
+        exits: [0, 0]
+      references_constraints: [C-02, C-12]
+      priority: high
+
+    - id: AC-17
+      description: Card and detail render the same measured rows as coverage, even on a failing workspace.
+      inputs:
+        workspace: "Tier 2 parcel, threshold 100. Declare AC-02 then AC-01, both annotated in parcel_test.go. AC-02 passes in unit and fails in integration. AC-01 passes in unit."
+        control: "Change the integration result to passed and run all commands again."
+        commands: ["coverage --json", "explain parcel", "explain --json parcel", "explain parcel:AC-02", "explain --json parcel:AC-02"]
+      expected_output:
+        card_spec_id: parcel
+        detail_spec_id: parcel
+        card_rows: "Deep-equal to the measured parcel entry's criteria, in order AC-02, AC-01."
+        detail_rows: "One-element array deep-equal to the card's AC-02 row."
+        ac_02_status_in_order: [uncovered, covered]
+        ac_02_result_status_in_order: [failed, passed]
+        explain_exits_in_both_formats: [0, 0]
+        measured_hint_present: false
+      references_constraints: [C-02, C-14]
+      priority: high
+
+    - id: AC-18
+      description: A missing results file leaves an explainable spec with its annotation paths and one in-document hint.
+      inputs:
+        workspace: "Tier 2 parcel, AC-01 annotated in parcel_test.go, no results file."
+        manifests_in_order: ["threshold without settings.annotation", "settings.annotation {permissive: true} without settings.strictness"]
+        commands: ["explain --json parcel", "explain --json parcel:AC-01", "coverage --json"]
+      expected_output:
+        explain_stdout_documents: 1
+        explain_trailing_content_after_document: false
+        explain_spec_id: parcel
+        explain_criteria: [{ac_id: AC-01, status: no_results, result_status: null, files: [parcel_test.go]}]
+        explain_hint_in_order:
+          - "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage"
+          - "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first"
+        explain_exit: 0
+        coverage: {exit: 1, entries: [], stop_reason_kind: unmet_precondition}
+      references_constraints: [C-02, C-14]
+      priority: high
+
+    - id: AC-19
+      description: Both kinds of failed lookup emit a single coverage stop document and keep the text exit.
+      inputs:
+        workspace: "One discoverable spec parcel with AC-01 and a matching passed result."
+        lookups: [absent, "parcel:AC-99"]
+        commands: ["explain <lookup>", "explain --json <lookup>"]
+      expected_output:
+        exit_codes_per_lookup_text_json: [[1, 1], [1, 1]]
+        json_documents_per_lookup: 1
+        entries: []
+        summary: {total_specs: 0, fully_covered: 0, partially_covered: 0, uncovered: 0, passing: 0, failing: 0}
+        stop_reason_keys: [kind, message]
+        kind: unknown_scope
+        coverage_control_with_results_removed: {command: "coverage --json", exit: 1, stop_reason_kind: unmet_precondition}
+        message_names_in_order: [[absent], [parcel, AC-99]]
+        criteria_present: false
+      references_constraints: [C-07, C-14]
+      priority: high
+
+    - id: AC-20
+      description: A recoverable manifest warning travels through the same lookup in either format.
+      inputs:
+        workspace: "One approved parcel in specs/parcel.spec.yaml with only AC-01, annotated in parcel_test.go and recorded as passed. Write malformed YAML to specter.yaml so explain uses the default settings."
+        commands: ["explain parcel", "explain --json parcel", "explain parcel:AC-01", "explain --json parcel:AC-01"]
+      expected_output:
+        exit_codes: [0, 0, 0, 0]
+        stderr_in_all_runs: "The same manifest warning and default-settings notice, each appearing once."
+        json_stdout_in_both_runs: "Exactly one document for parcel with one covered row for AC-01."
+        loose_warning_lines_on_json_stdout: 0
+      references_constraints: [C-14]
+      priority: high
+
+    - id: AC-21
+      description: Explain selects the same test files as coverage for measured cards and details.
+      inputs:
+        workspace: One parcel spec with AC-01 through AC-03, three passed results, threshold 100, and settings.tests_glob set to tests/**/*.py.
+        annotation_locations: [tests/test_parcel.py, parcel_test.go]
+        control: Keep both files present. Annotate all three criteria only in the named file.
+        commands: [coverage --json, explain parcel, explain --json parcel, "explain --json parcel:AC-01"]
+      expected_output:
+        card_covered_counts_in_order: [3, 0]
+        card_rows: Equal to the three measured coverage rows in declaration order.
+        detail_row: Equal to the measured coverage row for AC-01.
+        files_per_row_in_order: [[tests/test_parcel.py], []]
+        result_status_in_both_cases: passed
+        coverage_exits_in_order: [0, 1]
+        explain_exits_in_order: [0, 0]
+      references_constraints: [C-14]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
-      version_range: "^1.0.0"
+      version_range: ">=3.0.0 <5.0.0"
       relationship: requires
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Clarify when a criterion detail shows an annotation example. AC-02 and AC-15 cover the same failed result with and without a source annotation."
+    - version: "3.2.0"
+      date: "2026-12-03"
+      author: specter-team
+      type: minor
+      description: Check measured card and detail rows against coverage when settings.tests_glob selects the annotations or excludes them.
+    - version: "3.1.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: minor
+      description: "Add JSON spec cards, single-criterion rows and lookup stop documents. Admit coverage version 4."
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "A failed result leaves its criterion uncovered. Show NO TEST for a missing annotation under the annotation policy and NO RESULTS when threshold evidence is unavailable."
+    - version: "2.0.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "2.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: specter-team
+      type: major
+      description: "AC-06 gains `inputs` and `expected_output`. Behavior did not change. The example names two test files and the line that reports the count. The values were confirmed by running the built binary. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
+    - version: "1.2.3"
+      date: "2026-11-23"
+      author: specter-team
+      type: patch
+      description: "Raise the `spec-coverage` dependency floor from `^1.0.0` to `^2.0.0`. spec-coverage 2.0.0 adds `inputs` and `expected_output` to nine criteria and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
+    - version: "1.2.2"
+      date: "2026-11-11"
+      author: specter-team
+      type: patch
+      description: "Correct C-09's stale bare runtime-pair wording to require emitted Body markers. Preserve AC-07 and its existing output requirements."
+    - version: "1.2.1"
+      date: "2026-11-11"
+      author: "specter-team"
+      type: patch
+      description: "Correct the AC-07 Go example to separate its description with a slash. Go replaces spaces in test names with underscores, which the shared annotation grammar rejects as part of an AC ID. Clarify that Convention B uses runtime log markers. No output requirements change."
     - version: "1.2.0"
       date: "2026-04-27"
       author: "specter-team"

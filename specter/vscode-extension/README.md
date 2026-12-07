@@ -70,7 +70,20 @@ Hover over `// @ac AC-03` in a test to see the requirement's full description, i
 
 ### Get warned when a spec changes under your tests
 
-If a spec requirement changes after you annotated a test against it, a **drift warning** appears inline after the annotation, reading `spec changed`, with a marker in the overview ruler at the right edge of the editor. Hover to see the original requirement and the current one side by side, classified as a breaking change, a new addition, or a wording clarification.
+While a saved spec file differs from its last committed version, a **drift warning** can appear inline after `@ac` annotations in a test file. It reads `spec changed`, with a marker in the overview ruler at the right edge of the editor.
+
+The warning has two limits in this release:
+
+- **It misses committed changes.** The editor compares the saved spec file with its last committed version. Once the saved spec matches that version, the next scan of a test clears the marker. A spec change that is already committed, including one you pulled from a teammate, shows no warning.
+- **It can misdescribe uncommitted changes.** When the editor next scans a test, it can mark a criterion whose wording did not change. The hover supplies neither the requirement's wording nor a change class.
+
+To see what changed in a spec, run `specter diff` with an explicit Git ref:
+
+```bash
+specter diff specs/user-create.spec.yaml@HEAD~1 specs/user-create.spec.yaml
+```
+
+The first argument is the spec at a commit, tag or branch. The second is the file on disk. The output lists the changes Specter detects, with a class of breaking, additive or patch.
 
 ### Navigate specs like code
 
@@ -100,7 +113,7 @@ A hint appears above any test function not yet linked to a spec, suggesting the 
 
 **4. See gaps instantly.** Any requirement still showing a slashed circle after implementation is a coverage gap. The status bar shows the count. The Insights panel explains what's missing.
 
-**5. Stay aligned as specs evolve.** When a spec changes, drift warnings appear on any test whose annotation now references a different requirement than it did when it was written.
+**5. Stay aligned as specs evolve.** While a saved spec differs from its last committed version, drift warnings can appear on tests annotated for it. The editor does not report a change that is already committed. For those, run `specter diff <spec>@<ref> <spec>`. See [the limits of the drift warning](#get-warned-when-a-spec-changes-under-your-tests).
 
 ---
 

@@ -20,7 +20,7 @@ CHECKER="specter/scripts/check-doc-style.py"
 # --- Documentation style -----------------------------------------------------------
 # Runs from the repository root on purpose. The checker resolves paths against its own
 # working directory, so from specter/ every path misses and it reports the files clean
-# instead of failing. See bugs/SP-HP-026.
+# instead of failing. Run the check from the repository root.
 #
 # Named files, not --changed: --changed diffs the branch against main, which is the
 # wrong question for a commit that has not been made yet.
@@ -33,7 +33,7 @@ if [ -n "$STAGED_STYLE" ] && [ -f "$CHECKER" ] && command -v python3 >/dev/null 
     echo ""
     echo "specter pre-commit: documentation style check failed."
     echo "Grade 10, US English, no em dashes, no emojis, no AI speak."
-    echo "See dev/DEVELOPER_DOCUMENTATION_STYLE_GUIDE in the Context Plane."
+    echo "See specter/scripts/check-doc-style.py."
     echo "Fix the prose, or add a 'doc-style: allow' escape to a line a maintainer cleared."
     exit 1
   fi

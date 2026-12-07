@@ -1,5 +1,5 @@
 // failing_gates_test.go -- `coverage --failing` and the exit gates,
-// spec-coverage 1.25.0 C-17/AC-73, bugs/SP-SP-074.
+// spec-coverage 1.25.0 C-17/AC-73, gate filtering.
 //
 // @spec spec-coverage
 package main
@@ -27,7 +27,7 @@ func bothPassedOn(stream string) string {
 // other gate leaves a row for the filter to keep and so never reaches the
 // empty-table path.
 func TestFailingFlagDoesNotChangeTheVerdict(t *testing.T) {
-	t.Run("spec-coverage/AC-73 --failing returns what the plain run returns", func(t *testing.T) {
+	t.Run("spec-coverage/AC-73/--failing returns what the plain run returns", func(t *testing.T) {
 		cases := []struct {
 			name     string
 			settings string

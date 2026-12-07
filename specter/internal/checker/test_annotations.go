@@ -22,24 +22,14 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Hanalyx/specter/internal/annotation"
 	"github.com/Hanalyx/specter/internal/schema"
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
-// Regexes scoped to the test-annotation check. Intentionally separate from
-// internal/coverage's extraction regexes — the checker wants the raw @ac
-// value to classify malformed vs. unknown, whereas coverage wants only the
-// strictly-parsable AC ids.
-//
-// tacLooseAcRE catches near-attempts: `\d+\w*` extends past the digit run so
-// suffixed forms like `AC-1A` still flag as malformed instead of slipping
-// past both regexes silently. Anchoring on a digit keeps prose words like
-// "acceleration" from falsely matching.
-var (
-	tacSpecRefRE  = regexp.MustCompile(`^\s*(?://|#|\*)\s*@spec\s+([\w-]+)`)
-	tacAcRefRE    = regexp.MustCompile(`^\s*(?://|#|\*)\s*@ac\s+(.+)`)
-	tacStrictAcRE = regexp.MustCompile(`^AC-\d{2,}$`)
-	tacLooseAcRE  = regexp.MustCompile(`(?i)\bac[-_]?\d+\w*\b`)
-)
+// Keep the diagnostic policy for malformed AC-like candidates separate from
+// shared grammar recognition. Other invalid candidates are free-form prose.
+var tacLooseAcRE = regexp.MustCompile(`(?i)\bac[-_]?\d+\w*\b`)
 
 // CheckTestAnnotations scans test-file contents and returns diagnostics for
 // @spec / @ac references that don't resolve against the parsed spec set.
@@ -85,35 +75,59 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 
 	// Multi-line string state. Annotations appearing inside a backtick template
 	// literal (TS/JS/Go raw string) or a Python triple-quoted string are
-	// payload, not real annotations — skip them. Mirrors the scanner in
-	// internal/coverage.ExtractAnnotations.
-	var inBacktick, inTripleDouble, inTripleSingle bool
+	// payload, not real annotations — skip them. The scanners are the ones
+	// internal/coverage.ExtractAnnotations uses, so both scans agree on
+	// where a string ends (spec-check C-09).
+	var state textscan.State
+	// A Go file is read with Go's raw string and block comment rules, and a
+	// TypeScript or JavaScript file with its regex literal and block comment
+	// rules, as coverage reads them.
+	lang := textscan.LangOf(path)
+	walk := lang != textscan.Neutral
 
-	for lineIdx, line := range strings.Split(content, "\n") {
-		lineNum := lineIdx + 1
-		lineStartsInString := inBacktick || inTripleDouble || inTripleSingle
+	// annotated marks the 1-based lines that hold a recognized annotation.
+	annotated := map[int]bool{}
+	if walk {
+		for _, record := range annotation.Source(content).Records {
+			annotated[record.Line] = true
+		}
+	}
 
+	lines := strings.Split(content, "\n")
+	for lineIdx, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		isCommentLine := !lineStartsInString && (strings.HasPrefix(trimmed, "//") ||
+		isCommentLine := !state.InString() && (strings.HasPrefix(trimmed, "//") ||
 			strings.HasPrefix(trimmed, "#") ||
 			strings.HasPrefix(trimmed, "*"))
-
-		if !isCommentLine {
-			// Update string state on non-comment lines, then move on. Real
-			// annotations only live in comment lines.
-			inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(
-				line, inBacktick, inTripleDouble, inTripleSingle,
-			)
-			continue
+		// Go and TS/JS comment lines are walked too, so a block comment's
+		// end is seen and a `*` or `#` line of code can open a string. A
+		// recognized annotation line is comment text and opens nothing.
+		switch {
+		case walk && isCommentLine && annotated[lineIdx+1]:
+			state = textscan.AfterComment(line, lang, state)
+		case walk || !isCommentLine:
+			state = textscan.Scan(line, lang, state)
 		}
+		if !isCommentLine {
+			// Mask payload without changing the original source coordinates.
+			lines[lineIdx] = ""
+		}
+	}
 
-		if m := tacSpecRefRE.FindStringSubmatch(line); len(m) > 1 {
-			specID := m[1]
+	for _, record := range annotation.Source(strings.Join(lines, "\n")).Records {
+		lineNum := record.Line
+		if record.Tag == "spec" {
+			specID := ""
+			valid := false
+			if len(record.Raw) > 0 {
+				specID = record.Raw[0]
+				valid = record.Valid[0]
+			}
 			if !specSeen[specID] {
 				specSeen[specID] = true
 				declaredSpecs = append(declaredSpecs, specID)
 			}
-			if _, known := validACs[specID]; !known {
+			if _, known := validACs[specID]; !valid || !known {
 				diags = append(diags, CheckDiagnostic{
 					Kind:     "unknown_spec_ref",
 					Severity: "error",
@@ -125,19 +139,9 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 			continue
 		}
 
-		m := tacAcRefRE.FindStringSubmatch(line)
-		if len(m) <= 1 {
-			continue
-		}
-		raw := strings.TrimSpace(m[1])
-
-		// An @ac line may carry one or more ids separated by commas/whitespace.
-		tokens := strings.FieldsFunc(raw, func(r rune) bool {
-			return r == ',' || r == ' ' || r == '\t' || r == ';'
-		})
-		for _, tok := range tokens {
+		for candidateIdx, tok := range record.Raw {
 			switch {
-			case tacStrictAcRE.MatchString(tok):
+			case record.Valid[candidateIdx]:
 				if len(declaredSpecs) == 0 {
 					// @ac without any preceding @spec — out of scope for v0.11.
 					continue
@@ -147,7 +151,7 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 				// already flagged as unknown_spec_ref).
 				var knownDeclared []string
 				for _, sid := range declaredSpecs {
-					if _, ok := validACs[sid]; ok {
+					if _, ok := validACs[sid]; annotation.ValidSpecID(sid) && ok {
 						knownDeclared = append(knownDeclared, sid)
 					}
 				}
@@ -200,92 +204,4 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 		}
 	}
 	return diags
-}
-
-// updateMultilineStringState mirrors internal/coverage.updateMultilineStringState.
-// Duplicated rather than imported because internal/coverage already imports
-// internal/checker (cycle). Candidate to extract to internal/textscan.
-func updateMultilineStringState(line string, inBacktick, inTripleDouble, inTripleSingle bool) (bool, bool, bool) {
-	inSingle := false
-	inDouble := false
-	n := len(line)
-	for i := 0; i < n; {
-		if inBacktick {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '`' {
-				inBacktick = false
-			}
-			i++
-			continue
-		}
-		if inTripleDouble {
-			if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-				inTripleDouble = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		if inTripleSingle {
-			if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-				inTripleSingle = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		if inSingle {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '\'' {
-				inSingle = false
-			}
-			i++
-			continue
-		}
-		if inDouble {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '"' {
-				inDouble = false
-			}
-			i++
-			continue
-		}
-		if i+1 < n && line[i] == '/' && line[i+1] == '/' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		if line[i] == '#' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-			inTripleDouble = true
-			i += 3
-			continue
-		}
-		if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-			inTripleSingle = true
-			i += 3
-			continue
-		}
-		switch line[i] {
-		case '`':
-			inBacktick = true
-		case '"':
-			inDouble = true
-		case '\'':
-			inSingle = true
-		}
-		i++
-	}
-	return inBacktick, inTripleDouble, inTripleSingle
 }

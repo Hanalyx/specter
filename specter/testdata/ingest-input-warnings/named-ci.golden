@@ -1,0 +1,18 @@
+{
+  "streams": [
+    {
+      "name": "ci",
+      "scanned": 3,
+      "extracted": 1
+    }
+  ],
+  "results": [
+    {
+      "spec_id": "parcel-route",
+      "ac_id": "AC-01",
+      "status": "passed",
+      "passed": true,
+      "stream": "ci"
+    }
+  ]
+}

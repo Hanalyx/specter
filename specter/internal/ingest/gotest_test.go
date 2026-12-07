@@ -5,7 +5,7 @@ import "testing"
 
 // @ac AC-03
 func TestParseGoTest_PassAction_ReturnsPassedResult(t *testing.T) {
-	t.Run("spec-ingest/AC-03 pass action returns passed result", func(t *testing.T) {
+	t.Run("spec-ingest/AC-03/pass action returns passed result", func(t *testing.T) {
 		input := []byte(`{"Action":"run","Package":"github.com/acme/auth","Test":"TestAuthService/engine-transaction/AC-03"}
 {"Action":"pass","Package":"github.com/acme/auth","Test":"TestAuthService/engine-transaction/AC-03"}
 `)
@@ -32,7 +32,7 @@ func TestParseGoTest_PassAction_ReturnsPassedResult(t *testing.T) {
 
 // @ac AC-04
 func TestParseGoTest_FailAction_ReturnsFailedStatus(t *testing.T) {
-	t.Run("spec-ingest/AC-04 fail action returns failed status", func(t *testing.T) {
+	t.Run("spec-ingest/AC-04/fail action returns failed status", func(t *testing.T) {
 		input := []byte(`{"Action":"fail","Package":"p","Test":"TestX/spec-a/AC-02"}`)
 		results, _ := ParseGoTest(input)
 		if len(results) != 1 || results[0].Status != StatusFailed {
@@ -43,7 +43,7 @@ func TestParseGoTest_FailAction_ReturnsFailedStatus(t *testing.T) {
 
 // @ac AC-04
 func TestParseGoTest_SkipAction_ReturnsSkippedStatus(t *testing.T) {
-	t.Run("spec-ingest/AC-04 skip action returns skipped status", func(t *testing.T) {
+	t.Run("spec-ingest/AC-04/skip action returns skipped status", func(t *testing.T) {
 		input := []byte(`{"Action":"skip","Package":"p","Test":"TestX/spec-a/AC-09"}`)
 		results, _ := ParseGoTest(input)
 		if len(results) != 1 || results[0].Status != StatusSkipped {
@@ -57,7 +57,7 @@ func TestParseGoTest_SkipAction_ReturnsSkippedStatus(t *testing.T) {
 // establish SpecID/ACID for the current test, enabling Go tests that
 // don't embed the IDs in their subtest name.
 func TestParseGoTest_OutputAnnotation_SetsSpecAndAC(t *testing.T) {
-	t.Run("spec-ingest/AC-04 output annotation sets spec and AC", func(t *testing.T) {
+	t.Run("spec-ingest/AC-04/output annotation sets spec and AC", func(t *testing.T) {
 		input := []byte(`{"Action":"run","Package":"p","Test":"TestAuthHappy"}
 {"Action":"output","Package":"p","Test":"TestAuthHappy","Output":"// @spec auth-service\n"}
 {"Action":"output","Package":"p","Test":"TestAuthHappy","Output":"// @ac AC-11\n"}
@@ -75,7 +75,7 @@ func TestParseGoTest_OutputAnnotation_SetsSpecAndAC(t *testing.T) {
 
 // @ac AC-05
 func TestParseGoTest_NoAnnotation_Dropped(t *testing.T) {
-	t.Run("spec-ingest/AC-05 no annotation dropped", func(t *testing.T) {
+	t.Run("spec-ingest/AC-05/no annotation dropped", func(t *testing.T) {
 		input := []byte(`{"Action":"pass","Package":"p","Test":"TestUnrelated"}`)
 		results, err := ParseGoTest(input)
 		if err != nil {

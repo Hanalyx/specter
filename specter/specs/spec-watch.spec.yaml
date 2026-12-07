@@ -1,6 +1,6 @@
 spec:
   id: spec-watch
-  version: "1.1.1"
+  version: "4.0.0"
   status: draft
   tier: 2
 
@@ -13,6 +13,8 @@ spec:
       `tsc --watch` for TypeScript. Uses fsnotify for reliable event-based watching
       (inotify on Linux, FSEvents on macOS). Terminates cleanly on Ctrl+C / SIGTERM.
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-sync"
 
   objective:
@@ -36,7 +38,22 @@ spec:
 
   constraints:
     - id: C-01
-      description: "MUST re-run the sync pipeline whenever a .spec.yaml or test file is created, modified, or renamed"
+      description: >-
+        After its startup cycle, watch MUST start cycles only on spec or test file changes under the
+        existing event and debounce rules. Saving the manifest or the results file alone MUST leave the
+        cycle count unchanged. Watch MUST register directories created or moved in after startup,
+        using coverage's test selection for directories and files. An explicit tests_glob selects
+        readable matches even under a manifest exclusion. Default discovery prunes excluded
+        directories, and each mode keeps its built-in directory skips (spec-manifest C-29).
+        The workspace root stays watched for spec events. Each test pattern applies its directory
+        predicate at the root as well as below it. On every create or rename, watch MUST first
+        forget cached files and directories at and below the event path. It then registers the
+        directory or classifies the file now there, if any. A lost or newly found spec or selected test starts one debounced
+        cycle. If neither is present, watch stays quiet.
+        Subsequent selected file saves in that tree trigger the same cycle as in a startup directory.
+        Watch MUST register settings.specs_dir as a second root for spec saves, even if that
+        directory or an ancestor is excluded or skipped by the test walk. This affects which
+        saves start a cycle. Spec discovery still applies the exclusions in spec-manifest C-29.
       type: technical
       enforcement: error
 
@@ -46,7 +63,17 @@ spec:
       enforcement: error
 
     - id: C-03
-      description: "MUST print a timestamped compact summary after every run (timestamp + PASS/FAIL + spec count + AC coverage count)"
+      description: >-
+        Each cycle, including startup, MUST re-read the current manifest and results file and use the
+        same coverage resolver and verdict as coverage. The timestamped summary reports PASS or FAIL,
+        spec and covered criterion counts when measured. When threshold mode lacks results, print FAIL
+        with the ingest remedy and keep watching. Offer settings.strictness: annotation in specter.yaml
+        only when settings.annotation is absent. Omit the fraction on this failed precondition. Test
+        evidence can change between two edits to a spec.
+        Each cycle MUST select test files from that cycle’s manifest using the same function as
+        coverage, sync and explain. After each manifest reload the event filter MUST use the current
+        tests_glob matcher for test saves. With no glob, the default test suffixes apply.
+        A spec save still starts a cycle. Saving only the manifest or results file does not.
       type: technical
       enforcement: error
 
@@ -75,9 +102,26 @@ spec:
       type: technical
       enforcement: error
 
+    - id: C-09
+      description: >
+        Both the initial watch coverage cycle and each event-triggered coverage cycle MUST check each discovered test
+        file's on-disk size before reading its contents. Apply the cap from spec-check C-12.
+        Scan a file exactly at the cap. Skip a file already over the cap without a content
+        read. Apply spec-security C-01 to non-regular targets, growth during the read and
+        skip warnings, and continue scanning the remaining files.
+      type: security
+      enforcement: error
+
   acceptance_criteria:
     - id: AC-01
       description: "On startup, watch prints the watched directory and runs sync immediately"
+      inputs:
+        command: "specter watch"
+        specs_dir: "specs"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
+        file_changes: "none"
       expected_output:
         startup_message: true
         initial_run_before_first_event: true
@@ -86,16 +130,66 @@ spec:
 
     - id: AC-02
       description: "Modifying a .spec.yaml file triggers a re-run within 500ms"
+      inputs:
+        command: "specter watch"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
+        change: "after the initial run line, rewrite specs/user-auth.spec.yaml to add AC-03"
+        root_control: "Use the AC-12 parcel fixture with exclude: [ignored]. Move the spec to each configured root in turn: dist, ignored, and ignored/contracts. Save only that spec after startup."
+      expected_output:
+        new_run_lines: 1
+        run_line_within_ms: 500
+        run_line_contains: "1/3 ACs covered"
+        root_saves: "Each save starts one cycle within 500 ms. For dist and ignored/contracts it reports PASS 3/3. For ignored it repeats the no-spec warning because discovery excludes that root."
       references_constraints: ["C-01", "C-02", "C-05"]
       priority: critical
 
     - id: AC-03
-      description: "Modifying a test file triggers a re-run within 500ms"
-      references_constraints: ["C-01", "C-02", "C-05"]
+      description: "Saving a test selected by coverage triggers a re-run within 500 ms"
+      inputs:
+        command: "specter watch"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
+        change: "after the initial run line, rewrite tests/auth_test.go to add // @ac AC-02"
+        glob_control: "Use the AC-12 inside-glob workspace. Save only tests/test_parcel.py after removing its AC-03 annotation. Save an outside file and expect no cycle. Switch the glob to that outside file, touch the spec to reload, and save the old and new test files separately."
+        created_tree: "After startup, move AC-03 to tests/new/test_extra.py. Once watch shows PASS 3/3, remove AC-03 there and save only that test."
+        moved_tree: "Move a directory with a nested selected test into tests/ while watch runs. The test supplies the missing AC-03. Save only that file again after removing AC-03."
+        quiet_tree: "With tests_glob set to tests/**/* create tests/empty/. Also move in a tree whose only test is in a built-in skipped directory. Under default discovery, save a test inside a manifest exclusion."
+        readable_exclusion: "Set tests_glob to tests/**/*.py and exclude ignored. Remove AC-03 from tests/ignored/test_parcel.py and save only that file."
+        reused_path: "Move tests/group with the only selected test outside the workspace and immediately create an empty group or an ordinary file at its old path. Also deliver the rename and create events in order after both operations finish."
+        path_transitions: "Replace each of five states (absent, unselected file, selected file, empty directory, directory containing a selected test) with each state. Deliver events after each operation and again after all operations. Save selected and unselected files."
+        excluded_root: "With exclude set to ['.'], save root_test.py under default discovery. Repeat with an explicit glob selecting it."
+      expected_output:
+        path_transitions: "Start a debounced cycle when a selected file is lost, arrives, or is saved. Transitions containing no such change stay quiet."
+        excluded_root: "The default save stays quiet at 0/3. With the explicit glob, removing AC-03 and saving gives FAIL 2/3 within 500 ms. Spec saves can still start a cycle."
+        readable_exclusion_save: "FAIL 2/3 within 500 ms"
+        reused_path: "FAIL 0/3 within 500 ms. The delayed rename reports the loss, and the subsequent empty create stays quiet."
+        new_run_lines: 1
+        run_line_within_ms: 500
+        run_line_contains: "2/2 ACs covered"
+        created_tree_last_save: "FAIL 2/3 within 500 ms"
+        moved_tree: "One PASS 3/3 cycle within 500 ms of the move, then FAIL 2/3 within 500 ms of the save."
+        empty_or_excluded_tree_cycles: 0
+        selected_save: "PASS 3/3 at startup, then FAIL 2/3 within 500 ms of the selected test save."
+        outside_save_cycles: 0
+        after_reload: "Only the newly selected test save starts a test cycle."
+      references_constraints: ["C-01", "C-02", "C-03", "C-05"]
       priority: high
 
     - id: AC-04
       description: "Each run prints a line with timestamp, PASS or FAIL, and summary counts"
+      inputs:
+        local_time: "14:32:05"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
+        specs: "eight tier 2 specs, svc-1 to svc-8; svc-1 to svc-4 have 7 criteria each and svc-5 to svc-8 have 6 each"
+        test_files: "one test file per spec, annotating 6 criteria for each of svc-1 to svc-7 and 5 for svc-8"
+        spec_count: 8
+        total_acs: 52
+        covered_acs: 47
+        specs_below_threshold: 0
       expected_output:
         format_example: "[14:32:05] PASS  8 specs  47/52 ACs covered"
       references_constraints: ["C-03"]
@@ -103,6 +197,9 @@ spec:
 
     - id: AC-05
       description: "Ctrl+C exits with code 0, not 1"
+      inputs:
+        command: "specter watch"
+        signal: "SIGINT, sent after the initial run line"
       expected_output:
         exit_code: 0
       references_constraints: ["C-04"]
@@ -110,20 +207,182 @@ spec:
 
     - id: AC-06
       description: "Rapid successive writes within 150ms produce exactly one pipeline run, not multiple"
+      inputs:
+        command: "specter watch"
+        manifest: "specter.yaml with settings.strictness annotation"
+        results_file: "absent"
+        workspace: "specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02) and tests/auth_test.go annotating user-auth AC-01"
+        change: "after the initial run line, three writes to tests/auth_test.go spaced 30ms apart"
+        debounce_ms: 150
+      expected_output:
+        new_run_lines: 1
       references_constraints: ["C-05"]
       priority: high
 
     - id: AC-07
       description: "A FAIL run does not stop the watch loop — subsequent file changes still trigger re-runs"
+      inputs:
+        command: "specter watch"
+        restart_workspace: "no specter.yaml, so strictness is the default threshold; specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02); tests/auth_test.go annotating user-auth AC-01 and AC-02; .specter-results.json with passed entries for user-auth AC-01 and AC-02"
+        restart_first_change: "replace specs/user-auth.spec.yaml with a file holding only spec.id, so parse fails"
+        restart_second_change: "800ms later, restore the valid spec"
+        default_workspace: "no specter.yaml and no .specter-results.json; specs/user-auth.spec.yaml (tier 2, AC-01 and AC-02); tests/auth_test.go annotating user-auth AC-01 and AC-02"
+        default_change: "after the initial run line, rewrite tests/auth_test.go with the same annotations and one added comment line"
+      expected_output:
+        restart_first_change_run_line_contains: "FAIL  parse"
+        restart_process_running_after_fail: true
+        restart_second_change_new_run_lines: 1
+        restart_second_change_run_line_contains: "PASS  1 spec(s)  2/2 ACs covered"
+        default_sync_exit_code: 1
+        default_sync_stopped_at: "coverage"
+        default_initial_run_line_status: "FAIL"
+        default_process_running_after_fail: true
+        default_change_new_run_lines: 1
+        default_change_run_line_status: "FAIL"
       references_constraints: ["C-07"]
       priority: critical
 
+    - id: AC-08
+      description: >
+        Record size checks and content-read attempts during the initial coverage cycle.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "start watch"
+        observation_window: "initial coverage cycle only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        covered_criteria: 1
+        total_criteria: 2
+      references_constraints: ["C-09"]
+      priority: critical
+
+    - id: AC-09
+      description: >
+        Record size checks and content-read attempts during the event-triggered coverage cycle.
+        Run the real scanner and observe which annotation contributes to this result.
+      inputs:
+        trigger: "after the initial cycle finishes, save the sample spec to trigger another cycle"
+        observation_window: "event-triggered coverage cycle only"
+        workspace: "One approved tier-2 spec, sample, with AC-01 and AC-02, an 80 percent threshold and annotation strictness."
+        only_test_files:
+          a_over_test.go: {bytes: 4194305, annotation: "sample/AC-02"}
+          z_at_test.go: {bytes: 4194304, annotation: "sample/AC-01"}
+      expected_output:
+        at_cap_size_checked_before_first_content_read: true
+        at_cap_annotation_observed: "sample/AC-01"
+        oversized_size_checked: true
+        oversized_content_read_attempts: 0
+        oversized_annotation_observed: false
+        covered_criteria: 1
+        total_criteria: 2
+      references_constraints: ["C-09"]
+      priority: critical
+
+    - id: AC-10
+      description: >-
+        Observe the first summary before editing. After each results or manifest edit wait at
+        least two debounce windows (300 ms) and assert zero additional summaries. Then touch
+        the indicated spec or test file and wait for its debounced cycle before the next edit.
+      inputs:
+        initial: "One approved Tier 2 parcel, threshold 80, all three criteria annotated and all passed."
+        edits:
+          - "Change only the AC-01 result to failed, wait, then touch parcel.spec.yaml."
+          - "Lower the manifest tier threshold to 60 without changing the results, wait, then touch parcel_test.go."
+          - "Select annotation mode and remove the results file, wait, then touch parcel.spec.yaml."
+      expected_output:
+        new_cycles_before_each_touch: [0, 0, 0]
+        new_cycles_after_each_touch: [1, 1, 1]
+        verdicts_from_startup: [PASS, FAIL, PASS, PASS]
+        summary_fractions_from_startup: ["3/3", "2/3", "2/3", "3/3"]
+        sigint_exit: 0
+      references_constraints: [C-01, C-03, C-05, C-06, C-07]
+      priority: high
+
+    - id: AC-11
+      description: "A cycle with missing required results reports the coverage precondition and remains available for later changes."
+      inputs:
+        workspace: "One valid Tier 2 parcel, all three criteria annotated, no results file."
+        manifests_without_block: ["absent", "valid manifest omitting strictness and annotation", "explicit threshold"]
+        manifest_with_block: "settings.annotation: {permissive: true}, strictness omitted"
+        action: "Observe startup, touch the spec, observe the second summary and send SIGINT."
+      expected_output:
+        stdout_after_timestamp_in_both_cycles_without_block: " FAIL  coverage  (strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or set settings.strictness: annotation in specter.yaml for structural coverage)"
+        stdout_after_timestamp_in_both_cycles_with_block: " FAIL  coverage  (strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first)"
+        coverage_fraction_or_percentage: absent
+        cycles_before_sigint: 2
+        sigint_exit: 0
+      references_constraints: [C-03, C-04, C-07]
+      priority: high
+
+    - id: AC-12
+      description: Watch uses the current test glob at startup and after a spec change in the same process.
+      inputs:
+        workspace: One approved Tier 2 parcel with three passed results, threshold 100 and settings.tests_glob set to tests/**/*.py.
+        files: Keep tests/test_parcel.py and parcel_test.go present. Annotate all three criteria only in the named file.
+        annotated_files: [tests/test_parcel.py, parcel_test.go]
+        actions: After startup, change only the glob to parcel_test.go, then restore tests/**/*.py. After each manifest edit wait two debounce windows, touch the spec and wait for one cycle. End with SIGINT.
+      expected_output:
+        python_annotated_verdicts: [PASS, FAIL, PASS]
+        python_annotated_fractions: ["3/3", "0/3", "3/3"]
+        go_annotated_verdicts: [FAIL, PASS, FAIL]
+        go_annotated_fractions: ["0/3", "3/3", "0/3"]
+        extra_cycles_before_each_touch: 0
+        sigint_exit: 0
+      references_constraints: [C-01, C-03, C-04, C-07]
+      priority: high
+
   depends_on:
+    - spec_id: spec-coverage
+      version_range: ">=3.0.0 <5.0.0"
+      relationship: requires
     - spec_id: spec-sync
-      version_range: ">=1.0.0 <3.0.0"
+      version_range: ">=1.0.0 <4.0.0"
       relationship: requires
 
   changelog:
+    - version: "4.0.0"
+      date: "2026-12-03"
+      author: "specter-team"
+      type: major
+      description: "Require watch to honor the current manifest test glob for file selection and test saves. A workspace with a test glob can receive a different verdict."
+    - version: "3.0.1"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: patch
+      description: "Widen the coverage dependency range to admit version 4."
+    - version: "3.0.0"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: major
+      description: "Read current manifest settings and results on each cycle and report the gate’s coverage verdict."
+    - version: "2.1.0"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: minor
+      description: "Apply the spec-check C-12 size cap before annotation reads in initial and event-triggered watch cycles and link the security foundation."
+    - version: "2.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-01, AC-04 and AC-05 gain `inputs`. AC-02, AC-03, AC-06 and AC-07 gain `inputs` and `expected_output`. Behavior did not change. Each example states its strictness, because the default strictness, threshold, needs a results file before it measures. AC-01, AC-02, AC-03, AC-04 and AC-06 set `settings.strictness: annotation` in specter.yaml. The AC-07 restart case keeps the default strictness and supplies passing results. Those values were confirmed by running the built binary, and `specter sync` gave the same verdict on each workspace. The AC-04 inputs describe a measured workspace of eight specs with 47 of 52 criteria covered, and its existing `format_example` stays an illustration under C-03. AC-07 also carries a default case with no results file. Its expected run lines are FAIL, the verdict `specter sync` gives when it exits 1 at the coverage phase. That value is the promise and not the measured result: the binary prints PASS with 2/2 covered there, because watch counts annotations and does not read the results file. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent."
+    - version: "1.1.2"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: patch
+      description: "Widen the `spec-sync` dependency range from `>=1.0.0 <3.0.0` to `>=1.0.0 <4.0.0`. spec-sync 3.0.0 adds `inputs` and `expected_output` to AC-01 through AC-05 and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
     - version: "1.1.1"
       date: "2026-08-25"
       author: "specter-team"

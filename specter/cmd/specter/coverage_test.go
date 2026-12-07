@@ -19,7 +19,7 @@ import (
 // Fixes B1: the VS Code extension needs a structured document in every state
 // to distinguish "no specs yet" from "specs present but failed to parse".
 func TestCoverage_JSON_EmitsReportOnParseFailure(t *testing.T) {
-	t.Run("spec-coverage/AC-10 json emits report on parse failure", func(t *testing.T) {
+	t.Run("spec-coverage/AC-10/json emits report on parse failure", func(t *testing.T) {
 		dir := t.TempDir()
 		// Write a spec that fails schema validation — missing `objective`, a
 		// required top-level field.
@@ -96,7 +96,7 @@ func TestCoverage_JSON_EmitsReportOnParseFailure(t *testing.T) {
 // distinct from the (possibly zero) count of parseable entries. Lets the
 // VS Code sidebar distinguish "no specs exist" from "specs exist but drift."
 func TestCoverage_JSON_SpecCandidatesCount(t *testing.T) {
-	t.Run("spec-coverage/AC-12 json spec candidates count", func(t *testing.T) {
+	t.Run("spec-coverage/AC-12/json spec candidates count", func(t *testing.T) {
 		dir := t.TempDir()
 		broken := `spec:
   id: broken
@@ -149,7 +149,7 @@ func TestCoverage_JSON_SpecCandidatesCount(t *testing.T) {
 // parse_error_patterns groups errors by type×path and surfaces the dominant
 // pattern for downstream drift diagnosis.
 func TestCoverage_JSON_ParseErrorPatterns(t *testing.T) {
-	t.Run("spec-coverage/AC-13 json parse error patterns", func(t *testing.T) {
+	t.Run("spec-coverage/AC-13/json parse error patterns", func(t *testing.T) {
 		dir := t.TempDir()
 		// Two files, both missing the required `objective` field.
 		broken := `spec:
@@ -201,7 +201,7 @@ func TestCoverage_JSON_ParseErrorPatterns(t *testing.T) {
 // Exit code may still be non-zero (spec has AC but no annotation → below
 // threshold) — the assertion is on the JSON shape, not the exit code.
 func TestCoverage_JSON_HappyPath(t *testing.T) {
-	t.Run("spec-coverage/AC-10 json happy path", func(t *testing.T) {
+	t.Run("spec-coverage/AC-10/json happy path", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "good.spec.yaml", minimalValidSpec("good-spec", 3))
 
@@ -233,7 +233,7 @@ func TestCoverage_JSON_HappyPath(t *testing.T) {
 // Default table output must include a summary header: `Spec Coverage Report —
 // N specs · P% avg coverage` followed by per-tier breakdown lines.
 func TestCoverage_Table_HasSummaryHeader(t *testing.T) {
-	t.Run("spec-coverage/AC-16 table has summary header", func(t *testing.T) {
+	t.Run("spec-coverage/AC-16/table has summary header", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "alpha.spec.yaml", minimalValidSpec("alpha", 2, "AC-01"))
 		writeSpec(t, dir, "beta.spec.yaml", minimalValidSpec("beta", 3, "AC-01"))
@@ -263,7 +263,7 @@ func TestCoverage_Table_HasSummaryHeader(t *testing.T) {
 // Entries are sorted worst-first: failing below threshold → partial but
 // passing threshold → 100% covered. Within each bucket, tier desc (T1 > T2 > T3).
 func TestCoverage_Table_SortsWorstFirst(t *testing.T) {
-	t.Run("spec-coverage/AC-15 table sorts worst first", func(t *testing.T) {
+	t.Run("spec-coverage/AC-15/table sorts worst first", func(t *testing.T) {
 		dir := t.TempDir()
 		// failing-t2: tier 2, 1 AC, no coverage → 0%, below 80% threshold, FAIL
 		writeSpec(t, dir, "failing-t2.spec.yaml", minimalValidSpec("failing-t2", 2, "AC-01"))
@@ -298,7 +298,7 @@ func TestCoverage_Table_SortsWorstFirst(t *testing.T) {
 // `--failing` filters the table to entries below 100% coverage. When all
 // specs are at 100%, the flag produces a single-line confirmation.
 func TestCoverage_Failing_HidesPassingEntries(t *testing.T) {
-	t.Run("spec-coverage/AC-17 failing hides passing entries", func(t *testing.T) {
+	t.Run("spec-coverage/AC-17/failing hides passing entries", func(t *testing.T) {
 		dir := t.TempDir()
 		// complete: 100% covered
 		writeSpec(t, dir, "complete.spec.yaml", minimalValidSpec("complete", 3, "AC-01"))
@@ -340,7 +340,7 @@ func TestCoverage_Failing_HidesPassingEntries(t *testing.T) {
 // When every spec is 100% covered, `--failing` emits a single-line
 // confirmation instead of an empty table.
 func TestCoverage_Failing_AllPassing_SingleLine(t *testing.T) {
-	t.Run("spec-coverage/AC-17 failing all passing single line", func(t *testing.T) {
+	t.Run("spec-coverage/AC-17/failing all passing single line", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "a.spec.yaml", minimalValidSpec("a", 3, "AC-01"))
 		writeSpec(t, dir, "b.spec.yaml", minimalValidSpec("b", 3, "AC-01"))
@@ -367,7 +367,7 @@ func TestCoverage_Failing_AllPassing_SingleLine(t *testing.T) {
 // Spec IDs longer than 40 chars are truncated in the default table output.
 // JSON output is unaffected.
 func TestCoverage_Table_TruncatesLongSpecIDs(t *testing.T) {
-	t.Run("spec-coverage/AC-18 table truncates long spec ids", func(t *testing.T) {
+	t.Run("spec-coverage/AC-18/table truncates long spec ids", func(t *testing.T) {
 		dir := t.TempDir()
 		// 50-char spec ID.
 		longID := "app-api-admin-appointments-id-service-override-xxx" // 50 chars
@@ -401,7 +401,7 @@ func TestCoverage_Table_TruncatesLongSpecIDs(t *testing.T) {
 // an explanatory stderr message. Silently falling back to annotation-only
 // under --strict would defeat the gate's purpose.
 func TestCoverage_Strict_MissingResultsFile_Fails(t *testing.T) {
-	t.Run("spec-coverage/AC-20 strict missing results file fails", func(t *testing.T) {
+	t.Run("spec-coverage/AC-20/strict missing results file fails", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "alpha.spec.yaml", minimalValidSpec("alpha", 2, "AC-01"))
 
@@ -420,7 +420,7 @@ func TestCoverage_Strict_MissingResultsFile_Fails(t *testing.T) {
 // --strict: annotated AC whose result failed is reported as uncovered,
 // even on tier 2/3 (which today's pass-rate-aware logic ignores).
 func TestCoverage_Strict_FailedResultDemotesTier2(t *testing.T) {
-	t.Run("spec-coverage/AC-19 strict failed result demotes tier 2", func(t *testing.T) {
+	t.Run("spec-coverage/AC-19/strict failed result demotes tier 2", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "svc.spec.yaml", minimalValidSpec("svc", 2, "AC-01"))
 
@@ -452,7 +452,7 @@ func TestCoverage_Strict_FailedResultDemotesTier2(t *testing.T) {
 // @ac AC-19
 // --strict + all-passed results: coverage passes normally.
 func TestCoverage_Strict_AllPassed_Passes(t *testing.T) {
-	t.Run("spec-coverage/AC-19 strict all passed passes", func(t *testing.T) {
+	t.Run("spec-coverage/AC-19/strict all passed passes", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "svc.spec.yaml", minimalValidSpec("svc", 2, "AC-01"))
 
@@ -480,7 +480,7 @@ func TestCoverage_Strict_AllPassed_Passes(t *testing.T) {
 // BEFORE the demotion report. Without this, a Day-1 operator sees 100%
 // silent demotion with no hint about why.
 func TestCoverage_Strict_EmptyResults_WarnsWithGuidance(t *testing.T) {
-	t.Run("spec-coverage/AC-23 strict empty results warns with guidance", func(t *testing.T) {
+	t.Run("spec-coverage/AC-23/strict empty results warns with guidance", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "svc.spec.yaml", minimalValidSpec("svc", 2, "AC-01"))
 
@@ -509,7 +509,7 @@ func TestCoverage_Strict_EmptyResults_WarnsWithGuidance(t *testing.T) {
 // ACs of out-of-scope specs fall back to v0.9 boolean-passed semantics
 // (annotation alone = covered). The report still includes all specs.
 func TestCoverage_Strict_Scope_NarrowsDemandToDomain(t *testing.T) {
-	t.Run("spec-coverage/AC-24 strict scope narrows demand to domain", func(t *testing.T) {
+	t.Run("spec-coverage/AC-24/strict scope narrows demand to domain", func(t *testing.T) {
 		dir := t.TempDir()
 
 		// specter.yaml with two domains: one in scope, one not.
@@ -571,7 +571,7 @@ domains:
 // --scope with unknown domain must fail fast with a helpful stderr message.
 // --scope without --strict must also fail fast (no silent degradation).
 func TestCoverage_Scope_FailFast_UnknownAndMissingStrict(t *testing.T) {
-	t.Run("spec-coverage/AC-25 scope fail fast unknown and missing strict", func(t *testing.T) {
+	t.Run("spec-coverage/AC-25/scope fail fast unknown and missing strict", func(t *testing.T) {
 		dir := t.TempDir()
 
 		manifest := `system:
@@ -616,7 +616,7 @@ domains:
 // --scope + --tests combine as AND: annotations scanned only in glob-matching
 // files, AND --strict demand applies only to ACs of specs in scope domain.
 func TestCoverage_Strict_Scope_And_Tests_CombineAsAND(t *testing.T) {
-	t.Run("spec-coverage/AC-26 strict scope and tests combine as AND", func(t *testing.T) {
+	t.Run("spec-coverage/AC-26/strict scope and tests combine as AND", func(t *testing.T) {
 		dir := t.TempDir()
 
 		manifest := `system:

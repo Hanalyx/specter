@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -61,9 +63,12 @@ func newStreamBlock(declared bool, streams []StreamInfo) StreamBlock {
 // Len reports how many streams the block declares.
 //
 // Exported because the CLI prints "across N stream(s)" and needs the count.
-// A count is all it needs, so a count is all it gets: handing back the slice
-// would put the rows in a caller's hands again without the presence.
+// The block retains the original declaration even when the count is zero.
 func (b StreamBlock) Len() int { return len(b.streams) }
+
+// Rows yields recorded counts by value. The block retains ownership of its rows
+// and its separate declaration flag, including for a declared empty array.
+func (b StreamBlock) Rows() iter.Seq[StreamInfo] { return slices.Values(b.streams) }
 
 // Declared reports whether the input carried the key at all. Zero rows and no
 // key are different facts, and this is the one C-44 turns on.

@@ -48,7 +48,7 @@ func acChangeFor(d *SpecDiff, id string) *ItemChange {
 // Identical id, identical description. This is the goalpost move a freeze
 // comparator exists to catch, and today it reports no changes.
 func TestDiff_InvertedExpectedOutputIsBreaking(t *testing.T) {
-	t.Run("spec-diff/AC-16 inverted expected output is breaking", func(t *testing.T) {
+	t.Run("spec-diff/AC-16/inverted expected output is breaking", func(t *testing.T) {
 		before := baseSpec()
 		after := baseSpec()
 		after.AcceptanceCriteria[0].ExpectedOutput = map[string]interface{}{
@@ -87,7 +87,7 @@ func TestDiff_EveryContractFieldIsBreaking(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		t.Run("spec-diff/AC-17 "+c.field+" is breaking", func(t *testing.T) {
+		t.Run("spec-diff/AC-17/"+c.field+" is breaking", func(t *testing.T) {
 			before := baseSpec()
 			after := baseSpec()
 			c.mutate(&after.AcceptanceCriteria[0])
@@ -117,7 +117,7 @@ func TestDiff_PriorityChangeIsBreakingBothWays(t *testing.T) {
 		{"downgrade", "high", "low"},
 	}
 	for _, c := range cases {
-		t.Run("spec-diff/AC-18 priority "+c.name+" is breaking", func(t *testing.T) {
+		t.Run("spec-diff/AC-18/priority "+c.name+" is breaking", func(t *testing.T) {
 			before := baseSpec()
 			before.AcceptanceCriteria[0].Priority = c.from
 			after := baseSpec()
@@ -138,7 +138,7 @@ func TestDiff_PriorityChangeIsBreakingBothWays(t *testing.T) {
 // iteration is unordered, so a fingerprint built by ranging one would differ
 // between two runs over identical input.
 func TestDiff_IdenticalSpecsReportNoChange(t *testing.T) {
-	t.Run("spec-diff/AC-16 identical specs report no change", func(t *testing.T) {
+	t.Run("spec-diff/AC-16/identical specs report no change", func(t *testing.T) {
 		for i := 0; i < 50; i++ {
 			d := DiffSpecs(baseSpec(), baseSpec())
 			if len(d.ACChanges) != 0 {
@@ -154,7 +154,7 @@ func TestDiff_IdenticalSpecsReportNoChange(t *testing.T) {
 // promote every edit to breaking, or the classification stops carrying
 // information.
 func TestDiff_DescriptionOnlyChangeStaysPatch(t *testing.T) {
-	t.Run("spec-diff/AC-16 description-only change stays patch", func(t *testing.T) {
+	t.Run("spec-diff/AC-16/description-only change stays patch", func(t *testing.T) {
 		before := baseSpec()
 		after := baseSpec()
 		after.AcceptanceCriteria[0].Description = "reworded, same contract"
@@ -194,7 +194,7 @@ func TestDiff_ChangedFieldsNamesOnlyWhatChanged(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		t.Run("spec-diff/AC-20 "+c.field+" names itself", func(t *testing.T) {
+		t.Run("spec-diff/AC-20/"+c.field+" names itself", func(t *testing.T) {
 			before := baseSpec()
 			after := baseSpec()
 			c.mutate(&after.AcceptanceCriteria[0])
@@ -216,7 +216,7 @@ func TestDiff_ChangedFieldsNamesOnlyWhatChanged(t *testing.T) {
 // identical input render identically. Asserted over repeated runs because a
 // map-ordering defect is intermittent by nature.
 func TestDiff_ChangedFieldsOrderIsStable(t *testing.T) {
-	t.Run("spec-diff/AC-20 changed fields order is stable", func(t *testing.T) {
+	t.Run("spec-diff/AC-20/changed fields order is stable", func(t *testing.T) {
 		before := baseSpec()
 		after := baseSpec()
 		after.AcceptanceCriteria[0].Inputs = map[string]interface{}{"payload": "two"}

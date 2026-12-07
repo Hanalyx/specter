@@ -1,0 +1,30 @@
+{
+  "rootDir": "/tmp/runner-transport-resumed-replay",
+  "testMatch": [
+    "**/fixture.test.ts"
+  ],
+  "testEnvironment": "node",
+  "reporters": [
+    [
+      "/workspace/spec-dd/specter/vscode-extension/node_modules/jest-junit",
+      {
+        "outputDirectory": "/tmp/runner-transport-resumed-replay",
+        "outputName": "jest-ts.xml",
+        "includeConsoleOutput": "true"
+      }
+    ]
+  ],
+  "verbose": false,
+  "transform": {
+    "^.+\\.tsx?$": [
+      "/workspace/spec-dd/specter/vscode-extension/node_modules/ts-jest",
+      {
+        "diagnostics": false,
+        "tsconfig": {
+          "target": "ES2020",
+          "module": "commonjs"
+        }
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "4.0.0"
+  version: "8.3.0"
   status: approved
   tier: 1
 
@@ -17,9 +17,11 @@ spec:
       covered.
     dependencies: []
     related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
       - "spec-coverage.spec.yaml"
     assumptions:
-      - "Test names or classnames carry @spec and @ac annotations, OR test bodies contain // @spec and // @ac comments that the test runner surfaces in the results"
+      - "Test names or classnames carry spec-id/AC-id or spec-id:AC-id pairs, OR runner output contains comment-marked @spec and @ac records"
       - "Test runners emit JUnit XML or go test -json"
 
   objective:
@@ -50,17 +52,31 @@ spec:
       enforcement: error
 
     - id: C-02
-      description: "MUST parse go test -json newline-delimited output — each line is a JSON object with at least {Action, Package, Test}. Actions pass/fail/skip map to passed/failed/skipped; actions run/output/pause/cont are non-terminal and ignored for status determination. An event with an empty `Test` field is package-level rather than malformed, and from 1.6.0 it is read rather than discarded. A package whose terminal event arrives with no test event before it produced zero test events, which is the count C-16 records. Discarding these events is why that signal was unavailable: they are the only place a runner says anything about a package that emitted no test at all."
+      description: "MUST parse go test -json newline-delimited output — each line is a JSON object with at least {Action, Package, Test}. Process every record through the end of the input regardless of line length. Skip a malformed JSON line and continue with the next one. Actions pass/fail/skip map to passed/failed/skipped; actions run/output/pause/cont are non-terminal and ignored for status determination. An event with an empty `Test` field is package-level rather than malformed, and from 1.6.0 it is read rather than discarded. A package whose terminal event arrives with no test event before it produced zero test events, which is the count C-16 records. Discarding these events is why that signal was unavailable: they are the only place a runner says anything about a package that emitted no test at all."
       type: technical
       enforcement: error
 
     - id: C-03
-      description: "MUST extract spec_id and ac_id from one of: (a) test name matching pattern spec-id/AC-NN or spec-id:AC-NN, (b) classname field containing @spec and @ac hints, (c) the test's system-out or failure message body containing // @spec <id> and // @ac <AC-id> comments. First match wins in order (a) → (b) → (c)."
+      description: >-
+        MUST use the runner-name and runner-body grammar of spec-annotation
+        1.1.0, using go-name for Go Test names and generic Name for JUnit
+        names and classnames, including complete canonical ID validation; invalid tokens MUST NOT
+        be shortened to valid substrings. Selection is per test: the first valid
+        pair in the test name wins; otherwise the first valid pair in the JUnit
+        classname wins; otherwise select body evidence per C-12. A selected name
+        or classname pair produces exactly one result and suppresses all lower
+        priority evidence. Go has no classname fallback and MUST NOT derive a
+        spec ID from Package. JUnit body evidence is the testcase's system-out
+        only: classname marker records, failure/error text or message attributes,
+        suite output and system-err are not annotation sources. These explicit
+        limits correct the old C-03 and AC-03 promises: measured v0.15.3 code reads
+        name-style classname pairs and testcase system-out, never failure bodies
+        or package mappings. Extending those sources requires a separate contract.
       type: technical
       enforcement: error
 
     - id: C-04
-      description: "A test lacking any discoverable (spec_id, ac_id) pair MUST be silently dropped from the output (not emitted with empty fields, not an error). Rationale: projects in migration will have tests without annotations; ingest must not fail on them."
+      description: "A test lacking any discoverable (spec_id, ac_id) pair MUST be silently dropped from the results output (not emitted with empty fields, not an error). This does not suppress operator diagnostics under C-09, C-10, C-21 or C-22. Rationale: projects in migration will have tests without annotations; ingest must not fail on them."
       type: technical
       enforcement: error
 
@@ -100,7 +116,23 @@ spec:
       enforcement: error
 
     - id: C-12
-      description: "The body-text annotation extractor used to scan JUnit `<system-out>` content (Convention B) MUST accept the same three comment markers as the source-file scanner in `internal/coverage`: `//` (Go / TS / JS), `#` (Python / shell), and `*` (JSDoc). The body extractor differs from the source scanner in two pre-existing ways that this constraint preserves: (a) the body extractor is unanchored (JUnit `<system-out>` is free-form text, not file lines, so a leading `^\\s*` would mis-match valid annotations embedded in surrounding output); (b) the body extractor uses a strict kebab-case spec-id pattern (`[a-z][a-z0-9-]*[a-z0-9]`) where the source scanner uses `[\\w-]+`. When multiple `@spec` lines appear in one body, first-occurrence wins (FindStringSubmatch behavior; deterministic across markers). Closes GH #79's cheap fix: a pytest user who writes `print('# @spec my-spec')` (or uses an autouse-fixture marker emitting `# @spec ...` lines) gets the same ingest behavior as a Go user writing `t.Log(\"// @spec my-spec\")`."
+      description: >-
+        Body evidence MUST follow spec-annotation's runner-body context, accepting
+        //, # and * markers embedded after runner prefixes, on the same or separate
+        lines, with canonical whole-token IDs and all valid AC candidates. Select
+        the first @spec record containing a valid spec ID and independently the
+        first @ac record containing at least one valid AC ID, in textual order.
+        Empty and invalid-only records do not win selection. Either kind may
+        precede the other. Emit one TestResult for every valid AC candidate in
+        the selected AC record, in candidate order, preserving duplicate IDs in
+        the parser result. Every emitted result has the selected spec ID and the
+        same original test name and status. Invalid siblings are skipped; later
+        spec records and later AC records contribute no results. This is one
+        selected spec paired with one selected AC record, never a Cartesian
+        product across records. Without both selections the test is dropped.
+        Bare name-style pairs in a body and bare @spec/@ac tags are not evidence.
+        Duplicate parser results collapse only under the existing C-08 writer rule.
+        The shared grammar replaces this constraint's former divergent regex.
       type: technical
       enforcement: error
 
@@ -120,7 +152,18 @@ spec:
       enforcement: error
 
     - id: C-16
-      description: "`ingest` MUST write a `streams` entry when the run names a stream, carrying the counts `spec-coverage` C-42 defines: inputs scanned, results extracted, and packages that produced zero test events. The entry is written even when extraction found nothing, which is the whole point: a stream that ran and found nothing and a stream that never ran both leave zero result entries, and only this block separates them. `--merge` carries the `streams` blocks of its named inputs through to the output per C-15, so a merged file keeps the metadata its inputs recorded. **A run that names no stream MUST NOT write the block**, and that is a deliberate trade rather than an oversight. C-14 promises an unlabeled run writes exactly the file it wrote before, and a top-level block appearing in a pipeline that never asked for one would break that promise and make this cycle non-additive for every existing producer. The cost is real and belongs in the open: an unlabeled run forgoes the silent-package signal, so a package that produced no test events goes unrecorded there exactly as it did before. Passing `--stream` is what buys the signal, and any wording that offers it to an unlabeled run is claiming something this constraint refuses. The zero-test-event count comes from go test -json package-level events per C-02, and it is named for what was observed. `ingest` cannot tell a package that failed to build from one whose tests were all filtered out or one that has no tests, so the count MUST NOT be reported as a build failure in the artifact, in the summary line, or in the field name. Rationale, roadmap item 3B5 rehomed into 3A: a package that fails to build emits no test event, so every criterion it would have covered silently disappears from the results, and a coverage run over that file reports the remaining criteria as the whole truth."
+      description: >-
+        A named runner invocation MUST write a streams row to the results file even
+        when extraction found nothing. Record the spec-coverage C-42 counts for
+        that name. Only this row tells a stream that ran and found nothing from
+        one that never ran. Merge carries recorded stream metadata forward under C-15.
+        An unlabeled run MUST omit the results-file block and keep the C-09 text
+        summary free of a silent-package count. Leaving the block out keeps the
+        file byte-for-byte the same, as C-14 promises for unlabeled runs. The JSON report in C-23 MUST
+        expose zero_test_event_packages for every runner input, including unlabeled
+        inputs. Count Go packages as observed under C-02. JUnit observes zero Go
+        package events. A zero-event package may have failed to build, been
+        filtered out or contained no tests. No surface may call the count build failures.
       type: technical
       enforcement: error
 
@@ -129,9 +172,185 @@ spec:
       type: technical
       enforcement: error
 
+    - id: C-18
+      description: >-
+        Go body evidence MUST be the byte-for-byte concatenation, in event
+        order with no inserted separators, of Output strings on output actions
+        for the same (Package, Test), up to its terminal pass/fail/skip event.
+        Apply C-03/C-12 to the completed body at that terminal event, so marker
+        or candidate tokens split across chunks behave as one uninterrupted
+        body. Output from different tests, parent/subtests, packages or input
+        files MUST NOT mix. Package-level output supplies no test annotations.
+        Clear that test's body after each terminal event; a later occurrence
+        of the same key starts fresh. Non-terminal events alone emit no result
+        and do not count as scanned tests. Package zero-test-event counting
+        remains C-02/C-16 and is independent of annotation extraction.
+      type: technical
+      enforcement: error
+
+    - id: C-19
+      description: >-
+        For runner ingestion, scanned counts JUnit testcases or Go test terminal
+        pass/fail/skip events, once each, regardless of pair fan-out. Dropped
+        counts cases producing zero parser results, once each, in input order;
+        invalid siblings in a selected record do not drop their test. C-09's
+        extracted count and C-16's stream extracted count MUST both equal the
+        number of distinct (spec_id, ac_id, stream) keys after C-08 merging of
+        this invocation's parsed results across all its runner files. They do
+        not count raw candidates or pre-existing output entries. Consequently
+        extracted may exceed scanned, and scanned minus dropped need not equal
+        extracted. C-16's stream scanned count equals C-09's scanned count.
+        These definitions preserve existing deduplicated CLI counts while
+        extending parser output to multiple criteria per test; they satisfy
+        spec-coverage C-42/C-44 without treating a duplicate as a new result.
+      type: technical
+      enforcement: error
+
+    - id: C-20
+      description: >-
+        Go terminal records MUST select name evidence through spec-annotation
+        C-10 before body fallback. All duplicates remain independent parser
+        results with their raw Test names and original statuses; the writer
+        merges their selected pairs by C-08, never by projected name. Canonical
+        suffix-like literals have the same ownership as generated suffixes,
+        including collision chains and suffixed ancestors. This intentional
+        reservation can displace previously selected body evidence. Do not infer
+        suffix origin from preceding events. C-18 aggregation and clearing remain
+        keyed by raw (Package, Test); equal projected names MUST NOT combine
+        output, even when tests interleave. JUnit uses generic Name regardless
+        of a name's resemblance to Go output. Source and Body IDs remain strict.
+      type: technical
+      enforcement: error
+
+    - id: C-21
+      description: >-
+        On successful runner ingestion, the CLI MUST warn on stderr for each
+        dropped JUnit testcase whose name has at least one spec-annotation
+        GoName pair and no generic Name pair. Evaluate only names of cases
+        actually dropped after C-03/C-12 selection, using the two existing
+        grammar contexts. Detection MUST be pure internal logic; the CLI owns
+        printing. Do not apply GoName to JUnit result selection. The warning
+        describes a name pattern, never a claim that Go produced the case.
+        Decision for owner review: warn without --verbose and retain the existing exit
+        code, so ordinary CI logs expose lost evidence without changing gates.
+        Decision for owner review: warn only for actual drops; a classname or body that
+        keeps a case needs no warning. Decision for owner review: cap named warnings at
+        five per invocation to keep logs bounded, then report omitted cases.
+        Preserve eligible occurrence order within the existing JUnit traversal
+        and expanded input-file order, including duplicate names and repeated
+        files. Go input drops MUST NOT qualify, even in a mixed-format run.
+        After C-09's summary and before C-10's verbose lines, emit this exact
+        template once per shown occurrence, followed by LF:
+        Warning: dropped JUnit testcase <quoted-name> has a Go-style duplicate
+        suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).
+        Here <quoted-name> is the raw decoded testcase name formatted as a Go
+        double-quoted string literal (strconv.Quote), so control characters,
+        quotes and backslashes cannot add physical lines. The template itself
+        is one physical line. When more than five qualify, append exactly
+        "Warning: 1 additional JUnit duplicate-suffix warning omitted." for
+        one omitted occurrence, or "Warning: N additional JUnit duplicate-suffix
+        warnings omitted." for N greater than one, then LF. Emit no omission
+        line otherwise and no warning lines when none qualify. --verbose MUST
+        NOT change this warning block or its cap. Diagnostics MUST NOT alter
+        result rows, statuses, merge rules, stream counts, files, stdout,
+        summary/drop lines, coverage behavior or exit codes. The public CLI
+        observations below bind detection without prescribing an internal API.
+      type: technical
+      enforcement: warning
+
+    - id: C-22
+      description: >-
+        On successful runner-file ingestion without --stream, ingest MUST build one
+        summary per expanded input occurrence with file (the expanded path), kind (junit or go-test), scanned
+        (test cases counted by that file's parser) and extracted (distinct criterion
+        pairs extracted within that file under C-08, before combining files).
+        A pair also present in another input counts for each file that supplied it.
+        Keep summaries in command-line flag occurrence order across both kinds,
+        with each glob's matches in C-11 expansion order. Retain that ordered summary
+        list for output renderers. Render the stderr warnings from it without
+        reparsing or recounting.
+        When the run reads at least two runner files in total,
+        emit one stderr line per summary with extracted equal to zero, in summary order:
+        'warn: input <quoted-file> scanned <N> test cases; extracted 0 results'
+        followed by LF. Use Go double-quoted string escaping for the path as in C-21.
+        A scanned count of zero qualifies just as a positive count does.
+        In both default and --verbose modes, print these lines immediately after
+        the C-09 summary, before the C-21 warning block and any C-10 drop lines.
+        A single input or a named stream produces no such line.
+        Preserve the existing stdout, aggregate summary, other diagnostics,
+        exit code and exact results-file bytes. This rule concerns runner files;
+        C-15 governs --merge.
+      type: technical
+      enforcement: warning
+
+    - id: C-23
+      type: technical
+      enforcement: error
+      description: |
+        After flag parsing, ingest --json MUST render the outcome of the same input
+        expansion, parsing, merging, validation and write used in text mode. A success
+        document replaces the entire "Wrote N result entries to PATH" stdout line.
+        Write exactly one JSON document after the write succeeds, with ok true, mode
+        ("runner" or "merge"), output_file (the selected path) and entries_written
+        (the same integer N). Without --json keep the existing stdout bytes. Adding
+        --json MUST preserve stderr byte for byte, exit code and output-file side
+        effects, including --verbose and refusals. Keep C-09, C-10, C-21 and C-22.
+        Reports are deterministic for identical inputs. Rows may gain fields.
+        Readers must tolerate additional keys. If the stdout write for the text line
+        or JSON report returns an error, both modes MUST exit 1 and give the write
+        error on stderr. This happens after the results file has been written. Keep
+        that file intact; a failed report write cannot deliver a stop document.
+
+        For runners, totals is an object with integer scanned, extracted and dropped
+        equal to the three numbers on the C-09 line. inputs lists every expanded file
+        occurrence in argument order, expanding each glob in place under C-11. Each
+        row carries file, kind ("junit" or "go-test"), scanned, extracted, dropped,
+        extracted_tests, dropped_tests and zero_test_event_packages. Count distinct
+        (spec_id, ac_id) pairs within that occurrence for extracted. Count distinct
+        pairs across inputs for totals.extracted. Per-input values can sum to more
+        than the total. Dropped counts scanned test cases that selected no pair.
+        List each scanned case's original JUnit testcase name or Go Test name once
+        in the corresponding name array, in parser order. Preserve repeated names
+        even when pairs collapse. One case selecting several pairs contributes one
+        name. Use [] for measured empty lists. Reuse the per-file observations kept
+        for C-22. streams is [] for an unlabeled run. For --stream NAME, emit one
+        row with name, the three totals, both name arrays in input occurrence order,
+        and the sum of the files' zero_test_event_packages.
+
+        For merge, totals has scanned, extracted and dropped all null because merge
+        produces no C-09 runner summary. The stream rows carry recorded subtotals.
+        input_files lists all expanded results-file occurrences, including repeats
+        and empty files. streams has one row per effective stream in ascending name
+        order. Each has name, entries_written (surviving C-08 keys in this stream),
+        sources and recorded_counts. A source is {file, counts_recorded}, once per
+        input occurrence that declares the stream or supplies an entry in it, in
+        input order. Use the existing default stream identity for unlabeled entries.
+        Empty files declaring no stream supply no source. A declared zero-result
+        stream does. Sum scanned, extracted and zero_test_event_packages from the
+        declared rows, counting a missing zero-package count as zero. Set
+        counts_recorded false for a source with no matching declared row. Set
+        recorded_counts to null if no source declares the stream. For partial data
+        it holds the recorded subtotal. On merge rows dropped, extracted_tests and
+        dropped_tests are null because results files do not carry these observations.
+
+        For a refused invocation emit the existing spec-coverage C-10 stop document
+        used by explain: entries [], the zeroed coverage summary, and stop_reason
+        with kind and a human-readable message identifying the same cause as stderr.
+        Use spec_candidates_count 0 as on other pre-discovery refusals. Omit success
+        fields. Use invalid_flag for absent required flags, contradictory flags,
+        empty stream names and malformed glob syntax. Use unmet_precondition when
+        an input is missing, unreadable, unusable or oversized, a valid glob matches
+        nothing, the prospective merge fails validation or the output cannot be
+        written. Keep the closed stop-kind set. Never report a successful write
+        before the normal writer succeeds.
+
   depends_on:
     - spec_id: spec-coverage
-      version_range: "^1.24.0"
+      version_range: ">=2.0.0 <5.0.0"
+      relationship: requires
+
+    - spec_id: spec-annotation
+      version_range: "^1.1.0"
       relationship: requires
 
   acceptance_criteria:
@@ -159,24 +378,24 @@ spec:
       priority: critical
 
     - id: AC-03
-      description: "ParseGoTest given `{\"Action\":\"pass\",\"Package\":\"p\",\"Test\":\"TestAuthService/AC-03\"}\\n` returns one TestResult with ACID='AC-03', Status='passed'. SpecID derived from the package path's final component mapping (`auth-service` for `.../auth-service`) or explicit annotation in a preceding output line."
+      description: >-
+        ParseGoTest extracts the explicit name pair without guessing a package
+        mapping or salvaging the suffix of an uppercase test component.
       inputs:
-        parser: "ParseGoTest"
-        line: "{\"Action\":\"pass\",\"Package\":\"p\",\"Test\":\"TestAuthService/AC-03\"}"
+        parser: ParseGoTest
+        construction: Each listed Test is a pass event with Package example/auth-service.
+        tests: ["TestAuthService/auth-service/AC-03", "TestAuthService/AC-03"]
       expected_output:
-        result_count: 1
-        ac_id: "AC-03"
-        status: "passed"
-        spec_id_source: "final component of the package path, or an explicit annotation in a preceding output line"
-      references_constraints: ["C-02", "C-03"]
+        results_per_event: [[[auth-service, AC-03, passed]], []]
+      references_constraints: [C-02, C-03]
       priority: critical
 
     - id: AC-04
-      description: "ParseGoTest actions `pass`, `fail`, `skip` map to statuses `passed`, `failed`, `skipped` respectively. Action `output` with body containing `// @spec foo\\n// @ac AC-NN` is absorbed as annotation context for the current test."
+      description: "ParseGoTest actions `pass`, `fail`, `skip` map to statuses `passed`, `failed`, `skipped` respectively. Action `output` with body containing `// @spec foo\\n// @ac AC-01` is absorbed as annotation context for the current test."
       inputs:
         parser: "ParseGoTest"
         actions: ["pass", "fail", "skip", "output"]
-        output_body: "// @spec foo\n// @ac AC-NN"
+        output_body: "// @spec foo\n// @ac AC-01"
       expected_output:
         status_per_action: ["passed", "failed", "skipped", "absorbed as annotation context"]
       references_constraints: ["C-02", "C-05"]
@@ -412,7 +631,836 @@ spec:
       references_constraints: ["C-17"]
       priority: high
 
+    - id: AC-19
+      description: >-
+        Canonical IDs and token boundaries agree in both runner formats and
+        in name and body evidence; invalid candidates cannot yield substrings.
+      inputs:
+        pairs: ["a/AC-01", "ma-/AC-001", "a--b/AC-00", "Spec-aa/AC-01", "spec_aa/AC-01", "1spec-aa/AC-01", "spec-aa/AC-1", "spec-aa/AC-01x", "spec-aa/AC-01é"]
+        construction: >-
+          For each pair, parse a passed JUnit testcase and a Go pass event with
+          that name. Repeat each with name Plain and body formed by replacing
+          the slash with LF followed by '// @ac ', and prefixing '// @spec '.
+          For Go supply that body in an output event for the same Package p
+          and Test Plain before its pass event. Test each case independently.
+      expected_output:
+        pairs_per_case_in_every_context: [[[a, AC-01]], [[ma-, AC-001]], [[a--b, AC-00]], [], [], [], [], [], []]
+        errors: 0
+      references_constraints: [C-03, C-12]
+      priority: critical
+
+    - id: AC-20
+      description: Name wins over classname and body; invalid name pairs allow classname or body fallback.
+      inputs:
+        body: "// @spec body-spec\n// @ac AC-04 AC-05"
+        junit_cases:
+          - {name: "[name-spec/AC-01] [other-spec:AC-02]", classname: "pkg.class-spec:AC-03"}
+          - {name: "Bad/AC-01", classname: "pkg.class-spec:AC-03 other-spec/AC-06"}
+          - {name: "Bad/AC-01", classname: "Bad/AC-03"}
+        construction: >-
+          Give each JUnit testcase the same system-out body and no status child.
+          Also run the first and third names as Go pass events with that body's
+          output preceding each event, using Package p and isolated inputs.
+      expected_output:
+        junit_pairs_per_case: [[[name-spec, AC-01]], [[class-spec, AC-03]], [[body-spec, AC-04], [body-spec, AC-05]]]
+        go_pairs_per_case: [[[name-spec, AC-01]], [[body-spec, AC-04], [body-spec, AC-05]]]
+        statuses: passed
+      references_constraints: [C-03, C-12]
+      priority: critical
+
+    - id: AC-21
+      description: >-
+        Both parsers select the first valid spec and first AC record with valid
+        siblings, retain duplicate ACs in parser output and ignore later records.
+      inputs:
+        body: "runner: // @spec \n# @spec Bad\n* @ac \n// @ac AC-1 nope\n# @ac bad AC-02,AC-03;AC-02 AC-04x\n// @spec a- // @ac AC-99\n// @spec other-spec\n// @ac AC-98"
+        construction: >-
+          Parse a JUnit testcase named Plain with this system-out and a failure
+          child. Parse the same body as Go output for Package p, Test Plain,
+          followed by its fail event. Compare each parser result before merging.
+          Repeat the JUnit case independently with no status child, a skipped
+          child and an error child; repeat the Go case independently with pass
+          and skip terminal events. Every repetition retains all three results
+          in the same candidate order, including the duplicate and name Plain.
+      expected_output:
+        ordered_results: [[a-, AC-02, failed, Plain], [a-, AC-03, failed, Plain], [a-, AC-02, failed, Plain]]
+        merged_pairs: [[a-, AC-02], [a-, AC-03]]
+        junit_status_of_every_result_by_child: {none: passed, failure: failed, skipped: skipped, error: errored}
+        go_status_of_every_result_by_action: {pass: passed, fail: failed, skip: skipped}
+        scanned_per_parser: 1
+        dropped_per_parser: []
+      references_constraints: [C-03, C-05, C-08, C-12, C-19]
+      priority: critical
+
+    - id: AC-22
+      description: >-
+        Incomplete and unsupported evidence drops without error, alongside a
+        supported system-out control, so rejecting every source cannot pass.
+      inputs:
+        junit_cases:
+          - {name: Plain, classname: "// @spec aa // @ac AC-01"}
+          - {name: Plain, failure_body: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, failure_message: "// @spec aa // @ac AC-01"}
+          - {name: Plain, error_body: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, error_message: "// @spec aa // @ac AC-01"}
+          - {name: Plain, system_err: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, suite_system_out: "// @spec aa\n// @ac AC-01"}
+          - {name: Plain, system_out: "aa/AC-01"}
+          - {name: Plain, system_out: "@spec aa\n@ac AC-01"}
+          - {name: Plain, system_out: "// @spec aa"}
+          - {name: Plain, system_out: "// @ac AC-01"}
+          - {name: Plain, system_out: "// @spec Bad\n// @ac AC-01"}
+          - {name: Plain, system_out: "// @spec aa\n// @ac AC-1"}
+          - {name: Plain, system_out: "prefix # @spec aa * @ac AC-01"}
+        construction: >-
+          Parse each testcase in its own suite, placing the named fields in
+          the corresponding XML element or attribute; omitted fields are empty.
+      expected_output:
+        pairs_per_case: [[], [], [], [], [], [], [], [], [], [], [], [], [], [[aa, AC-01]]]
+        errors: 0
+        scanned_each: 1
+        dropped_counts: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      references_constraints: [C-03, C-04, C-12, C-19]
+      priority: high
+
+    - id: AC-23
+      description: >-
+        Go output chunks form one body per exact package/test key and never
+        leak across siblings, parents, packages, terminal events or input files.
+      inputs:
+        events:
+          - {Action: output, Package: p, Test: Plain, Output: "// @spe"}
+          - {Action: output, Package: p, Test: Plain/child, Output: "// @ac AC-90\n"}
+          - {Action: output, Package: q, Test: Plain, Output: "// @ac AC-91\n"}
+          - {Action: output, Package: p, Test: "", Output: "// @spec wrong\n// @ac AC-92\n"}
+          - {Action: output, Package: p, Test: Plain, Output: "c aa\n# @ac AC-0"}
+          - {Action: output, Package: p, Test: Plain, Output: "1 AC-02\n"}
+          - {Action: pass, Package: p, Test: Plain}
+          - {Action: pass, Package: p, Test: Plain/child}
+          - {Action: pass, Package: q, Test: Plain}
+          - {Action: pass, Package: p, Test: Plain}
+          - {Action: output, Package: p, Test: Unfinished, Output: "// @spec aa\n// @ac AC-03\n"}
+          - {Action: fail, Package: silent, Test: ""}
+        construction: >-
+          Parse the event sequence as one JSON-lines input. Separately ingest
+          two files together: the first contains only an output event for p/T
+          with '// @spec aa'; the second contains only an output event for p/T
+          with '// @ac AC-01' then a pass event for p/T.
+      expected_output:
+        ordered_results: [[aa, AC-01, passed, Plain], [aa, AC-02, passed, Plain]]
+        scanned: 4
+        dropped: [Plain/child, Plain, Plain]
+        zero_test_event_packages: 1
+        separate_files_results: []
+        separate_files_scanned: 1
+        separate_files_dropped: 1
+      references_constraints: [C-02, C-12, C-18, C-19]
+      priority: critical
+
+    - id: AC-24
+      description: >-
+        Fan-out counts tests separately from deduplicated extracted pairs in
+        both CLI summaries and stream metadata, while preserving worst status.
+      inputs:
+        cases:
+          - {name: First, body: "// @spec aa\n// @ac AC-01 AC-02 AC-02 AC-03", status: passed}
+          - {name: Second, body: "// @spec aa\n// @ac AC-02", status: failed}
+          - {name: Missing, body: "// @spec aa\n// @ac AC-1", status: passed}
+        construction: >-
+          Run ingest with --stream unit and a fresh output path for each format.
+          Encode the cases as JUnit testcases with system-out and a failure
+          child for Second, or Go output and pass/fail events in Package p.
+          Add one terminal package event for silent with no test events in Go.
+          Repeat with First alone to exercise extracted greater than scanned,
+          and split the three cases across three repeated runner-file flags to
+          verify invocation-wide counts. Use a fresh output for every run.
+          Repeat the all-cases run over an output containing old-spec/AC-99
+          passed in stream unit; summary and stream counts still describe only
+          the three current cases. The writer replaces the output, so the old
+          pair is absent and the result rows equal the fresh-output run.
+      expected_output:
+        all_cases_summary: "Scanned 3 test cases; extracted 3 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+        all_cases_stream: {name: unit, scanned: 3, extracted: 3}
+        zero_test_event_packages: {junit: 0, go: 1}
+        written_results: [[aa, AC-01, passed, true, unit], [aa, AC-02, failed, false, unit], [aa, AC-03, passed, true, unit]]
+        first_alone_summary: "Scanned 1 test cases; extracted 3 (spec_id, ac_id) pairs; dropped 0 with no runner-visible annotation."
+        first_alone_stream: {name: unit, scanned: 1, extracted: 3}
+        repeated_flags_counts_match_single_file: true
+        preexisting_output_does_not_change_invocation_counts: true
+        preexisting_old_pair_absent_after_write: true
+        preexisting_output_results_match_fresh_output_run: true
+      references_constraints: [C-08, C-09, C-11, C-14, C-16, C-19]
+      priority: critical
+
+    - id: AC-25
+      description: >-
+        Ingest agrees with the shared grammar corpus using consumer selection,
+        with expected pairs derived from recorded expectations, not a second
+        call to the grammar implementation under test.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        cases: Every name or body case through Go; every XML 1.0 representable name or body case through JUnit.
+        construction: >-
+          For every name case, use text verbatim as a Go Test name on a pass
+          event in Package p. For every body case, use text verbatim as Output
+          for Package p, Test Plain preceding a pass event. JSON escaping must
+          preserve the original text after decoding; no Go cases are excluded.
+          For JUnit, first check whether every code point in the original text
+          is an XML 1.0 character: U+0009, U+000A, U+000D, U+0020 through U+D7FF,
+          U+E000 through U+FFFD, or U+10000 through U+10FFFF. Only representable
+          strings enter JUnit constructions. Use each representable name text
+          as a testcase name, then as a classname with name Plain; use each
+          representable body text as testcase system-out with name Plain.
+          Escape XML syntax and whitespace as needed to recover the exact
+          original text after decoding. Never replace forbidden characters,
+          strip them, or treat a sanitized string as the original corpus case.
+          Assert the exact excluded case IDs and counts below before running
+          the supported constructions. Exclusions apply only to JUnit; the
+          original excluded texts still exercise the public Go parser. Tab,
+          CR and LF controls AC-12-081, AC-12-082 and AC-12-083 MUST remain in
+          both JUnit name surfaces and return their recorded pair. Counts and
+          IDs below bind the frozen 1.0.0 corpus; a corpus change requires
+          reviewing this inventory rather than silently expanding exclusions.
+          Derive name expectations from the first expected.pairs entry, or none.
+          Derive body expectations from expected.records: the first spec record
+          with a valid candidate, paired with every valid candidate of the first
+          ac record having one, preserving candidate order and duplicates. If
+          either selection is absent, expect no results. Each input is isolated.
+          Run every construction twice through the public parsers.
+      expected_output:
+        junit_excluded_name_case_ids: [AC-12-084, AC-12-085]
+        junit_excluded_body_case_ids: [AC-11-146]
+        excluded_junit_constructions: 5
+        junit_whitespace_control_case_ids: [AC-12-081, AC-12-082, AC-12-083]
+        junit_whitespace_control_pair_on_each_surface: [a, AC-01]
+        go_name_constructions: 39
+        go_body_constructions: 26
+        junit_name_constructions: 37
+        junit_classname_constructions: 37
+        junit_body_constructions: 25
+        total_constructions_per_run: 164
+        mismatches_against_projected_corpus: 0
+        differences_between_repeated_runs: 0
+        result_status: passed
+        scanned_per_construction: 1
+        dropped_per_construction: 1 if no expected pairs, otherwise 0
+      references_constraints: [C-03, C-12, C-18, C-19]
+      priority: critical
+
+    - id: AC-26
+      description: Real duplicate Go subtests retain every status before worst-status merging and strict coverage.
+      inputs:
+        workspace: >-
+          A Go module with a Tier 1 user-create spec declaring only AC-03, default
+          threshold strictness, and duplicate_test.go importing testing. Put
+          // @spec user-create and // @ac AC-03 immediately before TestDuplicate.
+          Its body calls t.Run("user-create/AC-03", callback) once per listed
+          outcome in order; each callback calls t.Fail() only for fail outcomes.
+          Use a fresh workspace and results file for each sequence. Run
+          go test -json -count=1 ./... and save its unmodified stdout, then
+          specter ingest --go-test results.json and specter coverage --strict --json.
+        outcomes: [[pass, fail], [fail, pass], [pass, pass], [pass, pass, fail], [fail, pass, pass], [pass, pass, pass]]
+      expected_output:
+        suffixes_for_two_rows: ["", "#01"]
+        suffixes_for_three_rows: ["", "#01", "#02"]
+        go_exit_codes: [1, 1, 0, 1, 1, 0]
+        ingest_exit_codes: [0, 0, 0, 0, 0, 0]
+        parser_result_counts: [2, 2, 2, 3, 3, 3]
+        parser_statuses: [[passed, failed], [failed, passed], [passed, passed], [passed, passed, failed], [failed, passed, passed], [passed, passed, passed]]
+        scanned_counts: [3, 3, 3, 4, 4, 4]
+        dropped_counts: [1, 1, 1, 1, 1, 1]
+        extracted_distinct_counts: [1, 1, 1, 1, 1, 1]
+        merged_statuses: [failed, failed, passed, failed, failed, passed]
+        merged_passed: [false, false, true, false, false, true]
+        coverage_exit_codes: [1, 1, 0, 1, 1, 0]
+        coverage_percentages: [0, 0, 100, 0, 0, 100]
+        raw_terminal_events_and_go_exit_recorded: true
+      references_constraints: [C-02, C-03, C-08, C-09, C-19, C-20]
+      priority: critical
+
+    - id: AC-27
+      description: Real nested duplicates, descriptions, padding and literal collisions retain failed ownership.
+      inputs:
+        construction: >-
+          Each case is a separate TestX in a fresh Go module importing testing;
+          no body markers are emitted. Save go test -json -count=1 output and
+          exit code, ingest it and inspect parser results and merged AC-03.
+        cases:
+          - Two t.Run("user-create", callbacks), each calling t.Run("AC-03", leaf); first leaf passes and second calls t.Fail().
+          - Two t.Run("group", callbacks), each calling t.Run("user-create/AC-03", leaf); first leaf passes and second calls t.Fail().
+          - Two t.Run("user-create/AC-03/row", callbacks); first passes and second calls t.Fail().
+          - Three calls named user-create/AC-03#01, user-create/AC-03, user-create/AC-03 in order; only the third calls t.Fail().
+          - Three calls named user-create/AC-03, user-create/AC-03, user-create/AC-03#01 in order; only the third calls t.Fail().
+          - 102 calls named user-create/AC-03 in order; only the last calls t.Fail().
+      expected_output:
+        selected_raw_names_first_case: ["TestX/user-create/AC-03", "TestX/user-create#01/AC-03"]
+        selected_raw_names_second_case: ["TestX/group/user-create/AC-03", "TestX/group#01/user-create/AC-03"]
+        selected_raw_names_third_case: ["TestX/user-create/AC-03/row", "TestX/user-create/AC-03/row#01"]
+        collision_suffixes_fourth_case: ["#01", "", "#02"]
+        collision_suffixes_fifth_case: ["", "#01", "#01#01"]
+        last_three_suffixes_sixth_case: ["#99", "#100", "#101"]
+        parser_result_counts: [2, 2, 2, 3, 3, 102]
+        scanned_counts: [5, 5, 3, 4, 4, 103]
+        dropped_counts: [3, 3, 1, 1, 1, 1]
+        go_exit_code_each: 1
+        ingest_exit_code_each: 0
+        merged_result_each: {spec_id: user-create, ac_id: AC-03, status: failed, passed: false}
+      references_constraints: [C-02, C-03, C-08, C-19, C-20]
+      priority: critical
+
+    - id: AC-28
+      description: Go names retain first-pair priority while JUnit and body IDs retain their original context.
+      inputs:
+        construction: >-
+          Parse each case independently with status failed. Go receives output
+          then a fail event for Package p and the listed Test. JUnit receives
+          one testcase with failure child, the listed name or classname, and
+          the listed system-out. Empty fields contain no text.
+        body: "// @spec fallback\n// @ac AC-09"
+        cases:
+          - {runner: go, name: "a/AC-01#01/b/AC-02#02", body: valid fallback body}
+          - {runner: go, name: "a/AC-01#001/b/AC-02#02", body: valid fallback body}
+          - {runner: go, name: "a/AC-01#001", body: valid fallback body}
+          - {runner: junit, name: "a/AC-01#01", body: valid fallback body}
+          - {runner: junit, name: Plain, classname: "a/AC-01#01", body: valid fallback body}
+          - {runner: go, name: Plain, body: "// @spec a\n// @ac AC-01#01"}
+          - {runner: go, name: Plain, body: "// @spec a#01\n// @ac AC-01"}
+      expected_output:
+        selected_pairs: [[[a, AC-01]], [[b, AC-02]], [[fallback, AC-09]], [[fallback, AC-09]], [[fallback, AC-09]], [], []]
+        selected_status_each: failed
+        original_test_name_preserved: true
+        scanned_each: 1
+        dropped_counts: [0, 0, 0, 0, 0, 1, 1]
+        shared_go_name_corpus: Every new go-name case in contract.json selects its first expected pair or none through Go; no generic JUnit expectation is inferred from that context.
+      references_constraints: [C-03, C-04, C-12, C-19, C-20]
+      priority: critical
+
+    - id: AC-29
+      description: Suffix projection cannot mix bodies between distinct raw names or packages.
+      inputs:
+        events:
+          - {Action: output, Package: p, Test: "TestX/plain", Output: "// @spec a\n"}
+          - {Action: output, Package: p, Test: "TestX/plain#01", Output: "// @ac AC-01\n"}
+          - {Action: output, Package: q, Test: "TestX/plain", Output: "// @ac AC-01\n"}
+          - {Action: pass, Package: p, Test: "TestX/plain"}
+          - {Action: fail, Package: p, Test: "TestX/plain#01"}
+          - {Action: fail, Package: q, Test: "TestX/plain"}
+          - {Action: output, Package: p, Test: "TestX/plain", Output: "// @ac AC-01\n"}
+          - {Action: fail, Package: p, Test: "TestX/plain"}
+          - {Action: output, Package: p, Test: "TestX/control#01", Output: "// @spec a\n// @ac AC-01\n"}
+          - {Action: pass, Package: p, Test: "TestX/control#01"}
+      expected_output:
+        results: [{spec_id: a, ac_id: AC-01, status: passed, test_name: "TestX/control#01"}]
+        scanned: 5
+        dropped: ["TestX/plain", "TestX/plain#01", "TestX/plain", "TestX/plain"]
+      references_constraints: [C-12, C-18, C-19, C-20]
+      priority: critical
+
+    - id: AC-30
+      description: A real gotestsum duplicate export warns while retaining the measured JUnit result.
+      inputs:
+        construction: >-
+          In a fresh Go module, TestDup calls t.Run("user-create/AC-03", ...)
+          twice; the first callback passes and the second calls t.Fail(). No
+          callback logs annotation markers. Run gotestsum --junitfile junit.xml
+          --jsonfile go.json -- -count=1 ./... and save both exports and exit.
+          The measured exporter is gotestsum v1.13.0 with Go 1.27.3. Ingest
+          junit.xml into a fresh results.json with no --verbose or --stream.
+        command: specter ingest --junit junit.xml --output results.json
+        measured_prechange_stderr: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.\n"
+        measured_prechange_ingest_exit: 0
+      expected_output:
+        exporter_exit: 1
+        ingest_exit: 0
+        stdout: "Wrote 1 result entries to results.json\n"
+        stderr: |
+          Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.
+          Warning: dropped JUnit testcase "TestDup/user-create/AC-03#01" has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).
+        results: [{spec_id: user-create, ac_id: AC-03, status: passed, passed: true}]
+        result_bytes: "{\n  \"results\": [\n    {\n      \"spec_id\": \"user-create\",\n      \"ac_id\": \"AC-03\",\n      \"status\": \"passed\",\n      \"passed\": true\n    }\n  ]\n}"
+      references_constraints: [C-01, C-03, C-04, C-09, C-20, C-21]
+      priority: critical
+
+    - id: AC-31
+      description: Only dropped JUnit names with Go-only evidence qualify.
+      inputs:
+        construction: >-
+          Ingest each row as one JUnit testcase in its own fresh output. All
+          cases have a failure child, no classname and no body unless stated.
+          Classname evidence is keep/AC-02. Body evidence is the two lines
+          // @spec keep and // @ac AC-02 in testcase system-out.
+        names:
+          - "a/AC-01#01"
+          - "a/AC-01#99"
+          - "a/AC-01#100"
+          - "a/AC-01#01#02"
+          - "TestX/a#01/AC-01"
+          - "a/AC-01#001"
+          - "a/AC-01#00"
+          - "a/AC-01#1"
+          - "a/AC-01#01x"
+          - "a/AC-01"
+          - "test_x[AC-01#01]"
+          - "a/AC-01#01/b/AC-02"
+        extra_cases:
+          - {name: "a/AC-01#01", classname: keep/AC-02}
+          - {name: "a/AC-01#01", body: valid body evidence}
+      expected_output:
+        warning_counts_in_order: [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        dropped_counts_in_order: [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0]
+        selected_pairs_in_order: [[], [], [], [], [], [], [], [], [], [[a, AC-01]], [], [[b, AC-02]], [[keep, AC-02]], [[keep, AC-02]]]
+        retained_status: failed
+        exit_each: 0
+        warning_text: C-21's exact template with each original name, without asserting its runner of origin.
+      references_constraints: [C-03, C-04, C-12, C-20, C-21]
+      priority: critical
+
+    - id: AC-32
+      description: The warning cap counts ordered occurrences across JUnit files.
+      inputs:
+        construction: >-
+          Each testcase is unannotated except its listed name and has no body
+          or classname. Run fresh invocations with 0, 1, 5, 6 and 7 eligible
+          occurrences. For the seven-case run, first.xml contains names
+          z/AC-01#01, a/AC-01#01, z/AC-01#01 and second.xml contains
+          b/AC-01#01, c/AC-01#01, d/AC-01#01, e/AC-01#01. Pass first.xml
+          then second.xml as repeated --junit flags. Smaller runs use the
+          corresponding prefix; the zero run contains only Plain. Also pass
+          first.xml twice, giving six eligible occurrences. All outputs start
+          absent. Each run includes one extra Plain case, except the zero run.
+      expected_output:
+        multi_file_input_warnings: >-
+          In both modes, each multi-file run prints one C-22 line per file occurrence
+          in argument order, immediately after the C-09 summary and before the C-21
+          warning block and any C-10 drop lines.
+        named_warning_counts: [0, 1, 5, 5, 5]
+        omitted_counts: [0, 0, 0, 1, 2]
+        seven_case_named_order: [z/AC-01#01, a/AC-01#01, z/AC-01#01, b/AC-01#01, c/AC-01#01]
+        repeated_file_named_order: [z/AC-01#01, a/AC-01#01, z/AC-01#01, z/AC-01#01, a/AC-01#01]
+        repeated_file_omitted_count: 1
+        omission_text: Exactly C-21's singular or plural line; no line for zero omitted.
+        extracted_each: 0
+        exit_each: 0
+      references_constraints: [C-09, C-11, C-19, C-21, C-22]
+      priority: critical
+
+    - id: AC-33
+      description: Warning quoting and verbose output preserve separate diagnostic contracts.
+      inputs:
+        construction: >-
+          Encode a JUnit testcase name as the decoded string shown below,
+          preserving LF with the XML attribute reference &#10;. Give it no
+          body or classname. Ingest once normally and once with --verbose,
+          with fresh outputs. Repeat AC-32's seven-case and repeated-file runs in both modes.
+        decoded_name: "line\nquote\"\\/a/AC-01#01"
+      expected_output:
+        multi_file_input_warnings: >-
+          In both modes, each multi-file run prints one C-22 line per file occurrence
+          in argument order, immediately after the C-09 summary and before the C-21
+          warning block and any C-10 drop lines.
+        quoted_name: '"line\nquote\"\\/a/AC-01#01"'
+        warning_physical_lines_for_single_case: 1
+        warning_block_identical_between_modes: true
+        seven_case_named_warning_count_in_both_modes: 5
+        seven_case_omitted_warning_count_in_both_modes: 1
+        verbose_lines: C-10's unchanged drop lines for every dropped case, including omitted warning cases, after the warning block.
+        summary_and_stdout: Unchanged between modes and equal to C-09 and the existing write message.
+        result_bytes_equal_between_modes: true
+        exit_each: 0
+      references_constraints: [C-09, C-10, C-21, C-22]
+      priority: critical
+
+    - id: AC-34
+      description: Go input retains failed duplicate evidence and cannot trigger JUnit warnings.
+      inputs:
+        construction: >-
+          Ingest AC-30's raw go.json alone, then together with its junit.xml.
+          In a separate mixed run add a Go fail terminal event named
+          a/AC-01#001 and a Go fail terminal event named test_x[AC-01#01],
+          both with Package p and no body. Each output starts absent.
+      expected_output:
+        go_only_summary: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+        mixed_summary: "Scanned 6 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 3 with no runner-visible annotation."
+        mixed_with_extra_drops_summary: "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 5 with no runner-visible annotation."
+        warning_counts: [0, 1, 1]
+        mixed_warning: Exactly AC-30's warning; no Go drop contributes a warning or omitted count.
+        result_each: [{spec_id: user-create, ac_id: AC-03, status: failed, passed: false}]
+        exit_each: 0
+      references_constraints: [C-02, C-03, C-08, C-19, C-20, C-21]
+      priority: critical
+
+    - id: AC-35
+      description: Warnings leave results, streams, merge and strict coverage unchanged.
+      inputs:
+        construction: >-
+          Use AC-30's two exports. Create fresh JUnit-only, Go-only and combined
+          results, each without a stream and with --stream unit. Merge the two
+          stream results in both input orders, into absent outputs and into
+          outputs prefilled with an unrelated passed entry. Also ingest JUnit
+          into an existing output containing failed user-create/AC-03 to check
+          replacement of that prefilled output. Use a workspace with only approved Tier 1 user-create
+          at version 1.0.0, C-01 and AC-03 referencing C-01, one Go test source
+          annotated @spec user-create and @ac AC-03, and default threshold
+          strictness. Compare ingest stdout and result bytes against the spec-ingest
+          7.0.0 baselines from the same workspace and output paths. Only the C-21
+          warning lines may differ on ingest stderr. For each artifact, run the
+          same build of coverage --strict --json twice in the same workspace,
+          first with the saved 7.0.0 results and then with the new results.
+          Coverage stdout and stderr must match byte for byte, and the two
+          coverage exit codes must match.
+      expected_output:
+        junit_status_and_coverage: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        go_combined_and_merged_status_and_coverage: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
+        junit_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
+        go_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
+        combined_stream_counts: {scanned: 6, extracted: 1, zero_test_event_packages: 0}
+        merged_stream_counts: {scanned: 6, extracted: 2, zero_test_event_packages: 0}
+        prefilled_junit_output_after_replacement: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        merge_orders_and_prefilled_outputs_byte_equal: true
+        baseline_ingest_stdout_and_result_bytes_equal: true
+        same_build_coverage_stdout_stderr_and_exit_equal: true
+        no_warning_metadata_in_results_or_streams: true
+        merge_warning_count: 0
+        ingest_and_merge_exit_each: 0
+      references_constraints: [C-04, C-07, C-08, C-13, C-14, C-15, C-16, C-19, C-21]
+      priority: critical
+
+    - id: AC-36
+      description: "Name each input with zero extracted results when two runner files are read."
+      inputs:
+        live.xml: "One passing JUnit testcase named parcel-route/AC-01."
+        a-empty.xml: "An empty JUnit testsuite."
+        z-none.jsonl: "Go run and pass events for TestPlainOne and TestPlainTwo in package demo, without annotations."
+        runs:
+          two_junit: ["--junit", "live.xml", "--junit", "a-empty.xml"]
+          glob_in_directory_with_only_these_xml_files: ["--junit", "*.xml"]
+          mixed_pair: ["--go-test", "z-none.jsonl", "--junit", "live.xml"]
+      expected_output:
+        warnings_two_junit_and_glob: ['warn: input "a-empty.xml" scanned 0 test cases; extracted 0 results']
+        warnings_mixed_pair: ['warn: input "z-none.jsonl" scanned 2 test cases; extracted 0 results']
+        summary_counts_scanned_extracted_dropped: {two_junit: [1, 1, 0], glob: [1, 1, 0], mixed_pair: [3, 1, 2]}
+        stdout_line_each: "Wrote 1 result entries to .specter-results.json"
+        exit_each: 0
+      references_constraints: [C-09, C-11, C-22]
+      priority: high
+
+    - id: AC-37
+      description: "Two files supply the same criterion. Each contributes, guarding against counting only new pairs after the merge."
+      inputs:
+        args: ["--junit", "live.xml", "--go-test", "live.jsonl"]
+        live.xml: "One passing parcel-route/AC-01 testcase."
+        live.jsonl: "Go run and pass for TestRoute/parcel-route/AC-01 in package demo."
+      expected_output:
+        aggregate_scanned_extracted_dropped: [2, 1, 0]
+        per_input_warning_lines: []
+        stdout_line: "Wrote 1 result entries to .specter-results.json"
+        exit: 0
+      references_constraints: [C-08, C-09, C-22]
+      priority: high
+
+    - id: AC-38
+      description: "A single empty file keeps the ordinary zero-count summary."
+      inputs:
+        args: ["--junit", "a-empty.xml"]
+        a-empty.xml: "An empty JUnit testsuite."
+      expected_output:
+        stderr_lines: ["Scanned 0 test cases; extracted 0 (spec_id, ac_id) pairs; dropped 0 with no runner-visible annotation."]
+        stdout_line: "Wrote 0 result entries to .specter-results.json"
+        exit: 0
+      references_constraints: [C-09, C-22]
+      priority: high
+
+    - id: AC-39
+      description: "Two zero-contributing inputs are named in argument order across runner kinds."
+      inputs:
+        files: "Use live.xml, a-empty.xml and z-none.jsonl from AC-36."
+        forward: ["--go-test", "z-none.jsonl", "--junit", "live.xml", "--junit", "a-empty.xml"]
+        reverse: ["--junit", "a-empty.xml", "--junit", "live.xml", "--go-test", "z-none.jsonl"]
+        modes: ["default", "--verbose"]
+      expected_output:
+        forward_warning_lines:
+          - 'warn: input "z-none.jsonl" scanned 2 test cases; extracted 0 results'
+          - 'warn: input "a-empty.xml" scanned 0 test cases; extracted 0 results'
+        reverse_warning_lines:
+          - 'warn: input "a-empty.xml" scanned 0 test cases; extracted 0 results'
+          - 'warn: input "z-none.jsonl" scanned 2 test cases; extracted 0 results'
+        summary_scanned_extracted_dropped_each: [3, 1, 2]
+        verbose_dropped_names_each: [TestPlainOne, TestPlainTwo]
+        exit_each: 0
+      references_constraints: [C-09, C-10, C-11, C-22]
+      priority: high
+
+    - id: AC-40
+      description: "The warning preserves the base artifact bytes and the named-stream result."
+      inputs:
+        workspace: "Use the AC-36 through AC-39 fixtures and the default output path."
+        named_stream: "Repeat AC-39 forward with --stream ci."
+        oracle: >-
+          Compare the entire output file with saved copies captured from a65a42b,
+          including whitespace and final byte. Pin those copies with the tests.
+          The hashes identify the captured bytes. The test must read its expected
+          bytes independently of the binary under test.
+      expected_output:
+        results_bytes_equal_to_base_each: true
+        sha256_unstreamed_one_pair: "53e19c4fa3ac3768c13985ed0be33214b55677f25eb7cb7383b92612353b9563"
+        sha256_single_empty: "11699945fcb7542ff974b6afb4c946b15835cbcf524e85620149ba50dd41804d"
+        sha256_named_ci: "dcbc4596c5a43c67d21096f0d44a42ddb567ebe26c7bb95c398b32358a9e25d4"
+        stdout_and_exit_equal_to_base_each: true
+        named_stream_stderr_equal_to_base: true
+        named_stream_per_input_warnings: []
+      references_constraints: [C-07, C-08, C-14, C-16, C-22]
+      priority: high
+
+    - id: AC-41
+      priority: high
+      description: Distinguish an empty runner file from a scanned case with no annotation.
+      inputs:
+        flags: [--junit, live.xml, --junit, dead.xml, --junit, empty.xml, --json]
+        junit_names: {live.xml: [parcel/AC-01], dead.xml: [plain], empty.xml: []}
+      expected_output:
+        common: {ok: true, mode: runner, output_file: .specter-results.json, entries_written: 1}
+        totals: {scanned: 2, extracted: 1, dropped: 1}
+        inputs:
+          - {file: live.xml, kind: junit, scanned: 1, extracted: 1, dropped: 0, extracted_tests: [parcel/AC-01], dropped_tests: [], zero_test_event_packages: 0}
+          - {file: dead.xml, kind: junit, scanned: 1, extracted: 0, dropped: 1, extracted_tests: [], dropped_tests: [plain], zero_test_event_packages: 0}
+          - {file: empty.xml, kind: junit, scanned: 0, extracted: 0, dropped: 0, extracted_tests: [], dropped_tests: [], zero_test_event_packages: 0}
+        streams: []
+        stderr_equal_to_text_including_both_warnings: true
+      references_constraints: [C-09, C-22, C-23]
+
+    - id: AC-42
+      priority: high
+      description: Count a Go package that emitted no test events on both runner paths.
+      inputs:
+        quiet.jsonl: 'One event {"Action":"fail","Package":"quiet"} without a Test field.'
+        live.xml: One passing testcase parcel/AC-01.
+        runs: ["--stream ci --junit live.xml --go-test quiet.jsonl", "--stream smoke --go-test quiet.jsonl", "--go-test quiet.jsonl"]
+      expected_output:
+        quiet_input_each_run: {scanned: 0, extracted: 0, dropped: 0, extracted_tests: [], dropped_tests: [], zero_test_event_packages: 1}
+        stream_rows_in_order:
+          - [{name: ci, scanned: 1, extracted: 1, dropped: 0, extracted_tests: [parcel/AC-01], dropped_tests: [], zero_test_event_packages: 1}]
+          - [{name: smoke, scanned: 0, extracted: 0, dropped: 0, extracted_tests: [], dropped_tests: [], zero_test_event_packages: 1}]
+          - []
+        named_counts_match_persisted_block: true
+        unlabeled_artifact_omits_streams: true
+        text_summary_includes_package_count: false
+      references_constraints: [C-02, C-09, C-14, C-16, C-23]
+
+    - id: AC-43
+      priority: high
+      description: Preserve test occurrences and count overlapping pairs at their respective scopes.
+      inputs:
+        flags: [--stream, ci, --go-test, one.jsonl, --junit, "part-*.xml", --go-test, one.jsonl, --json]
+        one.jsonl: One passing terminal TestParcel/parcel/AC-01.
+        part-a.xml: Two passing testcases named Pair, each with the two system-out lines below.
+        body: "// @spec parcel\n// @ac AC-01 AC-02"
+        part-b.xml: One plain testcase named skipme without annotation.
+      expected_output:
+        input_files: [one.jsonl, part-a.xml, part-b.xml, one.jsonl]
+        extracted_per_input: [1, 2, 0, 1]
+        extracted_sum: 4
+        totals: {scanned: 5, extracted: 2, dropped: 1}
+        c09_counts_in_order: [5, 2, 1]
+        entries_written: 2
+        stream_extracted_tests: [TestParcel/parcel/AC-01, Pair, Pair, TestParcel/parcel/AC-01]
+        stream_dropped_tests: [skipme]
+        stdout_bytes_equal_on_repeat: true
+      references_constraints: [C-08, C-09, C-11, C-19, C-22, C-23]
+
+    - id: AC-44
+      priority: high
+      description: Account for named streams, legacy entries and empty or repeated merge inputs.
+      inputs:
+        arguments: [--merge, ci-a.json, --merge, ci-b.json, --merge, empty.json, --merge, ci-b.json, --json]
+        ci-a.json: Declares ci (scanned 2, extracted 1) and smoke (0, 0, one zero-event package). Contains parcel/AC-01 passed in ci.
+        ci-b.json: Declares ci (scanned 1, extracted 1). Contains parcel/AC-01 failed in ci.
+        empty.json: Only an empty results array.
+        legacy_control: A file old.json with one unlabeled parcel/AC-01 entry and no block. Merge alone, then before named.json declaring default (1, 1) with the same passed pair.
+      expected_output:
+        mode: merge
+        input_files: [ci-a.json, ci-b.json, empty.json, ci-b.json]
+        totals: {scanned: null, extracted: null, dropped: null}
+        entries_written: 1
+        stream_order: [ci, smoke]
+        ci_sources_in_order: [ci-a.json, ci-b.json, ci-b.json]
+        smoke_sources: [ci-a.json]
+        counts_recorded_each_named_source: true
+        recorded_counts_match_persisted_block: true
+        recorded_counts_in_stream_order:
+          - {scanned: 4, extracted: 3, zero_test_event_packages: 0}
+          - {scanned: 0, extracted: 0, zero_test_event_packages: 1}
+        entries_written_in_stream_order: [1, 0]
+        ci_result_status_in_artifact: failed
+        legacy_alone: {name: default, entries_written: 1, recorded_counts: null, sources: [{file: old.json, counts_recorded: false}]}
+        mixed_default: {name: default, entries_written: 1, recorded_counts: {scanned: 1, extracted: 1, zero_test_event_packages: 0}, sources: [{file: old.json, counts_recorded: false}, {file: named.json, counts_recorded: true}]}
+        each_stream: {dropped: null, extracted_tests: null, dropped_tests: null}
+      references_constraints: [C-08, C-15, C-16, C-23]
+
+    - id: AC-45
+      priority: high
+      description: JSON replaces the success line alone. Compare paired runs in separate copies with the same relative output path.
+      inputs:
+        fixtures: [AC-41, AC-42, AC-43, AC-44, "AC-33 seven-case JUnit suffix warning fixture with --verbose"]
+        flags: [default, --verbose]
+        output_path: out.json
+      expected_output:
+        json_stdout_document_count: 1
+        json_stdout_wrote_lines: 0
+        json_entries_written_equals_text_wrote_count: true
+        stderr_bytes_equal: true
+        results_file_bytes_equal: true
+        exit_codes: [0, 0]
+      references_constraints: [C-07, C-09, C-10, C-15, C-21, C-22, C-23]
+
+    - id: AC-46
+      priority: high
+      description: Ingest failures produce the shared stop document. Exercise each fixture in both formats and reach its named failure.
+      inputs:
+        invalid_flag: [no input flags, merge with junit, merge with go-test, merge with stream, empty stream name, malformed glob]
+        unmet_precondition: [unmatched glob, missing literal input, malformed JUnit XML, malformed merge JSON, oversized merge input, inconsistent prospective merge, oversized prospective merge, output write failure]
+        fixtures: Use the ingest failure fixtures of spec-system AC-01. For C-15 refusals seed a sentinel output and repeat with the output absent.
+      expected_output:
+        one_json_document: true
+        entries: []
+        summary: {total_specs: 0, fully_covered: 0, partially_covered: 0, uncovered: 0, passing: 0, failing: 0}
+        stop_reason_kind_by_fixture_group: [invalid_flag, unmet_precondition]
+        message_identifies_same_cause_as_stderr: true
+        spec_candidates_count: 0
+        absent_keys: [ok, entries_written, totals]
+        text_and_json_exit_codes: [1, 1]
+        stderr_bytes_equal: true
+        sentinel_preserved_or_absent_output_stays_absent_on_refusal: true
+      references_constraints: [C-07, C-11, C-14, C-15, C-17, C-23]
+
+    - id: AC-47
+      priority: high
+      description: A long Go output record and a malformed line must not hide a later failure or its annotation.
+      inputs:
+        sequence: Package a passes TestFirst/parcel/AC-01. Insert a malformed JSON line. Package b emits one output record for TestSecond with body annotations for parcel/AC-01 after the padding, then a terminal fail without a trailing newline.
+        output_record_lengths_in_bytes_excluding_newline: [180, 4194384]
+        formats: [text, json]
+      expected_output:
+        each_run: {exit: 0, scanned: 2, extracted: 1, dropped: 0, entries_written: 1}
+        sole_saved_entry: {spec_id: parcel, ac_id: AC-01, status: failed, passed: false}
+      references_constraints: [C-02, C-03, C-08, C-09, C-23]
+
+    - id: AC-48
+      priority: high
+      description: A stdout write failure after runner ingestion or merge leaves the completed artifact in place and returns the same verdict in text and JSON.
+      inputs:
+        junit: one passing testcase named parcel/AC-01
+        merge: one results file with a passed parcel/AC-01 entry
+        output: a fresh writable file path in each run
+        stdout: writable capture for the control; /dev/full for the failing run on Linux
+        formats: [text, json]
+      expected_output:
+        each_control: {exit: 0, saved_entries: 1, saved_status: passed}
+        each_stdout_failure: {exit: 1, stderr_names_stdout_write_and_os_error: true, saved_file_matches_control_bytes: true}
+      references_constraints: [C-23]
+
   changelog:
+    - version: "8.3.0"
+      date: "2026-12-02"
+      author: specter-team
+      type: minor
+      description: Pin the exit, diagnostic and saved artifact when writing the ingest report to stdout fails (C-23 and AC-48).
+    - version: "8.2.0"
+      date: "2026-12-02"
+      author: specter-team
+      type: minor
+      description: Require complete Go test input processing across long output records under C-02 and AC-47.
+    - version: "8.1.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: minor
+      description: "Define runner and merge JSON, observed input counts, and stop documents under C-16, C-23 and AC-41 through AC-46."
+    - version: "8.0.0"
+      date: "2026-12-02"
+      author: "specter-team"
+      type: major
+      description: "AC-35 keeps the 7.0.0 ingest baselines and compares both result files through the same coverage build. Admit coverage version 4."
+    - version: "7.2.1"
+      date: "2026-12-01"
+      author: "specter-team"
+      type: patch
+      description: "Admit version 3 of the coverage spec as a consumer of ingested results."
+    - version: "7.2.0"
+      date: "2026-12-01"
+      author: specter-team
+      type: minor
+      description: "Define per-input contribution summaries and ordered stderr warnings for unstreamed multi-input runs in C-22 and AC-36 through AC-40."
+    - version: "7.1.3"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "7.1.2"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "7.1.1"
+      date: "2026-11-23"
+      author: specter-team
+      type: patch
+      description: "Raise the `spec-coverage` dependency floor from `^1.24.0` to `^2.0.0`. spec-coverage 2.0.0 adds `inputs` and `expected_output` to nine criteria and changes no behavior. The old range excluded that version, and resolve reported version_mismatch. Patch: no local constraint or criterion changes."
+    - version: "7.1.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: minor
+      description: >-
+        Add bounded stderr warnings for dropped JUnit names with Go-only suffix
+        evidence. Keep generic JUnit selection, results, counts and exits intact.
+        Clarify that C-04 drops results without suppressing operator diagnostics.
+        Bind real gotestsum exports, negative controls, quoting, warning order,
+        mixed formats and unchanged merge and coverage behavior.
+
+    - version: "7.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Select Go names with spec-annotation 1.1.0's reserved suffix context,
+        preserving duplicate failures and raw event identity. JUnit and Body
+        keep their existing grammar. Major because previously unrecognized Go
+        names can now take priority over valid body evidence. Bind real runner
+        events, merged statuses and strict coverage as well as context isolation.
+
+    - version: "6.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Correct AC-25's unreachable verbatim JUnit fixtures. Measured Go XML
+        encoding replaces form feed and vertical tab with U+FFFD, while XML
+        decoding rejects both literal characters and their numeric references.
+        Two name cases and one body case contain these XML 1.0 forbidden
+        characters. The body case retained the same empty result after silent
+        replacement, hiding that its declared input never reached the parser.
+        Preserve all 65 original cases through Go JSON and explicitly exclude
+        five JUnit constructions, leaving 164 constructions per run. Assert
+        excluded IDs and counts and prohibit silent sanitization. Grammar and
+        production XML handling remain unchanged. Major because AC-25 inputs
+        change, per spec-diff C-13; this corrects the criterion's transport
+        assumption before the test and implementation phases are refrozen.
+
+    - version: "5.0.0"
+      date: "2026-11-11"
+      author: specter-team
+      type: major
+      description: >-
+        Consume spec-annotation 1.0.0 for canonical runner names and
+        bodies. Select first valid name, classname or body evidence; fan out
+        all valid AC siblings from the selected body record. Preserve parser
+        duplicates until merge and existing deduplicated CLI/stream counts.
+        Concatenate Go output chunks per exact test key before selection.
+        Measurements at 7879bc2 found a/AC-01 dropped, AC-01x truncated,
+        TestAuthService/AC-03 emitted as ervice/AC-03, and split markers dropped.
+        Correct C-03's unsupported classname-marker/failure-body promises and
+        AC-03's package mapping instead of expanding annotation sources.
+        Major because existing criteria inputs change and promised sources are
+        removed. Status mapping, output ordering and merge rules are unchanged.
+
     - version: "4.0.0"
       date: "2026-08-30"
       author: "specter-team"
@@ -429,13 +1477,13 @@ spec:
       date: "2026-08-27"
       author: "specter-team"
       type: major
-      description: "Two corrections to what 1.8.0 shipped, both found in review of the implementation. C-15 required the prospective artifact to satisfy C-44 and said nothing about size, while the implementation validated by reading the artifact back through the consumer's reader, which caps at MaxResultsFileBytes. Measured: two 8.6 MiB inputs, each well under C-17's per-input cap, merge to 30.8 MiB and are refused. That refusal is defensible, since a file the consumer cannot open is the same failure one command later, but it was unspecified and it was reported as an inconsistency. C-15 now binds it and requires the two refusals to be distinguishable, because they need different responses: a stream can be declared, a size cannot be edited away. The `spec-coverage` floor rises from ^1.22.0 to ^1.24.0. C-15 names C-44, which does not exist below 1.23.0 and does not cover the `streams: null` shape below 1.24.0, so the old range admitted versions where this rule cannot be satisfied. Major, not minor. AC-18 gains an input, and `spec-diff` C-05 classifies an `inputs` change as breaking; running `specter diff` over this change reports `[breaking]`. Reported as such and followed rather than reasoned around, which is the mistake this cycle already made once on `spec-coverage` 1.22.0 and recorded there. Nothing depends on `spec-ingest`, so nothing cascades. `bugs/SP-SP-075`."
+      description: "Two corrections to what 1.8.0 shipped, both found in review of the implementation. C-15 required the prospective artifact to satisfy C-44 and said nothing about size, while the implementation validated by reading the artifact back through the consumer's reader, which caps at MaxResultsFileBytes. Measured: two 8.6 MiB inputs, each well under C-17's per-input cap, merge to 30.8 MiB and are refused. That refusal is defensible, since a file the consumer cannot open is the same failure one command later, but it was unspecified and it was reported as an inconsistency. C-15 now binds it and requires the two refusals to be distinguishable, because they need different responses: a stream can be declared, a size cannot be edited away. The `spec-coverage` floor rises from ^1.22.0 to ^1.24.0. C-15 names C-44, which does not exist below 1.23.0 and does not cover the `streams: null` shape below 1.24.0, so the old range admitted versions where this rule cannot be satisfied. Major, not minor. AC-18 gains an input, and `spec-diff` C-05 classifies an `inputs` change as breaking; running `specter diff` over this change reports `[breaking]`. Reported as such and followed rather than reasoned around, which is the mistake this cycle already made once on `spec-coverage` 1.22.0 and recorded there. Nothing depends on `spec-ingest`, so nothing cascades."
 
     - version: "1.8.0"
       date: "2026-08-26"
       author: "specter-team"
       type: minor
-      description: "C-15 gains the rule that a merge must not write what `coverage` refuses. Measured at 0e3e037: merging a file that declares its streams with a file carrying labeled entries and no block exits 0 and writes an artifact whose entries name a stream it does not declare, which `coverage` then exits 20 on. Both inputs are accepted and neither is inconsistent alone, so the merge creates the fault and reports success. C-44's exemption covers a merge's inputs and says nothing about its output, which is the gap. The rule is stated against C-44 rather than restated, so a rule added there binds this refusal without a second edit. AC-18 binds the refusal, that the stream is named, that no file is created when none existed, that an existing output survives byte for byte, and a control merge so the check cannot be met by refusing everything. Refusing rather than repairing: the alternative is synthesizing a `streams` row for a label the merge never observed, which means inventing `scanned` and `extracted` counts. `bugs/SP-SP-075`."
+      description: "C-15 gains the rule that a merge must not write what `coverage` refuses. Measured at 0e3e037: merging a file that declares its streams with a file carrying labeled entries and no block exits 0 and writes an artifact whose entries name a stream it does not declare, which `coverage` then exits 20 on. Both inputs are accepted and neither is inconsistent alone, so the merge creates the fault and reports success. C-44's exemption covers a merge's inputs and says nothing about its output, which is the gap. The rule is stated against C-44 rather than restated, so a rule added there binds this refusal without a second edit. AC-18 binds the refusal, that the stream is named, that no file is created when none existed, that an existing output survives byte for byte, and a control merge so the check cannot be met by refusing everything. Refusing rather than repairing: the alternative is synthesizing a `streams` row for a label the merge never observed, which means inventing `scanned` and `extracted` counts."
 
     - version: "1.7.0"
       date: "2026-08-26"
@@ -469,7 +1517,7 @@ spec:
       date: "2026-04-23"
       author: "specter-team"
       type: minor
-      description: "Add C-11/AC-11 (--junit and --go-test accept glob patterns and repeated flags, merging results across multiple files). Fixes BUG-2 — CHANGELOG.md v0.10.0 claimed 'glob supported' for --junit but the code used os.ReadFile on a single path with StringVar, so globs didn't expand and repeated flags overwrote. CI jobs producing multiple JUnit files (unit + integration + e2e) now work with a single specter ingest invocation as documented."
+      description: "Add C-11/AC-11 (--junit and --go-test accept glob patterns and repeated flags, merging results across multiple files). Fixes multi-file ingest — CHANGELOG.md v0.10.0 claimed 'glob supported' for --junit but the code used os.ReadFile on a single path with StringVar, so globs didn't expand and repeated flags overwrote. CI jobs producing multiple JUnit files (unit + integration + e2e) now work with a single specter ingest invocation as documented."
     - version: "1.1.0"
       date: "2026-04-23"
       author: "specter-team"

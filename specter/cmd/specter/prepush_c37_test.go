@@ -112,7 +112,7 @@ func pushLine(head, base string) string {
 
 // @ac AC-68
 func TestPrePushCheck_C37_FormatOnlyPasses(t *testing.T) {
-	t.Run("spec-manifest/AC-68 the base is what gofmt would write", func(t *testing.T) {
+	t.Run("spec-manifest/AC-68/the base is what gofmt would write", func(t *testing.T) {
 		// Positive control on the fixture. If gofmt would rewrite the base,
 		// the head is not a formatter's output over a clean file and the
 		// case below tests something other than the recorded push.
@@ -128,7 +128,7 @@ func TestPrePushCheck_C37_FormatOnlyPasses(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-68 goimports grouping alone exits 0", func(t *testing.T) {
+	t.Run("spec-manifest/AC-68/goimports grouping alone exits 0", func(t *testing.T) {
 		dir, base := setupC37Repo(t)
 		head := commitC37(t, dir, "goimports", map[string]string{"impl.go": c37FormatOnly})
 		out, code := runCLIWithStdin(t, dir, pushLine(head, base), "pre-push-check")
@@ -137,7 +137,7 @@ func TestPrePushCheck_C37_FormatOnlyPasses(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-68 the same move beside a test edit with no annotation exits 0", func(t *testing.T) {
+	t.Run("spec-manifest/AC-68/the same move beside a test edit with no annotation exits 0", func(t *testing.T) {
 		// The shape of both recorded pushes: the implementation file moves
 		// an import, and a test file changes without touching an
 		// annotation. Classification has to cover the whole range.
@@ -174,25 +174,26 @@ func sortedImports(src string) []string {
 	return paths
 }
 
+var c37SemanticChanges = []struct {
+	name string
+	head string
+}{
+	{"import added and used", strings.Replace(strings.Replace(c37Base,
+		"\t\"sync\"\n", "\t\"strings\"\n\t\"sync\"\n", 1),
+		"var _ sync.Mutex\n", "var _ sync.Mutex\nvar _ = strings.TrimSpace\n", 1)},
+	{"import removed", strings.Replace(strings.Replace(c37Base,
+		"\t\"sync\"\n", "", 1),
+		"var _ sync.Mutex\n", "", 1)},
+	{"condition flipped", c37ExecChange},
+	{"alias added", strings.Replace(strings.Replace(c37Base,
+		"\t\"example.com/x/compliance\"\n", "\tc \"example.com/x/compliance\"\n", 1),
+		"compliance.X", "c.X", 1)},
+}
+
 // @ac AC-69
 func TestPrePushCheck_C37_SemanticChangesStillBlock(t *testing.T) {
-	cases := []struct {
-		name string
-		head string
-	}{
-		{"import added and used", strings.Replace(strings.Replace(c37Base,
-			"\t\"sync\"\n", "\t\"strings\"\n\t\"sync\"\n", 1),
-			"var _ sync.Mutex\n", "var _ sync.Mutex\nvar _ = strings.TrimSpace\n", 1)},
-		{"import removed", strings.Replace(strings.Replace(c37Base,
-			"\t\"sync\"\n", "", 1),
-			"var _ sync.Mutex\n", "", 1)},
-		{"condition flipped", c37ExecChange},
-		{"alias added", strings.Replace(strings.Replace(c37Base,
-			"\t\"example.com/x/compliance\"\n", "\tc \"example.com/x/compliance\"\n", 1),
-			"compliance.X", "c.X", 1)},
-	}
-	for _, tc := range cases {
-		t.Run("spec-manifest/AC-69 "+tc.name+" exits non-zero", func(t *testing.T) {
+	for _, tc := range c37SemanticChanges {
+		t.Run("spec-manifest/AC-69/"+tc.name+" exits non-zero", func(t *testing.T) {
 			if tc.head == c37Base {
 				t.Fatalf("AC-69: the %q fixture equals the base, so the substitution did not land", tc.name)
 			}
@@ -211,7 +212,7 @@ func TestPrePushCheck_C37_SemanticChangesStillBlock(t *testing.T) {
 
 // @ac AC-70
 func TestPrePushCheck_C37_ReadsPushedBlobsNotWorkingTree(t *testing.T) {
-	t.Run("spec-manifest/AC-70 a format-only range passes despite an executable edit in the working tree and the index", func(t *testing.T) {
+	t.Run("spec-manifest/AC-70/a format-only range passes despite an executable edit in the working tree and the index", func(t *testing.T) {
 		dir, base := setupC37Repo(t)
 		head := commitC37(t, dir, "goimports", map[string]string{"impl.go": c37FormatOnly})
 
@@ -232,7 +233,7 @@ func TestPrePushCheck_C37_ReadsPushedBlobsNotWorkingTree(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-70 an executable range blocks despite the working tree holding the base content", func(t *testing.T) {
+	t.Run("spec-manifest/AC-70/an executable range blocks despite the working tree holding the base content", func(t *testing.T) {
 		dir, base := setupC37Repo(t)
 		head := commitC37(t, dir, "flip", map[string]string{"impl.go": c37ExecChange})
 		if err := writeFileAt(dir, "impl.go", c37Base); err != nil {
@@ -247,7 +248,7 @@ func TestPrePushCheck_C37_ReadsPushedBlobsNotWorkingTree(t *testing.T) {
 
 // @ac AC-71
 func TestPrePushCheck_C37_FailsClosed(t *testing.T) {
-	t.Run("spec-manifest/AC-71 a language with no canonical form still counts", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/a language with no canonical form still counts", func(t *testing.T) {
 		dir := setupBareGitRepo(t)
 		if err := writeFileAt(dir, "impl.py", "x = 1\n"); err != nil {
 			t.Fatal(err)
@@ -262,7 +263,7 @@ func TestPrePushCheck_C37_FailsClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-71 a base that does not parse still counts", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/a base that does not parse still counts", func(t *testing.T) {
 		dir := setupBareGitRepo(t)
 		if err := writeFileAt(dir, "impl.go", "package p\n\nfunc (\n"); err != nil {
 			t.Fatal(err)
@@ -277,7 +278,7 @@ func TestPrePushCheck_C37_FailsClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-71 an unreadable base blob blocks and is named", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/an unreadable base blob blocks and is named", func(t *testing.T) {
 		dir, base := setupC37Repo(t)
 		head := commitC37(t, dir, "goimports", map[string]string{"impl.go": c37FormatOnly})
 
@@ -298,7 +299,7 @@ func TestPrePushCheck_C37_FailsClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-71 a range git cannot list blocks and says so", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/a range git cannot list blocks and says so", func(t *testing.T) {
 		// A mutation run reverted this branch to the old skip and nothing
 		// noticed. With the base tree gone, git cannot list the changed
 		// files, and there is nothing to classify.
@@ -318,7 +319,7 @@ func TestPrePushCheck_C37_FailsClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-71 a file added in the range still counts", func(t *testing.T) {
+	t.Run("spec-manifest/AC-71/a file added in the range still counts", func(t *testing.T) {
 		dir, base := setupC37Repo(t)
 		head := commitC37(t, dir, "new file", map[string]string{"new.go": "package p\n\nvar Added = 1\n"})
 		out, code := runCLIWithStdin(t, dir, pushLine(head, base), "pre-push-check")
@@ -330,7 +331,7 @@ func TestPrePushCheck_C37_FailsClosed(t *testing.T) {
 
 // @ac AC-72
 func TestPrePushCheck_C37_NoDeclaredEscape(t *testing.T) {
-	t.Run("spec-manifest/AC-72 a format-only flag does not exist", func(t *testing.T) {
+	t.Run("spec-manifest/AC-72/a format-only flag does not exist", func(t *testing.T) {
 		dir, base := setupC37Repo(t)
 		head := commitC37(t, dir, "flip", map[string]string{"impl.go": c37ExecChange})
 		out, code := runCLIWithStdin(t, dir, pushLine(head, base), "pre-push-check", "--format-only")
@@ -342,7 +343,7 @@ func TestPrePushCheck_C37_NoDeclaredEscape(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-72 a commit trailer does not declare a range format-only", func(t *testing.T) {
+	t.Run("spec-manifest/AC-72/a commit trailer does not declare a range format-only", func(t *testing.T) {
 		dir, base := setupC37Repo(t)
 		if err := writeFileAt(dir, "impl.go", c37ExecChange); err != nil {
 			t.Fatal(err)
@@ -356,7 +357,7 @@ func TestPrePushCheck_C37_NoDeclaredEscape(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-72 the command reads no manifest", func(t *testing.T) {
+	t.Run("spec-manifest/AC-72/the command reads no manifest", func(t *testing.T) {
 		// A manifest that does not parse changes neither verdict, which is
 		// only possible if no manifest key can reach the decision.
 		dir, base := setupC37Repo(t)

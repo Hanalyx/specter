@@ -1,0 +1,60 @@
+# Fixture: pre-release-test.yml in the accepted form (spec-release-gate C-07
+# and C-08). The tier2-dogfood job downloads a binary; that is allowed because
+# it is not the job that runs the gate.
+name: Pre-Release fixture
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: specter
+
+jobs:
+  tier1-unit:
+    name: "Tier 1: Unit Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo unit
+
+  release-gate:
+    name: "Release gate"
+    needs: tier1-unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: specter/go.mod
+          cache-dependency-path: specter/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: specter/vscode-extension/package-lock.json
+      - name: Install extension dependencies
+        working-directory: specter/vscode-extension
+        run: npm ci
+      - name: Build candidate
+        run: make build
+      - name: Release gate
+        run: make release-gate
+
+  tier2-dogfood:
+    needs: tier1-unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download binary
+        uses: actions/download-artifact@v4
+        with:
+          name: specter-binary
+          path: specter/bin
+      - run: bin/specter check

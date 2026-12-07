@@ -1,0 +1,9 @@
+package fixture
+import "testing"
+type Suite struct{}
+// @spec ma-spec
+// @ac AC-01
+func(s *Suite) TestExample(t *testing.T){
+// @ac AC-01
+}
+func TestExample(t *testing.T){t.Log("// @spec ma-spec");t.Log("// @ac AC-01")}

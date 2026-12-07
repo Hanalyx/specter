@@ -13,7 +13,7 @@ import (
 // self-check, the Convention A example, the validation gate, and the on-demand
 // explain references.
 func TestAIInstructionBody_ContainsPreflightAndExamples(t *testing.T) {
-	t.Run("spec-manifest/AC-30 instruction body contains preflight and convention A", func(t *testing.T) {
+	t.Run("spec-manifest/AC-30/instruction body contains preflight and convention A", func(t *testing.T) {
 		body := AIInstructionBody()
 
 		// Preflight self-check / read-spec-first.
@@ -43,7 +43,7 @@ func TestAIInstructionBody_ContainsPreflightAndExamples(t *testing.T) {
 // AC-30 / AC-31 / AC-34: claude (no AGENTS.md) / codex / gemini all emit the
 // inline body wrapped in fenced markers.
 func TestRenderAIInstructions_ClaudeNoAgents_InlineBody(t *testing.T) {
-	t.Run("spec-manifest/AC-30 claude with no AGENTS.md inlines body", func(t *testing.T) {
+	t.Run("spec-manifest/AC-30/claude with no AGENTS.md inlines body", func(t *testing.T) {
 		got, err := RenderAIInstructions("claude", false)
 		if err != nil {
 			t.Fatalf("RenderAIInstructions claude: %v", err)
@@ -63,7 +63,7 @@ func TestRenderAIInstructions_ClaudeNoAgents_InlineBody(t *testing.T) {
 // AC-36: claude with existing AGENTS.md writes the @AGENTS.md import, NOT
 // the inline body.
 func TestRenderAIInstructions_ClaudeWithAgents_UsesImport(t *testing.T) {
-	t.Run("spec-manifest/AC-36 claude with existing AGENTS.md uses @AGENTS.md import", func(t *testing.T) {
+	t.Run("spec-manifest/AC-36/claude with existing AGENTS.md uses @AGENTS.md import", func(t *testing.T) {
 		got, err := RenderAIInstructions("claude", true)
 		if err != nil {
 			t.Fatalf("RenderAIInstructions claude (with AGENTS.md): %v", err)
@@ -79,7 +79,7 @@ func TestRenderAIInstructions_ClaudeWithAgents_UsesImport(t *testing.T) {
 }
 
 func TestRenderAIInstructions_Codex_InlineBody(t *testing.T) {
-	t.Run("spec-manifest/AC-31 codex inlines body in AGENTS.md target", func(t *testing.T) {
+	t.Run("spec-manifest/AC-31/codex inlines body in AGENTS.md target", func(t *testing.T) {
 		got, err := RenderAIInstructions("codex", false)
 		if err != nil {
 			t.Fatalf("RenderAIInstructions codex: %v", err)
@@ -97,7 +97,7 @@ func TestRenderAIInstructions_Codex_InlineBody(t *testing.T) {
 // Guard is enforced by RenderAIInstructions returning an error if the body
 // exceeds CopilotMaxBytes, not by happenstance of body length.
 func TestRenderAIInstructions_Copilot_Capped4KB(t *testing.T) {
-	t.Run("spec-manifest/AC-33 copilot body capped at 4KB", func(t *testing.T) {
+	t.Run("spec-manifest/AC-33/copilot body capped at 4KB", func(t *testing.T) {
 		got, err := RenderAIInstructions("copilot", false)
 		if err != nil {
 			t.Fatalf("RenderAIInstructions copilot: %v", err)
@@ -219,7 +219,7 @@ func gateProblems(body string) []string {
 
 // @ac AC-73
 func TestRenderAIInstructions_EveryInlineBodyNamesTheGenericGate(t *testing.T) {
-	t.Run("spec-manifest/AC-73 every inline body names the generic gate in working order", func(t *testing.T) {
+	t.Run("spec-manifest/AC-73/every inline body names the generic gate in working order", func(t *testing.T) {
 		// Differential preconditions: each kind of check must fire on a body
 		// built to trip it. Without these, a checker that never fires would
 		// pass every tool below.

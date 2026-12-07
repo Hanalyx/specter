@@ -7,7 +7,7 @@ var pythonAdapter = &PythonAdapter{}
 
 // @ac AC-05
 func TestPythonAdapter_ExtractConstraints_PydanticField(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter extract constraints pydantic field", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter extract constraints pydantic field", func(t *testing.T) {
 		content := `from pydantic import BaseModel, Field
 
 class CreateUserRequest(BaseModel):
@@ -58,7 +58,7 @@ class CreateUserRequest(BaseModel):
 
 // @ac AC-05
 func TestPythonAdapter_ExtractConstraints_SQLAlchemy(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter extract constraints sqlalchemy", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter extract constraints sqlalchemy", func(t *testing.T) {
 		content := `from sqlalchemy import Column, String, Integer
 
 class User(Base):
@@ -88,7 +88,7 @@ class User(Base):
 
 // @ac AC-06
 func TestPythonAdapter_ExtractAssertions_PytestFunctions(t *testing.T) {
-	t.Run("spec-reverse/AC-06 python adapter extract assertions pytest functions", func(t *testing.T) {
+	t.Run("spec-reverse/AC-06/python adapter extract assertions pytest functions", func(t *testing.T) {
 		content := `import pytest
 
 def test_create_user_success():
@@ -122,7 +122,7 @@ def test_create_user_missing_name():
 
 // @ac AC-06
 func TestPythonAdapter_ExtractAssertions_PytestRaises(t *testing.T) {
-	t.Run("spec-reverse/AC-06 python adapter extract assertions pytest raises", func(t *testing.T) {
+	t.Run("spec-reverse/AC-06/python adapter extract assertions pytest raises", func(t *testing.T) {
 		content := `import pytest
 
 def test_invalid_age_raises_error():
@@ -144,7 +144,7 @@ def test_invalid_age_raises_error():
 
 // @ac AC-06
 func TestPythonAdapter_ExtractAssertions_ClassBased(t *testing.T) {
-	t.Run("spec-reverse/AC-06 python adapter extract assertions class based", func(t *testing.T) {
+	t.Run("spec-reverse/AC-06/python adapter extract assertions class based", func(t *testing.T) {
 		content := `import pytest
 
 class TestUserAPI:
@@ -171,7 +171,7 @@ class TestUserAPI:
 
 // @ac AC-05
 func TestPythonAdapter_ExtractRoutes_FastAPI(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter extract routes fastapi", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter extract routes fastapi", func(t *testing.T) {
 		content := `from fastapi import FastAPI
 
 app = FastAPI()
@@ -206,7 +206,7 @@ async def delete_user(user_id: int):
 
 // @ac AC-05
 func TestPythonAdapter_ExtractRoutes_Flask(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter extract routes flask", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter extract routes flask", func(t *testing.T) {
 		content := `from flask import Flask
 
 app = Flask(__name__)
@@ -234,7 +234,7 @@ def create_item():
 
 // @ac AC-05
 func TestPythonAdapter_ExtractRoutes_Django(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter extract routes django", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter extract routes django", func(t *testing.T) {
 		content := `from django.urls import path
 
 urlpatterns = [
@@ -257,7 +257,7 @@ urlpatterns = [
 
 // @ac AC-05
 func TestPythonAdapter_ExtractImports(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter extract imports", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter extract imports", func(t *testing.T) {
 		content := `from fastapi import FastAPI
 from pydantic import BaseModel
 import os
@@ -284,7 +284,7 @@ from myapp.models import User
 
 // @ac AC-05
 func TestPythonAdapter_InferSystemName(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter infer system name", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter infer system name", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "pyproject.toml", Content: `[project]
 name = "my-fastapi-app"
@@ -301,7 +301,7 @@ version = "0.1.0"
 
 // @ac AC-05
 func TestPythonAdapter_InferSystemName_NoToml(t *testing.T) {
-	t.Run("spec-reverse/AC-05 python adapter infer system name no toml", func(t *testing.T) {
+	t.Run("spec-reverse/AC-05/python adapter infer system name no toml", func(t *testing.T) {
 		files := []SourceFile{
 			{Path: "main.py", Content: "from fastapi import FastAPI"},
 		}
@@ -314,7 +314,7 @@ func TestPythonAdapter_InferSystemName_NoToml(t *testing.T) {
 
 // @ac AC-11
 func TestPythonAdapter_Detect(t *testing.T) {
-	t.Run("spec-reverse/AC-11 python adapter detect", func(t *testing.T) {
+	t.Run("spec-reverse/AC-11/python adapter detect", func(t *testing.T) {
 		if !pythonAdapter.Detect("main.py", "") {
 			t.Error("expected Detect to return true for .py file")
 		}
@@ -326,7 +326,7 @@ func TestPythonAdapter_Detect(t *testing.T) {
 
 // @ac AC-11
 func TestPythonAdapter_IsTestFile(t *testing.T) {
-	t.Run("spec-reverse/AC-11 python adapter is test file", func(t *testing.T) {
+	t.Run("spec-reverse/AC-11/python adapter is test file", func(t *testing.T) {
 		tests := []struct {
 			path string
 			want bool

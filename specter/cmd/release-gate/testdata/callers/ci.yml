@@ -1,0 +1,62 @@
+# Fixture: ci.yml in the accepted form (spec-release-gate C-07).
+# The PR-title step's `if`, and the `notify` job's `if` and
+# continue-on-error, are allowed: neither is the gate step, its job, or a job
+# in its transitive needs.
+name: CI fixture
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: specter
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo lint
+
+  prepare:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo prepare
+
+  check:
+    name: Vet, Test, Build
+    needs: [prepare]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: specter/go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install extension dependencies
+        working-directory: specter/vscode-extension
+        run: npm ci
+      - name: Build
+        run: make build
+      - name: Release gate
+        run: make release-gate
+      - name: Validate PR title
+        if: github.event_name == 'pull_request'
+        run: echo title
+
+  notify:
+    if: github.event_name == 'push'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo notify

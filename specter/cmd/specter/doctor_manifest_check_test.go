@@ -42,7 +42,7 @@ func doctorCheckLine(stdout, name string) string {
 //
 // @ac AC-32
 func TestDoctorManifestCheck_RejectedManifestReportsFail(t *testing.T) {
-	t.Run("spec-doctor/AC-32 a rejected specter.yaml reports FAIL and the remaining checks still print", func(t *testing.T) {
+	t.Run("spec-doctor/AC-32/a rejected specter.yaml reports FAIL and the remaining checks still print", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifest(t, dir, "schema_version: 1\nsystem:\n  name: demo\nsettings:\n  test_glob: 'tests/**/*.go'\n")
 		writeDefectSpec(t, dir, defectSpec{id: "demo-spec", tier: 2, acIDs: []string{"AC-01"}})
@@ -84,7 +84,7 @@ func TestDoctorManifestCheck_RejectedManifestReportsFail(t *testing.T) {
 //
 // @ac AC-33
 func TestDoctorManifestCheck_ValidManifestReportsPass(t *testing.T) {
-	t.Run("spec-doctor/AC-33 a valid specter.yaml reports PASS and the healthy workspace exits 0", func(t *testing.T) {
+	t.Run("spec-doctor/AC-33/a valid specter.yaml reports PASS and the healthy workspace exits 0", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifest(t, dir, "schema_version: 1\nsystem:\n  name: demo\nsettings:\n  strictness: annotation\n")
 		writeDefectSpec(t, dir, defectSpec{id: "demo-spec", tier: 2, acIDs: []string{"AC-01", "AC-02"}})

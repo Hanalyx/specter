@@ -226,7 +226,9 @@ func (rf *ResultsFile) resolve(specID, acID string) (string, bool) {
 			continue
 		}
 		s := entryStatus(r)
-		if rank := statusRank(s); rank > worstRank {
+		// Invalid status strings share the failed rank. Break ties by value so
+		// publishing the merged status remains independent of input order.
+		if rank := statusRank(s); rank > worstRank || (rank == worstRank && s < worst) {
 			worst, worstRank = s, rank
 		}
 	}

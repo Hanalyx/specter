@@ -1,0 +1,9 @@
+specter doctor
+
+  manifest     [PASS]  specter.yaml found at /tmp/parcel-coverage-oxslr6ne/specter.yaml
+  spec-files   [PASS]  1 spec file(s) discovered
+  parse        [PASS]  All specs parse cleanly
+  annotations  [PASS]  1 annotation(s) found across 1 test file(s)
+  coverage     [PASS]  All 1 spec(s) meet coverage thresholds
+
+Result: OK — project is ready for `specter sync`

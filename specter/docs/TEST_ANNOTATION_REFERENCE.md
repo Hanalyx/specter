@@ -1,354 +1,313 @@
 # Test Annotation Reference
 
-How to annotate tests so `specter coverage` counts them and `specter coverage --strict` verifies them.
+Use source annotations to link tests to acceptance criteria and runner output
+to record their results. See `SPEC_SCHEMA_REFERENCE.md` for spec fields.
 
-This is the counterpart to `SPEC_SCHEMA_REFERENCE.md`. The spec reference defines the schema for `.spec.yaml` files. This reference defines the schema for test annotations.
+## Two channels
 
----
-
-## What Specter reads
-
-Specter reads annotations from two places. They serve different purposes and both exist for a reason.
-
-| Channel | Source | Read by | Purpose |
+| Channel | Input | Consumer | Purpose |
 |---|---|---|---|
-| 1 | `// @spec <id>` and `// @ac AC-NN` comments above the test function | `specter coverage` | Counts which ACs have annotated tests. |
-| 2 | `<spec-id>/AC-NN` in the test's runner-visible output (test title or runtime log) | `specter ingest` | Records pass/fail per AC in `.specter-results.json`. Required by `specter coverage --strict`. |
+| Source | Test file comments | `specter coverage` | Counts annotated criteria. |
+| Runner | Test names or captured output | `specter ingest` | Records test status in `.specter-results.json`. |
 
-**Write both.** A test with only channel 1 is counted but not verified. Under `--strict`, counted-but-not-verified equals uncovered, and the AC demotes.
+Write both when using outcome-verified coverage. A source annotation alone
+provides no passing result for `specter coverage --strict`.
 
----
+## IDs and source markers
 
-## The rules
+Spec IDs are ASCII: a lowercase letter followed by zero or more lowercase
+letters, digits, or hyphens (`[a-z][a-z0-9-]*`). AC IDs are `AC-` followed
+by at least two ASCII digits (`AC-[0-9]{2,}`). IDs are case-sensitive and
+must match the declared IDs exactly. `AC-1` is invalid; use the declared ID,
+for example `AC-01`. `User-create` is invalid; use the exact lowercase ID,
+for example `user-create`. Specter does not normalize either value. `a`, `a-`,
+and `a--b` are valid spec IDs.
 
-1. **Source comment format.** Above every test function:
-   ```
-   // @spec <spec-id>
-   // @ac AC-NN
-   ```
-   One `// @spec` per test. One `// @ac` per AC the test covers. Languages other than C-family use their own comment character: `#` for Python, `--` for SQL, etc.
+Place source markers at the start of a line, after optional ASCII spaces or
+tabs. The prefix is `//`, `#`, or `*`, followed by optional spaces or tabs,
+then `@spec` or `@ac` and at least one space or tab. `--` is not a marker.
+Source reads only the marker at the start of each line, so put `@spec` and
+`@ac` on separate lines. For example:
 
-2. **Runner-visible format.** The `(spec-id, AC-NN)` pair appears in one of:
-   - The test title: `<spec-id>/AC-NN` or `<spec-id>:AC-NN` somewhere in the name.
-   - The test body, printed at runtime: `// @spec <spec-id>` and `// @ac AC-NN` on separate lines.
+```go
+// @spec user-create
+// @ac AC-01, AC-02; AC-03
+```
 
-3. **Spec id format.** Lowercase kebab-case. Matches the regex `[a-z][a-z0-9-]*[a-z0-9]`. Starts with a letter. Ends with a letter or digit. No underscores, no uppercase, no leading or trailing dash.
+An `@spec` record takes its first candidate, delimited by ASCII spaces or
+tabs. An `@ac` record takes candidates separated by ASCII spaces, tabs,
+commas, or semicolons.
+Each candidate must be a whole valid ID. Invalid candidates do not yield valid
+prefixes or suffixes. Valid AC siblings still count.
 
-4. **AC id format.** Zero-padded two-digit minimum: `AC-01`, `AC-02`, `AC-12`, `AC-100`. **`AC-1` does not match `AC-01`.** The regex accepts `AC-\d+` so single-digit forms extract as `AC-1`. But the coverage gate compares by string equality against the spec, and the spec uses `AC-01`.
+LF and CRLF end lines. A bare carriage return is not a line break or a
+candidate delimiter. Form feed and nonbreaking space are not candidate
+delimiters either.
 
-5. **One AC per test.** Each test function or subtest covers exactly one `(spec-id, AC-NN)` pair. A JUnit `<testcase>` entry or a `go test -json` test event carries one title, so `specter ingest` assigns one pair per entry. A multi-AC test loses ACs under `--strict`.
+Coverage scope and the VS Code nearest-spec lookup follow recognized `@spec`
+records. A recognized marker with an invalid or empty spec ID clears the
+previous scope. An unrecognized line,
+including a marker embedded in prose, does not change it. Put a valid `@spec`
+before the ACs it should scope. The VS Code extension uses these Source rules
+for nearest-spec lookup and AC completion. The pre-push hook uses Source
+recognition for annotation deltas, including invalid or empty records; it does
+not validate IDs or prove coverage.
 
-6. **One convention per file.** Ingest accepts both forms. Mixing them in one file is legal but error-prone during migration. Pick one form per file.
+## Runner evidence
 
-7. **The extraction regex** (from `specter/internal/ingest/annotations.go`):
-   ```
-   ([a-z][a-z0-9-]*[a-z0-9])[/:](AC-\d+)
-   ```
-   The separator between spec id and AC id is `/` or `:`. Nothing else. `_`, `-`, `.`, and whitespace do not work.
+Ingest checks each runner record in this order:
 
----
+1. Select the first valid `spec-id/AC-01` or `spec-id:AC-01` pair in the
+   test name.
+2. For JUnit, select the first valid pair in the testcase `classname` if the
+   name has none.
+3. Otherwise, read the captured body. Select the first valid body spec ID and
+   all valid AC candidates in the first `@ac` record with a valid candidate.
 
-## By runner and language
+Name pairs use whole adjacent components. ASCII whitespace and `/`, `:`,
+`[`, `]`, `(`, `)`, `{`, `}`, `,`, `;`, and `.` bound components. A malformed
+component cannot contribute a valid substring. A name or classname selects
+one pair even if it contains more. A body record can select several ACs.
 
-### Go (`go test -json`)
+Go names have one extra rule. Before matching pairs, Specter removes a chain
+of duplicate suffixes from the end of each slash-delimited segment. Accepted
+suffixes are `#01` through `#09`, then `#10` and higher without leading zeros.
+Thus `user-create/AC-03#01` and `user-create#01/AC-03` select `user-create/AC-03`.
+Chains such as `AC-03#01#01` select `AC-03` too. `#00`, `#1`, `#001`, and
+`#01x` are not removed, and an invalid base such as `AC-03x#01` stays invalid.
 
-Use `t.Run` so each AC has its own subtest and its own runner-visible entry.
+This suffix syntax is reserved in Go names, even when written literally.
+Runner output cannot distinguish a literal suffix from a generated one.
+Source and body IDs and JUnit names keep their rules; `#` is not a generic
+name delimiter. Go results retain their raw names and statuses, and output
+is joined only for the same raw package and test name. A failed duplicate
+therefore contributes failed evidence for the selected pair. The checker uses
+the same suffix rule for supported static Go names.
+
+For ingest, the Go suffix rule applies only to `--go-test`. JUnit from Go
+tools such as `gotestsum` still uses generic name rules. A failed suffixed
+duplicate can be dropped while an earlier passing result remains.
+
+Ingest warns on stderr when a dropped JUnit name has a pair under Go name
+rules but none under generic name rules. A classname or body that retains
+the case prevents the warning. The name pattern does not prove which runner
+produced the case. Warnings appear without `--verbose`, after the summary
+and before any verbose drop lines. Names use Go double-quoted string literals
+so control characters cannot add warning lines. Ingest shows the first five
+eligible occurrences per invocation, including repeated names and files,
+then reports how many warnings it omitted. Go input drops do not qualify.
+
+The warning exposes the risk; it does not recover a dropped failed JUnit
+duplicate. Results, counts, coverage and exit codes keep their existing
+behavior. Ingest the original `go test -json` output, or the output saved by
+`gotestsum --jsonfile`, with `--go-test` to retain those failures.
+
+Body markers use the same prefixes and payload rules as source markers, but
+may occur anywhere in a line. A body line can contain multiple markers; each
+payload ends at the next recognized marker or the end of the line. Both a
+valid `@spec` and a valid `@ac` marker are needed. A bare printed pair or a single marker does not provide body
+evidence. JUnit ingest reads testcase `system-out`; Go ingest joins output
+chunks for each package and test before matching. The result carries the
+record's status for every selected pair. When results for a pair collide in
+the same stream, ingest keeps the worst status: errored, failed, skipped, then
+passed.
+
+## Examples
+
+### Runner names: Convention A
+
+#### Go
+
+Use a slash before a description in `t.Run`. Go replaces spaces in subtest
+names with underscores, which can make an AC component invalid.
 
 ```go
 // @spec user-create
 // @ac AC-01
-// @ac AC-02
 func TestCreateUser(t *testing.T) {
-    t.Run("user-create/AC-01 valid credentials returns 201", func(t *testing.T) {
-        // assertions
-    })
-    t.Run("user-create/AC-02 invalid email returns 400", func(t *testing.T) {
+    t.Run("user-create/AC-01/valid credentials", func(t *testing.T) {
         // assertions
     })
 }
 ```
 
-`go test -json` emits events with `Test: "TestCreateUser/user-create/AC-01 valid credentials returns 201"`. The regex matches `user-create/AC-01`.
+Capture and ingest the output:
 
-### TypeScript / Jest / Vitest (JUnit reporter)
+```sh
+go test -json ./... > test-results.json
+specter ingest --go-test test-results.json
+specter coverage --strict
+```
 
-Put the pair in each `it` or `test` title.
+#### JUnit
+
+Put a pair in the runner-visible title. This example uses a Jest or Vitest
+test with a configured JUnit reporter:
 
 ```typescript
 // @spec user-create
 // @ac AC-01
-test('[user-create/AC-01] valid email and password creates user and returns 201 with JWT', () => {
-    // assertions
-});
-
-// @spec user-create
-// @ac AC-02
-test('[user-create/AC-02] invalid email format returns 400', () => {
+test('[user-create/AC-01] creates a user', () => {
     // assertions
 });
 ```
 
-Run with JUnit output:
-- Jest: `jest --reporters=jest-junit`
-- Vitest: `vitest run --reporter=junit --outputFile=test-results.xml`
+Run the configured reporter to write `test-results.xml`, then:
 
-JUnit `<testcase name="...">` carries the full title. The regex matches the pair inside the brackets.
+```sh
+specter ingest --junit test-results.xml
+specter coverage --strict
+```
 
-### Python / pytest (known limitation)
+### Captured body: Convention B
 
-Python function names cannot contain `/` or `:`. Convention A (title-based) does not work for pytest by default. **Use Convention B (runtime log) for Python.**
+Use body markers when a runner name cannot carry a pair. For pytest, configure
+JUnit to capture output from passing tests as well. Save this example as
+`test_registration.py`:
 
 ```python
 # @spec user-create
-# @ac AC-01
-def test_valid_registration_returns_201(client):
+# @ac AC-01, AC-02
+def test_registration():
     print('// @spec user-create')
-    print('// @ac AC-01')
-    response = client.post('/users', json={...})
-    assert response.status_code == 201
+    print('// @ac AC-01, AC-02')
+    assert True
 ```
 
-Run pytest with JUnit output:
-```
+```sh
 pytest --junitxml=test-results.xml -o junit_logging=all -o junit_log_passing_tests=True
+specter ingest --junit test-results.xml
+specter coverage --strict --tests '**/test_*.py'
 ```
 
-`-o junit_logging=all` captures `print()` output into `<system-out>` for every test case. `specter ingest` reads `<system-out>` and matches the body regex `//\s*@spec\s+([a-z][a-z0-9-]*[a-z0-9])` and `//\s*@ac\s+(AC-\d+)`.
+The `--tests` pattern includes `test_*.py` files in source discovery. You can
+configure source discovery with `settings.tests_glob` instead.
 
-**Why not function names.** `def test_user_create_AC_01_valid_returns_201` emits the JUnit title `test_user_create_AC_01_valid_returns_201`. The regex requires `/` or `:` between `user-create` and `AC-01`. `_` does not match. Use Convention B (runtime `print('// @spec ...')`) for Python.
+The body record assigns the test status to both criteria. If the test name
+or JUnit classname already contains a valid pair, that pair takes precedence.
+JUnit ingest reads body markers from each testcase's `<system-out>`. It does
+not use `<system-err>` or suite output for body evidence. Check the actual
+report: a console or logging call alone does not establish where its bytes go.
+Capture settings can also change the order of stdout and log records.
 
-### Rust / `cargo test`
+When saved as `registration_test.py`, this pytest example is scanned and reports
+`unreachable_annotation_unknown` even after you verify that ingest selects the
+pair from the actual report. The checker skips `test_registration.py`; a clean
+`check --test` result for that filename does not mean it was checked. See
+[test discovery](#test-discovery). The static checker does not read that report
+or its capture settings. A runtime print alone cannot establish script reachability.
 
-No first-party ingest flavor today. Emit Convention B to stdout and parse manually.
+## Migrating to v0.16
 
-### Runner-log form: Convention B
+1. Replace `AC-1` and other malformed AC tokens with the exact declared ID,
+   such as `AC-01`. Replace uppercase spec IDs with their exact lowercase
+   declared IDs in both source annotations and runner evidence.
+2. Fix whole tokens such as `AC-01x`; Specter no longer extracts a valid
+   prefix. Restore a valid source `@spec` after an invalid or empty one.
+3. Change Go subtest names such as `user-create/AC-01 description` to
+   `user-create/AC-01/description` so Go's space rewriting cannot alter
+   the AC token.
+4. Check Go names that end in a suffix such as `#01`, including literal ones.
+   A pair recognized by the Go suffix rule takes priority over body markers.
+   Re-ingest prior Go output to recover results dropped because of these suffixes.
+5. Keep source markers and add runner names or captured body markers where
+   outcome-verified coverage is required. Check the ingest summary and use
+   `--verbose` to inspect dropped test names.
 
-Works in every language. Use it when you cannot rename test titles (shared naming contract, snapshot tests, external expectations, Python function names).
+An unmatched input glob or missing input file is an error. Check the reporter
+path before running ingest. See `CLI_REFERENCE.md` for ingest, coverage,
+`--scope`, and test discovery options.
 
-```typescript
-test('rejects zero amount', () => {
-    console.log('// @spec payment-charge');
-    console.log('// @ac AC-03');
-    // assertions
-});
-```
-```go
-func TestCharge_ZeroAmount(t *testing.T) {
-    t.Log("// @spec payment-charge")
-    t.Log("// @ac AC-03")
-    // assertions
-}
-```
-```python
-def test_rejects_zero_amount(client):
-    print('// @spec payment-charge')
-    print('// @ac AC-03')
-    # assertions
-```
+### Test discovery
 
----
+The coverage `--tests` option does not change `check --test` discovery.
+When the manifest sets `settings.tests_glob`, `check --test` selects the
+files that match it, as coverage does. A file outside the glob is not
+scanned, even when its name ends in a built-in test suffix. Without
+`settings.tests_glob`, the checker uses its built-in filename suffixes. A
+file named `test_registration.py` is then not selected, while
+`registration_test.py` is. In either case, a clean checker result does not
+establish that a given file was scanned.
 
-## Parameterized tests
+## Reachability diagnostics
 
-A parameterized test produces one JUnit entry per case. Each case carries its own title, so each case needs its own `(spec-id, AC-NN)`.
+A Go literal passed to an unrecognized helper counts as possible evidence
+when it contains body markers or a valid Go name pair, including reserved
+suffixes such as `#01`. The checker reports unknown because it does not execute
+or expand the helper. In a supported Go test record, a selected name pair still
+wins when body output is uncertain. Script helpers keep generic name rules.
 
-### Vitest `test.each`
+`specter check --test` cannot verify script body transport from source alone.
+TS/JS `console.log`, `info`, `debug`, `warn` and `error`, plus Python `print`
+and logging-like method calls, make body selection unknown. This includes
+complete literal markers and methods on arbitrary receivers such as
+`warnings.warn`. The checker does not read reporter capture settings or join
+these calls into a presumed output stream.
 
-```typescript
-// @spec payment-charge
-// @ac AC-04
-test.each([
-    { amount: 0,  ac: 'AC-04', desc: 'rejects zero' },
-    { amount: -1, ac: 'AC-04', desc: 'rejects negative' },
-])('[payment-charge/$ac] $desc', ({ amount }) => {
-    // assertions
-});
-```
+A selected pair in a supported TS/JS test title still takes priority over
+uncertain body output. Matching that pair gives no reachability diagnostic;
+a different selected pair makes the source target unreachable. Go's supported
+names also take priority over uncertain body output. Script tests with no possible
+output or material helper route remain definite negatives.
 
-Each case emits a title like `[payment-charge/AC-04] rejects zero`. The regex matches.
+Registration support is checked before name selection. A complete literal title
+cannot make registration through a condition, short-circuit expression, ordinary
+callback or closure supported. These routes remain unknown, as do Go registrations
+through `defer` or `go`. Python test functions nested in ordinary functions also
+remain unknown. Literal test, subtest and describe callbacks retain their existing
+name rules. Conditions are not evaluated, even when they are literal booleans.
 
-### pytest `@pytest.mark.parametrize`
+Go body output is supported only in the existing straight-line subset. Output
+inside an ordinary closure, `defer` or `go` statement makes body selection unknown.
+A complete name from supported registration still selects its pair despite that
+body uncertainty, including when it selects a different source pair.
 
-Use Convention B inside the test body. Titles are parameter-suffixed function names, which again don't contain `/` or `:`.
+Supported Go roots have no receiver, type parameters or results, and exactly one
+nonvariadic parameter of the concrete unaliased type `*testing.T`. Their name is
+`Test` alone or `Test` followed by a Unicode rune that is not lowercase.
+`TestMain(*testing.T)` is a test; `TestMain(*testing.M)` is a harness entrypoint.
+Aliased testing imports remain unsupported. Annotations on or inside ineligible
+declarations yield unknown at their own source lines; a nearby real test cannot
+satisfy them.
 
-```python
-# @spec payment-charge
-# @ac AC-04
-@pytest.mark.parametrize('amount', [0, -1])
-def test_rejects_invalid_amount(amount):
-    print('// @spec payment-charge')
-    print('// @ac AC-04')
-    # assertions
-```
+The checker forecasts supported static routes; it does not prove that a test
+ran or passed. `unreachable_annotation` means no supported static route selects
+the exact source spec/AC pair for the enclosing test. Its message names that
+pair and the source AC at file:line. `unreachable_annotation_unknown` means
+static reachability cannot be determined. Names, output routes or test
+registration may exceed the supported forecast; the message does not identify
+an exact cause. Both messages retain the source AC and file:line.
 
-### Go table tests
-
-```go
-// @spec payment-charge
-// @ac AC-04
-func TestReject(t *testing.T) {
-    cases := []struct{ name string; amount int }{
-        {"payment-charge/AC-04 zero",     0},
-        {"payment-charge/AC-04 negative", -1},
-    }
-    for _, c := range cases {
-        t.Run(c.name, func(t *testing.T) {
-            // assertions
-        })
-    }
-}
-```
-
-Both subtests emit the same `(spec-id, AC-NN)`. `specter ingest` merges by worst-status (errored > failed > skipped > passed), so one failing case demotes the AC.
-
----
-
-## Migrating from v0.9-style source-only
-
-v0.9 and earlier taught source-only annotations: `// @spec` / `// @ac` above the function, no runner-visible form. Those tests work with `specter coverage` (annotation counting) but demote under `--strict` (no results entry).
-
-### Migration recipe
-
-1. **Add `--reporter=junit`** (or `go test -json`) to the CI test command. Reporter output is additive; keep the existing reporters.
-2. **Rename test titles** file by file. Inside each file, add `<spec-id>/AC-NN` to every test title. Keep the source comments.
-3. **Wire ingest + strict**:
-   ```
-   specter ingest --junit 'test-results/*.xml'
-   specter coverage --strict
-   ```
-4. **Use `--scope <domain>` for staged rollout.** Enforce `--strict` on one domain at a time. Specs outside the scoped domain keep v0.9 annotation-counting behavior. See `CLI_REFERENCE.md` → `specter coverage` → `--scope`.
-
-### File-atomic discipline
-
-Migrate whole files at once. A half-migrated file (some tests renamed, some not) under `--strict` will demote the unrenamed tests even though the renamed ones pass. `--tests <glob>` scopes by path; it cannot scope by test-title form within a file.
-
----
-
-## Common mistakes
-
-**`AC-1` instead of `AC-01`.** The regex accepts single-digit; the coverage gate compares against the spec, which uses `AC-01`. Zero-pad always.
-
-**`_` between spec id and AC id.** Python users hit this. `_` is not in the regex. Use Convention B.
-
-**Underscore in spec id.** Spec ids are kebab-case. `user_create/AC-01` does not match; `user-create/AC-01` does.
-
-**Uppercase in spec id.** `User-create/AC-01` does not match. The spec id matches `[a-z][a-z0-9-]*[a-z0-9]`.
-
-**Two ACs in one test.** Under `--strict`, `specter ingest` assigns one pair per runner entry. `test('[spec-foo/AC-01 AC-02] two things', ...)` captures only `spec-foo/AC-01`. Split into two tests.
-
-**Source-only annotations in a migrated file.** `specter coverage` will count them; `specter ingest` will drop them from the results; `specter coverage --strict` will demote them. Check `ingest`'s summary line (`Scanned N; extracted M; dropped K`). K should be zero for fully-migrated files.
-
-**Mixed Convention A and B in one file.** Ingest handles both, but the mix is a migration smell. Pick one.
-
-**Reporter not wired.** `ingest --junit` against a file that doesn't exist is a hard error. `--junit 'test-results/*.xml'` against an empty glob produces zero entries; `--strict` then demotes everything and emits the empty-results warning.
-
----
-
-## Suppressing `unreachable_annotation` per-file
-
-Added in v0.13.0.
-
-`specter check --test` runs a language-aware reachability scanner that
-catches source-comment `@ac` declarations whose enclosing test produces
-no runner-visible token. The diagnostic name is `unreachable_annotation`
-(and `unreachable_annotation_unknown` when the test shape is custom).
-
-**Suppress for an entire file** by placing the marker anywhere in the
-file (top of file is conventional):
-
-| Language family | Marker line |
-|---|---|
-| Go, TypeScript, JavaScript, Rust | `// @reachable manual` |
-| Python, shell, YAML | `# @reachable manual` |
-
-The marker is file-level scope. One declaration anywhere in the file
-opts every `@ac` in that file out of BOTH `unreachable_annotation` and
-`unreachable_annotation_unknown`, whatever the manifest sets.
-
-**When to use the marker:**
-
-- The test runner is custom (not Go's `testing`, Jest/Vitest, or
-  pytest) and the scanner can't recognize the test shape.
-- Tests are dynamically generated and the `@ac` lives on the generator,
-  not on a recognizable test function.
-- The operator has manually verified that the test does cover the
-  annotated ACs through some out-of-band channel.
-
-**Don't use it as a noise-suppressor.** If the diagnostic fires because
-a real Go subtest title is missing the `<spec-id>/AC-NN` token, fix the
-subtest title. The marker disables a real signal. The same applies to
-TypeScript `describe`/`it` titles and pytest `print()` lines.
+Inspect the actual runner report and verify the pairs that ingest selects.
+Adding script output does not resolve a static unknown warning. After that
+verification, you can suppress both diagnostics for a whole file with
+`// @reachable manual` or `# @reachable manual` on its own line. This marker
+suppresses both kinds for every source AC in that file.
+This also hides definite errors in other tests in the file, including tests
+added later. With `zero-tolerance` and `--strict`, a file with one definite
+error and one unknown warning changes from exit 1 to exit 0 after adding the
+marker. Prefer a small file whose actual report and ingested pairs you have checked.
 
 **Severity** (when the marker is absent):
 
 - With a `settings.annotation` block in `specter.yaml`, `unreachable_annotation`
-  is a `warning` and `check --test` exits 0. The block's `permissive` value
+  is a `warning`. With this diagnostic alone, no strict mode, and no other
+  errors, `check --test` exits 0. The block's `permissive` value
   does not change this diagnostic.
 - `check --test --strict`, or `settings.strict: true`, promotes the
   `warning` to an `error`, and `check` exits non-zero. It cannot promote a
   diagnostic the manifest suppressed.
 - A manifest with no `settings.annotation` block falls back to an older
-  strictness key that SSRB-104 deprecates and v1.0.0 removes. Its default
+  `settings.strictness` key, which SSRB-104 deprecates. Its default
   also gives a `warning`. Its value `annotation` suppresses the diagnostic
   even under `--strict`, and its value `zero-tolerance` makes it an `error`
   without `--strict`.
 
 `unreachable_annotation_unknown` is always a `warning`, and `--strict` does
-not promote it. The scanner can't tell whether the test really covers the
-AC, only that no language-aware parser recognized the shape.
-
-Example (Go test with a custom helper that hides the subtest from
-go/ast's recognition):
-
-```go
-// @reachable manual
-package foo
-
-import "testing"
-
-// @spec my-spec
-// @ac AC-01
-func TestThing(t *testing.T) {
-    runWithCustomHelper(t, "my-spec/AC-01")
-}
-```
-
-Without the marker, `check --test` would emit
-`unreachable_annotation_unknown` because `go/ast` can't unwrap
-`runWithCustomHelper` to see whether the test title carries
-`my-spec/AC-01`. The marker asserts the operator has verified it does.
-
----
-
-## Troubleshooting
-
-**Symptom**: `specter ingest` reports `Scanned N; extracted 0; dropped N`.
-**Cause**: Test titles don't match the regex. Usually missing `/` or `:`, or missing the spec id entirely.
-**Check**: `specter ingest --junit <path> --verbose` lists every dropped test name. Scan for the pattern you expected.
-
-**Symptom**: `specter coverage --strict` demotes every annotated AC.
-**Cause**: `.specter-results.json` has zero entries, or no entry matches the annotated `(spec-id, AC-NN)`.
-**Check**: The empty-results warning fires before the demotion report. Read `.specter-results.json`; it should have one entry per AC your tests cover.
-
-**Symptom**: The AC number in the test title is `AC-1`, the spec has `AC-01`, and `--strict` demotes.
-**Cause**: String-equality mismatch. Zero-pad the test title.
-
-**Symptom**: pytest tests don't produce annotation entries.
-**Cause**: pytest isn't capturing `print()` output in the JUnit XML by default.
-**Fix**: `pytest --junitxml=out.xml -o junit_logging=all -o junit_log_passing_tests=True`.
-
-**Symptom**: `specter check --test` emits `unreachable_annotation` for a test that you believe does cover the AC.
-**Cause**: The test title or test body doesn't carry the `<spec-id>/AC-NN` token in a form the scanner recognizes (Convention A in the subtest title, or Convention B as a runtime print). The scanner reports the source `@ac` is unreachable because `specter ingest` would not extract a matching pair from this test's runner output.
-**Fix**: Add the spec-id/AC-NN token to the subtest title (Convention A), or print `// @spec <id>` / `// @ac AC-NN` from the test body (Convention B). If the test legitimately covers the AC through a channel the scanner can't see, use `// @reachable manual` (or `# @reachable manual` for Python) at the top of the file. Documented in "Suppressing `unreachable_annotation` per-file" above.
-
-**Symptom**: `specter check --test` emits `unreachable_annotation_unknown` rather than `unreachable_annotation`.
-**Cause**: The test file is in a language the language-aware reachability scanner doesn't have a parser for (anything other than Go, TypeScript / Jest / Vitest, or Python), OR the test shape (custom helpers, table-driven tests with non-literal names, dynamically-generated tests) is structurally unrecognized.
-**Fix**: `_unknown` is always a `warning`, under every manifest setting and under `--strict`, so it does not fail any gate. If you've manually verified the test does cover the AC, add `// @reachable manual` at the top of the file to silence both `_unknown` and the `unreachable_annotation` diagnostic for that file.
-
----
+not promote it. The scanner cannot determine the selected runner evidence
+because names, output routes or test registration may exceed its limits.
 
 ## See also
 
-- `CLI_REFERENCE.md` → `specter coverage` (the `--strict`, `--scope`, `--tests` flags)
-- `CLI_REFERENCE.md` → `specter ingest` (JUnit and `go test -json` flavors, `--verbose`)
-- `docs/explainer/v0.10-ci-gated-coverage.md` (design rationale for the two-channel split)
+- `CLI_REFERENCE.md` for `specter coverage` and `specter ingest`.
+- `docs/explainer/v0.10-ci-gated-coverage.md` for the two-channel design.

@@ -8,28 +8,17 @@ package coverage
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/Hanalyx/specter/internal/annotation"
 	"github.com/Hanalyx/specter/internal/schema"
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 // ErrMissingResults is returned by BuildCoverageReportStrict when strict mode
 // is requested with no results file. See C-20 / AC-20.
 var ErrMissingResults = errors.New("--strict requires .specter-results.json — run 'specter ingest' first")
-
-// C-01, C-02: Recognize @spec and @ac in //, #, and * (JSDoc) comments.
-// Anchored to the start of the trimmed line: an annotation must be the sole
-// subject of its comment. Previously, a comment like
-//
-//	// Mentions "// @spec other-spec" for explanatory purposes
-//
-// matched and hijacked currentSpecID — caught when spec-coverage's own tests
-// described string-literal handling in prose.
-var specAnnotationRE = regexp.MustCompile(`^\s*(?://|#|\*)\s*@spec\s+([\w-]+)`)
-var acTagRE = regexp.MustCompile(`^\s*(?://|#|\*)\s*@ac\s+(.+)`)
-var acIDRE = regexp.MustCompile(`AC-\d{2,}`)
 
 // AnnotationMatch represents annotations found in a test file.
 //
@@ -66,7 +55,8 @@ type SpecCoverageEntry struct {
 	// doesn't have file-path context). Used by downstream consumers that
 	// want to open the source file — e.g. the VS Code coverage sidebar's
 	// click-to-open on a spec node.
-	SpecFile string `json:"spec_file,omitempty"`
+	SpecFile string         `json:"spec_file,omitempty"`
+	Criteria []CriterionRow `json:"criteria"`
 }
 
 // CoverageReport is the full coverage result.
@@ -80,7 +70,7 @@ const (
 	StopManifestError StopKind = "manifest_error"
 	// StopInvalidFlag: a flag value or a combination of flags is not usable.
 	StopInvalidFlag StopKind = "invalid_flag"
-	// StopUnknownScope: --scope named a domain the manifest does not declare.
+	// StopUnknownScope: a named selection matches nothing (a --scope domain, or explain's spec or criterion ID).
 	StopUnknownScope StopKind = "unknown_scope"
 	// StopUnmetPrecondition: the run needs something it does not have, such as
 	// a results artifact or an annotated test file.
@@ -106,8 +96,10 @@ type CoverageReport struct {
 	// zeroed summary beside it. Those are uncomputed placeholders, and this
 	// field is the only thing that distinguishes them from a clean empty
 	// workspace, which is why a consumer must read it first.
-	StopReason  *StopReason       `json:"stop_reason,omitempty"`
-	ParseErrors []ParseErrorEntry `json:"parse_errors,omitempty"`
+	StopReason *StopReason `json:"stop_reason,omitempty"`
+	// Nil omits the opt-in view. An explicitly requested empty view encodes as [].
+	Constraints []ConstraintEvidence `json:"constraints,omitzero"`
+	ParseErrors []ParseErrorEntry    `json:"parse_errors,omitempty"`
 	// Verdicts carries the per-criterion classification every field above was
 	// derived from, in spec order and then declaration order. It is how a
 	// caller computes a guard over the same answers the report used, rather
@@ -391,56 +383,131 @@ type CoverageSummary struct {
 // real annotation. Previously, any line whose trimmed text began with //
 // was parsed as a comment, which caused annotation bleed in any test file
 // containing an example payload that happened to start with `//`.
+//
+// A Go file follows the Go raw string rule (C-11): a raw string ends at the
+// next backtick, and a backslash inside it is ordinary text. A Go file whose
+// scan ends inside a raw string still returns the annotations read before
+// the string. Only specter coverage drops them, through
+// ExtractAnnotationsChecked (C-53).
 func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
+	matches, _ := scanAnnotations(fileContent, filePath)
+	return matches
+}
+
+// UnclosedRawString names a Go test file whose annotation scan reached the
+// end of the file inside a raw string, and the 1-based line where that raw
+// string opens.
+type UnclosedRawString struct {
+	File string
+	Line int
+}
+
+// ExtractAnnotationsChecked is ExtractAnnotations for specter coverage
+// (C-53). When the scan of a Go file ends inside a raw string, it returns no
+// annotations and names the line where the raw string opens, because a scan
+// that lost its place gives no reliable evidence. An unclosed TypeScript
+// template literal or Python triple-quoted string is outside C-53 and
+// returns its annotations as before.
+func ExtractAnnotationsChecked(fileContent, filePath string) ([]AnnotationMatch, *UnclosedRawString) {
+	matches, open := scanAnnotations(fileContent, filePath)
+	if open != nil {
+		return nil, open
+	}
+	return matches, nil
+}
+
+// scanAnnotations reads the annotations in one test file. For a Go file
+// whose scan ends inside a raw string, it also reports where that string
+// opens.
+func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *UnclosedRawString) {
 	matchMap := make(map[string]map[string]bool)
 	// lineMap[spec_id][ac_id] → 1-based line number of the first @ac
 	// occurrence for that pair. Spec-coverage C-28 (v0.12 / GH #80) uses
 	// this to surface file:line precision in source-only hints.
 	lineMap := make(map[string]map[string]int)
 
+	// Parse the original text so the shared grammar retains CRLF boundaries
+	// and treats a lone final carriage return as candidate content.
+	records := annotation.Source(fileContent).Records
+	recordIndex := 0
 	lines := strings.Split(fileContent, "\n")
 	var currentSpecID string
 
-	var inBacktick, inTripleDouble, inTripleSingle bool
+	// A Go file is read with Go's raw string and block comment rules, and a
+	// TypeScript or JavaScript file with its regex literal and block comment
+	// rules (C-11). rawOpenLine is the line where the open Go raw string
+	// starts (C-53).
+	var state textscan.State
+	lang := textscan.LangOf(filePath)
+	rawOpenLine := 0
 
 	for i, line := range lines {
 		lineNum := i + 1
-		lineStartsInString := inBacktick || inTripleDouble || inTripleSingle
-
+		var record annotation.Record
+		if recordIndex < len(records) && records[recordIndex].Line == lineNum {
+			record = records[recordIndex]
+			recordIndex++
+		}
 		trimmed := strings.TrimSpace(line)
-		isCommentLine := !lineStartsInString && (strings.HasPrefix(trimmed, "//") ||
+		isCommentLine := !state.InString() && (strings.HasPrefix(trimmed, "//") ||
 			strings.HasPrefix(trimmed, "#") ||
 			strings.HasPrefix(trimmed, "*"))
 
 		if isCommentLine {
-			if m := specAnnotationRE.FindStringSubmatch(line); len(m) > 1 {
-				currentSpecID = m[1]
-				if matchMap[currentSpecID] == nil {
-					matchMap[currentSpecID] = make(map[string]bool)
-					lineMap[currentSpecID] = make(map[string]int)
+			switch record.Tag {
+			case "spec":
+				// Recognition is independent of validity: an explicit invalid or
+				// empty selection clears ownership without losing prior evidence.
+				currentSpecID = ""
+				if len(record.Raw) > 0 && record.Valid[0] {
+					currentSpecID = record.Raw[0]
+					if matchMap[currentSpecID] == nil {
+						matchMap[currentSpecID] = make(map[string]bool)
+						lineMap[currentSpecID] = make(map[string]int)
+					}
 				}
-			}
-
-			if m := acTagRE.FindStringSubmatch(line); len(m) > 1 && currentSpecID != "" {
-				for _, acID := range acIDRE.FindAllString(m[1], -1) {
-					matchMap[currentSpecID][acID] = true
-					// First occurrence wins — don't overwrite on subsequent
-					// lines that re-annotate the same AC.
-					if _, seen := lineMap[currentSpecID][acID]; !seen {
-						lineMap[currentSpecID][acID] = lineNum
+			case "ac":
+				if currentSpecID != "" {
+					for j, acID := range record.Raw {
+						if !record.Valid[j] {
+							continue
+						}
+						matchMap[currentSpecID][acID] = true
+						// First occurrence wins, including after reselecting a spec.
+						if _, seen := lineMap[currentSpecID][acID]; !seen {
+							lineMap[currentSpecID][acID] = lineNum
+						}
 					}
 				}
 			}
-			// Line comments consume the rest of the line in all supported
-			// languages (//, #) and we don't flip multi-line string state
-			// inside JSDoc (*) blocks — so the string-literal scanner can
-			// skip this line entirely.
-			continue
 		}
 
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(
-			line, inBacktick, inTripleDouble, inTripleSingle,
-		)
+		if lang != textscan.Neutral {
+			// Go and TS/JS comment lines are walked too. A block comment's
+			// end must be seen, and a line that starts with `*` or `#` may be
+			// code: a Go pointer assignment, a TS/JS multiplication or a
+			// private field. A recognized annotation line is comment text and
+			// opens nothing. In Go any backtick inside a raw string closes it,
+			// so a raw string still open after a line that has a backtick
+			// opened on that line.
+			wasRaw := state.Backtick
+			if isCommentLine && record.Tag != "" {
+				state = textscan.AfterComment(line, lang, state)
+			} else {
+				state = textscan.Scan(line, lang, state)
+			}
+			if lang == textscan.Go && state.Backtick && (!wasRaw || strings.Contains(line, "`")) {
+				rawOpenLine = lineNum
+			}
+			continue
+		}
+		// Line comments consume the rest of the line in all supported
+		// languages (//, #) and we don't flip multi-line string state
+		// inside JSDoc (*) blocks — so the string-literal scanner can
+		// skip this line entirely.
+		if !isCommentLine {
+			state = textscan.Scan(line, lang, state)
+		}
 	}
 
 	var results []AnnotationMatch
@@ -466,7 +533,10 @@ func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
 		})
 	}
 
-	return results
+	if lang == textscan.Go && state.Backtick {
+		return results, &UnclosedRawString{File: filePath, Line: rawOpenLine}
+	}
+	return results, nil
 }
 
 // BuildCoverageReport creates a coverage report from specs and test annotations.
@@ -528,26 +598,21 @@ func BuildCoverageReportMode(specs []schema.SpecAST, annotations []AnnotationMat
 
 func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMatch, thresholds map[int]int, results *ResultsFile, mode ClassifyMode) *CoverageReport {
 	// Group annotations by spec ID
-	annotBySpec := make(map[string]struct {
-		acIDs map[string]bool
-		files map[string]bool
-	})
+	type annotationsForSpec struct {
+		files          map[string]bool
+		criterionFiles map[string][]string
+	}
+	annotBySpec := make(map[string]*annotationsForSpec)
 	for _, ann := range annotations {
-		entry, ok := annotBySpec[ann.SpecID]
-		if !ok {
-			entry = struct {
-				acIDs map[string]bool
-				files map[string]bool
-			}{
-				acIDs: make(map[string]bool),
-				files: make(map[string]bool),
-			}
+		entry := annotBySpec[ann.SpecID]
+		if entry == nil {
+			entry = &annotationsForSpec{files: map[string]bool{}, criterionFiles: map[string][]string{}}
+			annotBySpec[ann.SpecID] = entry
 		}
 		entry.files[ann.File] = true
 		for _, id := range ann.ACIDs {
-			entry.acIDs[id] = true
+			entry.criterionFiles[id] = append(entry.criterionFiles[id], ann.File)
 		}
-		annotBySpec[ann.SpecID] = entry
 	}
 
 	report := &CoverageReport{}
@@ -557,12 +622,11 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		// unreviewed reverse-compiled spec must fail coverage until a human
 		// triages its gaps, otherwise the source-of-truth invariant is broken
 		// (a 100%-gap spec would silently pass with zero captured intent).
-		var allACIDs []string
-		for _, ac := range spec.AcceptanceCriteria {
-			allACIDs = append(allACIDs, ac.ID)
-		}
-
 		ann := annotBySpec[spec.ID]
+		var criterionFiles map[string][]string
+		if ann != nil {
+			criterionFiles = ann.criterionFiles
+		}
 		// C-14 (v1.7.0): initialize as empty slices so JSON marshals `[]`,
 		// not `null`, for entries where one side ends up empty (e.g.
 		// 100%-covered spec has zero uncovered ACs). Downstream TS
@@ -574,10 +638,15 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		// walking the verdicts in declaration order, so a criterion demoted
 		// under zero-tolerance lands where it was declared rather than
 		// appended after the rest (AC-64).
-		verdicts := buildVerdicts(spec, ann.acIDs, results, mode)
+		verdicts := buildVerdictsWithFiles(spec, criterionFiles, results, mode)
 		report.Verdicts = append(report.Verdicts, verdicts...)
 
+		if mode.Strict && results == nil {
+			continue
+		}
+
 		noTestACs := []string{}
+		criteria := make([]CriterionRow, 0, len(verdicts))
 		for _, v := range verdicts {
 			// C-38(a): rule 1 asks only whether a test exists. It is
 			// evaluated for every spec; the CLI decides what to do with it
@@ -585,14 +654,16 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 			if !v.HasAnnotation {
 				noTestACs = append(noTestACs, v.ACID)
 			}
-			if v.Covered(mode) {
+			row := v.Row(mode, false)
+			criteria = append(criteria, row)
+			if row.Status == "covered" {
 				coveredACs = append(coveredACs, v.ACID)
 			} else {
 				uncoveredACs = append(uncoveredACs, v.ACID)
 			}
 		}
 
-		totalACs := len(allACIDs)
+		totalACs := len(spec.AcceptanceCriteria)
 		coveragePct := CoveragePercent(len(coveredACs), totalACs)
 
 		// C-06: Per-spec threshold override.
@@ -618,7 +689,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		// without the sort the array carries map iteration order and two runs
 		// on an unchanged workspace emit different documents.
 		testFiles := []string{}
-		if ann.files != nil {
+		if ann != nil {
 			for f := range ann.files {
 				testFiles = append(testFiles, f)
 			}
@@ -637,6 +708,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 			CoveredACs:      coveredACs,
 			UncoveredACs:    uncoveredACs,
 			NoTestACs:       noTestACs,
+			Criteria:        criteria,
 			CoveragePct:     coveragePct,
 			Threshold:       threshold,
 			PassesThreshold: passesThreshold,
@@ -665,7 +737,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 	// C-44, in the core rather than in a constructor. The annotation path
 	// reaches the builder through a different constructor than the two ladder
 	// paths, so a rule added one level up would reach two modes of three while
-	// a surface count still read four. That is bugs/done/SP-SP-058 one layer
+	// a surface count still read four. That is annotation gate enforcement one layer
 	// down, and spec-sync AC-20 exists to keep it from happening again.
 	report.ResultsValidationErrors = ValidateStreams(results)
 
@@ -718,114 +790,6 @@ func CheckDependencyCoverage(edges []DepEdge, report *CoverageReport) []Dependen
 		})
 	}
 	return warnings
-}
-
-// updateMultilineStringState walks one non-comment line and reports whether a
-// TypeScript/JS/Go backtick template/raw string, a Python triple-double, or a
-// Python triple-single string is open at end of line. Single-line strings
-// ('...', "...") and Go/TS/JS line comments (//...) are handled locally: they
-// cannot cross line boundaries, so we don't propagate their state.
-//
-// This is a deliberately small scanner — the aim is "don't mis-detect a `//`
-// inside a template literal," not full lexical analysis. Edge cases it
-// doesn't handle (and doesn't need to for annotation extraction):
-//   - JSDoc /* ... */ block comments: the existing extractor already treats
-//     lines starting with `*` as comment-like, and block comments don't bleed
-//     annotations into string literals.
-//   - Template literal interpolations ${...}: strings inside interpolations
-//     are treated as independent single-line strings, which is fine.
-//   - Escape sequences inside template literals: \` is respected; other
-//     escapes are skipped without interpretation.
-func updateMultilineStringState(line string, inBacktick, inTripleDouble, inTripleSingle bool) (bool, bool, bool) {
-	inSingle := false
-	inDouble := false
-	n := len(line)
-	for i := 0; i < n; {
-		// Multi-line string closers take priority — nothing else inside matters.
-		if inBacktick {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '`' {
-				inBacktick = false
-			}
-			i++
-			continue
-		}
-		if inTripleDouble {
-			if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-				inTripleDouble = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		if inTripleSingle {
-			if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-				inTripleSingle = false
-				i += 3
-				continue
-			}
-			i++
-			continue
-		}
-		// Single-line string closers.
-		if inSingle {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '\'' {
-				inSingle = false
-			}
-			i++
-			continue
-		}
-		if inDouble {
-			if line[i] == '\\' && i+1 < n {
-				i += 2
-				continue
-			}
-			if line[i] == '"' {
-				inDouble = false
-			}
-			i++
-			continue
-		}
-		// Not in any string — check for line-comment and string openers.
-		// A `//` line comment consumes the rest of the line; a `#` line
-		// comment does the same in Python / shell. JSDoc `*` prefixes only
-		// appear on comment lines (handled by the caller).
-		if i+1 < n && line[i] == '/' && line[i+1] == '/' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		if line[i] == '#' {
-			return inBacktick, inTripleDouble, inTripleSingle
-		}
-		// Triple-quote openers before single-quote openers.
-		if i+2 < n && line[i] == '"' && line[i+1] == '"' && line[i+2] == '"' {
-			inTripleDouble = true
-			i += 3
-			continue
-		}
-		if i+2 < n && line[i] == '\'' && line[i+1] == '\'' && line[i+2] == '\'' {
-			inTripleSingle = true
-			i += 3
-			continue
-		}
-		switch line[i] {
-		case '`':
-			inBacktick = true
-		case '"':
-			inDouble = true
-		case '\'':
-			inSingle = true
-		}
-		i++
-	}
-	return inBacktick, inTripleDouble, inTripleSingle
 }
 
 // ---------------------------------------------------------------------------

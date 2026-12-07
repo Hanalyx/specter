@@ -1,4 +1,4 @@
-// parse_json_exit_test.go -- CLI integration test for SP-022: exit-code parity
+// parse_json_exit_test.go -- CLI integration test for JSON parse exit status: exit-code parity
 // between `specter parse` and `specter parse --json` (spec-parse 1.3.0, C-11,
 // AC-19).
 //
@@ -71,9 +71,9 @@ func parseProbeWorkspace(t *testing.T, body string) string {
 // @ac AC-19
 //
 // C-11: `parse --json` exits with the code `parse` exits with, and still writes
-// its document. bugs/SP-SP-022.
+// its document.
 func TestParseJSONExitParity(t *testing.T) {
-	t.Run("spec-parse/AC-19 parse and parse --json agree on the exit code", func(t *testing.T) {
+	t.Run("spec-parse/AC-19/parse and parse --json agree on the exit code", func(t *testing.T) {
 		// The failing workspace. Both modes must exit 1.
 		bad := parseProbeWorkspace(t, parseProbeInvalid)
 		_, textErr, textCode := runCLISplit(t, bad, "parse")

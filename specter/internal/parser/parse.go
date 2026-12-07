@@ -236,6 +236,14 @@ func flattenValidationErrors(ve *jsonschema.ValidationError) []ParseError {
 	if len(ve.Causes) == 0 {
 		path := locationToPath(ve.InstanceLocation)
 
+		// The constraint schema forbids a waiver reason outside an explicit waiver.
+		if _, ok := ve.ErrorKind.(*kind.Not); ok && strings.HasSuffix(ve.SchemaURL, "#/$defs/constraint/else") {
+			return []ParseError{{
+				Path: path + ".evidence_waiver_reason", Type: "validation",
+				Message: "Remove evidence_waiver_reason. It is allowed only when evidence_required is false.",
+			}}
+		}
+
 		// C-03: the validator reports every unknown key under a mapping in
 		// one error, listed in Go map order. Emit one error per key so none
 		// is dropped. sortParseErrors in ParseSpec puts them in a stable order.
@@ -253,7 +261,7 @@ func flattenValidationErrors(ve *jsonschema.ValidationError) []ParseError {
 		// C-07 and C-09: the validator reports every missing required field
 		// in one error, and for two or more its message says "missing
 		// properties". Emit one required error per field so each gets its
-		// own message and none is dropped. bugs/SP-SP-093.
+		// own message and none is dropped.
 		if rq, ok := ve.ErrorKind.(*kind.Required); ok && len(rq.Missing) > 0 {
 			for _, name := range rq.Missing {
 				errors = append(errors, ParseError{

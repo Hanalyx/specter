@@ -18,7 +18,7 @@ import (
 // have no test at all, which is rule 1 of the SSRB-104 model.
 //
 // It lives here rather than in the CLI so every caller reaches the same answer.
-// bugs/SP-SP-058 is what happens otherwise: roadmap item 1D-b wired this
+// the report on annotation gate enforcement is what happens otherwise: roadmap item 1D-b wired this
 // decision into the coverage command alone, so sync returned a different exit
 // code and named a different cause for the same workspace. That is the eighth
 // instance of a documented pattern in this repository, and roadmap item 1C

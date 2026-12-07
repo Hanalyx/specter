@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="3" failures="2" errors="0" time="0.003710">
+	<testsuite tests="3" failures="2" time="0.004000" name="example.com/duplicate-subtests" timestamp="2026-11-11T18:25:59-05:00">
+		<properties>
+			<property name="go.version" value="go1.27.3 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.com/duplicate-subtests" name="TestDup/user-create/AC-03#01" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestDup/user-create/AC-03#01&#xA;--- FAIL: TestDup/user-create/AC-03#01 (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/duplicate-subtests" name="TestDup" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestDup&#xA;--- FAIL: TestDup (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/duplicate-subtests" name="TestDup/user-create/AC-03" time="0.000000"></testcase>
+	</testsuite>
+</testsuites>

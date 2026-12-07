@@ -1,0 +1,23 @@
+{
+  "runner": 0,
+  "ingest": 0,
+  "runner_command": [
+    "go",
+    "test",
+    "-json",
+    "-count=1",
+    "."
+  ],
+  "cwd": "/workspace/spec-dd/specter/testdata/annotation/transport/go",
+  "env": {
+    "GOCACHE": "/tmp/runner-transport-test-gocache"
+  },
+  "ingest_command": [
+    "bin/specter",
+    "ingest",
+    "--go-test",
+    "testdata/annotation/transport/go/go.jsonl",
+    "--output",
+    "testdata/annotation/transport/go/go.results.json"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "head": "871f4945ee3e0f09af56239a1d9a173b1a9bcaae",
+  "node": "v24.14.1",
+  "platform": "Linux",
+  "versions": {
+    "jest": "29.7.0",
+    "jest-junit": "17.0.0",
+    "vitest": "4.1.12"
+  },
+  "classification": "New measurements; reviewer configuration/version unspecified, not claimed as reproduction."
+}

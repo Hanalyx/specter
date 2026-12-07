@@ -75,7 +75,7 @@ func FormatCoveragePct(pct float64) string {
 // times the number of entries. Adding the values as float64 instead puts the
 // sum below the true total on common inputs: 33.3, 44.4 and 33.3 reach
 // 110.99999999999999, a third of which floors to 36 where the exact mean is
-// 37 (bugs/SP-SP-040).
+// 37.
 //
 // The header floors rather than rounds for the same reason the column does,
 // agreement between the two. A rounded mean would print 67 above a single row

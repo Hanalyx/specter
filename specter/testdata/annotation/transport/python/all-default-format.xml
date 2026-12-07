@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="9" time="23.525" timestamp="2026-11-11T17:50:14.966686-05:00" hostname="x2b2u1"><testcase classname="" name="test_print" time="0.001"><system-out>--------------------------------- Captured Log ---------------------------------
+
+--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+// @ac AC-01
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_logging" time="0.001"><system-out>--------------------------------- Captured Log ---------------------------------
+WARNING  root:test_transport.py:15 // @spec transport-spec
+WARNING  root:test_transport.py:16 // @ac AC-01
+--------------------------------- Captured Out ---------------------------------
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_warning" time="0.000"><system-out>--------------------------------- Captured Log ---------------------------------
+
+--------------------------------- Captured Out ---------------------------------
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_mock" time="0.000"><system-out>--------------------------------- Captured Log ---------------------------------
+
+--------------------------------- Captured Out ---------------------------------
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_interleave" time="0.000"><system-out>--------------------------------- Captured Log ---------------------------------
+WARNING  root:test_transport.py:35 // @spec other-spec
+WARNING  root:test_transport.py:36 // @ac AC-02
+--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+// @ac AC-01
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_duplicate" time="0.000"><system-out>--------------------------------- Captured Log ---------------------------------
+WARNING  root:test_transport.py:43 // @spec other-spec
+WARNING  root:test_transport.py:45 // @ac AC-02 AC-02
+--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+// @ac AC-01 AC-01
+// @spec other-spec
+// @ac AC-02
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_split_spec" time="0.000"><system-out>--------------------------------- Captured Log ---------------------------------
+
+--------------------------------- Captured Out ---------------------------------
+// @spec transport-spec
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_split_ac" time="0.000"><system-out>--------------------------------- Captured Log ---------------------------------
+
+--------------------------------- Captured Out ---------------------------------
+// @ac AC-01
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase><testcase classname="" name="test_name[transport-spec/AC-01]" time="0.000"><system-out>--------------------------------- Captured Log ---------------------------------
+
+--------------------------------- Captured Out ---------------------------------
+// @spec other-spec
+// @ac AC-02
+
+</system-out><system-err>--------------------------------- Captured Err ---------------------------------
+
+</system-err></testcase></testsuite></testsuites>

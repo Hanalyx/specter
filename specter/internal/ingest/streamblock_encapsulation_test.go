@@ -27,7 +27,7 @@ import (
 //
 // C-15: presence cannot be dropped while the rows are forwarded.
 func TestStreamBlockKeepsPresenceInseparableFromRows(t *testing.T) {
-	t.Run("spec-ingest/AC-18 no field of StreamBlock can be set from another package", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/no field of StreamBlock can be set from another package", func(t *testing.T) {
 		rt := reflect.TypeOf(StreamBlock{})
 
 		// Positive control. A guard over a struct with no fields passes
@@ -46,7 +46,7 @@ func TestStreamBlockKeepsPresenceInseparableFromRows(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 the row count is reachable without exporting the slice", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/the row count is reachable without exporting the slice", func(t *testing.T) {
 		// The CLI prints "across N stream(s)". Unexporting the fields without
 		// giving it a way to count would push the caller back to an exported
 		// slice, so the accessor is part of the same decision.
@@ -70,7 +70,7 @@ func TestStreamBlockKeepsPresenceInseparableFromRows(t *testing.T) {
 // constructor directly, and a test referencing a symbol that does not exist
 // yet is a build failure, which takes down the package and reads as a kill.
 func TestStreamBlockAccessorsReportTheBlock(t *testing.T) {
-	t.Run("spec-ingest/AC-18 a declared empty block is declared and counts zero", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/a declared empty block is declared and counts zero", func(t *testing.T) {
 		// The case the whole cycle turns on. If these two ever collapse into
 		// one another, the laundering path is back.
 		empty := newStreamBlock(true, nil)
@@ -82,7 +82,7 @@ func TestStreamBlockAccessorsReportTheBlock(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 an absent block is undeclared and counts zero", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/an absent block is undeclared and counts zero", func(t *testing.T) {
 		absent := newStreamBlock(false, nil)
 		if absent.Declared() {
 			t.Errorf("AC-18: a block constructed as undeclared reports Declared true. C-14's back-compat omission depends on this being false")
@@ -92,7 +92,7 @@ func TestStreamBlockAccessorsReportTheBlock(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-ingest/AC-18 Len counts the rows it was given", func(t *testing.T) {
+	t.Run("spec-ingest/AC-18/Len counts the rows it was given", func(t *testing.T) {
 		// The positive control for Len. Without it, a Len hardcoded to 0
 		// satisfies both cases above.
 		two := newStreamBlock(true, []StreamInfo{{Name: "go"}, {Name: "js"}})

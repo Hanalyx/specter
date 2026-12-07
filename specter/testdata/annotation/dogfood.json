@@ -1,0 +1,1466 @@
+{
+  "current_locations": [
+    "cmd/specter/check_concrete_test.go:87",
+    "cmd/specter/check_json_exit_test.go:349",
+    "cmd/specter/coverage_json_exit_test.go:230",
+    "cmd/specter/coverage_json_stop_reason_test.go:141",
+    "cmd/specter/coverage_percent_contract_test.go:124",
+    "cmd/specter/coverage_percent_contract_test.go:85",
+    "cmd/specter/coverage_results_order_test.go:210",
+    "cmd/specter/coverage_text_baseline_test.go:183",
+    "cmd/specter/diff_exit_code_test.go:100",
+    "cmd/specter/diff_test.go:375",
+    "cmd/specter/doctor_fix_test.go:313",
+    "cmd/specter/doctor_fix_test.go:363",
+    "cmd/specter/doctor_fix_test.go:396",
+    "cmd/specter/exclude_match_test.go:11",
+    "cmd/specter/exclude_match_test.go:39",
+    "cmd/specter/init_schema_version_test.go:60",
+    "cmd/specter/manifest_rejection_test.go:242",
+    "cmd/specter/prepush_c37_test.go:177",
+    "cmd/specter/settings_annotation_cli_test.go:203",
+    "cmd/specter/settings_strict_scope_test.go:243",
+    "internal/checker/advisory_test.go:189",
+    "internal/checker/conflict_corpus_test.go:134",
+    "internal/checker/conflict_corpus_test.go:149",
+    "internal/checker/conflict_corpus_test.go:253",
+    "internal/diff/contract_test.go:106",
+    "internal/diff/contract_test.go:172",
+    "internal/diff/contract_test.go:68",
+    "internal/manifest/canonical_test.go:118",
+    "internal/manifest/manifest_test.go:525",
+    "internal/manifest/manifest_test.go:566",
+    "internal/manifest/settings_annotation_test.go:62",
+    "internal/manifest/settings_specs_dir_test.go:73",
+    "internal/migrate/rewrite_test.go:574",
+    "internal/parser/parse_test.go:306",
+    "internal/parser/parse_test.go:344",
+    "internal/parser/parse_test.go:413",
+    "internal/parser/parse_test.go:453",
+    "internal/schema/validate_test.go:21",
+    "internal/sync/sync_test.go:273",
+    "vscode-extension/src/__tests__/client.test.ts:74",
+    "vscode-extension/src/__tests__/client.test.ts:82",
+    "vscode-extension/src/__tests__/client.test.ts:89",
+    "vscode-extension/src/__tests__/client.test.ts:97",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:443",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:483",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:611",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:750",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:801",
+    "vscode-extension/src/__tests__/commands.test.ts:115",
+    "vscode-extension/src/__tests__/commands.test.ts:29",
+    "vscode-extension/src/__tests__/commands.test.ts:30",
+    "vscode-extension/src/__tests__/coverageIsolation.test.ts:137",
+    "vscode-extension/src/__tests__/diagnostics.test.ts:76",
+    "vscode-extension/src/__tests__/extract.test.ts:29",
+    "vscode-extension/src/__tests__/insights.test.ts:177",
+    "vscode-extension/src/__tests__/insights.test.ts:212",
+    "vscode-extension/src/__tests__/insights.test.ts:276",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1044",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1231",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:492",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:534",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:912",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:524",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:583",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:608",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:634",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:657",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:683",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:747",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:797",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:833",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:863",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:892",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:955",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:991",
+    "vscode-extension/src/__tests__/quickFix.test.ts:75"
+  ],
+  "tightened_locations": [
+    "cmd/specter/check_concrete_test.go:87",
+    "cmd/specter/check_json_exit_test.go:349",
+    "cmd/specter/coverage_json_exit_test.go:230",
+    "cmd/specter/coverage_json_stop_reason_test.go:141",
+    "cmd/specter/coverage_percent_contract_test.go:124",
+    "cmd/specter/coverage_percent_contract_test.go:85",
+    "cmd/specter/coverage_results_order_test.go:210",
+    "cmd/specter/coverage_text_baseline_test.go:183",
+    "cmd/specter/diff_exit_code_test.go:100",
+    "cmd/specter/diff_test.go:375",
+    "cmd/specter/doctor_fix_test.go:313",
+    "cmd/specter/doctor_fix_test.go:363",
+    "cmd/specter/doctor_fix_test.go:396",
+    "cmd/specter/exclude_match_test.go:11",
+    "cmd/specter/exclude_match_test.go:39",
+    "cmd/specter/init_schema_version_test.go:60",
+    "cmd/specter/manifest_rejection_test.go:242",
+    "cmd/specter/prepush_c37_test.go:177",
+    "cmd/specter/settings_annotation_cli_test.go:203",
+    "cmd/specter/settings_strict_scope_test.go:243",
+    "internal/checker/advisory_test.go:189",
+    "internal/checker/conflict_corpus_test.go:134",
+    "internal/checker/conflict_corpus_test.go:149",
+    "internal/checker/conflict_corpus_test.go:253",
+    "internal/diff/contract_test.go:106",
+    "internal/diff/contract_test.go:172",
+    "internal/diff/contract_test.go:68",
+    "internal/manifest/canonical_test.go:118",
+    "internal/manifest/manifest_test.go:525",
+    "internal/manifest/manifest_test.go:566",
+    "internal/manifest/settings_annotation_test.go:62",
+    "internal/manifest/settings_specs_dir_test.go:73",
+    "internal/migrate/rewrite_test.go:574",
+    "internal/parser/parse_test.go:306",
+    "internal/parser/parse_test.go:344",
+    "internal/parser/parse_test.go:413",
+    "internal/parser/parse_test.go:453",
+    "internal/schema/validate_test.go:21",
+    "internal/sync/sync_test.go:273",
+    "vscode-extension/src/__tests__/client.test.ts:74",
+    "vscode-extension/src/__tests__/client.test.ts:82",
+    "vscode-extension/src/__tests__/client.test.ts:89",
+    "vscode-extension/src/__tests__/client.test.ts:97",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:443",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:483",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:611",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:750",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts:801",
+    "vscode-extension/src/__tests__/commands.test.ts:115",
+    "vscode-extension/src/__tests__/commands.test.ts:29",
+    "vscode-extension/src/__tests__/commands.test.ts:30",
+    "vscode-extension/src/__tests__/coverageIsolation.test.ts:137",
+    "vscode-extension/src/__tests__/diagnostics.test.ts:76",
+    "vscode-extension/src/__tests__/extract.test.ts:29",
+    "vscode-extension/src/__tests__/insights.test.ts:177",
+    "vscode-extension/src/__tests__/insights.test.ts:212",
+    "vscode-extension/src/__tests__/insights.test.ts:276",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1044",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1231",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:492",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:534",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts:912",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:524",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:583",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:608",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:634",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:657",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:683",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:747",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:797",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:833",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:863",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:892",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:955",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts:991",
+    "vscode-extension/src/__tests__/quickFix.test.ts:75"
+  ],
+  "added_locations": [],
+  "provenance": {
+    "measurement_context": "working-tree snapshot",
+    "head_reference_commit": "3c5a41db59253f741c7d6b545ac0590a52a06071",
+    "sha256": {
+      "cmd/specter/annotation_model_test.go": "b490f536227b0a9d6eae263f238fe44f33ff918ed5ad4ee0cf92717b1267881c",
+      "cmd/specter/approval_gate_annotation_test.go": "c41eb3df85c20949315adc178befa0585fa8332f5c99dec6c7c2764e803321b6",
+      "cmd/specter/c34_coverage_gaps_test.go": "c0f06f486b867f2644c163af21e47e6bbfaaefc33203cb9d9a2c08a7fc2a2847",
+      "cmd/specter/check_concrete_test.go": "a7d1ae7fb182e2505ec8181c4f56033e362f90c7d5db3d0c942910ddf5dc4295",
+      "cmd/specter/check_json_early_return_test.go": "f5f128211ac7e2052ae75d6ebd8327790cffa652818967106fa844d6bbfccebc",
+      "cmd/specter/check_json_exit_test.go": "7077f96f81d6fc8a190c89e1ced68ae74f34a2df8e946b931d61905c41f1a88d",
+      "cmd/specter/check_test.go": "c9150b9d4beac610af05f69bde03221443475b54073f57b3897f678df215fd17",
+      "cmd/specter/cli_docs_parity_test.go": "94a9f640e72b235f4216da18738fcfca0ab07e9a4f731a307dc4d900d2c1e646",
+      "cmd/specter/cli_test.go": "d9b4fa08e82ac74d19500a33b7cf580d13f9a7b10fe95ed01ab220136baca53c",
+      "cmd/specter/coverage_invalid_status_test.go": "8f33e387be524fb9653dd47525ad97300ae619f7396a3f190190a6a40c0ba308",
+      "cmd/specter/coverage_json_determinism_test.go": "f0a9addf3b19bb14526d03ec3e105f6e771c7b58b89b67bb43f1468f46cd74b5",
+      "cmd/specter/coverage_json_exit_test.go": "4b21f7ffa6cfe39df98edaeb05abadee18e4b0f1888febf157e06664e05e3242",
+      "cmd/specter/coverage_json_stop_reason_test.go": "29d4bb17cb4995c724ef04dae757ca36a6951a1e8704fba568bd0732b0a3cbee",
+      "cmd/specter/coverage_percent_contract_test.go": "eb9d9b80a377b961d09901d2e670d35a4fcb571f3ca32a65ff344e5c7c3a8559",
+      "cmd/specter/coverage_percent_surfaces_test.go": "67a77b7b99b0967c65e320d55e070c9c88bb2292db3a46e9779fec6a10f48c3a",
+      "cmd/specter/coverage_results_order_test.go": "42bb5460647ac771a21554d5841ca4b1fcdfc0914eacd7855c3dffabd643b905",
+      "cmd/specter/coverage_strictness_parity_test.go": "b4252dd01bf9ac5524539455236df38166b29af24540d247ce67eb1a233231c4",
+      "cmd/specter/coverage_strictness_test.go": "40b4113e01b9a443d9f4b257d69640b194f8a0c4ed93e5522fd810f56600b843",
+      "cmd/specter/coverage_test.go": "b5068e45c992c8a41135505174a0048e1bf420aa8f85598d1fdec2fbdff7e778",
+      "cmd/specter/coverage_text_baseline_test.go": "f3c6d349af110798f7ac05915225759e82540b8091c0d9e52fd31252894c7032",
+      "cmd/specter/coverage_threshold_zero_test.go": "2ef5e988cf59e71f3301111a64e11452761360d3796b0a2879fdad76bb4049a4",
+      "cmd/specter/declared_tier_governs_test.go": "129e7c461035fe0ce642fa19d25ebc7474d1c51a2640d55a33eb211d602303a4",
+      "cmd/specter/diff_exit_code_test.go": "ef25886cdb1a94619112c586ec09b2b6896f847767935747c7be6c3504220e55",
+      "cmd/specter/diff_size_cap_test.go": "578106e2e98a06224bd3fa36ebe1687a965d6fae538dadc6b1d7ce3808b349a6",
+      "cmd/specter/diff_test.go": "fa3548b1139b97ee8865054f2192eb28973b15cde45716aa60c43784ead59db4",
+      "cmd/specter/doctor_fix_test.go": "be30f69ba8b853240294213aa746aefc3c02bc632d128fdb40d1207708d61a0f",
+      "cmd/specter/doctor_manifest_check_test.go": "ed0485127b91e90fe505e4807f5efb77482b2b5aa73173d21696c58f561dcb88",
+      "cmd/specter/doctor_test.go": "1e672ae6ee4270914d82c5164b60e69df5ab920559c8d57b1e6e8bc7114ad1b0",
+      "cmd/specter/domain_tier_and_deprecations_test.go": "c51182e47fac611a11163fcab8f62e322da3912eded8bc5127d202e4a33c3f70",
+      "cmd/specter/exclude_discovery_test.go": "105c53595c646ade2af3e61776287ec5dd620f6fa76137ffe1b6b8b3bad68e98",
+      "cmd/specter/exclude_match.go": "70b8d13b4a0151db3023e7d1bba56a4e3767c1db68f8bb2e827d3542fa70a2fe",
+      "cmd/specter/exclude_match_test.go": "a25a1bd784df39d99c3577cf674297d942564009ea83bf85e6592902fed52aa7",
+      "cmd/specter/exit_code_parity_test.go": "1c2ee0c4c68794904164a0f3ae6d3b0e5a4b55e8ad06f4082901db0ba7b5a01a",
+      "cmd/specter/exit_scan_test.go": "dcc5cd8800a21c480a9c07c50945b38544c209f8f9b7c2944d58a9154c71b598",
+      "cmd/specter/explain_bundle_test.go": "c018dfa90360497e650d710bfbc3a3c652f810251829347655443330b7c5502f",
+      "cmd/specter/explain_test.go": "3deff97857ab170c92bfda2c5e7e65e0cb4e69b23948a2568f34a40f257f4957",
+      "cmd/specter/failing_gates_test.go": "c764272d17b4aead85ec77fcb030f07c295e98bafdbe057d3eef31c37dec3697",
+      "cmd/specter/gate_routing_test.go": "119103129d97899ffd43b22021281913c00fc108fb3df5d03fd7da33f3ba6a9d",
+      "cmd/specter/help_command_test.go": "99c3cac6a74fdbf71ed3836ed71808b079d13624593863ad93448e3f0ba62707",
+      "cmd/specter/ingest_merge_empty_block_test.go": "0723d77c29cf62ec23a6abea418f7f31bb398c2ee75284bdcf1e721c5bdcb0f3",
+      "cmd/specter/ingest_merge_refusal_test.go": "81dc3bf60135c407e0f65d79d5127e9a6c237ffee5139cdc5009d95f55fc10bf",
+      "cmd/specter/ingest_stream_test.go": "60d377224815af9f466eba6b03964c7f9e3e5068ed23504cdf423cfdce5ac322",
+      "cmd/specter/ingest_test.go": "566da7d78d8f09d3023199bc8377f23f909c73f84d3767263ac0ce6c2c7054fb",
+      "cmd/specter/init_ai_test.go": "46866d4e7c0543512791237fd90557d38fc631e1376ba0c39eca26f9f4060fc6",
+      "cmd/specter/init_first_run_test.go": "911cb1138ab9305efeb33c9aa6cab0f8aab9d258f36b4d6c18bbf01efc1b0ab0",
+      "cmd/specter/init_hook_test.go": "4045b55e6e099123c122ba23e0e9bac4c499a2654fc6ea1cf7f9b68130c7b7de",
+      "cmd/specter/init_schema_version_test.go": "856b60a0342cbad4ed993c299abc46cfb897fec5c77e4c4ec9a2c76dcc9ba662",
+      "cmd/specter/init_test.go": "f4625188fff22f21d6dbdf799cdfe58ba845c4190efbf20c06944bd7e136becb",
+      "cmd/specter/main.go": "73839f44d6bde47594c97998e5e229e3332cf29ed50b13028e920eaf31614778",
+      "cmd/specter/manifest_rejection_test.go": "f171da2cba18adff7618aad98d177e4a2221f527dd0fa1685af2d223edb26284",
+      "cmd/specter/parse_json_exit_test.go": "d240fdb1ca696b8454869bc8e4060ee2ac26332e6654f61b66afb82806a11977",
+      "cmd/specter/parse_production_test.go": "93d9770f80252e1760609b587cf02067d6554a5b122a3f358f67441dd1639f7c",
+      "cmd/specter/parse_required_test.go": "9a1f5d6731e1ddf388c7f464fdfaaf8f980be96c1dc5acb506708392d67be972",
+      "cmd/specter/prepush_c37_test.go": "0aa0644ea944d95fa808139ad3696935e541155a642473ab27926ca25d53f3ef",
+      "cmd/specter/prepush_test.go": "4d46c9201a7c4dc9296c285165b9f8b3e83ef16aa354863d0b372776af9bcb6b",
+      "cmd/specter/resolve_subcmd_test.go": "64ad5dce47c78e676c9399ae504b369f750a82449bb34475e13c51901b861733",
+      "cmd/specter/reverse_json_write_test.go": "a8bf9ea13ac80a4dda6c83aef4d9af5efe182749ff4e781deeb3b156d7f2a7a3",
+      "cmd/specter/reverse_summary_test.go": "db2cb60e663c91ad6c724c7f5fbbd14ab26d38bf3c0786d99bf7555ac7f57963",
+      "cmd/specter/settings_annotation_cli_test.go": "6a75551ea2e751e4e45048c5dca31e8fc6c28c268d429d028b96b57869d6ba39",
+      "cmd/specter/settings_strict_scope_test.go": "8831078856800ee4878e06b87ac9a27a68773b19b92255248b255e5dcd213fa9",
+      "cmd/specter/stream_validation_test.go": "bb7dc65cfbd8d6f8ae4913793e8d7e2c3fd2f8229fd7910b8561715f0b2eeb6d",
+      "cmd/specter/strict_assembled_test.go": "a67fbaa270daa47b7790dd4e75b6c977110c136b4ab347167ffbaf2b43693479",
+      "cmd/specter/sync_strictness_exit_test.go": "14c85b2ddd0d9689d5b31ced33e6d53cf8e482032a2d44125acf688e40e94ef6",
+      "cmd/specter/sync_test.go": "0ab5d963a97e86eeabd994c1743e31b0e1c2e6d2d615ba46612625e71a37eee9",
+      "cmd/specter/v15_defect_fixtures_test.go": "babbc54bf54fecace1d7c623cb8ecbac85a7e2b9842605f1cb020bcd6f12f430",
+      "cmd/specter/watch_test.go": "3c38870f0f0a1de539aba3c9d061edb4273aad89bad35509fb7acf3e5e74af28",
+      "go.mod": "c507759dad3b51e3957b05396831a311119b9199ee6125e7905596eaa2282c7a",
+      "go.sum": "cd0833a693df12714a6994fe1c067412f207c41c64bfcad586f91b990b0efdc6",
+      "internal/checker/advisory_test.go": "d17888907496837aa2252df69065d3806a6b618419bc17960e45e4cf1dc037b4",
+      "internal/checker/attachment.go": "bc2ffcb8522c1297fde750fdb4a62b04c1b67afd6f4eca4e51fac4f8122cf1b4",
+      "internal/checker/check.go": "3f8c623a13cf93510f7d6c7c96a3cf63b35e65974d74381664ebff7b3489acd4",
+      "internal/checker/check_test.go": "2605915080cba79ae1262d6ca17a81977e9fa349a28e331dec3017e8d9af67ef",
+      "internal/checker/conflict_corpus_test.go": "0a3f88109624b01859008660dc0e18b94a99819a7a69fad00ed4885dbbbe2b8c",
+      "internal/checker/duplicate_ac_id.go": "8025f02e17b9ceff051ac088a9e6137d954435eba0b855e79a1905febec4a705",
+      "internal/checker/duplicate_ac_id_test.go": "472735f22972d5d33c9de52ef2e80d5cae377af2899c753efec9ed113e93d4a7",
+      "internal/checker/test_annotations.go": "83f0eb90553c40258045f067dcd374696eac944380c05baf84958420c80b5cc0",
+      "internal/checker/test_annotations_test.go": "11b15bdffe52015740d2fe510ae544eb3d19b6f201a4a30b3a2d839cd97639e2",
+      "internal/checker/unreachable_annotation.go": "f3590098cd931d5fcd18579034a39ebde4f2b09586d0caef621c79ce7594eb42",
+      "internal/checker/unreachable_annotation_test.go": "048bf9514cfb8c7a7df81bff901a23f585772507248312d59ff3c06592f80751",
+      "internal/checker/unreachable_go.go": "6beb22c4995c2008daed61f56d90bdd3bc30aa7308b7f1b424df9448113f16b0",
+      "internal/checker/unreachable_py.go": "58c5918cd908aa5b3426f9e456fa8b6e082a9e9b8bf0e85923abdc90b5f04e6d",
+      "internal/checker/unreachable_ts.go": "95416635e57ea26f58146c2c2feccf6b3a99ce6e103ba02c985cf63e532073d6",
+      "internal/coverage/coverage.go": "cde68b9181a9e38b8dbaa7e5cf40b46e989978e5442a55ee675caa724baa0cc6",
+      "internal/coverage/coverage_percent.go": "79832359257a457bf0061f1e456caef6b687b3f45992c04d58693f74efd94ea1",
+      "internal/coverage/coverage_percent_test.go": "03a17e8b0692b2e3e5444f2574f8066210b4ccc739d6229dc6614562e115913d",
+      "internal/coverage/coverage_test.go": "1d4e43f1aa8b8d6f24a9c53f01b1d8f0c889f6688a1382628bc6719e5a895c98",
+      "internal/coverage/gates.go": "7493546b727ebbfd030163f23f41d9b1527c8e8b272df27fe50278b862937e76",
+      "internal/coverage/gates_test.go": "70c1cdd8c0d7566daac6a23ddff67d325dba84d2bc6f3f989c68885235db914e",
+      "internal/coverage/results.go": "fe4680b1c2bfd7fe8124a1797768f46608291c82487572ae45645d2f705532a7",
+      "internal/coverage/results_test.go": "b0176afaff160fdcff8409a51b97f25d36748de4bd557af5d8850ee604099c39",
+      "internal/coverage/results_worst_status_test.go": "d507a7f13a62e77b907c1d3bd12d61d559aeb703e7ad36d97bc81f1b697b43c2",
+      "internal/coverage/streams_complexity_test.go": "f3e9bfd13a57929d1753816107178117268acc83578bc5414e1d1c11a2029225",
+      "internal/coverage/streams_source_order_test.go": "7043e919665a069e50c3e792d0003e7239f5924441383b5e61314a2582b6d11c",
+      "internal/coverage/streams_test.go": "cfc9725865904ea0dd621fe4dfe6d6dbcd1dc21fcf4b034ea0288ea4dcecc981",
+      "internal/coverage/streams_validation.go": "b17693c311778d471df3dbc4c0728c926aeb3882e1caa3b86e0b8d68aaeab914",
+      "internal/coverage/strict_test.go": "2989c690a0907ef5c60886b89281742f77689090c398e1def900699236b2524b",
+      "internal/coverage/verdict.go": "e8af705875bd479cafa31a246de83f41058b275724f17f4c253abc239c15794c",
+      "internal/coverage/verdict_test.go": "7e3a07f964f2471522d21107153590b02ec4cd04b7a6e7d3bad19c9593a5c927",
+      "internal/coverage/zero_tolerance.go": "8d1ced97e59177d247cd8eb7553a3ff9b514a94ec520199d0e50e5fbafe3e3b9",
+      "internal/diff/contract_test.go": "18d1042407eb6675252f661ec8a4a130acfe9d5367932f18dffb7ca9bbf323b0",
+      "internal/diff/coverage_test.go": "256889ad0c98b424889bb01d25e258ceafc5030b359397382bc6c41a62505c75",
+      "internal/diff/diff_test.go": "0bf3e2a169903cba8b995e18ddf04c6fcd4b8ec3c503e8e37c7e32e3cb34f621",
+      "internal/explain/explain_test.go": "4a22eda08f042a4c52e9097d06996cfb069e2f9da453a987916208dae8d4ec6b",
+      "internal/ingest/annotations.go": "d1022951ab1eee1fb66aba548107a01b971d4212e2bef42a07e3a357eb787e03",
+      "internal/ingest/annotations_test.go": "6cd8f7a326beab66179393f68258371dec73ac8b8ac4edc231fa691dd611c161",
+      "internal/ingest/gotest.go": "45456df0c875153de4b8c2475139b1563db5ba1b59f858e138e210c9bb5afb0f",
+      "internal/ingest/gotest_test.go": "b8a751fc3e20fe6d4b4d98c7138bf48f1af45d4a245655dbb05ecfc2e5f8801f",
+      "internal/ingest/junit.go": "7c691e308b60c055a1731c4ab5f5580d978a6e10a4215637183c0f9c34f10042",
+      "internal/ingest/junit_test.go": "1dfe0ef3057f0306d421311bf184fbdb6531ca552d4e13f524136f7013c757d4",
+      "internal/ingest/merge.go": "2019fa97b67eed588cbaf9c823733fcbb1e7eb1979883cd76bbba2869132a6a5",
+      "internal/ingest/merge_cap_test.go": "7e7711cbdb1a0f44a57774f9409f52dda34be3cc1af0d78d3f3523a8ce5377fc",
+      "internal/ingest/order_test.go": "68917413909d5912ef23378897266a735602d3836fe5f0bb10a270b3c48728b3",
+      "internal/ingest/streamblock_encapsulation_test.go": "dce0aaa109519fafa5b478695bc200d1d3c04b0e0a89ef3479aed9de0ae56a05",
+      "internal/ingest/types.go": "029a70cd0d9b66ef1faeaf1c9158932d94ec8fe751c3274b1310318e56a992a3",
+      "internal/ingest/writer.go": "e3265ba741c696fa5569e464f93cad1abfcfe1ead9fb128753e9a740edcfa91c",
+      "internal/ingest/writer_test.go": "c63440ae1f03f93c095f0010c73180260448e9708d5df971d9a4ccde90c7bfac",
+      "internal/manifest/ai_templates.go": "2bae892116dece61e697a28677e64932ff7e8909a63b2fc4e1f07dac8ae2664f",
+      "internal/manifest/ai_templates_test.go": "cdf49fdb03e3327bf034d74124460474301ead688b65a27652ed383884d4b3dd",
+      "internal/manifest/annotation_conflict.go": "24f5bbe8ef282b2b9470bd597713ab33637aabd6ab16514733306de45bbb8c51",
+      "internal/manifest/annotation_conflict_test.go": "e5641a5d9b4e3ca1f33068878ceac87909ebfb43cc88459a60d80e2fc121b0e5",
+      "internal/manifest/canonical.go": "a772e56c35154e51ba3bc6950b1e5e91b162f5d0656db479e689f8c53500bca1",
+      "internal/manifest/canonical_test.go": "8cee96dc15b2727594237ecfa5e11c989a3bcd5920ed7fa0bcf3d9789b449051",
+      "internal/manifest/domain.go": "a15c21918b1b61f3af1cf0304a485801949ca6c66693676b2f3b10d7299e610c",
+      "internal/manifest/domain_tier_conflict.go": "a305b7702b02f5f2410ba98b9d94f3b45778b13a64cf553ea0c796f4ba5982ad",
+      "internal/manifest/fenced.go": "c200e38aa6676d0f04085496af7bd817ccb96fb2333eee6315e12b352997ca07",
+      "internal/manifest/fenced_test.go": "53f40ca617d4e4e66650a0b1b40cafbf3ea048783baf95f09c26067af456cf2c",
+      "internal/manifest/hook.go": "d46ce077b1748c6dba1d9cca1f563f578dd182442c231a1fca8c20aa5771e4f5",
+      "internal/manifest/hook_test.go": "d278ffb1f87a0507335dfc21d15427708b89d2b0e230ab81a297e6fe39ae3191",
+      "internal/manifest/manifest.go": "7ba32a1cfba2fd3f15c6ea0fcc7589b0807f0bc3eb240f822f52f0213ef4a472",
+      "internal/manifest/manifest_test.go": "2e5d3669bc73622072600a72f9f04d4beb863f7daf030907f8aa610625e2b4d7",
+      "internal/manifest/prepush.go": "f261f5e7a4a2a426fcfdc361f80e32ecba1e8ea8184fd8cf340155e0822f9c74",
+      "internal/manifest/prepush_test.go": "421c9f2f6c25538de14cdb0403e23b1d23eb41725c5e1b8d2761501eb9faa728",
+      "internal/manifest/refresh.go": "9a8925d6a9c0663180458dfe2122f35d06b068bd18f99428d2a9b8948bbdb535",
+      "internal/manifest/scaffold.go": "c9b6dfaefc5a49970143078e55a964b19004f57890594ac77707813859744a3a",
+      "internal/manifest/scaffold_tier_test.go": "968594dce16464b5e059c87c7f35261d761756c78e3e29becb0e7f7c286a9ef3",
+      "internal/manifest/schema_version_test.go": "46f14cfa8fccac5f2af3dd93bf633b3df703d6dc885d8bcb0989524f3bb5302e",
+      "internal/manifest/settings_annotation_test.go": "f97ac231ec9f6611d5c49628897644d9c389bc76e1548c0b1b0b956cc6e6ad07",
+      "internal/manifest/settings_specs_dir_test.go": "6e1f34a3902fc3bd9afd60ba04cf2719308596a0b0907384b366c058d19e6079",
+      "internal/manifest/settings_strictness_test.go": "8c1b485c9ca351baa83588f7d3ba96d938a36b5d8530d2a349dbbe5f730d93fc",
+      "internal/manifest/settings_tests_glob_test.go": "a8fbbdb519152f4b40a1d1936c4a9e7005eb896121e20b21da1eac8a6021d010",
+      "internal/manifest/settings_unknown_key_test.go": "0ab401c919c1e99369e935de9669a750928f4fe66ccb6eeb5cd2001fff0a06b2",
+      "internal/manifest/string_or_list.go": "a77615549c161029960fe22b808bbc27f64b62be9507bf74a4c4790e4e52dcb2",
+      "internal/manifest/templates.go": "0d2832609b6b4d7cae630fd6b0c7e69b4be4ca66a916082ce926715fbea53975",
+      "internal/manifest/tier_conflict.go": "36f19d3b5db604d07e42a0d2c1f3a0f60361d793357d69aaac74c934d1112924",
+      "internal/manifest/tier_conflict_message_test.go": "5e216f64ad52e95395fed4de7a93e4627fc13404ff868646f83a7f3856fa1730",
+      "internal/manifest/types.go": "62fd130d3b412ae6f69ec6434a628d28a95ac2eca42493775317981192c680fa",
+      "internal/migrate/rewrite_test.go": "1e03b64fefce083078e02f5ce658a0ce2d06bbc72c32080fd669ae6d85a279e6",
+      "internal/parser/parse_test.go": "15b470832c97e0dc345213574a048d9ec8893189c933eb921033a2e7cc940834",
+      "internal/resolver/dependents.go": "b0771072c7d8e82b319b58dedea5749efa5a45ffa5a06b35864b55b423e42fe0",
+      "internal/resolver/dependents_test.go": "b2b084dc5ae83e5fece86cd75d1dd8d9e63073db227484005375a46853247c1a",
+      "internal/resolver/resolve.go": "aa8785c10ced4083d9981471cb4e618571b51812ef27157080ead5af24f6ab4c",
+      "internal/resolver/resolve_test.go": "c45b4abef35558dbb9f1ea1868db899781a2740c02f18de9f3094bf363a79e9b",
+      "internal/resolver/suggestions.go": "8005017b74f497421cc194099bcdf3b4dc882caa7867effe25ffe54473de5a48",
+      "internal/reverse/adapter_go_test.go": "d9397f1a175b6e54793539f51161f2e1cb8f4f01a39b82e75d797b2f16ad43a6",
+      "internal/reverse/adapter_python_test.go": "0a9a3487c03693bc3169269140b876c82589a6c7c3a0dda7b70187dde806da73",
+      "internal/reverse/adapter_typescript_test.go": "6b69fb33d3210137902715c482292ac15ce2411bb2723b3c401c0eb97a3dd527",
+      "internal/reverse/detect_test.go": "99456be178f6e735d48dbf16eb03ca6d3ea57ea2a3233a91ae0bd0cb702eaea1",
+      "internal/reverse/enforcement_test.go": "e81ad42d69cdfa6b64167770548aa7eb2760700108b0c518cbfb2a785d0a638c",
+      "internal/reverse/engine_test.go": "6dc3c9e9e077bb043d5392b60877b848c10a85a7bf1868fd05c6533ae717f230",
+      "internal/reverse/gap_test.go": "feabe3fd8bd1fa3ad7bd7381b5128d1b6f4c45c454f3d03f9b4f162e21c4d8de",
+      "internal/reverse/id_collision_test.go": "33fc1534e4151858ce89ed96ff796f37f31ec8c730d9d2adb00fd2cc8422b057",
+      "internal/reverse/id_test.go": "a321f9e8ffb2387bbe6a1a1b9a3e6dadff726735ebf7afb884bacfd5b61b9b22",
+      "internal/reverse/test_grouping_test.go": "395035bd5e8679332389885bfaa560982ae68722b93b451c0bb4cff8886091fc",
+      "internal/schema/types.go": "b4e774032d08c9d13b0e47b6c8c6a4a6717b837aba0b9e2ff0a06a39a4e66200",
+      "internal/schema/validate.go": "8256e08377f408f008257d2fbd6eb6b992a2ad23d0a0c1b557a9a20479384d2f",
+      "internal/schema/validate_test.go": "8d5ec612480a255b26f35b170c3924f28bfcf3d0adf802430f14640f3a3d4ddd",
+      "internal/sync/strict_options_test.go": "b94ed9504cc6108729fe23f6ed9c56698a7decad95328df55f0eb6ac6223f599",
+      "internal/sync/sync_test.go": "a28c277594bddcf4e3b2aa92f9dc38029e94359a9849ac7bf1c72cafbeffef3a",
+      "internal/sync/zero_tolerance_test.go": "e8a0b1e434dae329251b4661308f736bb6f84b47db5361b882310ecadb729584",
+      "scripts/action_test.go": "8a0ea4f962ca25981e1272edf0241ff36dd92191f9cc0bda3ad6a8c91ad30eac",
+      "scripts/ci_workflow_test.go": "71b02d5f7ea33fff20b8d444e8401d884897c941993f82f344da6412ccff1ab0",
+      "scripts/commit_msg_test.go": "dad3bda587e6354f45e0e75e66a1954563746de74fcc6f7b0c2a9f5c518d4699",
+      "specs/spec-check.spec.yaml": "10729c13b4d1edbcf8b886be5c20d87591c42feacaaa9aa423db0835499590a5",
+      "specs/spec-coverage.spec.yaml": "17a0b0bab2fb2da0c92400619e2aa31e4349dd46aaf3d1e766f30cf1f3bd443d",
+      "specs/spec-ingest.spec.yaml": "f9b54101ec497b8b0e56121fca0165c8c1ec0d83c1fd02bbbbda7be161126ee0",
+      "specs/spec-manifest.spec.yaml": "14a394995b540542e17072b4d159c4fc6321821ad8d95d6c472dab397eccb5c6",
+      "specs/spec-vscode.spec.yaml": "dc736803148c967422232a7b1542330ed91641665a08dfcb2921e3f8572f8dfe",
+      "specter.yaml": "ec6988791f64fed38201e14a3d8280d4b05c1edf66389072358e86b50275f885",
+      "testdata/annotation/inputs.json": "7a4c70db5092c8e36d75706311b030df895a517bfbe445ae765d1988915d8a7c",
+      "testdata/annotation/measure.go": "a2f96ecf8dc2247a7bcf0aef872b5c54d5326a763acd436b87aa7c6fe8a16b06",
+      "testdata/annotation/measure.py": "10e4bd3040ed5c5a81dd7fd3ce72cc57eb4717193e730e2d9a13aca35f045e8f",
+      "vscode-extension/node_modules/typescript/lib/typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
+      "vscode-extension/node_modules/typescript/package.json": "822ef7ca6452205657b6288b066481ecf508bfbf43455d715cf7d3ec457561e6",
+      "vscode-extension/package-lock.json": "91a26170c75d67d7b3c7b2bc2c87ecd720f07172f8c43cac30aa6be4f935cb13",
+      "vscode-extension/package.json": "509e00d2d9f8de51d6b791423142692d77b22229b3cd685f0056ad4790c925a5",
+      "vscode-extension/src/__tests__/activation.test.ts": "9a3e18d8b18a2aa369b206655bdccfac905cef55481b8605a25a1e34f68b093d",
+      "vscode-extension/src/__tests__/annotations.test.ts": "9ea0c49e803692f54f39ee708e6ad7e4d616cf4cc4b263297a0485446bc91f8c",
+      "vscode-extension/src/__tests__/binary.test.ts": "bb1bf0648c55e9da09426021bc0f9c76c48978d20f2b55e3de3d2ae924b437ef",
+      "vscode-extension/src/__tests__/cliDefault.test.ts": "352299feca4cd7035085f25e3768d0f0a7c10a2bda3668997be02ed93042e9a5",
+      "vscode-extension/src/__tests__/client.test.ts": "a92e55b34924146161c970dfe173cb8be57d9444bbdf7248bcae2e9c422a4920",
+      "vscode-extension/src/__tests__/clientExitCode.test.ts": "060eaf8d7470416d210f65ab292498b350cf06d888123d63fec055768da137d3",
+      "vscode-extension/src/__tests__/commands.test.ts": "3225ff7c3ce392a861848e7c3411b5bb0abb5f15f99a701173e734f46f3537c3",
+      "vscode-extension/src/__tests__/coverage.test.ts": "04457f528f2e9140cfadfaf10562004cea55d404403b4bef1ecadef4c855aa9b",
+      "vscode-extension/src/__tests__/coverageIsolation.test.ts": "afee1f5fc7a0ef9e2c542f3b16b2d87234d61eb598ddc5ce513a455aaccae656",
+      "vscode-extension/src/__tests__/csp.test.ts": "157011964fd86de440e94827386ee6aee3238ceabd1cffcfc328f1350a466017",
+      "vscode-extension/src/__tests__/diagnostics.test.ts": "360ae7b86fa47ddc7980e861205e01fb6f759681b007863a18c26226b0a2e0d4",
+      "vscode-extension/src/__tests__/drift.test.ts": "8bfd463beb608090f26b69b24be7ec3f5aea8f269161b227035a7a47fc683021",
+      "vscode-extension/src/__tests__/extract.test.ts": "8c174744df1c22cff516dbbb8d32cf078074d77cc0731be69399d005b0ef40d8",
+      "vscode-extension/src/__tests__/insights.test.ts": "f1f4f6876eb66eed4de3719ecbf788df999cf0a3776e7530db303f3f0aa2b16e",
+      "vscode-extension/src/__tests__/navigation.test.ts": "7d38403c21fae6c707398adfe0120e10d0b432178358e6b42e54269f1b35e234",
+      "vscode-extension/src/__tests__/normalizedDocuments.test.ts": "9b7ed51a26db29aac9ed2d3d283630e7031f7ced3e54787de720cb01002f12cd",
+      "vscode-extension/src/__tests__/nullDocuments.test.ts": "64e9f830d4e2810fd8a6fb1e6ae87814c597f5bf8a25c4a3642c6a843b4c9cbe",
+      "vscode-extension/src/__tests__/privateCli.test.ts": "36583399927b6242ac69436e4ea449cf4c729656ca02437c49fdd27c35db8518",
+      "vscode-extension/src/__tests__/quickFix.test.ts": "1a485ede10fbb6d9b15ed5b24f11f8714d5786efcfde1066bfe22fb949f3a58a",
+      "vscode-extension/src/__tests__/shellInstall.test.ts": "a3badc0deee96afdc37a2aa7b721132966b567b9ac801750c9034fa6cf10c6e8",
+      "vscode-extension/src/__tests__/shellPath.test.ts": "e3e1a638abcf5a936488c0ecbeaebdc696a76974f98264f0c523ab6022085bad",
+      "vscode-extension/src/__tests__/stopReason.test.ts": "b0829d0fcebe165f0227059f9aa91d73768d88fa534b99bd4c70948f86a916c3",
+      "vscode-extension/src/__tests__/stopReasonIntegration.test.ts": "e1797eb49a8db6f15703f80905ba2134f04473865b79ca5f528abcae5a25d17e",
+      "vscode-extension/src/annotations.ts": "f0883098a8c4411368465dec7281cf193669309ccadc46db46f290c2b707fec8",
+      "vscode-extension/src/extension.ts": "06bed72ff2f7190e2b3b1134c50eeeb62a368e572b26e6f1e3221de95e68cd13"
+    },
+    "measured_paths_git_status": [
+      "A  specter/testdata/annotation/inputs.json",
+      "AM specter/testdata/annotation/measure.go",
+      "A  specter/testdata/annotation/measure.py",
+      "!! specter/vscode-extension/node_modules/"
+    ],
+    "measured_paths_dirty": true,
+    "tracked_measured_paths_dirty": true
+  },
+  "baseline_commit": "3c5a41db59253f741c7d6b545ac0590a52a06071",
+  "strictness": "threshold",
+  "discovered_files": [
+    "cmd/specter/annotation_model_test.go",
+    "cmd/specter/approval_gate_annotation_test.go",
+    "cmd/specter/c34_coverage_gaps_test.go",
+    "cmd/specter/check_concrete_test.go",
+    "cmd/specter/check_json_early_return_test.go",
+    "cmd/specter/check_json_exit_test.go",
+    "cmd/specter/check_test.go",
+    "cmd/specter/cli_docs_parity_test.go",
+    "cmd/specter/cli_test.go",
+    "cmd/specter/coverage_invalid_status_test.go",
+    "cmd/specter/coverage_json_determinism_test.go",
+    "cmd/specter/coverage_json_exit_test.go",
+    "cmd/specter/coverage_json_stop_reason_test.go",
+    "cmd/specter/coverage_percent_contract_test.go",
+    "cmd/specter/coverage_percent_surfaces_test.go",
+    "cmd/specter/coverage_results_order_test.go",
+    "cmd/specter/coverage_strictness_parity_test.go",
+    "cmd/specter/coverage_strictness_test.go",
+    "cmd/specter/coverage_test.go",
+    "cmd/specter/coverage_text_baseline_test.go",
+    "cmd/specter/coverage_threshold_zero_test.go",
+    "cmd/specter/declared_tier_governs_test.go",
+    "cmd/specter/diff_exit_code_test.go",
+    "cmd/specter/diff_size_cap_test.go",
+    "cmd/specter/diff_test.go",
+    "cmd/specter/doctor_fix_test.go",
+    "cmd/specter/doctor_manifest_check_test.go",
+    "cmd/specter/doctor_test.go",
+    "cmd/specter/domain_tier_and_deprecations_test.go",
+    "cmd/specter/exclude_discovery_test.go",
+    "cmd/specter/exclude_match_test.go",
+    "cmd/specter/exit_code_parity_test.go",
+    "cmd/specter/exit_scan_test.go",
+    "cmd/specter/explain_bundle_test.go",
+    "cmd/specter/explain_test.go",
+    "cmd/specter/failing_gates_test.go",
+    "cmd/specter/gate_routing_test.go",
+    "cmd/specter/help_command_test.go",
+    "cmd/specter/ingest_merge_empty_block_test.go",
+    "cmd/specter/ingest_merge_refusal_test.go",
+    "cmd/specter/ingest_stream_test.go",
+    "cmd/specter/ingest_test.go",
+    "cmd/specter/init_ai_test.go",
+    "cmd/specter/init_first_run_test.go",
+    "cmd/specter/init_hook_test.go",
+    "cmd/specter/init_schema_version_test.go",
+    "cmd/specter/init_test.go",
+    "cmd/specter/manifest_rejection_test.go",
+    "cmd/specter/parse_json_exit_test.go",
+    "cmd/specter/parse_production_test.go",
+    "cmd/specter/parse_required_test.go",
+    "cmd/specter/prepush_c37_test.go",
+    "cmd/specter/prepush_test.go",
+    "cmd/specter/resolve_subcmd_test.go",
+    "cmd/specter/reverse_json_write_test.go",
+    "cmd/specter/reverse_summary_test.go",
+    "cmd/specter/settings_annotation_cli_test.go",
+    "cmd/specter/settings_strict_scope_test.go",
+    "cmd/specter/stream_validation_test.go",
+    "cmd/specter/strict_assembled_test.go",
+    "cmd/specter/sync_strictness_exit_test.go",
+    "cmd/specter/sync_test.go",
+    "cmd/specter/v15_defect_fixtures_test.go",
+    "cmd/specter/watch_test.go",
+    "internal/checker/advisory_test.go",
+    "internal/checker/check_test.go",
+    "internal/checker/conflict_corpus_test.go",
+    "internal/checker/duplicate_ac_id_test.go",
+    "internal/checker/test_annotations_test.go",
+    "internal/checker/unreachable_annotation_test.go",
+    "internal/coverage/coverage_percent_test.go",
+    "internal/coverage/coverage_test.go",
+    "internal/coverage/gates_test.go",
+    "internal/coverage/results_test.go",
+    "internal/coverage/results_worst_status_test.go",
+    "internal/coverage/streams_complexity_test.go",
+    "internal/coverage/streams_source_order_test.go",
+    "internal/coverage/streams_test.go",
+    "internal/coverage/strict_test.go",
+    "internal/coverage/verdict_test.go",
+    "internal/diff/contract_test.go",
+    "internal/diff/coverage_test.go",
+    "internal/diff/diff_test.go",
+    "internal/explain/explain_test.go",
+    "internal/ingest/annotations_test.go",
+    "internal/ingest/gotest_test.go",
+    "internal/ingest/junit_test.go",
+    "internal/ingest/merge_cap_test.go",
+    "internal/ingest/order_test.go",
+    "internal/ingest/streamblock_encapsulation_test.go",
+    "internal/ingest/writer_test.go",
+    "internal/manifest/ai_templates_test.go",
+    "internal/manifest/annotation_conflict_test.go",
+    "internal/manifest/canonical_test.go",
+    "internal/manifest/fenced_test.go",
+    "internal/manifest/hook_test.go",
+    "internal/manifest/manifest_test.go",
+    "internal/manifest/prepush_test.go",
+    "internal/manifest/scaffold_tier_test.go",
+    "internal/manifest/schema_version_test.go",
+    "internal/manifest/settings_annotation_test.go",
+    "internal/manifest/settings_specs_dir_test.go",
+    "internal/manifest/settings_strictness_test.go",
+    "internal/manifest/settings_tests_glob_test.go",
+    "internal/manifest/settings_unknown_key_test.go",
+    "internal/manifest/tier_conflict_message_test.go",
+    "internal/migrate/rewrite_test.go",
+    "internal/parser/parse_test.go",
+    "internal/resolver/dependents_test.go",
+    "internal/resolver/resolve_test.go",
+    "internal/reverse/adapter_go_test.go",
+    "internal/reverse/adapter_python_test.go",
+    "internal/reverse/adapter_typescript_test.go",
+    "internal/reverse/detect_test.go",
+    "internal/reverse/enforcement_test.go",
+    "internal/reverse/engine_test.go",
+    "internal/reverse/gap_test.go",
+    "internal/reverse/id_collision_test.go",
+    "internal/reverse/id_test.go",
+    "internal/reverse/test_grouping_test.go",
+    "internal/schema/validate_test.go",
+    "internal/sync/strict_options_test.go",
+    "internal/sync/sync_test.go",
+    "internal/sync/zero_tolerance_test.go",
+    "scripts/action_test.go",
+    "scripts/ci_workflow_test.go",
+    "scripts/commit_msg_test.go",
+    "vscode-extension/src/__tests__/activation.test.ts",
+    "vscode-extension/src/__tests__/annotations.test.ts",
+    "vscode-extension/src/__tests__/binary.test.ts",
+    "vscode-extension/src/__tests__/cliDefault.test.ts",
+    "vscode-extension/src/__tests__/client.test.ts",
+    "vscode-extension/src/__tests__/clientExitCode.test.ts",
+    "vscode-extension/src/__tests__/commands.test.ts",
+    "vscode-extension/src/__tests__/coverage.test.ts",
+    "vscode-extension/src/__tests__/coverageIsolation.test.ts",
+    "vscode-extension/src/__tests__/csp.test.ts",
+    "vscode-extension/src/__tests__/diagnostics.test.ts",
+    "vscode-extension/src/__tests__/drift.test.ts",
+    "vscode-extension/src/__tests__/extract.test.ts",
+    "vscode-extension/src/__tests__/insights.test.ts",
+    "vscode-extension/src/__tests__/navigation.test.ts",
+    "vscode-extension/src/__tests__/normalizedDocuments.test.ts",
+    "vscode-extension/src/__tests__/nullDocuments.test.ts",
+    "vscode-extension/src/__tests__/privateCli.test.ts",
+    "vscode-extension/src/__tests__/quickFix.test.ts",
+    "vscode-extension/src/__tests__/shellInstall.test.ts",
+    "vscode-extension/src/__tests__/shellPath.test.ts",
+    "vscode-extension/src/__tests__/stopReason.test.ts",
+    "vscode-extension/src/__tests__/stopReasonIntegration.test.ts"
+  ],
+  "current_diagnostics": [
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "cmd/specter/diff_test.go:375 declares @ac AC-10 (also covered in internal/diff package, duplicated here for CLI smoke test) but the enclosing test produces no runner-visible spec-diff/AC-10 (also covered in internal/diff package, duplicated here for CLI smoke test) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/checker/conflict_corpus_test.go:149 declares @ac AC-03 but the enclosing test produces no runner-visible spec-check/AC-03 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/manifest/manifest_test.go:525 declares @ac AC-13 \u2014 when specter.yaml is absent, Defaults() returns a usable but the enclosing test produces no runner-visible spec-manifest/AC-13 \u2014 when specter.yaml is absent, Defaults() returns a usable token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/manifest/manifest_test.go:566 declares @ac AC-14 \u2014 the manifest package must be a pure, injectable unit with but the enclosing test produces no runner-visible spec-manifest/AC-14 \u2014 the manifest package must be a pure, injectable unit with token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:306 declares @ac AC-14 (v0.7.0 \u2014 context.additionalProperties tightened to false) but the enclosing test produces no runner-visible spec-parse/AC-14 (v0.7.0 \u2014 context.additionalProperties tightened to false) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:344 declares @ac AC-15 (v0.7.0 \u2014 AC metadata fields) but the enclosing test produces no runner-visible spec-parse/AC-15 (v0.7.0 \u2014 AC metadata fields) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:413 declares @ac AC-16 (v0.7.0 \u2014 parse-time cross-reference validation) but the enclosing test produces no runner-visible spec-parse/AC-16 (v0.7.0 \u2014 parse-time cross-reference validation) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:453 declares @ac AC-17 (v0.7.0 \u2014 optional title on spec) but the enclosing test produces no runner-visible spec-parse/AC-17 (v0.7.0 \u2014 optional title on spec) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/schema/validate_test.go:21 declares @ac AC-18 (v0.7.0 \u2014 internal enum validators) but the enclosing test produces no runner-visible spec-parse/AC-18 (v0.7.0 \u2014 internal enum validators) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:74 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:82 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:89 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:97 declares @ac AC-10 but the enclosing test produces no runner-visible spec-vscode/AC-10 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:443 declares @ac AC-56 but the enclosing test produces no runner-visible spec-vscode/AC-56 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:483 declares @ac AC-57 but the enclosing test produces no runner-visible spec-vscode/AC-57 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:611 declares @ac AC-58 but the enclosing test produces no runner-visible spec-vscode/AC-58 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:750 declares @ac AC-59 but the enclosing test produces no runner-visible spec-vscode/AC-59 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:801 declares @ac AC-60 but the enclosing test produces no runner-visible spec-vscode/AC-60 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/commands.test.ts:115 declares @ac AC-46 but the enclosing test produces no runner-visible spec-vscode/AC-46 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/commands.test.ts:29 declares @ac AC-43 but the enclosing test produces no runner-visible spec-vscode/AC-43 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/commands.test.ts:30 declares @ac AC-44 but the enclosing test produces no runner-visible spec-vscode/AC-44 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/coverageIsolation.test.ts:137 declares @ac AC-22 but the enclosing test produces no runner-visible spec-vscode/AC-22 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/diagnostics.test.ts:76 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/extract.test.ts:29 declares @ac AC-81 but the enclosing test produces no runner-visible spec-vscode/AC-81 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/insights.test.ts:177 declares @ac AC-17 but the enclosing test produces no runner-visible spec-vscode/AC-17 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/insights.test.ts:212 declares @ac AC-37 but the enclosing test produces no runner-visible spec-vscode/AC-37 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/insights.test.ts:276 declares @ac AC-39 but the enclosing test produces no runner-visible spec-vscode/AC-39 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1044 declares @ac AC-77 but the enclosing test produces no runner-visible spec-vscode/AC-77 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1231 declares @ac AC-78 but the enclosing test produces no runner-visible spec-vscode/AC-78 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:492 declares @ac AC-74 but the enclosing test produces no runner-visible spec-vscode/AC-74 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:534 declares @ac AC-75 but the enclosing test produces no runner-visible spec-vscode/AC-75 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:912 declares @ac AC-76 but the enclosing test produces no runner-visible spec-vscode/AC-76 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:524 declares @ac AC-61 but the enclosing test produces no runner-visible spec-vscode/AC-61 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:583 declares @ac AC-62 but the enclosing test produces no runner-visible spec-vscode/AC-62 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:608 declares @ac AC-63 but the enclosing test produces no runner-visible spec-vscode/AC-63 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:634 declares @ac AC-64 but the enclosing test produces no runner-visible spec-vscode/AC-64 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:657 declares @ac AC-65 but the enclosing test produces no runner-visible spec-vscode/AC-65 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:683 declares @ac AC-66 but the enclosing test produces no runner-visible spec-vscode/AC-66 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:747 declares @ac AC-67 but the enclosing test produces no runner-visible spec-vscode/AC-67 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:797 declares @ac AC-68 but the enclosing test produces no runner-visible spec-vscode/AC-68 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:833 declares @ac AC-69 but the enclosing test produces no runner-visible spec-vscode/AC-69 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:863 declares @ac AC-70 but the enclosing test produces no runner-visible spec-vscode/AC-70 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:892 declares @ac AC-71 but the enclosing test produces no runner-visible spec-vscode/AC-71 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:955 declares @ac AC-72 but the enclosing test produces no runner-visible spec-vscode/AC-72 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:991 declares @ac AC-73 but the enclosing test produces no runner-visible spec-vscode/AC-73 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/check_concrete_test.go:87 declares @ac AC-37 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/check_json_exit_test.go:349 declares @ac AC-29 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_json_exit_test.go:230 declares @ac AC-34 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_json_stop_reason_test.go:141 declares @ac AC-74 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_percent_contract_test.go:124 declares @ac AC-46 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_percent_contract_test.go:85 declares @ac AC-45 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_results_order_test.go:210 declares @ac AC-42 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_text_baseline_test.go:183 declares @ac AC-74 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/diff_exit_code_test.go:100 declares @ac AC-19 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/doctor_fix_test.go:313 declares @ac AC-24 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/doctor_fix_test.go:363 declares @ac AC-25 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/doctor_fix_test.go:396 declares @ac AC-26 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/exclude_match_test.go:11 declares @ac AC-44 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/exclude_match_test.go:39 declares @ac AC-45 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/init_schema_version_test.go:60 declares @ac AC-43 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/manifest_rejection_test.go:242 declares @ac AC-51 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/prepush_c37_test.go:177 declares @ac AC-69 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/settings_annotation_cli_test.go:203 declares @ac AC-57 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/settings_strict_scope_test.go:243 declares @ac AC-47 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/checker/advisory_test.go:189 declares @ac AC-41 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/checker/conflict_corpus_test.go:134 declares @ac AC-03 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/checker/conflict_corpus_test.go:253 declares @ac AC-43 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/diff/contract_test.go:106 declares @ac AC-18 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/diff/contract_test.go:172 declares @ac AC-20 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/diff/contract_test.go:68 declares @ac AC-17 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/manifest/canonical_test.go:118 declares @ac AC-69 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/manifest/settings_annotation_test.go:62 declares @ac AC-52 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/manifest/settings_specs_dir_test.go:73 declares @ac AC-46 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/migrate/rewrite_test.go:574 declares @ac AC-34 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/sync/sync_test.go:273 declares @ac AC-08 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/quickFix.test.ts:75 declares @ac AC-53 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    }
+  ],
+  "tightened_diagnostics": [
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "cmd/specter/diff_test.go:375 declares @ac AC-10 (also covered in internal/diff package, duplicated here for CLI smoke test) but the enclosing test produces no runner-visible spec-diff/AC-10 (also covered in internal/diff package, duplicated here for CLI smoke test) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/checker/conflict_corpus_test.go:149 declares @ac AC-03 but the enclosing test produces no runner-visible spec-check/AC-03 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/manifest/manifest_test.go:525 declares @ac AC-13 \u2014 when specter.yaml is absent, Defaults() returns a usable but the enclosing test produces no runner-visible spec-manifest/AC-13 \u2014 when specter.yaml is absent, Defaults() returns a usable token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/manifest/manifest_test.go:566 declares @ac AC-14 \u2014 the manifest package must be a pure, injectable unit with but the enclosing test produces no runner-visible spec-manifest/AC-14 \u2014 the manifest package must be a pure, injectable unit with token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:306 declares @ac AC-14 (v0.7.0 \u2014 context.additionalProperties tightened to false) but the enclosing test produces no runner-visible spec-parse/AC-14 (v0.7.0 \u2014 context.additionalProperties tightened to false) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:344 declares @ac AC-15 (v0.7.0 \u2014 AC metadata fields) but the enclosing test produces no runner-visible spec-parse/AC-15 (v0.7.0 \u2014 AC metadata fields) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:413 declares @ac AC-16 (v0.7.0 \u2014 parse-time cross-reference validation) but the enclosing test produces no runner-visible spec-parse/AC-16 (v0.7.0 \u2014 parse-time cross-reference validation) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/parser/parse_test.go:453 declares @ac AC-17 (v0.7.0 \u2014 optional title on spec) but the enclosing test produces no runner-visible spec-parse/AC-17 (v0.7.0 \u2014 optional title on spec) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "internal/schema/validate_test.go:21 declares @ac AC-18 (v0.7.0 \u2014 internal enum validators) but the enclosing test produces no runner-visible spec-parse/AC-18 (v0.7.0 \u2014 internal enum validators) token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:74 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:82 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:89 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/client.test.ts:97 declares @ac AC-10 but the enclosing test produces no runner-visible spec-vscode/AC-10 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:443 declares @ac AC-56 but the enclosing test produces no runner-visible spec-vscode/AC-56 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:483 declares @ac AC-57 but the enclosing test produces no runner-visible spec-vscode/AC-57 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:611 declares @ac AC-58 but the enclosing test produces no runner-visible spec-vscode/AC-58 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:750 declares @ac AC-59 but the enclosing test produces no runner-visible spec-vscode/AC-59 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/clientExitCode.test.ts:801 declares @ac AC-60 but the enclosing test produces no runner-visible spec-vscode/AC-60 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/commands.test.ts:115 declares @ac AC-46 but the enclosing test produces no runner-visible spec-vscode/AC-46 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/commands.test.ts:29 declares @ac AC-43 but the enclosing test produces no runner-visible spec-vscode/AC-43 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/commands.test.ts:30 declares @ac AC-44 but the enclosing test produces no runner-visible spec-vscode/AC-44 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/coverageIsolation.test.ts:137 declares @ac AC-22 but the enclosing test produces no runner-visible spec-vscode/AC-22 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/diagnostics.test.ts:76 declares @ac AC-04 but the enclosing test produces no runner-visible spec-vscode/AC-04 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/extract.test.ts:29 declares @ac AC-81 but the enclosing test produces no runner-visible spec-vscode/AC-81 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/insights.test.ts:177 declares @ac AC-17 but the enclosing test produces no runner-visible spec-vscode/AC-17 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/insights.test.ts:212 declares @ac AC-37 but the enclosing test produces no runner-visible spec-vscode/AC-37 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/insights.test.ts:276 declares @ac AC-39 but the enclosing test produces no runner-visible spec-vscode/AC-39 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1044 declares @ac AC-77 but the enclosing test produces no runner-visible spec-vscode/AC-77 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:1231 declares @ac AC-78 but the enclosing test produces no runner-visible spec-vscode/AC-78 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:492 declares @ac AC-74 but the enclosing test produces no runner-visible spec-vscode/AC-74 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:534 declares @ac AC-75 but the enclosing test produces no runner-visible spec-vscode/AC-75 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/normalizedDocuments.test.ts:912 declares @ac AC-76 but the enclosing test produces no runner-visible spec-vscode/AC-76 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:524 declares @ac AC-61 but the enclosing test produces no runner-visible spec-vscode/AC-61 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:583 declares @ac AC-62 but the enclosing test produces no runner-visible spec-vscode/AC-62 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:608 declares @ac AC-63 but the enclosing test produces no runner-visible spec-vscode/AC-63 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:634 declares @ac AC-64 but the enclosing test produces no runner-visible spec-vscode/AC-64 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:657 declares @ac AC-65 but the enclosing test produces no runner-visible spec-vscode/AC-65 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:683 declares @ac AC-66 but the enclosing test produces no runner-visible spec-vscode/AC-66 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:747 declares @ac AC-67 but the enclosing test produces no runner-visible spec-vscode/AC-67 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:797 declares @ac AC-68 but the enclosing test produces no runner-visible spec-vscode/AC-68 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:833 declares @ac AC-69 but the enclosing test produces no runner-visible spec-vscode/AC-69 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:863 declares @ac AC-70 but the enclosing test produces no runner-visible spec-vscode/AC-70 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:892 declares @ac AC-71 but the enclosing test produces no runner-visible spec-vscode/AC-71 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:955 declares @ac AC-72 but the enclosing test produces no runner-visible spec-vscode/AC-72 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/nullDocuments.test.ts:991 declares @ac AC-73 but the enclosing test produces no runner-visible spec-vscode/AC-73 token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/check_concrete_test.go:87 declares @ac AC-37 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/check_json_exit_test.go:349 declares @ac AC-29 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_json_exit_test.go:230 declares @ac AC-34 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_json_stop_reason_test.go:141 declares @ac AC-74 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_percent_contract_test.go:124 declares @ac AC-46 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_percent_contract_test.go:85 declares @ac AC-45 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_results_order_test.go:210 declares @ac AC-42 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/coverage_text_baseline_test.go:183 declares @ac AC-74 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/diff_exit_code_test.go:100 declares @ac AC-19 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/doctor_fix_test.go:313 declares @ac AC-24 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/doctor_fix_test.go:363 declares @ac AC-25 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/doctor_fix_test.go:396 declares @ac AC-26 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/exclude_match_test.go:11 declares @ac AC-44 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/exclude_match_test.go:39 declares @ac AC-45 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/init_schema_version_test.go:60 declares @ac AC-43 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/manifest_rejection_test.go:242 declares @ac AC-51 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/prepush_c37_test.go:177 declares @ac AC-69 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/settings_annotation_cli_test.go:203 declares @ac AC-57 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "cmd/specter/settings_strict_scope_test.go:243 declares @ac AC-47 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/checker/advisory_test.go:189 declares @ac AC-41 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/checker/conflict_corpus_test.go:134 declares @ac AC-03 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/checker/conflict_corpus_test.go:253 declares @ac AC-43 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/diff/contract_test.go:106 declares @ac AC-18 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/diff/contract_test.go:172 declares @ac AC-20 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/diff/contract_test.go:68 declares @ac AC-17 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/manifest/canonical_test.go:118 declares @ac AC-69 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/manifest/settings_annotation_test.go:62 declares @ac AC-52 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/manifest/settings_specs_dir_test.go:73 declares @ac AC-46 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/migrate/rewrite_test.go:574 declares @ac AC-34 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "internal/sync/sync_test.go:273 declares @ac AC-08 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    },
+    {
+      "kind": "unreachable_annotation_unknown",
+      "severity": "warning",
+      "message": "vscode-extension/src/__tests__/quickFix.test.ts:75 declares @ac AC-53 but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined",
+      "spec_id": ""
+    }
+  ],
+  "added_diagnostics": [],
+  "counts": {
+    "files": 150,
+    "current": 76,
+    "tightened": 76,
+    "added": 0,
+    "current_unique_source_annotations": 76,
+    "added_unique_source_annotations": 0,
+    "current_by_kind": {
+      "unreachable_annotation": 45,
+      "unreachable_annotation_unknown": 31
+    }
+  }
+}

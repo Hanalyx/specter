@@ -196,10 +196,10 @@ specter check [--json] [--tier <n>] [--strict] [--test] [--concrete]
 | `domain_tier_conflict` | warning, error under `--strict` | A spec's declared `tier:` disagrees with the `tier` its `domains.<name>` entry asserts. The declared tier governs and the domain tier resolves nothing. Appears in `--json` as well as text. |
 | `unknown_spec_ref` | error (under `--test`) | A test annotates `@spec <id>` but no spec with that ID was parsed. Emitted only under `--test`. |
 | `unknown_ac_ref` | error (under `--test`) | A test annotates `@ac AC-NN` but the spec has no AC with that ID. Emitted only under `--test`. |
-| `unreachable_annotation` | by `settings.strictness`: annotation→suppressed, threshold→warning, zero-tolerance→error. `--strict` promotes it to error | Source-comment `@ac` whose enclosing test produces no runner-visible `<spec-id>/AC-NN` token (Convention A) and no runtime print (Convention B). Such annotations would silently demote under `coverage --strict`. Per-file off-switch: `// @reachable manual` (`# @reachable manual` for Python). Added in v0.13.0. |
+| `unreachable_annotation` | by `settings.strictness`: annotation→suppressed, threshold→warning, zero-tolerance→error. `--strict` promotes it to error | No supported static route selects the exact source spec/AC pair for the enclosing test. The message names file:line, the source AC and that pair; it does not claim a test ran or promise that adding script output resolves it. Per-file off-switch: `// @reachable manual` (`# @reachable manual` for Python). Added in v0.13.0. |
 | `annotation_conflict` | warning | The manifest declares both `settings.strictness` and a `settings.annotation` block. The block takes precedence and the strictness value is ignored. Emitted by `check`, `coverage` and `sync`. The exit code is unchanged by it. |
 | `dependency_coverage` | warning | Reported by `coverage` and `sync` about a spec whose dependency is itself below threshold. |
-| `unreachable_annotation_unknown` | warning (regardless of strictness) | The reachability scanner could not recognize the test shape (custom helper, non-Go/TS/Python language, dynamically-generated tests). Soft form of the above; never fails a gate. Same off-switch suppresses it. Added in v0.13.0. |
+| `unreachable_annotation_unknown` | warning (regardless of strictness) | Static reachability cannot be determined. Names, output routes or test registration may exceed the supported forecast. The message retains file:line and the source AC without assigning an exact cause. This can persist after actual ingest selects the pair; never fails a gate. Same off-switch suppresses it. Added in v0.13.0. |
 
 When a constraint has a `type` (e.g. `security`, `performance`), it appears in parentheses after the constraint ID so diagnostics can be grouped by category.
 
@@ -230,14 +230,15 @@ Generate a spec-to-test traceability matrix. Scans test files for `@spec` and `@
 **Synopsis:**
 
 ```
-specter coverage [--json] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
+specter coverage [--json] [--constraints] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
 ```
 
 **Options:**
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--json` | none | Output the coverage report as JSON. |
+| `--json` | none | Output the coverage report as JSON. Each measured entry includes a `criteria` array in declaration order. Each row names the criterion (`ac_id`), its coverage `status`, the worst recorded `result_status` across streams (null if absent), and its annotating `files`. |
+| `--constraints` | off | List each constraint and the criteria that cite it. Show annotation paths and lines, recorded run statuses and streams, and criterion approvals. Each row shows its evidence policy and, for a waiver, the reason. The text row ends with a `Missing:` line listing citation, run result or dated approval gaps, or `none`. With `--json`, the same document includes a `constraints` array. A refused measurement returns an empty array. The flag preserves the coverage verdict and exit code. |
 | `--failing` | none | Show only specs below 100% coverage in the table. Summary header still reflects the full report. When all specs are at 100%, emits a single-line confirmation instead of an empty table. Added in v0.9.2. |
 | `--strict` | none | Require `.specter-results.json` and treat any annotated AC whose status is not `passed` as uncovered, across **all tiers**. Missing file is a hard failure; empty file emits a warning and proceeds. Pairs with `specter ingest`. Added in v0.10. |
 | `--scope <domain>` | none | Narrow `--strict`'s demand to ACs of specs in the named `specter.yaml` domain. Specs outside the domain fall back to v0.9 boolean-passed logic. Enables staged adoption. Requires `--strict`; unknown domain fails fast. Added in v0.10. |
@@ -273,7 +274,7 @@ def test_user_registration_AC_01_valid_returns_201():
 // @spec user-registration
 // @ac AC-01
 func TestUserRegistration(t *testing.T) {
-    t.Run("user-registration/AC-01 valid returns 201", func(t *testing.T) {
+    t.Run("user-registration/AC-01/valid returns 201", func(t *testing.T) {
         // ...
     })
 }
@@ -707,6 +708,8 @@ specter doctor [--fix] [--dry-run] [--yes]
 | `--dry-run` | With `--fix`, print what would change without writing files. Skips the beta prompt. |
 | `--yes`, `-y` | Skip the `--fix` beta confirmation prompt for non-interactive use. |
 
+If the prompt receives no bytes before EOF, as with `specter doctor --fix </dev/null`, the command exits 1 and leaves all files unchanged. Use `--yes` to apply repairs in CI.
+
 **Checks performed:**
 
 | Check | PASS | WARN | FAIL |
@@ -715,7 +718,9 @@ specter doctor [--fix] [--dry-run] [--yes]
 | `spec-files` | ≥1 `.spec.yaml` found | n/a | No spec files found |
 | `parse` | All specs parse cleanly | n/a | Parse errors in ≥1 spec |
 | `annotations` | `@spec`/`@ac` annotations found in tests | No annotations found | n/a |
-| `coverage` | All specs meet tier thresholds | n/a | ≥1 spec below threshold |
+| `coverage` | All specs meet tier thresholds | No specs or a parse error | A spec falls below its threshold or required results are missing |
+
+The coverage check prints the covered and total criterion counts when it can measure coverage. A failed check makes plain `doctor` exit 1. If required results are missing, run `specter ingest`. For structural coverage, a workspace without a declared `settings.annotation` block can set `settings.strictness: annotation` in `specter.yaml`.
 
 **Example (happy path):**
 
@@ -727,8 +732,8 @@ specter doctor
   manifest     [PASS]  specter.yaml found at specter.yaml
   spec-files   [PASS]  5 spec file(s) discovered
   parse        [PASS]  All specs parse cleanly
-  annotations  [WARN]  No @spec/@ac annotations found in test files
-  coverage     [WARN]  No specs to check coverage for
+  annotations  [PASS]  5 annotation(s) found across 5 test file(s)
+  coverage     [PASS]  All 5 spec(s) meet coverage thresholds (33/33 ACs covered)
 
 Result: OK — project is ready for `specter sync`
 ```
@@ -779,15 +784,21 @@ Show coverage status and annotation examples for a spec's acceptance criteria.
 **Synopsis:**
 
 ```
-specter explain <spec-id>[:<ac-id>]
+specter explain <spec-id>[:<ac-id>] [--json]
 ```
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Write one JSON document for a spec or criterion lookup. A successful lookup returns `spec_id` and `criteria`. With required results missing, rows read `no_results` and the `hint` field gives the remedy. An unknown spec or criterion exits 1 with `stop_reason.kind` set to `unknown_scope`. |
 
 **Arguments:**
 
 | Argument | Description |
 |----------|-------------|
-| `<spec-id>` | The spec ID to explain. Lists all ACs with COVERED/UNCOVERED status. |
-| `<spec-id>:<ac-id>` | Show full details and annotation example for one AC. |
+| `<spec-id>` | The spec ID to explain. Lists each criterion, its status and its annotating test files. |
+| `<spec-id>:<ac-id>` | Show one criterion and its annotating files, or an annotation example when it has none. |
+
+The card and detail use the same coverage verdict. An annotated criterion with a failed result reads `UNCOVERED` in threshold mode and keeps its test paths. A declared annotation policy labels a criterion without a test `NO TEST`. If required results are missing, every criterion reads `NO RESULTS`, its known paths remain visible, and a successful explanation exits 0. Run `specter ingest`, or select structural coverage in the manifest when there is no declared annotation block.
 
 **Example:**
 
@@ -835,7 +846,7 @@ Re-run the full sync pipeline whenever spec or test files change. Uses `fsnotify
 specter watch
 ```
 
-Runs once immediately on startup, then re-runs on every `.spec.yaml` or test file change. Press `Ctrl+C` to stop.
+Watch reads the manifest at the start of each cycle and reads the results file when the cycle reaches coverage. The first cycle runs at startup. After editing the manifest or ingesting results, save a spec or test file to trigger the next cycle. If required results are missing, the cycle prints `FAIL  coverage` with the remedy and watch keeps running. Press `Ctrl+C` to stop.
 
 **Example:**
 
@@ -931,6 +942,119 @@ Without `--exit-code`, exit is 0 for both kinds: `diff` is a diagnostic surface 
 
 ---
 
+### `specter classify`
+
+Use `specter classify BASE..HEAD` to list the files a push changes or to keep
+implementation changes out of a test-only phase. Pass exactly one range with
+two explicit ends. Each end must resolve to a commit. Specter compares the two
+committed trees directly, even when their histories diverge. Staged and
+unstaged edits have no effect. A deletion uses the old path. A rename counts
+as a deletion at the old path and an addition at the new path, so the two
+paths can land in different buckets.
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--forbid <buckets>` | none | Select a comma-separated list from `test`, `spec`, `doc`, `implementation` and `other`. A nonempty selected bucket triggers exit 11 when all file comparisons succeed. |
+| `--json` | off | Write the report as JSON. |
+
+#### Reading the report
+
+Text lists `test`, `spec`, `doc`, `implementation` and `other` in that order.
+The first four use the pre-push hook's rules. For example,
+`calc_test.go` is a test, `calc.spec.yaml` is a spec, and `README.md` is a
+doc. A new or deleted `calc.go` counts as implementation. A path outside the
+four categories, such as `go.mod`, goes in `other`. For a modified Go
+implementation file, Specter compares the committed versions after canonical
+formatting. If they match, the path goes in the separate `formatting_only`
+list. A whitespace edit to Python implementation code stays in `implementation`.
+
+JSON stdout holds one document. Read each bucket by name. Clients can ignore
+new fields on report rows.
+
+| Field | Contents |
+|-------|----------|
+| `buckets` | An object with all five keys. Each value has a `files` array of repository-relative paths in ascending byte order and a `count` equal to its length. An empty bucket has `count: 0` and `files: []`. |
+| `formatting_only` | Paths in ascending byte order. Every changed path occurs exactly once across the five file lists and this array. |
+| `forbidden_buckets` | Nonempty buckets selected by `--forbid`, in text bucket order. Read their paths from `buckets`. Repeated names count once. |
+| `compare_failures` | One row per failed file comparison, with `path` and `reason`, sorted by path in ascending byte order. The path also appears in `buckets.implementation.files`. |
+
+All three top-level arrays are present even when empty. Repeating a run with
+the same range, flags and repository state produces byte-identical stdout in
+the chosen format. Selecting buckets leaves their counts and paths intact.
+The hook ignores `other` and `formatting_only` when deciding whether to block
+a push. An annotation change can let a push through the hook. It does not
+clear a forbidden bucket in `classify`.
+
+#### Checking a build phase
+
+In a Git repository whose current commit has a parent, compare that commit
+with its first parent. Resolve the tip once so both commands use the same pair.
+
+```sh
+head=$(git rev-parse --verify 'HEAD^{commit}') &&
+base=$(git rev-parse --verify "${head}^1^{commit}") &&
+specter classify "$base..$head"
+```
+
+To enforce a phase rule, pass the forbidden buckets and keep the JSON report
+even when the command exits nonzero. For example, if the only change is
+`var X = 1` to `var X = 2` in `example.go`, this prints the report and then
+`classify exit 11`.
+
+```sh
+(
+    status=0
+    specter classify "$base..$head" --json --forbid implementation,other || status=$?
+    printf 'classify exit %s\n' "$status" >&2
+    exit "$status"
+)
+```
+
+For that change, `buckets.implementation` has `count: 1` and
+`files: ["example.go"]`. The `forbidden_buckets` array contains
+`"implementation"`. If Specter cannot read or parse the modified file, it
+finishes the other paths, reports the failure and exits 12 even if a forbidden
+bucket contains a file. With all comparisons complete and no forbidden hits,
+it exits 0. Both formats return the same codes.
+
+For an existing remote ref, use the old remote commit as the base and the
+pushed commit as the head. For a new branch, the hook uses the merge base of
+the pushed commit and `origin/HEAD`. A driver reads the local commit ID from
+the pre-push input line for that ref. For example, when pushing a new branch
+named `topic`, use its tip even if a different branch is checked out.
+
+```sh
+if head=$(git rev-parse --verify 'refs/heads/topic^{commit}') &&
+    base=$(git merge-base "$head" origin/HEAD); then
+    specter classify "$base..$head"
+fi
+```
+
+Skip the call when there is no merge base or the push deletes a branch. These
+hook cases supply no pair of trees. A zero SHA cannot serve as an endpoint.
+
+#### Refusals before classification
+
+Bad range or selector syntax exits 1 with stop kind `invalid_flag`. Examples
+include `HEAD...HEAD`, an omitted end, multiple ranges, an empty or unknown
+selector, and `--forbid formatting_only`. Only buckets can be forbidden.
+
+An unresolved commit, a range Git cannot list, or a listed path with invalid
+UTF-8 exits 1 with stop kind `unmet_precondition`. One invalid path refuses
+the whole range. Stderr and the decoded JSON `stop_reason.message` name
+every invalid path in escaped ASCII. Names that differ by a raw byte such as
+`0xfe` or `0xff` remain distinct. This rule applies only to `classify`. The
+hook still permits a push that changes only files in `other`.
+
+On these refusals stderr names the cause and text stdout is empty. With
+`--json`, stdout holds one stop document with `entries: []`, a zeroed
+`summary`, `spec_candidates_count: 0` and `stop_reason` with `kind` and
+`message`. It omits the four report fields. To see a measured empty range,
+run `specter classify HEAD..HEAD --json` in a repository with a commit. It
+exits 0 and returns all five empty buckets.
+
+---
+
 ### `specter ingest`
 
 Convert CI-native test output (JUnit XML, `go test -json`) into `.specter-results.json`, the file `specter coverage --strict` reads to demote annotated-but-failing ACs. Added in v0.10.
@@ -938,11 +1062,11 @@ Convert CI-native test output (JUnit XML, `go test -json`) into `.specter-result
 **Synopsis:**
 
 ```
-specter ingest [--junit <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose]
-specter ingest --merge <path> [--merge <path>...] [--output <path>]
+specter ingest [--junit <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose] [--json]
+specter ingest --merge <path> [--merge <path>...] [--output <path>] [--json]
 ```
 
-At least one of `--junit`, `--go-test` or `--merge` is required. Both flags accept glob patterns and may be repeated. Multiple sources can be combined in one invocation; results are merged by the worst-status-wins rule.
+Pass one or more runner files with `--junit` or `--go-test`, or pass results files with `--merge`. All three flags accept repeated paths and glob patterns. Quote each glob to let Specter expand it.
 
 **Options:**
 
@@ -950,8 +1074,9 @@ At least one of `--junit`, `--go-test` or `--merge` is required. Both flags acce
 |--------|---------|-------------|
 | `--junit <path>` | none | JUnit XML file (vitest, jest, pytest, playwright). Accepts glob patterns; may be repeated. |
 | `--go-test <path>` | none | Newline-delimited JSON from `go test -json`. Accepts glob patterns; may be repeated. |
+| `--json` | off | Write the contribution report to stdout as JSON. |
 | `--output <path>` | `.specter-results.json` | Where to write the merged results. |
-| `--verbose` | none | Emit one stderr line per dropped testcase (testcases without a recognizable `(spec_id, ac_id)` annotation). Off by default; the summary line is always emitted. |
+| `--verbose` | none | Emit one stderr line per dropped testcase (testcases without a recognizable `(spec_id, ac_id)` annotation). Successful runner ingestion prints the summary even without this flag. |
 | `--stream <name>` | none | Label every entry this run produces with a stream name, and record what the run observed in a top-level `streams` block. Any non-empty name is valid; an empty one is refused. Omit the flag for an unlabeled file, which reads as the `default` stream and is byte-identical to what earlier versions wrote. |
 | `--merge <path>` | none | Build the output from the named results files alone. May be repeated. Cannot be combined with `--junit`, `--go-test` or `--stream`. |
 
@@ -966,23 +1091,112 @@ across runs is wrong: a criterion that passed in the previous run and produced
 no entry in this one would keep its stale passing entry. So a stream re-run
 replaces that stream rather than layering on top of it.
 
-The `streams` block records inputs scanned, results extracted, and packages that
-produced zero test events. That third count is named for what was observed, not
-diagnosed. A package that emitted no test event may have failed to build, may
-have had every test filtered out, or may have no tests, and `ingest` cannot tell
-those apart from runner output.
+In runner mode, `--stream NAME` writes a `streams` row in the results file
+even when extraction finds nothing. Merge carries forward the rows its inputs
+declare. With
+`--json`, every runner input reports `zero_test_event_packages` on stdout,
+even in an unlabeled run. This counts Go packages for which the runner
+reported a terminal package event and no test events. JUnit inputs report
+zero. A nonzero count can mean a build failed, all tests were filtered out,
+or the package had no tests.
 
-**Diagnostics:** every run writes to stderr a summary line:
+**JSON output**
+
+After writing the results file, `--json` replaces the `Wrote N result entries`
+line on stdout with one document. A successful run exits 0. Its report has
+`ok: true`, the producer `mode`, the `output_file` path and `entries_written`.
+The last field counts entries in the written file. Adding `--json` preserves
+the results-file bytes and stderr, including warnings and `--verbose` lines.
+Clients should allow additional fields on rows.
+
+If writing the text line or JSON report to stdout returns an error, ingest
+prints the write error on stderr and exits 1. The selected results file has
+already been written and keeps its contents.
+
+In **runner** mode, `inputs` has one row per file occurrence. It keeps
+argument order and expands each glob in place. Each row gives the expanded
+`file`, its `kind` (`junit` or `go-test`) and these counts:
+
+| Field | What it counts |
+|-------|----------------|
+| `scanned` | JUnit test cases or completed Go tests in this input. |
+| `extracted` | Distinct `(spec_id, ac_id)` pairs selected from this input. |
+| `dropped` | Scanned cases that supplied no pair. |
+
+The `extracted_tests` and `dropped_tests` arrays give the original names in
+parser order. A case supplying two pairs has one name. Two cases with the same
+name appear twice. An empty list is `[]`. The top-level `totals` holds the
+same three counts as the stderr summary. Its `extracted` counts distinct
+pairs across all inputs, so adding the per-file counts can give a larger
+number. With `--stream NAME`, `streams` contains one row with that name, the
+run's counts, both name lists in input order, and the sum of the zero-event
+package counts. Without a stream name, the report has `streams: []`.
+
+In **merge** mode, `input_files` lists every results-file occurrence, including
+repeated paths and files with no entries. The `streams` rows are sorted by
+`name`. Each row gives its surviving `entries_written` and its `sources`
+in input order. A file is a source if it declares that stream or supplies an
+entry for it. Unlabeled entries belong to `default`. A stream that ran and
+declared zero results still has a row.
+
+Each source gives its `file`. Its `counts_recorded` is true when that file
+declares a row for the stream. The stream's `recorded_counts` sums
+`scanned`, `extracted` and `zero_test_event_packages` from those rows.
+A missing count contributes zero. A repeated file counts each time.
+If no source declares a row for the stream, `recorded_counts` is `null`. Merge inputs do not store dropped counts or
+runner names, so `dropped`, `extracted_tests` and `dropped_tests` are
+`null` on each stream row. The top-level `totals` object has `null` for all
+three counts because merge did not scan runner files.
+
+For example, run these commands in an empty directory:
+
+```sh
+printf '%s\n' '<testsuite><testcase name="parcel/AC-01"/></testsuite>' > unit.xml
+specter ingest --junit unit.xml --stream ci --output ci.json --json
+specter ingest --merge ci.json --merge ci.json --output merged.json --json
+```
+
+The runner reports one scanned case and one extracted pair. The merge lists
+`ci.json` twice. Its `ci` row has `recorded_counts.extracted` equal to 2 and
+`entries_written` equal to 1 because both inputs supplied the same pair.
+
+**Refusals.** After flag parsing, a refused run exits 1 and writes the diagnostic
+to stderr. With `--json`, stdout carries the shared stop document: `entries: []`,
+a zeroed coverage `summary`, `spec_candidates_count: 0` and `stop_reason`.
+Read `stop_reason.kind` for the category and `stop_reason.message` for the cause.
+Missing input flags, conflicting flags, an empty stream name or a malformed
+glob give `invalid_flag`. An unmatched glob, a missing or unreadable input,
+malformed JUnit XML or merge JSON, or an oversized merge input gives
+`unmet_precondition`. A refused merge or a failed results-file write also gives
+`unmet_precondition`. The Go reader skips malformed JSON lines. For example,
+`specter ingest --json` exits 1 with `invalid_flag`. If validation refuses
+a prospective merge, an existing output file keeps its original bytes.
+
+**Diagnostics.** Successful runner ingestion writes this line to stderr:
 
 ```
 Scanned N test cases; extracted M (spec_id, ac_id) pairs; dropped K with no runner-visible annotation.
 ```
 
-If `M` is 0 despite `N` being non-zero, your tests carry annotations only in source comments, and those are invisible to `ingest` by design. See the explainer's Conventions A (test title) and B (runtime `t.Log`) for migrating.
+Merge instead reports how many files it read, how many result entries it
+wrote and how many streams the merged block declares.
+
+When a run reads two or more runner files without `--stream`, it prints one
+warning after the summary for each file that supplied zero results. Warnings
+follow flag order, with each glob expanded in place. For example:
+
+```text
+warn: input "unit.jsonl" scanned 2 test cases; extracted 0 results
+```
+
+A count of zero means the file supplied no test cases. A positive count means
+ingest found test cases but extracted no criterion pairs from them.
+
+If tests use annotations only in source comments, ingest needs the runner to emit them in its output. See the explainer's Conventions A (test title) and B (runtime `t.Log`) for migrating.
 
 **Annotation extraction:**
 
-Each test needs a discoverable `(spec_id, ac_id)` pair or it's dropped silently. Sources in order of preference:
+Each test needs a discoverable `(spec_id, ac_id)` pair to contribute a result. Sources in order of preference:
 
 1. **Test name.** `spec-id/AC-NN` or `spec-id:AC-NN` embedded in the test case name.
 2. **Classname.** same pattern, parsed from the JUnit `classname` attribute.
@@ -1141,10 +1355,4 @@ specs/generated/
 code, which command emits it, the condition, and its stability. No command may
 emit a code that is not allocated there.
 
-This page deliberately keeps no second registry. It carried one, listing two of
-the six codes the binary emits, and a reader who trusted it would not have known
-that `coverage` and `sync` can exit `2`, `3` or `20`, or that `diff --exit-code`
-exits `10`. Two registries drift, and the one nobody tests drifts first.
-
-Command sections below explain what a code means for that command. For the set
-itself, read the authority.
+The command sections above explain how to interpret each verdict.

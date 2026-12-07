@@ -1,0 +1,4 @@
+{"Action": "run", "Package": "demo", "Test": "TestPlainOne"}
+{"Action": "pass", "Package": "demo", "Test": "TestPlainOne"}
+{"Action": "run", "Package": "demo", "Test": "TestPlainTwo"}
+{"Action": "pass", "Package": "demo", "Test": "TestPlainTwo"}

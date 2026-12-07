@@ -23,7 +23,7 @@ import (
 //
 // @ac AC-14
 func TestSync_OversizedTestFileSkipped(t *testing.T) {
-	t.Run("spec-sync/AC-14 sync skips test file larger than MaxTestFileBytes", func(t *testing.T) {
+	t.Run("spec-sync/AC-14/sync skips test file larger than MaxTestFileBytes", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSpec(t, dir, "x.spec.yaml", minimalValidSpec("x-spec", 3, "AC-01"))
 
@@ -77,7 +77,7 @@ func TestSync_OversizedTestFileSkipped(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-sync/AC-14 file at exactly the cap is scanned", func(t *testing.T) {
+	t.Run("spec-sync/AC-14/file at exactly the cap is scanned", func(t *testing.T) {
 		// Boundary condition: len == cap (4 MiB) must scan. The guard
 		// is `size > MaxTestFileBytes`, matching check --test exactly.
 		dir := t.TempDir()

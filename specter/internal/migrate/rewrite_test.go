@@ -13,7 +13,7 @@ import (
 // signature naming trust_level, Apply returns a new YAML that omits the
 // trust_level line and an applied list containing "strip-trust-level".
 func TestApply_StripsTrustLevel(t *testing.T) {
-	t.Run("spec-doctor/AC-12 strip trust_level rewrite removes the field", func(t *testing.T) {
+	t.Run("spec-doctor/AC-12/strip trust_level rewrite removes the field", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   version: "1.0.0"
@@ -68,7 +68,7 @@ func TestApply_StripsTrustLevel(t *testing.T) {
 // No parse errors → Apply returns zero rewrites, content byte-identical.
 // This is the "no changes" path that drives the doctor --fix summary.
 func TestApply_NoErrors_ReturnsEmpty(t *testing.T) {
-	t.Run("spec-doctor/AC-15 no parse errors returns empty applied list and unchanged content", func(t *testing.T) {
+	t.Run("spec-doctor/AC-15/no parse errors returns empty applied list and unchanged content", func(t *testing.T) {
 		yamlIn := `spec:
   id: clean
   version: "1.0.0"
@@ -91,7 +91,7 @@ func TestApply_NoErrors_ReturnsEmpty(t *testing.T) {
 // zero rewrites, content unchanged. Drives the doctor --fix "no changes"
 // path when drift exists but isn't in the rewrite table yet.
 func TestApply_UnknownErrorPattern_NoOp(t *testing.T) {
-	t.Run("spec-doctor/AC-15 unknown error pattern leaves content untouched", func(t *testing.T) {
+	t.Run("spec-doctor/AC-15/unknown error pattern leaves content untouched", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
 `
@@ -127,7 +127,7 @@ var trustLevelErr = []coverage.ParseErrorEntry{{
 // File byte-unchanged; Result.Unhandled names the file with reason
 // containing "block scalar".
 func TestApply_BlockScalarLiteral_TrustLevel_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-19 block scalar literal trust_level refused with byte-unchanged content", func(t *testing.T) {
+	t.Run("spec-doctor/AC-19/block scalar literal trust_level refused with byte-unchanged content", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level: |
@@ -158,7 +158,7 @@ func TestApply_BlockScalarLiteral_TrustLevel_Refused(t *testing.T) {
 // @ac AC-19
 // Folded-style block scalar (`>`) gets the same refusal.
 func TestApply_BlockScalarFolded_TrustLevel_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-19 block scalar folded trust_level refused", func(t *testing.T) {
+	t.Run("spec-doctor/AC-19/block scalar folded trust_level refused", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level: >
@@ -183,7 +183,7 @@ func TestApply_BlockScalarFolded_TrustLevel_Refused(t *testing.T) {
 // trust_level with sequence value (next-line `- entries`) MUST be refused.
 // Reason names "not a scalar".
 func TestApply_Sequence_TrustLevel_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-20 sequence trust_level value refused", func(t *testing.T) {
+	t.Run("spec-doctor/AC-20/sequence trust_level value refused", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level:
@@ -212,7 +212,7 @@ func TestApply_Sequence_TrustLevel_Refused(t *testing.T) {
 // trust_level with mapping value (next-line nested key:value) MUST be
 // refused with the same "not a scalar" reason.
 func TestApply_Mapping_TrustLevel_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-20 mapping trust_level value refused", func(t *testing.T) {
+	t.Run("spec-doctor/AC-20/mapping trust_level value refused", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level:
@@ -235,7 +235,7 @@ func TestApply_Mapping_TrustLevel_Refused(t *testing.T) {
 // Regression guard: plain scalar values continue to rewrite as before.
 // Refusal is narrowed to non-scalar shapes only.
 func TestApply_PlainScalar_TrustLevel_StillRewrites(t *testing.T) {
-	t.Run("spec-doctor/AC-20 plain scalar trust_level still rewrites (regression guard)", func(t *testing.T) {
+	t.Run("spec-doctor/AC-20/plain scalar trust_level still rewrites (regression guard)", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level: high
@@ -259,7 +259,7 @@ func TestApply_PlainScalar_TrustLevel_StillRewrites(t *testing.T) {
 // Numeric and quoted plain scalars also rewrite — these are still
 // `yaml.ScalarNode` with non-block style.
 func TestApply_QuotedAndNumeric_TrustLevel_StillRewrite(t *testing.T) {
-	t.Run("spec-doctor/AC-20 quoted and numeric trust_level scalars rewrite", func(t *testing.T) {
+	t.Run("spec-doctor/AC-20/quoted and numeric trust_level scalars rewrite", func(t *testing.T) {
 		cases := []struct {
 			name string
 			in   string
@@ -286,7 +286,7 @@ func TestApply_QuotedAndNumeric_TrustLevel_StillRewrite(t *testing.T) {
 // kind/style check. The line-span branch must catch it: a non-blank line
 // at greater indent than the key follows the value's first line.
 func TestApply_PlainFoldedContinuation_TrustLevel_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-21 plain scalar with folded continuation refused via line-span check", func(t *testing.T) {
+	t.Run("spec-doctor/AC-21/plain scalar with folded continuation refused via line-span check", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level: high
@@ -315,7 +315,7 @@ func TestApply_PlainFoldedContinuation_TrustLevel_Refused(t *testing.T) {
 // DoubleQuotedStyle / SingleQuotedStyle, not Literal/Folded — passes
 // the v1.5.0 style check. Line-span branch must catch it.
 func TestApply_DoubleQuotedMultiline_TrustLevel_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-22 double-quoted multi-line trust_level refused", func(t *testing.T) {
+	t.Run("spec-doctor/AC-22/double-quoted multi-line trust_level refused", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level: "line1
@@ -342,7 +342,7 @@ func TestApply_DoubleQuotedMultiline_TrustLevel_Refused(t *testing.T) {
 // @ac AC-22
 // Single-quoted multi-line gets the same refusal.
 func TestApply_SingleQuotedMultiline_TrustLevel_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-22 single-quoted multi-line trust_level refused", func(t *testing.T) {
+	t.Run("spec-doctor/AC-22/single-quoted multi-line trust_level refused", func(t *testing.T) {
 		yamlIn := `spec:
   id: legacy-spec
   trust_level: 'line1
@@ -368,7 +368,7 @@ func TestApply_SingleQuotedMultiline_TrustLevel_Refused(t *testing.T) {
 // Already covered by TestApply_QuotedAndNumeric_TrustLevel_StillRewrite
 // above; this run re-verifies after the line-span check is added.
 func TestApply_SingleLineQuoted_TrustLevel_StillRewrites(t *testing.T) {
-	t.Run("spec-doctor/AC-22 single-line quoted trust_level still rewrites after line-span check", func(t *testing.T) {
+	t.Run("spec-doctor/AC-22/single-line quoted trust_level still rewrites after line-span check", func(t *testing.T) {
 		yamlIn := `spec:
   id: x
   trust_level: "high"
@@ -390,7 +390,7 @@ func TestApply_SingleLineQuoted_TrustLevel_StillRewrites(t *testing.T) {
 // unsafe shape. The whole file must be refused — partial rewrite is not
 // safe across documents.
 func TestApply_MultiDoc_UnsafeInLaterDoc_Refused(t *testing.T) {
-	t.Run("spec-doctor/AC-23 multi-doc with unsafe shape in non-first doc refused", func(t *testing.T) {
+	t.Run("spec-doctor/AC-23/multi-doc with unsafe shape in non-first doc refused", func(t *testing.T) {
 		yamlIn := `spec:
   id: doc0
   trust_level: high
@@ -428,7 +428,7 @@ spec:
 // Regression guard: multi-doc where ALL docs are safe must continue to
 // rewrite (each doc's trust_level: line is deleted).
 func TestApply_MultiDoc_AllSafe_Rewrites(t *testing.T) {
-	t.Run("spec-doctor/AC-23 multi-doc all safe still rewrites", func(t *testing.T) {
+	t.Run("spec-doctor/AC-23/multi-doc all safe still rewrites", func(t *testing.T) {
 		yamlIn := `spec:
   id: doc0
   trust_level: high
@@ -462,7 +462,7 @@ spec:
 // have falsely matched the description line and deleted it — this
 // test is the contract that closes the BETA gate's named gap.
 func TestApply_StringLiteralMentionInDescription_Preserved(t *testing.T) {
-	t.Run("spec-doctor/AC-31 trust_level mention inside description block scalar is byte-preserved", func(t *testing.T) {
+	t.Run("spec-doctor/AC-31/trust_level mention inside description block scalar is byte-preserved", func(t *testing.T) {
 		// Description block scalar contains lines that LOOK like
 		// `trust_level: <value>` declarations but are actually prose.
 		// Indentation is identical to the real key's column to maximize
@@ -535,7 +535,7 @@ func TestApply_StringLiteralMentionInDescription_Preserved(t *testing.T) {
 // the real key. Both docs must rewrite (one line each from doc 0 and
 // doc 1) without touching the prose mention.
 func TestApply_StringLiteralMention_MultiDoc_Preserved(t *testing.T) {
-	t.Run("spec-doctor/AC-31 description-block prose mention survives across multi-doc files", func(t *testing.T) {
+	t.Run("spec-doctor/AC-31/description-block prose mention survives across multi-doc files", func(t *testing.T) {
 		yamlIn := `spec:
   id: doc0
   trust_level: high
@@ -608,7 +608,7 @@ func TestApply_StripsTrustLevelBesideAnotherUnknownField(t *testing.T) {
 		"trust_level first":  {entry("trust_level"), entry("legacy_owner")},
 	}
 	for name, parseErrors := range orders {
-		t.Run("spec-doctor/AC-34 "+name, func(t *testing.T) {
+		t.Run("spec-doctor/AC-34/"+name, func(t *testing.T) {
 			result, err := Apply([]byte(yamlIn), parseErrors)
 			if err != nil {
 				t.Fatalf("Apply returned error: %v", err)

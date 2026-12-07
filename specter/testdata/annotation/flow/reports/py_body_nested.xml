@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="26.881" timestamp="2026-11-12T12:22:28.097201-05:00" hostname="x2b2u1"><testcase classname="" name="test_neutral" time="0.001"><system-out>--------------------------------- Captured Out ---------------------------------
+
+</system-out></testcase></testsuite></testsuites>

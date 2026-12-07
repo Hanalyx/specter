@@ -51,8 +51,8 @@ func TestCoverageResultsOrder_JSONIdenticalAcrossRowOrderings(t *testing.T) {
 		name    string
 		results string
 	}{
-		{"spec-coverage/AC-39 non-passing rows first reports both criteria uncovered", resultsA},
-		{"spec-coverage/AC-39 passed rows first reports both criteria uncovered", resultsB},
+		{"spec-coverage/AC-39/non-passing rows first reports both criteria uncovered", resultsA},
+		{"spec-coverage/AC-39/passed rows first reports both criteria uncovered", resultsB},
 	}
 
 	for i, o := range orderings {
@@ -75,7 +75,7 @@ func TestCoverageResultsOrder_JSONIdenticalAcrossRowOrderings(t *testing.T) {
 		})
 	}
 
-	t.Run("spec-coverage/AC-39 both row orderings emit a byte-identical document", func(t *testing.T) {
+	t.Run("spec-coverage/AC-39/both row orderings emit a byte-identical document", func(t *testing.T) {
 		if stdouts[0] != stdouts[1] {
 			t.Errorf("row order must not change the emitted document;\nnon-passing first:\n%s\npassed first:\n%s", stdouts[0], stdouts[1])
 		}
@@ -100,7 +100,7 @@ func TestCoverageResultsOrder_JSONIdenticalAcrossRowOrderings(t *testing.T) {
 //
 // @ac AC-40
 func TestCoverageResultsOrder_UnknownStatusRanksAtFailed(t *testing.T) {
-	t.Run("spec-coverage/AC-40 a pair holding passed and an out-of-enum status is not passed", func(t *testing.T) {
+	t.Run("spec-coverage/AC-40/a pair holding passed and an out-of-enum status is not passed", func(t *testing.T) {
 		dir := t.TempDir()
 		writeDefectSpec(t, dir, defectSpec{id: "demo-spec", tier: 1, acIDs: []string{"AC-01"}})
 		writeAnnotatedTestFile(t, dir, "tests/a_test.go", "demo-spec", []string{"AC-01"})
@@ -167,8 +167,8 @@ func TestCoverageResultsOrder_Tier1PassRatePathResolvesTheSameWay(t *testing.T) 
 		name    string
 		results string
 	}{
-		{"spec-coverage/AC-41 pass-rate path with the false rows first reports 0%", resultsA},
-		{"spec-coverage/AC-41 pass-rate path with the true rows first reports 0%", resultsB},
+		{"spec-coverage/AC-41/pass-rate path with the false rows first reports 0%", resultsA},
+		{"spec-coverage/AC-41/pass-rate path with the true rows first reports 0%", resultsB},
 	}
 
 	for i, o := range orderings {
@@ -186,7 +186,7 @@ func TestCoverageResultsOrder_Tier1PassRatePathResolvesTheSameWay(t *testing.T) 
 		})
 	}
 
-	t.Run("spec-coverage/AC-41 both row orderings report the same coverage on the pass-rate path", func(t *testing.T) {
+	t.Run("spec-coverage/AC-41/both row orderings report the same coverage on the pass-rate path", func(t *testing.T) {
 		if pcts[0] != pcts[1] {
 			t.Errorf("row order must not change the pass-rate path; false first reported %v, true first reported %v", pcts[0], pcts[1])
 		}
@@ -223,11 +223,11 @@ func TestCoverageZeroTolerance_CountsCriteriaNotEntries(t *testing.T) {
 		results string
 	}{
 		{
-			"spec-coverage/AC-42 five entries over three criteria report two criteria did not pass",
+			"spec-coverage/AC-42/five entries over three criteria report two criteria did not pass",
 			`{"results":[{"spec_id":"demo-spec","ac_id":"AC-01","status":"failed"},{"spec_id":"demo-spec","ac_id":"AC-01","status":"failed"},{"spec_id":"demo-spec","ac_id":"AC-01","status":"errored"},{"spec_id":"demo-spec","ac_id":"AC-02","status":"skipped"},{"spec_id":"demo-spec","ac_id":"AC-03","status":"passed"}]}`,
 		},
 		{
-			"spec-coverage/AC-42 the same facts as one entry per pair report the same count",
+			"spec-coverage/AC-42/the same facts as one entry per pair report the same count",
 			`{"results":[{"spec_id":"demo-spec","ac_id":"AC-01","status":"errored"},{"spec_id":"demo-spec","ac_id":"AC-02","status":"skipped"},{"spec_id":"demo-spec","ac_id":"AC-03","status":"passed"}]}`,
 		},
 	}
@@ -266,7 +266,7 @@ func TestCoverageInvalidStatuses_CountEntriesNotPairs(t *testing.T) {
 		return dir
 	}
 
-	t.Run("spec-coverage/AC-43 stderr reports three entries with the unrecognized status", func(t *testing.T) {
+	t.Run("spec-coverage/AC-43/stderr reports three entries with the unrecognized status", func(t *testing.T) {
 		dir := build(t)
 		stdout, stderr, _ := runCLISplit(t, dir, "coverage", "--strict")
 		if !strings.Contains(stderr, `3 entries with status="pass"`) {
@@ -274,7 +274,7 @@ func TestCoverageInvalidStatuses_CountEntriesNotPairs(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-coverage/AC-43 the JSON warning carries count 3", func(t *testing.T) {
+	t.Run("spec-coverage/AC-43/the JSON warning carries count 3", func(t *testing.T) {
 		dir := build(t)
 		stdout, _, _ := runCLISplit(t, dir, "coverage", "--strict", "--json")
 		doc := decodeCoverageJSON(t, stdout)

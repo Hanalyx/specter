@@ -3,6 +3,7 @@
 // Tests for the Insights WebviewPanel (health cards), the "Copy spec context
 // for AI" command formatter, and the onboarding walkthrough trigger logic.
 
+import { measuredCriteria } from './fixtures/measuredCriteria';
 import {
   buildInsightCards,
   computeInsightsStatus,
@@ -23,6 +24,7 @@ const makeEntry = (
   uncoveredACs: string[],
   threshold: number,
 ): SpecCoverageEntry => ({
+  ...measuredCriteria(coveredACs, uncoveredACs, ['src/__tests__/payments.test.ts']),
   specID,
   tier,
   totalACs: coveredACs.length + uncoveredACs.length,

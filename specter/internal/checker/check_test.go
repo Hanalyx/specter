@@ -28,7 +28,7 @@ func makeGraph(nodes map[string]*resolver.SpecNode, edges []resolver.SpecEdge) *
 
 // @ac AC-01
 func TestOrphanConstraint(t *testing.T) {
-	t.Run("spec-check/AC-01 orphan constraint", func(t *testing.T) {
+	t.Run("spec-check/AC-01/orphan constraint", func(t *testing.T) {
 		spec := makeSpec("test", 2)
 		spec.Constraints = append(spec.Constraints,
 			schema.Constraint{ID: "C-02", Description: "referenced"},
@@ -55,7 +55,7 @@ func TestOrphanConstraint(t *testing.T) {
 
 // @ac AC-02
 func TestTierBasedSeverity(t *testing.T) {
-	t.Run("spec-check/AC-02 tier based severity", func(t *testing.T) {
+	t.Run("spec-check/AC-02/tier based severity", func(t *testing.T) {
 		tier1 := makeSpec("t1", 1)
 		tier1.Constraints = []schema.Constraint{{ID: "C-01", Description: "orphan"}}
 		tier1.AcceptanceCriteria = []schema.AcceptanceCriterion{{ID: "AC-01", Description: "test"}}
@@ -93,7 +93,7 @@ func TestTierBasedSeverity(t *testing.T) {
 
 // @ac AC-03
 func TestStructuralConflict(t *testing.T) {
-	t.Run("spec-check/AC-03 structural conflict", func(t *testing.T) {
+	t.Run("spec-check/AC-03/structural conflict", func(t *testing.T) {
 		upstream := makeSpec("user-reg", 1)
 		upstream.Constraints = []schema.Constraint{{ID: "C-01", Description: "email MUST be required"}}
 		upstream.AcceptanceCriteria = []schema.AcceptanceCriterion{{ID: "AC-01", Description: "test", ReferencesConstraints: []string{"C-01"}}}
@@ -130,7 +130,7 @@ func TestStructuralConflict(t *testing.T) {
 // ever reached it: no production code populated CheckOptions.PreviousVersions,
 // so the branch that would have used the classifier never ran. The two tests
 // kept AC-04 and AC-05 reporting covered at every strictness level while the
-// behavior they described was unreachable (bugs/SP-SP-018).
+// behavior they described was unreachable.
 //
 // spec-check 2.0.0 retracted C-04, AC-04 and AC-05. Version comparison belongs
 // to spec-diff, which carries the constraints, the corpora and the tests for
@@ -139,7 +139,7 @@ func TestStructuralConflict(t *testing.T) {
 
 // @ac AC-06
 func TestNoOrphansWhenAllReferenced(t *testing.T) {
-	t.Run("spec-check/AC-06 no orphans when all referenced", func(t *testing.T) {
+	t.Run("spec-check/AC-06/no orphans when all referenced", func(t *testing.T) {
 		spec := makeSpec("full", 1)
 		spec.Constraints = []schema.Constraint{
 			{ID: "C-01", Description: "a"},
@@ -163,7 +163,7 @@ func TestNoOrphansWhenAllReferenced(t *testing.T) {
 
 // @ac AC-07
 func TestStrictModeUpgradesWarningsToErrors(t *testing.T) {
-	t.Run("spec-check/AC-07 strict mode upgrades warnings to errors", func(t *testing.T) {
+	t.Run("spec-check/AC-07/strict mode upgrades warnings to errors", func(t *testing.T) {
 		// Tier 2 orphan is normally a warning
 		spec := makeSpec("mid", 2)
 		spec.Constraints = []schema.Constraint{
@@ -202,7 +202,7 @@ func TestStrictModeUpgradesWarningsToErrors(t *testing.T) {
 
 // @ac AC-02
 func TestConstraintEnforcementOverridesTierSeverity(t *testing.T) {
-	t.Run("spec-check/AC-02 constraint enforcement overrides tier severity", func(t *testing.T) {
+	t.Run("spec-check/AC-02/constraint enforcement overrides tier severity", func(t *testing.T) {
 		// Tier 3 orphan is normally info; constraint.enforcement=error should override.
 		spec := makeSpec("t3", 3)
 		spec.Constraints = []schema.Constraint{
@@ -235,7 +235,7 @@ func TestConstraintEnforcementOverridesTierSeverity(t *testing.T) {
 
 // @ac AC-08
 func TestWarnOnDraftEmitsDraftSpecDiagnostic(t *testing.T) {
-	t.Run("spec-check/AC-08 warn on draft emits draft spec diagnostic", func(t *testing.T) {
+	t.Run("spec-check/AC-08/warn on draft emits draft spec diagnostic", func(t *testing.T) {
 		spec := makeSpec("draft-spec", 2)
 		spec.Status = "draft"
 

@@ -15,7 +15,7 @@ import (
 // MUST be reported as uncovered. Under StrictMode=false (today's behavior),
 // tier 2 ignores results entirely.
 func TestStrictMode_FailedResultDemotesAllTiers(t *testing.T) {
-	t.Run("spec-coverage/AC-19 failed result demotes all tiers", func(t *testing.T) {
+	t.Run("spec-coverage/AC-19/failed result demotes all tiers", func(t *testing.T) {
 		spec := makeSpec("svc", 2, "AC-03")
 		anns := []AnnotationMatch{
 			{File: "t.go", SpecID: "svc", ACIDs: []string{"AC-03"}},
@@ -48,7 +48,7 @@ func TestStrictMode_FailedResultDemotesAllTiers(t *testing.T) {
 // @ac AC-19
 // Skipped results also demote under strict.
 func TestStrictMode_SkippedResultIsUncovered(t *testing.T) {
-	t.Run("spec-coverage/AC-19 skipped result is uncovered under strict", func(t *testing.T) {
+	t.Run("spec-coverage/AC-19/skipped result is uncovered under strict", func(t *testing.T) {
 		spec := makeSpec("svc", 3, "AC-01")
 		anns := []AnnotationMatch{
 			{File: "t.go", SpecID: "svc", ACIDs: []string{"AC-01"}},
@@ -65,7 +65,7 @@ func TestStrictMode_SkippedResultIsUncovered(t *testing.T) {
 
 // @ac AC-20
 func TestStrictMode_MissingResultsFile_IsHardFail(t *testing.T) {
-	t.Run("spec-coverage/AC-20 missing results file is hard fail", func(t *testing.T) {
+	t.Run("spec-coverage/AC-20/missing results file is hard fail", func(t *testing.T) {
 		spec := makeSpec("svc", 2, "AC-01")
 		anns := []AnnotationMatch{
 			{File: "t.go", SpecID: "svc", ACIDs: []string{"AC-01"}},
@@ -93,7 +93,7 @@ func TestStrictMode_MissingResultsFile_IsHardFail(t *testing.T) {
 // @ac AC-20
 // Confirm the error is distinguishable (sentinel or wrapped).
 func TestStrictMode_MissingResultsError_IsErrMissingResults(t *testing.T) {
-	t.Run("spec-coverage/AC-20 ErrMissingResults is the sentinel", func(t *testing.T) {
+	t.Run("spec-coverage/AC-20/ErrMissingResults is the sentinel", func(t *testing.T) {
 		_, err := BuildCoverageReportStrict(nil, nil, checker.CoverageThresholdByTier, nil, true, nil)
 		if !errors.Is(err, ErrMissingResults) {
 			t.Errorf("expected errors.Is(err, ErrMissingResults), got: %v", err)
@@ -104,7 +104,7 @@ func TestStrictMode_MissingResultsError_IsErrMissingResults(t *testing.T) {
 // @ac AC-21
 // Back-compat: ParseResultsFile accepts the old {"passed": true} shape.
 func TestParseResultsFile_BackCompatBooleanOnly(t *testing.T) {
-	t.Run("spec-coverage/AC-21 ParseResultsFile accepts legacy passed bool", func(t *testing.T) {
+	t.Run("spec-coverage/AC-21/ParseResultsFile accepts legacy passed bool", func(t *testing.T) {
 		data := []byte(`{"results":[{"spec_id":"s","ac_id":"AC-01","passed":true}]}`)
 		rf, err := ParseResultsFile(data)
 		if err != nil {
@@ -126,7 +126,7 @@ func TestParseResultsFile_BackCompatBooleanOnly(t *testing.T) {
 // @ac AC-21
 // New format: status-only entries produce a consistent Passed boolean.
 func TestParseResultsFile_StatusFieldDerivesPassedBool(t *testing.T) {
-	t.Run("spec-coverage/AC-21 status field derives Passed bool", func(t *testing.T) {
+	t.Run("spec-coverage/AC-21/status field derives Passed bool", func(t *testing.T) {
 		data := []byte(`{"results":[{"spec_id":"s","ac_id":"AC-01","status":"failed"}]}`)
 		rf, _ := ParseResultsFile(data)
 		e := rf.Results[0]
@@ -142,7 +142,7 @@ func TestParseResultsFile_StatusFieldDerivesPassedBool(t *testing.T) {
 // @ac AC-22
 // The result-lookup function returns the specific status or "unknown" if absent.
 func TestResultsFile_Status_ReturnsUnknownWhenAbsent(t *testing.T) {
-	t.Run("spec-coverage/AC-22 status returns unknown when AC absent", func(t *testing.T) {
+	t.Run("spec-coverage/AC-22/status returns unknown when AC absent", func(t *testing.T) {
 		rf := &ResultsFile{
 			Results: []ResultEntry{{SpecID: "a", ACID: "AC-01", Status: "passed", Passed: true}},
 		}

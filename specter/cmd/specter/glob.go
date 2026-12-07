@@ -4,10 +4,6 @@
 // natural form users write — `tests/**/*.py`, `internal/**/*_test.go` —
 // silently fell through to walking the entire repo before this helper.
 //
-// globMatchWalk walks `.` once, applying matchGlob to each file's relative
-// path. Returns the sorted list of matching files. Skips standard noise
-// dirs (.git, node_modules, dist, .venv).
-//
 // matchGlob handles three wildcard forms:
 //   - `*` matches any sequence within ONE path component (excluding `/`).
 //   - `**` matches any number of path components (including zero).
@@ -21,86 +17,81 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
+	"syscall"
+
+	"github.com/Hanalyx/specter/internal/pathmatch"
 )
 
-// globMatchWalk walks `.` and returns paths matching the given glob.
-// Returns paths in sorted order. Empty result is a valid outcome —
-// callers (e.g. coverage --strict) detect it and surface a warning.
-func globMatchWalk(pattern string) []string {
-	var matches []string
-	skipDirs := map[string]bool{
-		".git": true, "node_modules": true, "dist": true,
-		".venv": true, "venv": true, "__pycache__": true,
+// testSelection is shared by the discovery walk and the watch event filter.
+type testSelection struct {
+	pattern  string
+	excluded func(string, string) bool
+}
+
+func (s testSelection) skipDir(path, name string) bool {
+	switch name {
+	case ".git", "node_modules", "dist":
+		return true
 	}
-	_ = filepath.Walk(".", func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		// Normalize "./foo" to "foo" so the pattern can match without the prefix.
-		rel := strings.TrimPrefix(path, "./")
-		if info.IsDir() {
-			if skipDirs[info.Name()] {
-				return filepath.SkipDir
+	if s.pattern == "" {
+		// A custom exclusion list replaces the defaults, but not the three skips above.
+		return s.excluded(path, name)
+	}
+	// Explicit globs keep readable matches even under a manifest exclusion.
+	return name == ".venv" || name == "venv" || name == "__pycache__"
+}
+
+func (s testSelection) matches(path string) bool {
+	if s.pattern == "" {
+		for _, suffix := range testFileExts {
+			if strings.HasSuffix(path, suffix) {
+				return true
 			}
+		}
+		return false
+	}
+	path = filepath.ToSlash(filepath.Clean(path))
+	return matchGlob(s.pattern, path)
+}
+
+// Walk supplies directory metadata even when enumerating that directory failed.
+// Default walks honor skipDir on either callback. Explicit globs additionally
+// consult the manifest on read failure, leaving readable matches intact.
+func walkMatchingFiles(root string, skipDir, skipUnreadable func(string, string) bool, match func(string, bool) bool) ([]string, error) {
+	var files []string
+	var firstErr error
+	err := filepath.Walk(root, func(path string, entry os.FileInfo, err error) error {
+		if entry != nil && entry.IsDir() && skipDir(path, entry.Name()) {
+			return filepath.SkipDir
+		}
+		if err != nil {
+			if entry != nil && entry.IsDir() && skipUnreadable != nil && skipUnreadable(path, entry.Name()) {
+				return nil
+			}
+			if firstErr == nil {
+				firstErr = err
+			}
+			// Keep walking so best-effort consumers retain readable siblings.
 			return nil
 		}
-		if matchGlob(pattern, rel) {
-			matches = append(matches, rel)
+		if path == root && !entry.IsDir() {
+			firstErr = &os.PathError{Op: "readdir", Path: path, Err: syscall.ENOTDIR}
+		}
+		if match(path, entry.IsDir()) {
+			files = append(files, path)
 		}
 		return nil
 	})
-	sort.Strings(matches)
-	return matches
+	if err != nil {
+		return files, err
+	}
+	return files, firstErr
 }
 
 // matchGlob reports whether path matches the glob pattern. Supports
-// `*`, `**`, and `?`. Anchored at both ends.
-//
-// Implementation: split both pattern and path on `/`, walk in parallel,
-// recurse on `**` segments to try every possible "consume zero or more
-// path components" choice.
+// `*`, `**`, and `?`. Anchored at both ends. The rule is pathmatch.Glob,
+// shared with the release gate's spec discovery.
 func matchGlob(pattern, path string) bool {
-	patParts := strings.Split(pattern, "/")
-	pathParts := strings.Split(path, "/")
-	return matchParts(patParts, pathParts)
-}
-
-func matchParts(pat, path []string) bool {
-	for len(pat) > 0 {
-		head := pat[0]
-		if head == "**" {
-			// `**` consumes zero or more path components. Try each tail
-			// position; succeed if any matches the remaining pattern.
-			rest := pat[1:]
-			for i := 0; i <= len(path); i++ {
-				if matchParts(rest, path[i:]) {
-					return true
-				}
-			}
-			return false
-		}
-		if len(path) == 0 {
-			return false
-		}
-		if !matchSegment(head, path[0]) {
-			return false
-		}
-		pat = pat[1:]
-		path = path[1:]
-	}
-	return len(path) == 0
-}
-
-// matchSegment matches one pattern segment (no `/`) against one path
-// segment. Supports `*` (any chars) and `?` (one char).
-func matchSegment(pat, segment string) bool {
-	// Use filepath.Match for the well-tested per-segment semantics.
-	// Match returns false on syntax errors; treat as no-match.
-	ok, err := filepath.Match(pat, segment)
-	if err != nil {
-		return false
-	}
-	return ok
+	return pathmatch.Glob(pattern, path)
 }

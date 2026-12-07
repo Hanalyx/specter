@@ -163,6 +163,8 @@ A constraint is an **inviolable rule** -- a hard boundary on the solution space.
 | `description` | **Yes** | `string` | Should use RFC 2119 language (MUST, MUST NOT, SHOULD, MAY) | Human-readable constraint statement. |
 | `type` | No | `string` | Enum: `technical`, `security`, `performance`, `accessibility`, `business` | Category of constraint. Surfaces in `specter check` diagnostics so issues can be grouped by category. |
 | `enforcement` | No | `string` | Enum: `error`, `warning`, `info` | Overrides the tier-based default severity of an **orphan-constraint** diagnostic about this constraint. Omit to use the tier default (T1=error, T2=warning, T3=info). It does **not** affect `structural_conflict`, which is always `info` since v0.15: that diagnostic is a lexical heuristic and this field says how strictly a constraint binds the system, not how far to trust a text match. |
+| `evidence_required` | No | `boolean` | Omit to leave the policy undeclared. | Set to `true` to require evidence or `false` to waive it. The constraint keeps its stated force in all three cases. |
+| `evidence_waiver_reason` | Only for an explicit `false` | `string` | Must contain at least one character outside Unicode White_Space. | Give the author's reason for the waiver. Omit this field when the policy is true or undeclared. |
 | `validation` | No | [Constraint Validation](#constraint-validation-object) | Machine-readable validation rule | Enables deterministic checking by spec-check. |
 
 ```yaml
@@ -181,6 +183,15 @@ constraints:
       rule: enum
       value: ["anchors", "aliases"]
 ```
+
+An author can record a waiver on a constraint as follows.
+
+```yaml
+evidence_required: false
+evidence_waiver_reason: "The release team reviews the printed label by hand."
+```
+
+Run `specter coverage --constraints` to see each policy and its linked records. A required constraint with no citing criterion shows a missing citation. For each citing criterion, a required policy lists a missing run only when there is no recorded result. An unsigned approval gate appears as a missing dated approval under every policy. Changing the evidence policy preserves the coverage verdict and exit code.
 
 ---
 

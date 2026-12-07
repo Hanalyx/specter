@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/Hanalyx/specter/internal/checker"
 	"github.com/Hanalyx/specter/internal/schema"
 )
 
@@ -27,8 +28,8 @@ type DomainTierConflictWarning struct {
 //
 // Domains are visited in sorted name order, because Manifest.Domains is a map
 // and a human diffing two runs should see the same list twice. That is the
-// determinism defect bugs/SP-SP-009 recorded for test_files and
-// bugs/SP-SP-051 records for resolve.
+// determinism defect coverage ordering recorded for test_files and
+// the report on resolver output ordering also affected resolve.
 func CheckDomainTierConflicts(specs []schema.SpecAST, m *Manifest) []DomainTierConflictWarning {
 	if m == nil || len(m.Domains) == 0 {
 		return nil
@@ -68,7 +69,25 @@ func CheckDomainTierConflicts(specs []schema.SpecAST, m *Manifest) []DomainTierC
 			})
 		}
 	}
+	// Preserve domain name and list order within each spec (spec-check C-24).
+	sort.SliceStable(warnings, func(i, j int) bool {
+		return warnings[i].SpecID < warnings[j].SpecID
+	})
 	return warnings
+}
+
+// DomainTierDiagnostics converts C-35 findings in the detector's spec and domain order.
+func DomainTierDiagnostics(specs []schema.SpecAST, m *Manifest) []checker.CheckDiagnostic {
+	var diagnostics []checker.CheckDiagnostic
+	for _, conflict := range CheckDomainTierConflicts(specs, m) {
+		diagnostics = append(diagnostics, checker.CheckDiagnostic{
+			Kind:     "domain_tier_conflict",
+			Severity: "warning",
+			Message:  conflict.Message,
+			SpecID:   conflict.SpecID,
+		})
+	}
+	return diagnostics
 }
 
 // DeprecatedTierKeys implements spec-manifest C-36. It returns one message per
@@ -76,7 +95,7 @@ func CheckDomainTierConflicts(specs []schema.SpecAST, m *Manifest) []DomainTierC
 //
 // Both keys are validated, range-checked and inert. An operator who sets either
 // currently gets no signal that it did nothing, which is the defect
-// bugs/SP-SP-049 and bugs/SP-SP-001 record.
+// tier inheritance and the report on tier overrides record.
 func DeprecatedTierKeys(m *Manifest) []string {
 	if m == nil {
 		return nil

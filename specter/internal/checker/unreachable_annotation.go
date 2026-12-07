@@ -1,37 +1,15 @@
-// Unreachable annotation detection per spec-check C-10.
-//
-// Detects source-comment @ac annotations whose corresponding test
-// produces no runner-visible <spec-id>/<AC-NN> token — either as
-// Convention A (in the test title/subtest name) or as Convention B
-// (a runtime print/log call inside the test body emitting
-// "// @spec" / "// @ac"). Such annotations would silently demote
-// under `coverage --strict` because `specter ingest` never sees them.
-//
-// Language-aware reachability:
-//   - Go: testing.T.Run subtest names + fmt.Println / t.Log / t.Logf body calls
-//   - TS/Jest/Vitest: it / describe / test titles + console.log body calls
-//   - Python: print / logging.* body calls (function names cannot carry / or :,
-//     so Convention A is structurally unavailable)
-//
-// For unsupported test shapes (custom runners, dynamically-generated tests,
-// non-standard helpers), the parser emits unreachable_annotation_unknown
-// (severity always warning, never error) rather than a false-positive
-// unreachable_annotation diagnostic.
-//
-// Strictness mode routing (per C-10):
-//   - "annotation":     unreachable_annotation diagnostics suppressed
-//   - "threshold":      unreachable_annotation severity = warning (exits 0)
-//   - "zero-tolerance": unreachable_annotation severity = error (exits non-zero)
-//
-// unreachable_annotation_unknown is always severity = warning regardless
-// of strictness.
-//
-// @spec spec-check
+// Static runner-evidence forecasts under spec-check C-10/C-23.
+// Unsupported routes report warning-only unknown diagnostics.
 package checker
 
 import (
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/annotation"
+	"github.com/Hanalyx/specter/internal/textscan"
 )
 
 // MaxTestFileBytes caps the on-disk size of any test file the CLI
@@ -45,7 +23,7 @@ import (
 //
 // 4 MiB is conservative — real test files are well under that. The
 // constant lives here because the CLI's test-file read site
-// (cmd/specter/main.go) consumes it.
+// (cmd/specter/annotation_input.go) consumes it.
 //
 // spec-check C-12 (v1.5.0).
 const MaxTestFileBytes = 4 << 20 // 4 MiB
@@ -66,7 +44,8 @@ const MaxTestFileBytes = 4 << 20 // 4 MiB
 func CheckUnreachableAnnotations(testFiles map[string]string, strictness string) []CheckDiagnostic {
 	var diags []CheckDiagnostic
 
-	for path, content := range testFiles {
+	for _, path := range slices.Sorted(maps.Keys(testFiles)) {
+		content := testFiles[path]
 		// spec-check C-11: file-level off-switch.
 		if hasReachableManualMarker(content) {
 			continue
@@ -180,80 +159,22 @@ func findAcSourceComments(content string) []acComment {
 	for i, line := range lines {
 		// Update multi-line string state. Annotations inside string
 		// literals are payload (e.g., docs strings), not directives.
-		inBacktick, inTripleDouble, inTripleSingle = updateMultilineStringState(line, inBacktick, inTripleDouble, inTripleSingle)
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
 		if inBacktick || inTripleDouble || inTripleSingle {
 			continue
 		}
 
-		// Match `// @ac AC-NN` or `# @ac AC-NN`.
-		acID, ok := extractAcID(line)
-		if !ok {
-			continue
+		for _, r := range annotation.Source(line).Records {
+			if r.Tag == "ac" {
+				for j, id := range r.Raw {
+					if r.Valid[j] {
+						out = append(out, acComment{i + 1, id})
+					}
+				}
+			}
 		}
-		out = append(out, acComment{line: i + 1, id: acID})
 	}
 	return out
-}
-
-// extractAcID returns the AC id and true if the line declares
-// `// @ac <id>` or `# @ac <id>`. Trims surrounding whitespace.
-// Does not validate the id format here — the malformed_ac_id check
-// in CheckTestAnnotations covers that.
-func extractAcID(line string) (string, bool) {
-	trimmed := strings.TrimSpace(line)
-
-	// Strip leading comment markers.
-	switch {
-	case strings.HasPrefix(trimmed, "// "):
-		trimmed = strings.TrimPrefix(trimmed, "// ")
-	case strings.HasPrefix(trimmed, "//"):
-		trimmed = strings.TrimPrefix(trimmed, "//")
-	case strings.HasPrefix(trimmed, "# "):
-		trimmed = strings.TrimPrefix(trimmed, "# ")
-	case strings.HasPrefix(trimmed, "#"):
-		trimmed = strings.TrimPrefix(trimmed, "#")
-	default:
-		return "", false
-	}
-
-	trimmed = strings.TrimSpace(trimmed)
-	if !strings.HasPrefix(trimmed, "@ac ") {
-		return "", false
-	}
-	id := strings.TrimSpace(strings.TrimPrefix(trimmed, "@ac "))
-	if id == "" {
-		return "", false
-	}
-	return id, true
-}
-
-// extractSpecID returns the spec id and true if the line declares
-// `// @spec <id>` or `# @spec <id>`.
-func extractSpecID(line string) (string, bool) {
-	trimmed := strings.TrimSpace(line)
-
-	switch {
-	case strings.HasPrefix(trimmed, "// "):
-		trimmed = strings.TrimPrefix(trimmed, "// ")
-	case strings.HasPrefix(trimmed, "//"):
-		trimmed = strings.TrimPrefix(trimmed, "//")
-	case strings.HasPrefix(trimmed, "# "):
-		trimmed = strings.TrimPrefix(trimmed, "# ")
-	case strings.HasPrefix(trimmed, "#"):
-		trimmed = strings.TrimPrefix(trimmed, "#")
-	default:
-		return "", false
-	}
-
-	trimmed = strings.TrimSpace(trimmed)
-	if !strings.HasPrefix(trimmed, "@spec ") {
-		return "", false
-	}
-	id := strings.TrimSpace(strings.TrimPrefix(trimmed, "@spec "))
-	if id == "" {
-		return "", false
-	}
-	return id, true
 }
 
 // formatUnreachableMessage builds the user-visible message for an
@@ -264,15 +185,14 @@ func formatUnreachableMessage(path string, line int, acID, specID string) string
 		pair = specID + "/" + acID
 	}
 	return path + ":" + itoa(line) + " declares @ac " + acID +
-		" but the enclosing test produces no runner-visible " + pair +
-		" token (neither in the test title/subtest name nor as a runtime print of \"// @spec\" / \"// @ac\")"
+		" but no supported static route selects " + pair + " for the enclosing test"
 }
 
 // formatUnknownMessage builds the user-visible message for an
 // unreachable_annotation_unknown diagnostic.
 func formatUnknownMessage(path string, line int, acID string) string {
 	return path + ":" + itoa(line) + " declares @ac " + acID +
-		" but the test shape is not recognized by any language-aware reachability parser; reachability cannot be determined"
+		" but static reachability cannot be determined; names, output routes or test registration may exceed the supported forecast"
 }
 
 // itoa is a small allocation-free Itoa for line numbers.

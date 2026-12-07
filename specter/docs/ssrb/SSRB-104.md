@@ -21,7 +21,7 @@ address, whether a declared block requires a results file. It does.
 `permissive: false` three criteria fail, one of which asserts a fact about git
 and can have no honest test.
 
-**The two criteria owed in `bugs/SP-SP-053` landed**, `spec-manifest` AC-61 and
+**The two criteria for strictness across commands landed**, `spec-manifest` AC-61 and
 AC-62, before 1D-b as the roadmap required. Section 7.8's precedence answer is
 now pinned by a criterion rather than only recorded here.
 
@@ -29,7 +29,7 @@ now pinned by a criterion rather than only recorded here.
 from the schema and the CLI, alongside the three other removals in
 `docs/roadmap/releases/v1.0.0.md` section A5. `scope: all` stays unshipped and
 conditional on SSRB-101 being reopened, per section 7.7.
-Source: the strict/strictness consensus panel of 2026-08-17, and `features/SP-006`
+Source: the strict/strictness consensus panel of 2026-08-17, and annotation policy
 
 ## 1. Request
 
@@ -151,7 +151,7 @@ anything else in the manifest.
 | VS Code extension | `client.ts:180` hardcodes `--strictness annotation` against a user-pinnable binary. It breaks in one direction or the other unless the old flag is accepted through the window, which this request requires |
 | Exit codes | 2 and 3 fire only under `zero-tolerance` (`docs/EXIT_CODES.md`). Both go unreachable unless a new trigger is named |
 | Docs | `CLI_REFERENCE.md` flag tables, `TEST_ANNOTATION_REFERENCE.md`, `EXIT_CODES.md` |
-| Dogfood | `make dogfood-strict` already does not exercise the level it names (`bugs/SP-SP-046`) and needs retargeting regardless |
+| Dogfood | `make dogfood-strict` already does not exercise the level it names and needs retargeting regardless |
 | Tests | `cmd/specter/cli_docs_parity_test.go` fails until the flag tables match |
 
 **New implementation, not a rename.** Nothing in the tree governs where markers
@@ -254,8 +254,7 @@ This is the decision with the largest consequences, and it goes further than the
 question asked.
 
 **What it buys.** Flag and manifest cannot diverge if there is no flag. That is
-the entire bug class `bugs/SP-SP-046` and `bugs/SP-SP-047` document, made
-unreachable by construction rather than by discipline. The precedence question
+the reason a single setting avoids conflicting severity and exit behavior. The precedence question
 disappears with it, and so does the `Changed()` hazard: today `strict` combines
 flag and manifest as `strict || m.Settings.Strict` at **three** sites,
 `main.go:711`, `:1313` and `:1347`, so `--strict=false` cannot turn off a
@@ -278,7 +277,7 @@ to force that.
 
 Worth naming precisely: **the extension's override exists to work around a
 contract violation.** `spec-coverage` C-10 already claims `--json` emits a
-document in every state, and `bugs/SP-SP-032` records that it does not. Make
+document in every state, and some failure paths returned empty stdout. Make
 that claim true and the extension needs no override. That is the cheaper fix and
 it is owed anyway.
 
@@ -295,7 +294,7 @@ not fail. That contradicts rule 1, which says the tier does not excuse a missing
 test.
 
 **Global escalation is wrong.** `opts.Strict` belongs to `settings.strict`, a
-different setting whose own definition is unsettled (`features/SP-005`).
+different setting whose own definition is unsettled.
 Coupling the annotation rule to it rebuilds the bundling this work dismantles.
 
 **Ladder routing is unavailable**, since the ladder is what retires.
@@ -415,9 +414,9 @@ case and named the consequence: "if `scope: all` does not land, `scope` carries
 a single value and is inert until it does." A key with one legal value decides
 nothing, and shipping one deliberately runs against two of this project's own
 rules. The v0.18 pre-lock criterion requires that every schema field be consumed
-deterministically by at least one command. And `projects/specter/MEMORY` carries
+deterministically by at least one command. And the design notes carry
 a triage filter written after three inert manifest surfaces were found in one
-week (`bugs/SP-SP-001`, `bugs/SP-SP-049`, and the dead `--strict` disjunct): when
+week (tier overrides, tier inheritance, and the dead `--strict` disjunct): when
 a document describes a fallback, check whether the case can occur.
 
 So v0.15.0 ships `settings.annotation.permissive` and nothing else under that
@@ -580,11 +579,11 @@ argument for option 3: the least code, on a path that is going away.
 
 ## 9. References
 
-- `features/SP-006`, the request this brief formalizes.
-- `features/SP-005`, `settings.strict` coherence. A separate axis and a separate
+- annotation policy, the request this brief formalizes.
+- strict settings, `settings.strict` coherence. A separate axis and a separate
   decision; the two should not be bundled.
 - `docs/ssrb/SSRB-101.md`, which rejected source-file annotation.
 - `docs/ssrb/SSRB-102.md`, per-rule severity, NEEDS-DESIGN.
-- `bugs/SP-SP-038`, surfaces computing coverage from a different input than the
+- Surfaces computing coverage from a different input than the
   gate. The replacement inherits it unless fixed.
-- `bugs/SP-SP-046`, `bugs/SP-SP-047`, `bugs/SP-SP-048`.
+- strict coverage behavior, diagnostic severity handling, unreachable annotation forecasting.

@@ -13,7 +13,7 @@ To start a new brief: copy [`TEMPLATE.md`](TEMPLATE.md) to `SSRB-NNN.md` (the nu
 | [099](SSRB-099.md) | Coverage inference from `generated_from.test_files` | REJECT | 2026-04-26 |
 | [100](SSRB-100.md) | `spec.kind: audit-matrix` for cross-cutting specs | REJECT | 2026-04-26 |
 | [101](SSRB-101.md) | Source-file governance: annotation (F7) vs `governs:` list (F8) | REJECT | 2026-08-16 |
-| [102](SSRB-102.md) | `settings.diagnostics`, per-rule severity in the manifest | NEEDS-DESIGN | TBD (with the SP-004 resolution) |
+| [102](SSRB-102.md) | `settings.diagnostics`, per-rule severity in the manifest | NEEDS-DESIGN | TBD (with the fix for false structural conflicts) |
 | [103](SSRB-103.md) | Multi-stream evidence in ingest and coverage | ACCEPT (foundation) | 2026-08-24 for the foundation; policies TBD |
 | [104](SSRB-104.md) | Retire `settings.strictness` for `settings.annotation` | ACCEPT | 2026-08-19 |
 | [105](SSRB-105.md) | Retire the manifest `registry` section | ACCEPT | 2026-08-22 |

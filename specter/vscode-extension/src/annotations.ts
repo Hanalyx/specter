@@ -1,6 +1,8 @@
 // @spec spec-vscode
 
 import type {
+  AnnotationEvidence,
+  CoverageVerdict,
   SpecIndex,
   CompletionItem,
   HoverResult,
@@ -52,17 +54,145 @@ export function buildSpecCompletions(index: SpecIndex, fromFile: string): Comple
 // AC-08: findNearestSpecAnnotation helper
 // ---------------------------------------------------------------------------
 
+/** A recognized Source record of spec-annotation: its tag and the text after it. */
+interface SourceRecord {
+  tag: 'spec' | 'ac';
+  payload: string;
+}
+
 /**
- * Walks backwards from `line` through `content` to find the closest
- * `// @spec <id>` annotation.  Returns the spec ID or null.
+ * Recognizes a Source record at the start of one line. Spacing is ASCII
+ * space/tab, and the tag must be followed by one of them.
+ */
+function sourceRecord(line: string): SourceRecord | null {
+  const marker = line.match(/^[ \t]*(?:\/\/|#|\*)[ \t]*@(spec|ac)[ \t]/);
+  if (!marker) return null;
+  return { tag: marker[1] as SourceRecord['tag'], payload: line.slice(marker[0].length) };
+}
+
+/**
+ * The spec ID a recognized @spec record selects, or null when its candidate
+ * is empty or invalid. Only the first candidate counts.
+ */
+function selectedSpecID(payload: string): string | null {
+  const candidate = payload.replace(/^[ \t]+/, '').split(/[ \t]/)[0];
+  // Validate the complete candidate without salvaging a valid substring.
+  const valid = candidate.match(/^[a-z][a-z0-9-]*$/);
+  return valid && valid[0] === candidate ? candidate : null;
+}
+
+/** Every valid criterion ID of a recognized @ac record, in order. */
+function validACIDs(payload: string): string[] {
+  return payload.split(/[ \t,;]+/).filter(token => /^AC-[0-9]{2,}$/.test(token));
+}
+
+/**
+ * Walks backwards from the inclusive zero-based `line` bound. The closest
+ * recognized Source @spec record sets scope; an empty or invalid ID clears it.
+ * This projects spec-annotation's Source grammar without language lexing:
+ * spacing is ASCII space/tab, and only LF or CRLF ends a line (bare CR is payload).
  */
 export function findNearestSpecAnnotation(content: string, line: number): string | null {
-  const lines = content.split('\n');
+  const lines = content.split(/\r?\n/);
   for (let i = Math.min(line, lines.length - 1); i >= 0; i--) {
-    const m = lines[i].match(/\/\/\s*@spec\s+(\S+)/);
-    if (m) return m[1];
+    const record = sourceRecord(lines[i]);
+    if (record?.tag === 'spec') return selectedSpecID(record.payload);
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// C-38: which spec and criteria a test file references, as coverage decides it
+// ---------------------------------------------------------------------------
+
+/** The multi-line string literals that can be open at the end of a line. */
+interface StringState {
+  backtick: boolean;
+  tripleDouble: boolean;
+  tripleSingle: boolean;
+}
+
+/**
+ * Advances the multi-line string state over one line that is not a comment
+ * line. It mirrors `updateMultilineStringState` of the CLI's coverage
+ * (spec-coverage C-11): a backtick string and a triple-quoted string can
+ * stay open across lines, a one-line string cannot, and `//` or `#` outside
+ * a string ends the scan.
+ */
+function advanceStringState(line: string, state: StringState): StringState {
+  let { backtick, tripleDouble, tripleSingle } = state;
+  let quote = '';
+  for (let i = 0; i < line.length; ) {
+    const c = line[i];
+    const triple = line.slice(i, i + 3);
+    if (backtick || quote) {
+      if (c === '\\' && i + 1 < line.length) {
+        i += 2;
+        continue;
+      }
+      if (backtick && c === '`') backtick = false;
+      else if (c === quote) quote = '';
+      i++;
+    } else if (tripleDouble || tripleSingle) {
+      if (triple === (tripleDouble ? '"""' : "'''")) {
+        tripleDouble = tripleSingle = false;
+        i += 3;
+      } else {
+        i++;
+      }
+    } else if (line.startsWith('//', i) || c === '#') {
+      break;
+    } else if (triple === '"""' || triple === "'''") {
+      tripleDouble = c === '"';
+      tripleSingle = c === "'";
+      i += 3;
+    } else {
+      if (c === '`') backtick = true;
+      else if (c === '"' || c === "'") quote = c;
+      i++;
+    }
+  }
+  return { backtick, tripleDouble, tripleSingle };
+}
+
+/** The characters Go's `strings.TrimSpace` removes, which decide a comment line. */
+const LEADING_SPACE = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*/;
+
+/**
+ * The annotations of one test file, attributed as the CLI's coverage
+ * attributes them (spec-coverage C-01, C-02 and C-11). It mirrors
+ * `ExtractAnnotations`: a line that starts inside a multi-line string is not
+ * a comment line and changes nothing; a recognized @spec selects its valid
+ * ID or, when the candidate is empty or invalid, clears the selection; and
+ * every valid ID of a recognized @ac record counts for the selected spec.
+ *
+ * This is the file's own association from its first line down. The
+ * nearest-spec lookup above serves the cursor and can disagree with it.
+ */
+export function extractAnnotationEvidence(content: string, file: string): AnnotationEvidence[] {
+  const bySpec = new Map<string, Set<string>>();
+  let activeSpec: string | null = null;
+  let strings: StringState = { backtick: false, tripleDouble: false, tripleSingle: false };
+
+  const lines = content.split('\n');
+  lines.forEach((line, i) => {
+    const inString = strings.backtick || strings.tripleDouble || strings.tripleSingle;
+    const isCommentLine = !inString && /^(?:\/\/|#|\*)/.test(line.replace(LEADING_SPACE, ''));
+    if (!isCommentLine) {
+      strings = advanceStringState(line, strings);
+      return;
+    }
+    // CRLF ends a line, and a bare CR on the last line is payload.
+    const record = sourceRecord(i < lines.length - 1 ? line.replace(/\r$/, '') : line);
+    if (record?.tag === 'spec') {
+      activeSpec = selectedSpecID(record.payload);
+      if (activeSpec !== null && !bySpec.has(activeSpec)) bySpec.set(activeSpec, new Set());
+    } else if (record?.tag === 'ac' && activeSpec !== null) {
+      for (const acID of validACIDs(record.payload)) bySpec.get(activeSpec)?.add(acID);
+    }
+  });
+
+  return Array.from(bySpec, ([specID, acIDs]) => ({ file, specID, acIDs: Array.from(acIDs) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +210,7 @@ export function buildACCompletions(
 ): CompletionItem[] {
   const specID = findNearestSpecAnnotation(fileContent, cursorLine - 1);
   if (!specID) return [];
+  if (!Object.prototype.hasOwnProperty.call(index.specs, specID)) return [];
 
   const spec = index.specs[specID];
   if (!spec) return [];
@@ -97,14 +228,17 @@ export function buildACCompletions(
 // ---------------------------------------------------------------------------
 
 export interface AnnotationHoverContext {
+  /** Read from the owning folder's report, never from `coveredByFiles` (C-38). */
+  verdict: CoverageVerdict;
+  /** The peer files to cite, in order. The hovered file is not among them. */
   coveredByFiles: string[];
 }
 
 /**
  * Builds a hover card for `// @ac <acID>` in a test file, showing:
  *   • Full AC description
- *   • Whether the AC is covered (non-empty coveredByFiles) or uncovered
- *   • Other test files that also cover it
+ *   • The verdict it is given: covered, uncovered or not measured
+ *   • For a covered AC, the other test files that also cover it
  */
 export function buildAnnotationHover(
   index: SpecIndex,
@@ -112,19 +246,18 @@ export function buildAnnotationHover(
   acID: string,
   ctx: AnnotationHoverContext,
 ): HoverResult {
+  if (!Object.prototype.hasOwnProperty.call(index.specs, specID)) return { contents: '' };
+
   const spec = index.specs[specID];
   if (!spec) return { contents: '' };
 
   const ac = spec.acs.find(a => a.id === acID);
   if (!ac) return { contents: '' };
 
-  const isCovered = ctx.coveredByFiles.length > 0;
-  const statusText = isCovered ? '**covered**' : '**uncovered**';
-
   const lines: string[] = [
     `**${acID}** — ${ac.description}`,
     '',
-    `Status: ${statusText}`,
+    `Status: **${ctx.verdict}**`,
   ];
 
   // v0.7.0+ metadata. Shown only when the underlying spec declared them.
@@ -136,7 +269,10 @@ export function buildAnnotationHover(
     lines.push('', `_${ac.notes}_`);
   }
 
-  if (isCovered && ctx.coveredByFiles.length > 0) {
+  // C-38: an uncovered or unmeasured criterion shows no peer list. The
+  // verdict is the current report's, and the files can come from older
+  // evidence, so this check is the one that decides.
+  if (ctx.verdict === 'covered' && ctx.coveredByFiles.length > 0) {
     lines.push('', 'Also covered by:');
     for (const f of ctx.coveredByFiles) {
       lines.push(`  - ${f}`);

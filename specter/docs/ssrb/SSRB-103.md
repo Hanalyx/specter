@@ -2,7 +2,7 @@
 
 Status: ACCEPT. **The accepted foundation shipped 2026-08-26**: `ingest --stream` and `--merge`, the `streams` block, the merge key gaining `stream`, and exit code 20 for an inconsistent block. Sections 2 and 5 describe the gap as it stood at decision time, not as it stands now for the foundation; policies NEEDS-DESIGN.
 Decided: 2026-08-24 for the foundation.
-Source: `features/SP-002-ingest-live-host-verification` (Kensa, 2026-07-01), plus an unfiled OpenWatch request drafted 2026-08-14
+Source: live verification evidence (Kensa, 2026-07-01), plus an unfiled OpenWatch request drafted 2026-08-14
 
 **Decision summary.** The shared foundation is accepted: Specter results may
 carry labeled evidence streams, with unlabeled legacy entries reading as the
@@ -138,7 +138,7 @@ about what a file means. This is the strongest alternative and may be the answer
 
 **Corrected 2026-08-23.** This alternative was first written as letting each
 stream stay "a file some existing tool already writes," and that was carried into
-the Context Plane response to Kensa as the cheapest path to their item 1. It is
+the response to Kensa as the cheapest path to their item 1. It is
 wrong on the filing's own evidence. Kensa's ledger is keyed
 `rule_id` / `os` / `scope` / `host` / `verified_at`; the results artifact is
 keyed `(spec_id, ac_id)` with a status per entry. Command-line labeling decides
@@ -256,7 +256,7 @@ the need underneath it.
 
 ## 9. References
 
-- `features/SP-002-ingest-live-host-verification` in the Context Plane, held open
+- live verification evidence, held open
   and reframed on 2026-08-15 pending this brief.
 - The OpenWatch request is drafted but not yet filed, so it carries no id. Its
   first ask, red-first as a second ingest, is the differential policy named here.

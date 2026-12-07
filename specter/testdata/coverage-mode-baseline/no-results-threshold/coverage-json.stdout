@@ -1,0 +1,16 @@
+{
+  "entries": [],
+  "summary": {
+    "total_specs": 0,
+    "fully_covered": 0,
+    "partially_covered": 0,
+    "uncovered": 0,
+    "passing": 0,
+    "failing": 0
+  },
+  "stop_reason": {
+    "kind": "unmet_precondition",
+    "message": "strictness \"threshold\" requires .specter-results.json — run 'specter ingest' first, or use --strictness annotation for structural coverage"
+  },
+  "spec_candidates_count": 0
+}

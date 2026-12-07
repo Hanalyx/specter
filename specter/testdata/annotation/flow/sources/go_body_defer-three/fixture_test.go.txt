@@ -1,0 +1,5 @@
+package fixture
+import "testing"
+// @spec ma-spec
+// @ac AC-01
+func TestExample(t *testing.T){defer t.Log("// @spec ma-spec");defer t.Log("// @ac AC-01");defer t.Log("// @ac AC-02")}

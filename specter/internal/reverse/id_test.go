@@ -5,7 +5,7 @@ import "testing"
 
 // @ac AC-08
 func TestGenerateSpecID(t *testing.T) {
-	t.Run("spec-reverse/AC-08 generate spec id from file path", func(t *testing.T) {
+	t.Run("spec-reverse/AC-08/generate spec id from file path", func(t *testing.T) {
 		tests := []struct {
 			input string
 			want  string
@@ -41,7 +41,7 @@ func TestGenerateSpecID(t *testing.T) {
 
 // @ac AC-08
 func TestGenerateSpecIDFromRoute(t *testing.T) {
-	t.Run("spec-reverse/AC-08 generate spec id from route", func(t *testing.T) {
+	t.Run("spec-reverse/AC-08/generate spec id from route", func(t *testing.T) {
 		tests := []struct {
 			route string
 			want  string
@@ -68,7 +68,7 @@ func TestGenerateSpecIDFromRoute(t *testing.T) {
 
 // @ac AC-08
 func TestGenerateSpecID_KebabCasePattern(t *testing.T) {
-	t.Run("spec-reverse/AC-08 generate spec id kebab-case pattern", func(t *testing.T) {
+	t.Run("spec-reverse/AC-08/generate spec id kebab-case pattern", func(t *testing.T) {
 		inputs := []string{
 			"UserRegistration.ts",
 			"createPaymentIntent.js",

@@ -20,7 +20,7 @@ func makeGoFiles(sourceContent, testContent string) []SourceFile {
 
 // @ac AC-09
 func TestReverse_GeneratedYAMLPassesParseSpec(t *testing.T) {
-	t.Run("spec-reverse/AC-09 generated YAML passes parse spec", func(t *testing.T) {
+	t.Run("spec-reverse/AC-09/generated YAML passes parse spec", func(t *testing.T) {
 		files := makeGoFiles(
 			`package main
 type User struct {
@@ -51,7 +51,7 @@ func TestUser(t *testing.T) {
 
 // @ac AC-10
 func TestReverse_GeneratedSpecIncludesGeneratedFrom(t *testing.T) {
-	t.Run("spec-reverse/AC-10 generated spec includes generated_from", func(t *testing.T) {
+	t.Run("spec-reverse/AC-10/generated spec includes generated_from", func(t *testing.T) {
 		// Use a single source file to ensure generated_from.source_file is populated.
 		// In "by-file" grouping, each source file becomes its own spec group.
 		files := []SourceFile{
@@ -86,7 +86,7 @@ type User struct {
 
 // @ac AC-16
 func TestReverse_FileNameMirrorsSourceDirectory(t *testing.T) {
-	t.Run("spec-reverse/AC-16 filename mirrors source directory", func(t *testing.T) {
+	t.Run("spec-reverse/AC-16/filename mirrors source directory", func(t *testing.T) {
 		files := []SourceFile{
 			{
 				Path: "auth/login.go",
@@ -126,7 +126,7 @@ type ChargeRequest struct {
 
 // @ac AC-14
 func TestReverse_IsPureFunction(t *testing.T) {
-	t.Run("spec-reverse/AC-14 reverse is pure function", func(t *testing.T) {
+	t.Run("spec-reverse/AC-14/reverse is pure function", func(t *testing.T) {
 		// AC-14: the core Reverse function is a pure function — it accepts all
 		// inputs as parameters and returns all outputs without side effects.
 		// Verify it works with in-memory inputs and produces structurally
@@ -178,7 +178,7 @@ func TestItem(t *testing.T) {
 
 // @ac AC-13
 func TestReverse_ConstraintAndACIDsAreSequential(t *testing.T) {
-	t.Run("spec-reverse/AC-13 constraint and AC IDs are sequential", func(t *testing.T) {
+	t.Run("spec-reverse/AC-13/constraint and AC IDs are sequential", func(t *testing.T) {
 		files := makeGoFiles(
 			`package main
 type Order struct {

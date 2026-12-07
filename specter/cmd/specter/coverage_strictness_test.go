@@ -26,7 +26,7 @@ func writeManifestWithStrictness(t *testing.T, dir, strictness string) {
 
 // @ac AC-27
 func TestCoverageStrictness_CLIFlagOverridesManifest(t *testing.T) {
-	t.Run("spec-coverage/AC-27 --strictness flag overrides manifest setting", func(t *testing.T) {
+	t.Run("spec-coverage/AC-27/--strictness flag overrides manifest setting", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 2, "AC-01"))
@@ -44,7 +44,7 @@ func TestCoverageStrictness_CLIFlagOverridesManifest(t *testing.T) {
 
 // @ac AC-28
 func TestCoverageStrictness_ZeroTolerance_FailsOnNonPassedAC(t *testing.T) {
-	t.Run("spec-coverage/AC-28 zero-tolerance fails on non-passed annotated AC even when tier threshold met", func(t *testing.T) {
+	t.Run("spec-coverage/AC-28/zero-tolerance fails on non-passed annotated AC even when tier threshold met", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "zero-tolerance")
 
@@ -74,7 +74,7 @@ func TestCoverageStrictness_ZeroTolerance_FailsOnNonPassedAC(t *testing.T) {
 
 // @ac AC-29
 func TestCoverageStrictness_ZeroTolerance_FailsOnApprovalGate(t *testing.T) {
-	t.Run("spec-coverage/AC-29 zero-tolerance fails on approval_gate=true with unset approval_date (exit 3)", func(t *testing.T) {
+	t.Run("spec-coverage/AC-29/zero-tolerance fails on approval_gate=true with unset approval_date (exit 3)", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "zero-tolerance")
 
@@ -137,7 +137,7 @@ func TestCoverageStrictness_ZeroTolerance_FailsOnApprovalGate(t *testing.T) {
 // The report must show the AC as PASS (no demotion). Regression guard for
 // the v0.11.1 fix to ensure it doesn't accidentally demote in threshold mode.
 func TestCoverageStrictness_ThresholdMode_DoesNotDemoteApprovalGate(t *testing.T) {
-	t.Run("spec-coverage/AC-29 threshold mode does not demote approval_gate violations", func(t *testing.T) {
+	t.Run("spec-coverage/AC-29/threshold mode does not demote approval_gate violations", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 
@@ -189,7 +189,7 @@ func TestCoverageStrictness_ThresholdMode_DoesNotDemoteApprovalGate(t *testing.T
 // (spec-id, ac-id), the source file path, the line number, and reference
 // both Convention A and Convention B.
 func TestCoverageStrictness_SourceOnly_EmitsPerACHint(t *testing.T) {
-	t.Run("spec-coverage/AC-31 source-only annotation emits per-AC hint and exits non-zero", func(t *testing.T) {
+	t.Run("spec-coverage/AC-31/source-only annotation emits per-AC hint and exits non-zero", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 1, "AC-01"))
@@ -248,7 +248,7 @@ func TestCoverageStrictness_SourceOnly_EmitsPerACHint(t *testing.T) {
 // entry), no hint must fire. The hint is a diagnostic for missing-runtime
 // only.
 func TestCoverageStrictness_SourceWithMatchingResults_NoHint(t *testing.T) {
-	t.Run("spec-coverage/AC-32 source annotation with matching results entry emits no hint", func(t *testing.T) {
+	t.Run("spec-coverage/AC-32/source annotation with matching results entry emits no hint", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestWithStrictness(t, dir, "threshold")
 		writeSpec(t, dir, "my-spec.spec.yaml", minimalValidSpec("my-spec", 1, "AC-01"))
@@ -274,7 +274,7 @@ func TestCoverageStrictness_SourceWithMatchingResults_NoHint(t *testing.T) {
 // as a top-level diagnostic_hints array (and stderr remains hint-free
 // since it's reserved for human consumption).
 func TestCoverageStrictness_SourceOnly_QuietAndJsonChannels(t *testing.T) {
-	t.Run("spec-coverage/AC-33 quiet suppresses hints and json surfaces diagnostic_hints array", func(t *testing.T) {
+	t.Run("spec-coverage/AC-33/quiet suppresses hints and json surfaces diagnostic_hints array", func(t *testing.T) {
 		setup := func() string {
 			dir := t.TempDir()
 			writeManifestWithStrictness(t, dir, "threshold")
@@ -315,7 +315,7 @@ func TestCoverageStrictness_SourceOnly_QuietAndJsonChannels(t *testing.T) {
 
 // @ac AC-30
 func TestCoverageStrictness_EmptyTestDiscovery_WarnsThenFailsUnderZeroTolerance(t *testing.T) {
-	t.Run("spec-coverage/AC-30 empty test discovery warns under threshold, errors under zero-tolerance", func(t *testing.T) {
+	t.Run("spec-coverage/AC-30/empty test discovery warns under threshold, errors under zero-tolerance", func(t *testing.T) {
 		// Threshold mode: warn but don't fail (current behavior preserved).
 		dirT := t.TempDir()
 		writeManifestWithStrictness(t, dirT, "threshold")

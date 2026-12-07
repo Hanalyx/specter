@@ -1,7 +1,7 @@
 // conflict_corpus_test.go -- roadmap 2A3. The three corpora structural-conflict
 // detection is measured against, committed as data.
 //
-// `bugs/done/SP-SP-004` records why these are the deliverable rather than any
+// the report on structural conflict false positives records why these are the deliverable rather than any
 // particular matcher: every pass on that bug measured false positives and true
 // positives, reported a rule that looked good, and missed the class that only
 // appears once you write down the sentences that must NOT fire.
@@ -92,11 +92,11 @@ var nearMisses = []conflictCase{
 }
 
 // ciProximitySurvivors are the two real-corpus cases that survive a word
-// boundary plus proximity tightening. SP-004 asks for them by name, so a later
+// boundary plus proximity tightening. The report on structural conflict false positives asks for them by name, so a later
 // simplification to a proximity rule cannot pass unnoticed.
 var ciProximitySurvivors = []conflictCase{
 	// Both silent under C-21. They survive word boundaries plus proximity,
-	// which is why SP-004 asks for them by name: a later simplification back
+	// which is why the report on structural conflict false positives asks for them by name: a later simplification back
 	// to a proximity rule would fire on them again and this table would catch
 	// it.
 	{"CI MUST validate the PR title", "in a ci environment without a controlling terminal", false, false,
@@ -137,7 +137,7 @@ func detectorFires(c conflictCase) bool {
 func TestConflictCorpus_MatchesRecordedBehavior(t *testing.T) {
 	all := append(append(append([]conflictCase{}, trueConflicts...), nearMisses...), ciProximitySurvivors...)
 	for _, c := range all {
-		t.Run("spec-check/AC-03 "+c.note, func(t *testing.T) {
+		t.Run("spec-check/AC-03/"+c.note, func(t *testing.T) {
 			if got := detectorFires(c); got != c.fires {
 				t.Errorf("detector fires=%v, recorded %v\n  constraint: %s\n  criterion:  %s\n  note: %s",
 					got, c.fires, c.constraint, c.criterion, c.note)
@@ -156,7 +156,7 @@ func TestConflictCorpus_MatchesRecordedBehavior(t *testing.T) {
 // for C-15 making the diagnostic advisory: a check wrong on six of seven
 // non-conflicts cannot be a gate.
 func TestConflictCorpus_AccuracyIsRecorded(t *testing.T) {
-	t.Run("spec-check/AC-44 accuracy is measured on three corpora and recorded", func(t *testing.T) {
+	t.Run("spec-check/AC-44/accuracy is measured on three corpora and recorded", func(t *testing.T) {
 		var detected, missed int
 		for _, c := range trueConflicts {
 			if detectorFires(c) {
@@ -205,7 +205,7 @@ func TestConflictCorpus_SubjectMatchesOnTokenBoundaries(t *testing.T) {
 		"a step producing artifacts without a cache",
 		"the suite exercises the path without a fixture",
 	} {
-		t.Run("spec-check/AC-42 token boundaries", func(t *testing.T) {
+		t.Run("spec-check/AC-42/token boundaries", func(t *testing.T) {
 			c := conflictCase{constraint: "CI MUST validate the PR title", criterion: criterion}
 			if detectorFires(c) {
 				t.Errorf("fired on %q; `ci` appears only inside a longer word", criterion)
@@ -227,20 +227,20 @@ func TestConflictCorpus_BothAttachmentShapesDetected(t *testing.T) {
 		"Order is accepted without email",
 	}
 	for _, criterion := range forward {
-		t.Run("spec-check/AC-43 forward shape", func(t *testing.T) {
+		t.Run("spec-check/AC-43/forward shape", func(t *testing.T) {
 			if !detectorFires(conflictCase{constraint: "email MUST be required", criterion: criterion}) {
 				t.Errorf("forward shape missed: %q", criterion)
 			}
 		})
 	}
 	for _, criterion := range backward {
-		t.Run("spec-check/AC-43 backward shape", func(t *testing.T) {
+		t.Run("spec-check/AC-43/backward shape", func(t *testing.T) {
 			if !detectorFires(conflictCase{constraint: "email MUST be required", criterion: criterion}) {
 				t.Errorf("backward shape missed: %q", criterion)
 			}
 		})
 	}
-	t.Run("spec-check/AC-43 backward shape with a stripped article", func(t *testing.T) {
+	t.Run("spec-check/AC-43/backward shape with a stripped article", func(t *testing.T) {
 		if !detectorFires(conflictCase{
 			constraint: "The audit record MUST be written",
 			criterion:  "Deletion completes without an audit record",
@@ -271,7 +271,7 @@ func TestConflictCorpus_ForwardWindowIsBounded(t *testing.T) {
 		{"five intervening words", "Process checkout when email in the request payload body is absent", false},
 	}
 	for _, c := range cases {
-		t.Run("spec-check/AC-43 forward window: "+c.name, func(t *testing.T) {
+		t.Run("spec-check/AC-43/forward window: "+c.name, func(t *testing.T) {
 			got := detectorFires(conflictCase{
 				constraint: "email MUST be required",
 				criterion:  c.criterion,

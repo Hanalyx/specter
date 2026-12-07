@@ -1,0 +1,17 @@
+{
+  "rootDir": "/tmp/runner-transport-ts-measure-q856vdf7",
+  "testMatch": [
+    "**/fixture.test.js"
+  ],
+  "testEnvironment": "node",
+  "reporters": [
+    [
+      "/workspace/spec-dd/specter/vscode-extension/node_modules/jest-junit",
+      {
+        "outputDirectory": "/tmp/runner-transport-ts-measure-q856vdf7",
+        "outputName": "jest-capture-true.xml",
+        "includeConsoleOutput": "true"
+      }
+    ]
+  ]
+}

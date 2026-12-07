@@ -15,7 +15,7 @@ import (
 
 // @ac AC-74
 func TestInitFirstRun_NoTierKeysAndCleanCheck(t *testing.T) {
-	t.Run("spec-manifest/AC-74 init writes no tier keys and check prints no deprecation", func(t *testing.T) {
+	t.Run("spec-manifest/AC-74/init writes no tier keys and check prints no deprecation", func(t *testing.T) {
 		dir := t.TempDir()
 		if out, code := runCLI(t, dir, "init"); code != 0 {
 			t.Fatalf("init exited %d:\n%s", code, out)
@@ -58,7 +58,7 @@ func TestInitFirstRun_NoTierKeysAndCleanCheck(t *testing.T) {
 
 // @ac AC-75
 func TestInitFirstRun_TemplateLandsInSpecsDir(t *testing.T) {
-	t.Run("spec-manifest/AC-75 init creates specs and the template lands there", func(t *testing.T) {
+	t.Run("spec-manifest/AC-75/init creates specs and the template lands there", func(t *testing.T) {
 		dir := t.TempDir()
 		if out, code := runCLI(t, dir, "init"); code != 0 {
 			t.Fatalf("init exited %d:\n%s", code, out)
@@ -86,7 +86,7 @@ func TestInitFirstRun_TemplateLandsInSpecsDir(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-75 template honors a custom specs_dir and creates it", func(t *testing.T) {
+	t.Run("spec-manifest/AC-75/template honors a custom specs_dir and creates it", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestRaw(t, dir, "schema_version: 1\nsystem:\n  name: demo\nsettings:\n  specs_dir: custom\n")
 		if out, code := runCLI(t, dir, "init", "--template", "service"); code != 0 {
@@ -97,7 +97,7 @@ func TestInitFirstRun_TemplateLandsInSpecsDir(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-75 template lands in specs with no manifest", func(t *testing.T) {
+	t.Run("spec-manifest/AC-75/template lands in specs with no manifest", func(t *testing.T) {
 		dir := t.TempDir()
 		if out, code := runCLI(t, dir, "init", "--template", "auth"); code != 0 {
 			t.Fatalf("init --template exited %d:\n%s", code, out)
@@ -107,7 +107,7 @@ func TestInitFirstRun_TemplateLandsInSpecsDir(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-75 from a subdirectory the template lands in the manifest's specs dir", func(t *testing.T) {
+	t.Run("spec-manifest/AC-75/from a subdirectory the template lands in the manifest's specs dir", func(t *testing.T) {
 		dir := t.TempDir()
 		if out, code := runCLI(t, dir, "init"); code != 0 {
 			t.Fatalf("init exited %d:\n%s", code, out)
@@ -132,7 +132,7 @@ func TestInitFirstRun_TemplateLandsInSpecsDir(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-manifest/AC-75 a rejected manifest stops the template and writes nothing", func(t *testing.T) {
+	t.Run("spec-manifest/AC-75/a rejected manifest stops the template and writes nothing", func(t *testing.T) {
 		dir := t.TempDir()
 		writeManifestRaw(t, dir, "schema_version: 1\nsystem:\n  name: demo\nsettings:\n  specs_dir: specs\n  test_glob: 'x'\n")
 		out, code := runCLI(t, dir, "init", "--template", "data-model")
@@ -149,7 +149,7 @@ func TestInitFirstRun_TemplateLandsInSpecsDir(t *testing.T) {
 
 // @ac AC-76
 func TestInitFirstRun_EveryTemplatePassesCheck(t *testing.T) {
-	t.Run("spec-manifest/AC-76 every template passes check and check --concrete on a fresh workspace", func(t *testing.T) {
+	t.Run("spec-manifest/AC-76/every template passes check and check --concrete on a fresh workspace", func(t *testing.T) {
 		for _, name := range []string{"api-endpoint", "service", "auth", "data-model"} {
 			dir := t.TempDir()
 			if out, code := runCLI(t, dir, "init"); code != 0 {

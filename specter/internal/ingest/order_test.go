@@ -52,7 +52,7 @@ func writeBytes(t *testing.T, results []TestResult) string {
 // C-13: the file carries a defined total order, ascending by spec id then
 // criterion id, and two runs over one input produce identical bytes.
 func TestWriterTotalOrder(t *testing.T) {
-	t.Run("spec-ingest/AC-13 the results file carries a total order", func(t *testing.T) {
+	t.Run("spec-ingest/AC-13/the results file carries a total order", func(t *testing.T) {
 		// Deliberately out of order on both keys. A writer that preserves
 		// first-seen order reproduces this exact sequence.
 		in := []TestResult{
@@ -97,7 +97,7 @@ func TestWriterTotalOrder(t *testing.T) {
 	// constructing it needs a stream on a result, and naming a field the
 	// implementation will introduce reports a build failure rather than a
 	// behavioral one.
-	t.Run("spec-ingest/AC-13 a criterion's entries are worst-status-first", func(t *testing.T) {
+	t.Run("spec-ingest/AC-13/a criterion's entries are worst-status-first", func(t *testing.T) {
 		// One criterion, two streams, and the passing one listed first so a
 		// writer preserving input order emits the optimistic row first.
 		in := []TestResult{

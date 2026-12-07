@@ -16,7 +16,7 @@ import (
 // `specter init` (scaffold mode) writes `schema_version: 1` as the first
 // non-empty, non-comment line of the emitted specter.yaml.
 func TestInit_Scaffold_EmitsSchemaVersionAsFirstField(t *testing.T) {
-	t.Run("spec-manifest/AC-42 init scaffold emits schema_version first", func(t *testing.T) {
+	t.Run("spec-manifest/AC-42/init scaffold emits schema_version first", func(t *testing.T) {
 		dir := t.TempDir()
 		// init expects at least one .spec.yaml to scaffold against; provide
 		// one so the command takes the scaffold path rather than the
@@ -74,7 +74,7 @@ func TestInit_Refresh_PreservesSchemaVersionAndCustomFields(t *testing.T) {
 		{"value=42 (arbitrary)", "schema_version: 42"},
 	}
 	for _, tc := range cases {
-		t.Run("spec-manifest/AC-43 init refresh preserves schema_version line ("+tc.name+")", func(t *testing.T) {
+		t.Run("spec-manifest/AC-43/init refresh preserves schema_version line ("+tc.name+")", func(t *testing.T) {
 			dir := t.TempDir()
 			writeSpec(t, dir, "spec-a.spec.yaml", minimalValidSpec("spec-a", 3, "AC-01"))
 			writeSpec(t, dir, "spec-c.spec.yaml", minimalValidSpec("spec-c", 3, "AC-01"))

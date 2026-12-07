@@ -1,9 +1,12 @@
 spec:
   id: spec-commits
-  version: "1.0.0"
+  version: "2.0.2"
   status: draft
   tier: 3
   context:
+    related_specs:
+      - "spec-system.spec.yaml"
+      - "spec-security.spec.yaml"
     system: Specter toolchain
     feature: Conventional Commits enforcement
     description: >
@@ -71,36 +74,111 @@ spec:
       description: >
         commit-msg hook rejects a plain message with no type prefix
         (e.g. "update readme") with exit code 1 and a helpful error message.
+      inputs:
+        message: "update readme"
+      expected_output:
+        exit_code: 1
+        output_contains:
+          - "specter commit-msg: message does not follow Conventional Commits 1.0.0"
+          - "Got: update readme"
+          - "Format:  <type>[(<scope>)][!]: <description>"
       references_constraints: ["C-01", "C-03", "C-05"]
     - id: AC-02
       description: >
         commit-msg hook accepts a minimal valid commit: "feat: add thing".
+      inputs:
+        message: "feat: add thing"
+      expected_output:
+        exit_code: 0
+        output: ""
       references_constraints: ["C-01", "C-05"]
     - id: AC-03
       description: >
         commit-msg hook accepts a scoped commit: "fix(coverage): off-by-one".
+      inputs:
+        message: "fix(coverage): off-by-one"
+      expected_output:
+        exit_code: 0
+        output: ""
       references_constraints: ["C-01", "C-05"]
     - id: AC-04
       description: >
         commit-msg hook accepts a breaking change commit: "feat!: rename @ac".
+      inputs:
+        message: "feat!: rename @ac"
+      expected_output:
+        exit_code: 0
+        output: ""
       references_constraints: ["C-01", "C-02", "C-05"]
     - id: AC-05
       description: >
         commit-msg hook allows merge commits through without error.
+      inputs:
+        message: "Merge branch 'main' into feature"
+      expected_output:
+        exit_code: 0
+        output: ""
       references_constraints: ["C-04", "C-05"]
     - id: AC-06
       description: >
         commit-msg hook rejects an unrecognised type such as "update: foo".
+      inputs:
+        message: "update: foo"
+      expected_output:
+        exit_code: 1
+        output_contains:
+          - "specter commit-msg: message does not follow Conventional Commits 1.0.0"
+          - "Got: update: foo"
       references_constraints: ["C-01", "C-05"]
     - id: AC-07
       description: >
         commit-msg hook rejects a subject line longer than 100 characters.
+      inputs:
+        over_limit_subject: "feat: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        over_limit_length: 101
+        at_limit_subject: "feat: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        at_limit_length: 100
+      expected_output:
+        over_limit_exit_code: 1
+        over_limit_output_contains: "specter commit-msg: subject line too long (101 chars, max 100)"
+        at_limit_exit_code: 0
       references_constraints: ["C-03", "C-05"]
     - id: AC-08
       description: >
         CI step fails when the PR title does not follow Conventional Commits.
+      inputs:
+        event: "pull_request"
+        pr_title: "update readme"
+      expected_output:
+        step_exit_code: 1
+        output_contains:
+          - "::error::PR title does not follow Conventional Commits 1.0.0"
+          - "Got:    update readme"
       references_constraints: ["C-01", "C-06"]
     - id: AC-09
       description: >
         CI step passes when the PR title is a valid conventional commit.
+      inputs:
+        event: "pull_request"
+        pr_title: "feat(coverage): add strict mode"
+      expected_output:
+        step_exit_code: 0
+        output: "PR title OK: feat(coverage): add strict mode"
       references_constraints: ["C-01", "C-06"]
+
+  changelog:
+    - version: "2.0.2"
+      date: "2026-11-30"
+      author: "specter-team"
+      type: patch
+      description: "Link this component to spec-security."
+    - version: "2.0.1"
+      date: "2026-11-29"
+      type: patch
+      author: specter-team
+      description: "Link this component to spec-system."
+    - version: "2.0.0"
+      date: "2026-11-23"
+      author: "specter-team"
+      type: major
+      description: "AC-01 through AC-09 gain `inputs` and `expected_output`. Behavior did not change. AC-01 through AC-07 name a commit message and the exit code and output of scripts/commit-msg. AC-08 and AC-09 name a pull request title and the exit code and output of the Validate PR title step. The values were confirmed by running the hook and the step script. Major by project rule: adding either field to an existing criterion changes its contract, spec-diff C-13 classifies it as breaking, and spec-check 4.0.0 set the precedent. This file had no changelog before this entry."

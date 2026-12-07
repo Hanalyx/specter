@@ -1,0 +1,18 @@
+{
+  "streams": [
+    {
+      "name": "unit",
+      "scanned": 3,
+      "extracted": 1
+    }
+  ],
+  "results": [
+    {
+      "spec_id": "user-create",
+      "ac_id": "AC-03",
+      "status": "failed",
+      "passed": false,
+      "stream": "unit"
+    }
+  ]
+}

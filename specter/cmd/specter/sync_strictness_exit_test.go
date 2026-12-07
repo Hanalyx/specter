@@ -35,7 +35,7 @@ func TestSyncZeroTolerance_ExitCode2OnNonPassedAC(t *testing.T) {
 		return dir
 	}
 
-	t.Run("spec-sync/AC-12 sync --strictness zero-tolerance exits 2 on failed AC despite tier threshold met", func(t *testing.T) {
+	t.Run("spec-sync/AC-12/sync --strictness zero-tolerance exits 2 on failed AC despite tier threshold met", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "sync", "--strictness", "zero-tolerance")
 		if code != 2 {
@@ -46,7 +46,7 @@ func TestSyncZeroTolerance_ExitCode2OnNonPassedAC(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-sync/AC-12 sync --strictness zero-tolerance --json exits 2 (text/JSON parity)", func(t *testing.T) {
+	t.Run("spec-sync/AC-12/sync --strictness zero-tolerance --json exits 2 (text/JSON parity)", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "sync", "--strictness", "zero-tolerance", "--json")
 		if code != 2 {
@@ -58,7 +58,7 @@ func TestSyncZeroTolerance_ExitCode2OnNonPassedAC(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-sync/AC-12 sync --strictness threshold passes the same workspace", func(t *testing.T) {
+	t.Run("spec-sync/AC-12/sync --strictness threshold passes the same workspace", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "sync", "--strictness", "threshold")
 		if code != 0 {
@@ -104,7 +104,7 @@ func TestSyncZeroTolerance_ExitCode3OnApprovalGate(t *testing.T) {
 		return dir
 	}
 
-	t.Run("spec-sync/AC-13 sync --strictness zero-tolerance exits 3 on approval_gate violation", func(t *testing.T) {
+	t.Run("spec-sync/AC-13/sync --strictness zero-tolerance exits 3 on approval_gate violation", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "sync", "--strictness", "zero-tolerance")
 		if code != 3 {
@@ -115,7 +115,7 @@ func TestSyncZeroTolerance_ExitCode3OnApprovalGate(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-sync/AC-13 sync --strictness zero-tolerance --json exits 3 (text/JSON parity)", func(t *testing.T) {
+	t.Run("spec-sync/AC-13/sync --strictness zero-tolerance --json exits 3 (text/JSON parity)", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "sync", "--strictness", "zero-tolerance", "--json")
 		if code != 3 {
@@ -126,7 +126,7 @@ func TestSyncZeroTolerance_ExitCode3OnApprovalGate(t *testing.T) {
 		}
 	})
 
-	t.Run("spec-sync/AC-13 sync --strictness threshold passes (approval_gate is metadata)", func(t *testing.T) {
+	t.Run("spec-sync/AC-13/sync --strictness threshold passes (approval_gate is metadata)", func(t *testing.T) {
 		dir := setup(t)
 		out, code := runCLI(t, dir, "sync", "--strictness", "threshold")
 		if code != 0 {

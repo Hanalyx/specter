@@ -10,7 +10,7 @@ import (
 
 // @ac AC-37
 func TestParseManifest_Strictness_AcceptsAllThreeValues(t *testing.T) {
-	t.Run("spec-manifest/AC-37 settings.strictness accepts annotation/threshold/zero-tolerance", func(t *testing.T) {
+	t.Run("spec-manifest/AC-37/settings.strictness accepts annotation/threshold/zero-tolerance", func(t *testing.T) {
 		cases := map[string]string{
 			"annotation":     "system: { name: x }\nsettings:\n  strictness: annotation\n",
 			"threshold":      "system: { name: x }\nsettings:\n  strictness: threshold\n",
@@ -31,7 +31,7 @@ func TestParseManifest_Strictness_AcceptsAllThreeValues(t *testing.T) {
 
 // @ac AC-37
 func TestParseManifest_Strictness_DefaultsToThreshold(t *testing.T) {
-	t.Run("spec-manifest/AC-37 unset strictness defaults to threshold", func(t *testing.T) {
+	t.Run("spec-manifest/AC-37/unset strictness defaults to threshold", func(t *testing.T) {
 		m, err := ParseManifest("system: { name: x }\nsettings:\n  specs_dir: specs\n")
 		if err != nil {
 			t.Fatalf("ParseManifest: %v", err)
@@ -44,7 +44,7 @@ func TestParseManifest_Strictness_DefaultsToThreshold(t *testing.T) {
 
 // @ac AC-38
 func TestParseManifest_Strictness_RejectsInvalidValue(t *testing.T) {
-	t.Run("spec-manifest/AC-38 invalid strictness errors with clear message", func(t *testing.T) {
+	t.Run("spec-manifest/AC-38/invalid strictness errors with clear message", func(t *testing.T) {
 		_, err := ParseManifest("system: { name: x }\nsettings:\n  strictness: bogus\n")
 		if err == nil {
 			t.Fatal("expected error for invalid strictness, got nil")

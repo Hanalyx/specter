@@ -1,6 +1,10 @@
 package coverage
 
-import "github.com/Hanalyx/specter/internal/schema"
+import (
+	"slices"
+
+	"github.com/Hanalyx/specter/internal/schema"
+)
 
 // CriterionVerdict is everything true of one acceptance criterion that bears on
 // whether it counts as covered. Built once per criterion and consumed by every
@@ -25,13 +29,15 @@ type CriterionVerdict struct {
 	// HasAnnotation is true when a source annotation names this criterion.
 	// It is rule 1's input and is independent of any result.
 	HasAnnotation bool
+	Files         []string // distinct annotation paths, in ascending order
 
 	// ResultPassed reports whether every matching results entry passed, the
 	// C-07 Tier 1 question. ResultStatus carries the worst matching status
 	// for the C-19 strict question. They differ: a criterion with no entry
 	// at all is not passed and has status "unknown".
-	ResultPassed bool
-	ResultStatus string
+	ResultPassed   bool
+	ResultStatus   string
+	ResultRecorded bool
 
 	// ApprovalGateViolation is approval_gate true with an unset approval_date.
 	// It demotes only under zero-tolerance, which is a mode question, so the
@@ -50,7 +56,8 @@ type CriterionVerdict struct {
 type ClassifyMode struct {
 	// Strict routes classification through the C-19 demand: an annotated
 	// criterion needs a passing result at every tier.
-	Strict bool
+	Strict             bool
+	AnnotationDeclared bool
 
 	// ZeroTolerance makes an approval-gate violation demote the criterion,
 	// per C-39.
@@ -85,6 +92,35 @@ func (v CriterionVerdict) Covered(mode ClassifyMode) bool {
 	}
 }
 
+// CriterionRow is the shared JSON view of one criterion in declaration order.
+type CriterionRow struct {
+	ACID         string   `json:"ac_id"`
+	Status       string   `json:"status"`
+	ResultStatus *string  `json:"result_status"`
+	Files        []string `json:"files"`
+}
+
+func (v CriterionVerdict) Row(mode ClassifyMode, missingResults bool) CriterionRow {
+	row := CriterionRow{ACID: v.ACID, Files: v.Files}
+	if row.Files == nil {
+		row.Files = []string{}
+	}
+	if v.ResultRecorded {
+		row.ResultStatus = &v.ResultStatus
+	}
+	switch {
+	case missingResults:
+		row.Status = "no_results"
+	case mode.AnnotationDeclared && !v.HasAnnotation:
+		row.Status = "no_test"
+	case v.Covered(mode):
+		row.Status = "covered"
+	default:
+		row.Status = "uncovered"
+	}
+	return row
+}
+
 // buildVerdicts returns one verdict per declared criterion, in declaration
 // order, for one spec.
 //
@@ -92,28 +128,41 @@ func (v CriterionVerdict) Covered(mode ClassifyMode) bool {
 // by walking this slice, so it decides the order a reader and a JSON consumer
 // see. AC-64.
 func buildVerdicts(spec schema.SpecAST, annotated map[string]bool, results *ResultsFile, mode ClassifyMode) []CriterionVerdict {
+	return buildCriterionVerdicts(spec, results, mode, func(id string) (bool, []string) { return annotated[id], nil })
+}
+
+func buildVerdictsWithFiles(spec schema.SpecAST, paths map[string][]string, results *ResultsFile, mode ClassifyMode) []CriterionVerdict {
+	return buildCriterionVerdicts(spec, results, mode, func(id string) (bool, []string) {
+		files, found := paths[id]
+		slices.Sort(files)
+		return found, slices.Compact(files)
+	})
+}
+
+func buildCriterionVerdicts(spec schema.SpecAST, results *ResultsFile, mode ClassifyMode, annotation func(string) (bool, []string)) []CriterionVerdict {
 	inScope := mode.Strict && (len(mode.ScopedSpecs) == 0 || mode.ScopedSpecs[spec.ID])
 
 	out := make([]CriterionVerdict, 0, len(spec.AcceptanceCriteria))
 	for _, ac := range spec.AcceptanceCriteria {
+		hasAnnotation, files := annotation(ac.ID)
+		status, found := results.resolve(spec.ID, ac.ID)
+		if !found {
+			status = "unknown"
+		}
 		v := CriterionVerdict{
 			SpecID:                spec.ID,
 			ACID:                  ac.ID,
 			Tier:                  spec.Tier,
-			HasAnnotation:         annotated != nil && annotated[ac.ID],
+			HasAnnotation:         hasAnnotation,
+			Files:                 files,
 			ApprovalGateViolation: ac.ApprovalGate && ac.ApprovalDate == "",
 			InScope:               inScope,
 
-			// Both lookups are nil-safe and their nil answers are load-bearing,
-			// so they are called unconditionally. `passed` returns **true**
-			// when no entry matches, which is what lets a Tier 1 criterion
-			// count on annotation alone when there is no results file at all
-			// (C-07). `status` returns "unknown" in the same case, which the
-			// strict path treats as not covered (C-19). Guarding these behind
-			// a nil check silently swaps the first answer for false and takes
-			// every Tier 1 spec to zero.
-			ResultPassed: results.passed(spec.ID, ac.ID),
-			ResultStatus: results.status(spec.ID, ac.ID),
+			// A missing run retains Tier 1's annotation-mode fallback (C-07).
+			// Strict classification requires a recorded pass (C-19).
+			ResultPassed:   !found || status == "passed",
+			ResultStatus:   status,
+			ResultRecorded: found,
 		}
 		out = append(out, v)
 	}
