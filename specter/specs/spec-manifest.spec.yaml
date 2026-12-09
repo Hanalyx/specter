@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.10.0"
+  version: "4.11.0"
   status: draft
   tier: 2
 
@@ -152,7 +152,7 @@ spec:
       enforcement: error
 
     - id: C-22
-      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line. When `command -v specter` fails under the PATH the hook runs with, the hook MUST fail closed: exit 1, write nothing to stdout, and write to stderr that `specter` was not found, how to fix it, and that `git push --no-verify` skips the hook on purpose. Re-running `init --install-hook` replaces the fenced region, so an installed hook with the old body gets the fail-closed body. Non-comment lines of the fenced body MUST NOT contain `eval` or a backquote, and the only parameter expansion is the quoted `\"$@\"`. Rationale: the hook exited 0 when the binary was missing, so a developer whose git PATH differs from the shell PATH, as with version managers and GUI clients, got a silent pass on every push. C-37 already fails closed when a file cannot be compared, and a missing binary is the same case one step earlier."
+      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line. When `command -v specter` fails under the PATH the hook runs with, the hook MUST fail closed: exit 1, write nothing to stdout, and write to stderr that `specter` was not found, how to fix it, and that `git push --no-verify` skips the hook on purpose. Re-running `init --install-hook` replaces the fenced region, so an installed hook with the old body gets the fail-closed body. Non-comment lines of the fenced body MUST NOT contain `eval` or a backquote, and the only parameter expansion is the quoted `\"$@\"`. When `specter pre-push-check` exits non-zero, the fenced body MUST exit 1 at once, from inside the fenced region, so a line after `# specter:end` cannot turn a blocked push into a pass. The hook MUST pass `--` before `\"$@\"`, so git's remote name and URL reach the check as operands even when a remote name starts with `-`. A remote named `--help` was parsed as the help flag, the check printed help and exited 0, and the push went through. Rationale: the hook exited 0 when the binary was missing, so a developer whose git PATH differs from the shell PATH, as with version managers and GUI clients, got a silent pass on every push. C-37 already fails closed when a file cannot be compared, and a missing binary is the same case one step earlier."
       type: technical
       enforcement: error
 
@@ -1769,6 +1769,30 @@ spec:
       references_constraints: [C-45]
       priority: high
 
+    - id: AC-96
+      description: >-
+        The installed hook checks a push to a remote whose name looks like a flag, the same way it
+        checks a push to origin.
+      inputs:
+        workspace: >-
+          A git repository on branch main with x.go committed. One bare repository is added twice as a
+          remote, as origin and as --help (git remote add -- --help <path>). Push main to origin, run
+          init --install-hook, then commit a change to x.go with no annotation delta.
+        path: "A directory holding only links to git, sh and the built specter binary, used as the whole PATH"
+        pushes_in_order: ["git push origin main", "git push -- --help main"]
+        direct_run: >-
+          Run specter pre-push-check -- --help <remote path> with git's pre-push stdin line for the
+          change (refs/heads/main <local sha> refs/heads/main <remote sha>).
+      expected_output:
+        push_exit_codes_in_order: [non-zero, non-zero]
+        push_stderr_first_line_each: "specter pre-push: push blocked"
+        remote_main_after_each_push: "unchanged"
+        direct_run_exit_code: 1
+        hook_check_line_starts_with: "specter pre-push-check -- \"$@\""
+        direct_run_note: "This run already exits 1 on the current release. It guards that the check accepts -- before its operands."
+      references_constraints: [C-22]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1781,6 +1805,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.11.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-22 now states that a blocked check exits 1 from inside the fenced region and that the hook passes -- before \"$@\". AC-96 covers a push to a remote named --help."
     - version: "4.10.0"
       date: "2026-12-08"
       author: specter-team
