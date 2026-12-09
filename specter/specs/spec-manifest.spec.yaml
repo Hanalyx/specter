@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.8.0"
+  version: "4.9.0"
   status: draft
   tier: 2
 
@@ -152,7 +152,7 @@ spec:
       enforcement: error
 
     - id: C-22
-      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line."
+      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line. When `command -v specter` fails under the PATH the hook runs with, the hook MUST fail closed: exit 1, write nothing to stdout, and write to stderr that `specter` was not found, how to fix it, and that `git push --no-verify` skips the hook on purpose. Re-running `init --install-hook` replaces the fenced region, so an installed hook with the old body gets the fail-closed body. Non-comment lines of the fenced body MUST NOT contain `eval` or a backquote, and the only parameter expansion is the quoted `\"$@\"`. Rationale: the hook exited 0 when the binary was missing, so a developer whose git PATH differs from the shell PATH, as with version managers and GUI clients, got a silent pass on every push. C-37 already fails closed when a file cannot be compared, and a missing binary is the same case one step earlier."
       type: technical
       enforcement: error
 
@@ -1699,6 +1699,40 @@ spec:
       references_constraints: [C-45]
       priority: high
 
+    - id: AC-94
+      description: >-
+        The installed pre-push hook blocks the push when specter is not on the PATH git uses,
+        and a reinstall gives an older hook the same behavior.
+      inputs:
+        workspace: "A git repository on branch main with a bare remote named origin and x.go committed and pushed. Run init --install-hook. Then commit a change to x.go with no annotation delta."
+        path_without_specter: "A directory holding only links to git and sh, used as the whole PATH"
+        path_with_specter: "The same directory plus a link to the built specter binary"
+        pushes_in_order:
+          - "git push origin main with path_with_specter"
+          - "git push origin main with path_without_specter"
+          - "git push --no-verify origin main with path_without_specter"
+        direct_run: "Run .git/hooks/pre-push origin <remote url> under sh with path_without_specter and empty stdin."
+        reinstall: >-
+          After the first init --install-hook and before any push, replace the fenced region of .git/hooks/pre-push with the old body, which on
+          the missing-binary branch prints a line ending in "skipping check" and runs exit 0. Add the line
+          echo user-before right after the shebang and echo user-after after the end marker. Run init --install-hook again.
+      expected_output:
+        push_exit_codes_in_order: [non-zero, non-zero, 0]
+        remote_main_after_second_push: "unchanged"
+        remote_main_after_third_push: "equals local HEAD"
+        direct_run: {exit_code: 1, stdout: "empty"}
+        direct_run_stderr_lines:
+          - "specter pre-push hook: 'specter' was not found on PATH; push blocked."
+          - "  Install Specter, or add the directory that holds it to the PATH that git uses, then push again."
+          - "  To skip this check on purpose, run: git push --no-verify"
+        hook_after_reinstall_contains_skipping_check: false
+        hook_after_reinstall_keeps_lines: ["echo user-before", "echo user-after"]
+        hook_mode: "0755"
+        sh_n_exit_code: 0
+        fenced_body_non_comment_lines: "No eval, no backquote, and no $ outside the token \"$@\"."
+      references_constraints: [C-22]
+      priority: critical
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1711,6 +1745,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.9.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-22 now makes the pre-push hook fail closed when specter is not on the PATH git uses. AC-94 covers the push, the message, a reinstall over the old body, and the bypass."
     - version: "4.8.0"
       date: "2026-12-08"
       author: specter-team
