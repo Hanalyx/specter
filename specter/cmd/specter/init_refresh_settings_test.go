@@ -202,3 +202,91 @@ func TestInitRefreshAddsNoStrictness(t *testing.T) {
 		}
 	})
 }
+
+// anchorManifest returns a demo manifest whose remaining top-level lines are
+// given in flow style.
+func anchorManifest(rest string) string {
+	return "schema_version: 1\nsystem:\n  name: demo\n" + rest + "\n"
+}
+
+// anchorWorkspace writes specs pay and auth1 and the given manifest.
+func anchorWorkspace(t *testing.T, manifest string) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeSpec(t, dir, "pay.spec.yaml", paySpec)
+	writeSpec(t, dir, "auth1.spec.yaml", strings.Replace(paySpec, "id: pay", "id: auth1", 1))
+	writeManifestRaw(t, dir, manifest)
+	return dir
+}
+
+// @ac AC-97
+func TestInitRefreshRefusesSharedDefault(t *testing.T) {
+	const tail = "; refresh cannot edit it safely, so edit domains.default.specs by hand"
+	refused := []struct{ name, rest, at string }{
+		{"anchored_default", "domains: {default: &d {specs: []}, auth: *d}", "domains.default"},
+		{"alias_default", "domains: {auth: &a {specs: []}, default: *a}", "domains.default"},
+		{"anchored_specs", "domains: {default: {specs: &s []}, auth: {specs: *s}}", "domains.default.specs"},
+		{"anchored_domains", "domains: &doms {default: {specs: []}}", "domains"},
+	}
+	for _, tc := range refused {
+		for _, args := range [][]string{{"init", "--refresh"}, {"init", "--refresh", "--dry-run"}} {
+			t.Run("spec-manifest/AC-97/"+tc.name+"/"+strings.Join(args[1:], " "), func(t *testing.T) {
+				manifest := anchorManifest(tc.rest)
+				dir := anchorWorkspace(t, manifest)
+				out, errOut, code := runCLISplit(t, dir, args...)
+				if code != 1 {
+					t.Errorf("%v exit %d, want 1\nstdout:\n%s\nstderr:\n%s", args, code, out, errOut)
+				}
+				if out != "" {
+					t.Errorf("%v stdout = %q, want empty", args, out)
+				}
+				want := []string{"error: specter.yaml uses a YAML anchor or alias at " + tc.at + tail}
+				if got := outputLines(errOut); !reflect.DeepEqual(got, want) {
+					t.Errorf("%v stderr lines = %q, want %q", args, got, want)
+				}
+				if after := readManifest(t, dir); after != manifest {
+					t.Errorf("specter.yaml changed:\nbefore:\n%s\nafter:\n%s", manifest, after)
+				}
+			})
+		}
+	}
+
+	t.Run("spec-manifest/AC-97/control_no_anchor", func(t *testing.T) {
+		dir := anchorWorkspace(t, anchorManifest("domains: {default: {specs: []}, auth: {specs: [auth1]}}"))
+		out, errOut, code := runCLISplit(t, dir, "init", "--refresh")
+		if code != 0 {
+			t.Fatalf("init --refresh exit %d, want 0\nstderr:\n%s", code, errOut)
+		}
+		if got := strings.TrimSuffix(out, "\n"); got != "updated specter.yaml: +1 added, -0 removed" {
+			t.Errorf("stdout = %q, want the +1 added line", out)
+		}
+		domains := yamlMapping(t, parseManifestMap(t, readManifest(t, dir)), "domains")
+		if got := yamlMapping(t, domains, "default")["specs"]; !reflect.DeepEqual(got, []any{"pay"}) {
+			t.Errorf("default specs = %#v, want [pay]", got)
+		}
+		if got := yamlMapping(t, domains, "auth")["specs"]; !reflect.DeepEqual(got, []any{"auth1"}) {
+			t.Errorf("auth specs = %#v, want [auth1]", got)
+		}
+	})
+
+	t.Run("spec-manifest/AC-97/control_anchor_elsewhere", func(t *testing.T) {
+		dir := anchorWorkspace(t, anchorManifest("domains: {default: {specs: []}}\nsettings: {coverage: &c {tier2: 0}}"))
+		out, errOut, code := runCLISplit(t, dir, "init", "--refresh")
+		if code != 0 {
+			t.Fatalf("init --refresh exit %d, want 0\nstderr:\n%s", code, errOut)
+		}
+		if got := strings.TrimSuffix(out, "\n"); got != "updated specter.yaml: +2 added, -0 removed" {
+			t.Errorf("stdout = %q, want the +2 added line", out)
+		}
+		m := parseManifestMap(t, readManifest(t, dir))
+		if got := yamlMapping(t, yamlMapping(t, m, "domains"), "default")["specs"]; !reflect.DeepEqual(got, []any{"auth1", "pay"}) {
+			t.Errorf("default specs = %#v, want [auth1 pay]", got)
+		}
+		if got := yamlMapping(t, m, "settings")["coverage"]; !reflect.DeepEqual(got, map[string]any{"tier2": 0}) {
+			t.Errorf("settings.coverage = %#v, want {tier2: 0}", got)
+		}
+		if _, errOut, code := runCLISplit(t, dir, "check"); code != 0 {
+			t.Errorf("check exit %d, want 0\nstderr:\n%s", code, errOut)
+		}
+	})
+}
