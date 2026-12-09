@@ -412,3 +412,90 @@ func TestIngestGoInterruptedStrictCoverage(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-53
+func TestIngestGoReopenedTest(t *testing.T) {
+	t.Run("spec-ingest/AC-53/passed then reopened test is errored once", func(t *testing.T) {
+		const name = "TestX/demo-spec/AC-01"
+		runner := `{"Action":"run","Package":"p","Test":"` + name + `"}` + "\n" +
+			`{"Action":"pass","Package":"p","Test":"` + name + `"}` + "\n" +
+			`{"Action":"run","Package":"p","Test":"` + name + `"}` + "\n"
+		dir := t.TempDir()
+		writeRawFile(t, dir, "reopen.json", runner)
+
+		stderr := runIngest(t, dir, "--go-test", "reopen.json", "--output", "text.json")
+		at := checkSummary(t, stderr, ingestSummary(2, 1, 0))
+		checkInterruptedWarnings(t, stderr, at, []string{interruptedWarning("p", name)})
+		results, _ := readResultsFile(t, filepath.Join(dir, "text.json"))
+		want := []any{map[string]any{"spec_id": "demo-spec", "ac_id": "AC-01", "status": "errored", "passed": false}}
+		if !reflect.DeepEqual(results, want) {
+			t.Errorf("results = %#v, want %#v", results, want)
+		}
+
+		out, errOut, code := runCLISplit(t, dir, "ingest", "--go-test", "reopen.json", "--json", "--output", "json.json")
+		if code != 0 {
+			t.Fatalf("ingest --json exit %d, want 0\nstderr:\n%s", code, errOut)
+		}
+		var report struct {
+			Inputs []map[string]any `json:"inputs"`
+		}
+		if err := json.Unmarshal([]byte(out), &report); err != nil {
+			t.Fatalf("decode the JSON report: %v\n%s", err, out)
+		}
+		if len(report.Inputs) != 1 {
+			t.Fatalf("inputs = %#v, want one row", report.Inputs)
+		}
+		row := map[string]any{}
+		for _, k := range []string{"file", "kind", "scanned", "extracted", "dropped", "extracted_tests", "dropped_tests"} {
+			row[k] = report.Inputs[0][k]
+		}
+		wantRow := map[string]any{
+			"file": "reopen.json", "kind": "go-test",
+			"scanned": float64(2), "extracted": float64(1), "dropped": float64(0),
+			"extracted_tests": []any{name, name}, "dropped_tests": []any{},
+		}
+		if !reflect.DeepEqual(row, wantRow) {
+			t.Errorf("input row = %#v, want %#v", row, wantRow)
+		}
+	})
+}
+
+// @ac AC-54
+func TestIngestGoInterruptedVerboseOrder(t *testing.T) {
+	const (
+		dropTail = " — no (spec_id, ac_id) pair found in name, classname, or output"
+		pkg      = "example.com/repro"
+	)
+	warnings := []string{
+		interruptedWarning(pkg, "TestCases"),
+		interruptedWarning(pkg, "TestCases/plain"),
+	}
+	cases := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"go_only", []string{"--verbose", "--go-test", "runner.json"}, append(append(
+			[]string{ingestSummary(3, 1, 2)}, warnings...),
+			"  dropped: TestCases"+dropTail,
+			"  dropped: TestCases/plain"+dropTail,
+		)},
+		{"mixed", []string{"--verbose", "--go-test", "runner.json", "--junit", "dup.xml"}, append(append(
+			[]string{ingestSummary(4, 1, 3), `warn: input "dup.xml" scanned 1 test cases; extracted 0 results`}, warnings...),
+			`Warning: dropped JUnit testcase "z/AC-01#01" has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).`,
+			"  dropped: z/AC-01#01"+dropTail,
+			"  dropped: TestCases"+dropTail,
+			"  dropped: TestCases/plain"+dropTail,
+		)},
+	}
+	for _, tc := range cases {
+		t.Run("spec-ingest/AC-54/"+tc.name, func(t *testing.T) {
+			dir := interruptedWorkspace(t, "unannotated_interruption", 1)
+			writeRawFile(t, dir, "dup.xml", `<testsuites><testsuite name="s"><testcase name="z/AC-01#01" classname="c"></testcase></testsuite></testsuites>`)
+			stderr := runIngest(t, dir, append(tc.args, "--output", "out.json")...)
+			if !reflect.DeepEqual(stderr, tc.want) {
+				t.Errorf("stderr lines =\n%s\nwant\n%s", strings.Join(stderr, "\n"), strings.Join(tc.want, "\n"))
+			}
+		})
+	}
+}
