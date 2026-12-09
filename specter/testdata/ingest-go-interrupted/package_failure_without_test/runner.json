@@ -1,0 +1,4 @@
+{"Time":"2026-12-08T22:35:05.220907521-05:00","Action":"start","Package":"example.com/repro"}
+{"Time":"2026-12-08T22:35:05.222309946-05:00","Action":"output","Package":"example.com/repro","Output":"exit status 1\n"}
+{"Time":"2026-12-08T22:35:05.222328699-05:00","Action":"output","Package":"example.com/repro","Output":"FAIL\texample.com/repro\t0.001s\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:05.222336201-05:00","Action":"fail","Package":"example.com/repro","Elapsed":0.001}

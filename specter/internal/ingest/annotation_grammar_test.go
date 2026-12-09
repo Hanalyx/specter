@@ -222,11 +222,22 @@ func TestIngestGrammarChunkIsolation(t *testing.T) {
 		}
 	})
 	t.Run("spec-ingest/AC-23/nonterminal actions neither emit nor supply output evidence", func(t *testing.T) {
+		// Output events alone, with no run event, never open a test: no
+		// result, not scanned, not dropped.
+		var outputOnly []map[string]string
+		for range 2 {
+			outputOnly = append(outputOnly, map[string]string{"Action": "output", "Package": "p", "Test": "Plain", "Output": "// @spec wrong\n// @ac AC-99\n"})
+		}
+		grammarCheck(t, "go", grammarEvents(outputOnly...), nil, 0, nil)
+
 		var events []map[string]string
 		for _, action := range []string{"run", "pause", "cont"} {
 			events = append(events, map[string]string{"Action": action, "Package": "p", "Test": "Plain", "Output": "// @spec wrong\n// @ac AC-99\n"})
 		}
-		grammarCheck(t, "go", grammarEvents(events...), nil, 0, nil)
+		// A run event with no terminal event is an interrupted test (C-24):
+		// scanned once and, since run, pause and cont supply no body
+		// evidence, dropped with no result.
+		grammarCheck(t, "go", grammarEvents(events...), nil, 1, []string{"Plain"})
 		events = append(events, map[string]string{"Action": "pass", "Package": "p", "Test": "Plain"})
 		grammarCheck(t, "go", grammarEvents(events...), nil, 1, []string{"Plain"})
 		// A subsequent occurrence obtains its evidence from output actions only.

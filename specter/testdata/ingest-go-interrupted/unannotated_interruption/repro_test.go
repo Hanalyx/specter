@@ -1,0 +1,13 @@
+package repro
+
+import (
+	"testing"
+	"time"
+)
+
+// @spec demo-spec
+// @ac AC-01
+func TestCases(t *testing.T) {
+	t.Run("demo-spec/AC-01/pass", func(t *testing.T) {})
+	t.Run("plain", func(t *testing.T) { time.Sleep(time.Second) })
+}
