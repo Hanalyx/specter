@@ -65,6 +65,17 @@ type RunnerFile struct {
 	ExtractedTests        []string
 	DroppedTests          []string
 	ZeroTestEventPackages int
+	// Interrupted lists the Go tests that started and never finished
+	// (spec-ingest C-24), in the order of the run events that opened them.
+	// They are also counted in ExtractedTests or DroppedTests.
+	Interrupted []InterruptedTest
+}
+
+// InterruptedTest names a Go test whose run event had no later terminal
+// event for the same (Package, Test) before the end of its input file.
+type InterruptedTest struct {
+	Package string
+	Test    string
 }
 
 func (f RunnerFile) Scanned() int {

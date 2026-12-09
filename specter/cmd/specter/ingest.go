@@ -132,6 +132,9 @@ Diagnostics:
 			var totalScanned int
 			var totalDropped []string
 			var junitSuffixDrops []string
+			// C-24: Go tests that started and never finished, in input-file
+			// occurrence order, then run-event order within a file.
+			var interrupted []ingest.InterruptedTest
 			// C-16: named for what was observed. Not "failed to build", which
 			// ingest cannot tell from a filtered-out package or one with none.
 			var silentPackages int
@@ -155,6 +158,7 @@ Diagnostics:
 						junitSuffixDrops = append(junitSuffixDrops, ingest.JUnitDuplicateSuffixDrops(file.DroppedTests)...)
 					} else {
 						file, err = ingest.ReadGoTestCases(data)
+						interrupted = append(interrupted, file.Interrupted...)
 					}
 					if err != nil {
 						return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, fmt.Sprintf("parse %s %s: %v", kind, input.File, err))
@@ -216,6 +220,12 @@ Diagnostics:
 						fmt.Fprintf(os.Stderr, "warn: input %q scanned %d test cases; extracted 0 results\n", input.File, input.Scanned)
 					}
 				}
+			}
+
+			// C-24: name each interrupted test after the summary and the C-22
+			// lines and before the C-21 block and the C-10 drop lines.
+			for _, test := range interrupted {
+				fmt.Fprintf(os.Stderr, "warn: test %s in package %s started but did not finish; counted as errored\n", strconv.Quote(test.Test), strconv.Quote(test.Package))
 			}
 
 			// C-21: warnings describe only actual JUnit drops and keep one

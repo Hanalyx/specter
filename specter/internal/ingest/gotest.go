@@ -52,12 +52,24 @@ func ParseGoTestStreamStats(data []byte) (results []TestResult, scanned int, dro
 	return file.Results, file.Scanned(), file.DroppedTests, file.ZeroTestEventPackages, err
 }
 
-// ReadGoTestCases records runner names at terminal events, before merging evidence.
+// ReadGoTestCases records runner names at terminal events, before merging
+// evidence. At the end of the input it also records each interrupted test
+// (C-24): one whose run event had no later terminal event for the same key.
 func ReadGoTestCases(data []byte) (RunnerFile, error) {
 	var file RunnerFile
 	// Concatenate output byte-for-byte until this exact test key terminates.
 	type testKey struct{ packageName, testName string }
 	state := make(map[testKey]*strings.Builder)
+	// C-24: a run event opens a key and its terminal event closes it. open
+	// holds the sequence number of the run event that opened each key still
+	// open, and runs lists opening run events in input order. Only run
+	// events open a key; output, pause and cont never do.
+	type openRun struct {
+		key testKey
+		seq int
+	}
+	open := make(map[testKey]int)
+	var runs []openRun
 	// C-16: packages the runner reported on that produced no test event.
 	// pkgHasTest guards against ordering: a terminal package event can arrive
 	// before or after its tests depending on the runner's buffering.
@@ -96,19 +108,49 @@ func ReadGoTestCases(data []byte) (RunnerFile, error) {
 			}
 			state[key].WriteString(ev.Output)
 
+		case "run":
+			// A later run event for an open key opens it again; the earlier
+			// entry in runs no longer matches and is skipped below.
+			open[key] = len(runs)
+			runs = append(runs, openRun{key: key, seq: len(runs)})
+
 		case "pass", "fail", "skip":
 			body := ""
 			if pending := state[key]; pending != nil {
 				body = pending.String()
 			}
 			delete(state, key)
-			selected := resultsFromPairs(ev.Test, actionToStatus(ev.Action), runnerannotation.SelectGo(ev.Test, body))
-			file.record(ev.Test, selected)
+			delete(open, key)
+			file.record(ev.Test, selectGoTest(ev.Test, actionToStatus(ev.Action), body))
 		}
+	}
+
+	// C-24: after every terminal event in the input, record each test that
+	// started and never finished, in the order of the run events that opened
+	// them, as errored. Its body is what C-18 collected since its last
+	// terminal event, and its pairs come from the same selection the
+	// terminal path uses.
+	for _, run := range runs {
+		if seq, ok := open[run.key]; !ok || seq != run.seq {
+			continue
+		}
+		body := ""
+		if pending := state[run.key]; pending != nil {
+			body = pending.String()
+		}
+		file.record(run.key.testName, selectGoTest(run.key.testName, StatusErrored, body))
+		file.Interrupted = append(file.Interrupted, InterruptedTest{Package: run.key.packageName, Test: run.key.testName})
 	}
 
 	file.ZeroTestEventPackages = len(silentPkgs)
 	return file, nil
+}
+
+// selectGoTest selects one Go test's (spec, AC) results from its raw name and
+// body through C-03, C-12 and C-20, all with the given status. The terminal
+// path and the interrupted path (C-24) both call it, so they cannot disagree.
+func selectGoTest(name string, status Status, body string) []TestResult {
+	return resultsFromPairs(name, status, runnerannotation.SelectGo(name, body))
 }
 
 func actionToStatus(action string) Status {
