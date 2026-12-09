@@ -76,7 +76,8 @@ func ShouldBlockPush(diff PushDiffSummary) bool {
 // stderr how to fix the PATH and how to skip the check on purpose. Every
 // non-comment line quotes its expansions; the only one is "$@". A failed
 // check exits 1 at once, so user lines after the fenced region cannot mask
-// a blocked push.
+// a blocked push. The check gets -- before "$@", so a remote named like a
+// flag, such as --help, reaches it as an operand and is still checked.
 //
 // `git push --no-verify` skips this hook entirely — that's git's behavior,
 // not Specter's. Documented in the hook script comments for AC-29.
@@ -100,8 +101,9 @@ if ! command -v specter >/dev/null 2>&1; then
 fi
 
 # Stop here when the check blocks, so lines after the fenced region cannot
-# turn a blocked push into exit 0.
-specter pre-push-check "$@" || exit 1
+# turn a blocked push into exit 0. The -- keeps a remote name that starts
+# with - from being read as a flag.
+specter pre-push-check -- "$@" || exit 1
 `
 	markers := ShellMarkers("v1")
 	var b strings.Builder
