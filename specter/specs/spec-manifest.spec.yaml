@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.11.0"
+  version: "4.12.0"
   status: draft
   tier: 2
 
@@ -127,7 +127,7 @@ spec:
       enforcement: error
 
     - id: C-17
-      description: "`specter init --refresh` MUST update only `domains.default.specs` in an existing `specter.yaml`, leaving every other manifest field untouched: `system`, `settings`, `settings.tier_overrides`, and any custom domains the operator declared (anything under `domains.*` that isn't `default`). Untouched means each of those fields parses to the same YAML value before and after the refresh. A key the file declares stays with its value, even when the value is zero or equals the default. A key the file does not declare is not added, so a default applied at parse time, such as the C-24 `threshold` for `settings.strictness`, is never written back. A declared `settings.coverage.tierN: 0` is load-bearing because spec-coverage C-36 makes a declared zero mean zero. Rationale: after adding new specs, the operator needs a deterministic, non-destructive way to refresh the manifest; `--force` rewrites everything, losing manual configuration."
+      description: "`specter init --refresh` MUST update only `domains.default.specs` in an existing `specter.yaml`, leaving every other manifest field untouched: `system`, `settings`, `settings.tier_overrides`, and any custom domains the operator declared (anything under `domains.*` that isn't `default`). Untouched means each of those fields parses to the same YAML value before and after the refresh. A key the file declares stays with its value, even when the value is zero or equals the default. A key the file does not declare is not added, so a default applied at parse time, such as the C-24 `threshold` for `settings.strictness`, is never written back. A declared `settings.coverage.tierN: 0` is load-bearing because spec-coverage C-36 makes a declared zero mean zero. When `domains`, `domains.default` or `domains.default.specs` carries a YAML anchor or is an alias, `init --refresh` MUST refuse, with or without `--dry-run`: exit 1, write nothing to stdout, leave `specter.yaml` byte-unchanged, and write one stderr line, `error: specter.yaml uses a YAML anchor or alias at <path>; refresh cannot edit it safely, so edit domains.default.specs by hand`, where `<path>` is the first of those three keys, in that order, that carries one. Anchors and aliases elsewhere in the file do not block a refresh. Editing a shared node changed every domain that aliased it, so a refresh rewrote a custom domain, and the next refresh emptied both. Replacing an anchored list left its aliases pointing at nothing, and the written manifest no longer parsed. Rationale: after adding new specs, the operator needs a deterministic, non-destructive way to refresh the manifest; `--force` rewrites everything, losing manual configuration."
       type: business
       enforcement: error
 
@@ -1793,6 +1793,33 @@ spec:
       references_constraints: [C-22]
       priority: high
 
+    - id: AC-97
+      description: >-
+        Refresh refuses to edit a default domain that a YAML anchor or alias shares, and leaves the
+        file as it was. Anchors elsewhere do not block it.
+      inputs:
+        workspace: "specs/pay.spec.yaml declares pay and specs/auth1.spec.yaml declares auth1, both valid. Each manifest below starts with schema_version: 1 and system.name demo."
+        manifests:
+          anchored_default: "domains: {default: &d {specs: []}, auth: *d}"
+          alias_default: "domains: {auth: &a {specs: []}, default: *a}"
+          anchored_specs: "domains: {default: {specs: &s []}, auth: {specs: *s}}"
+          anchored_domains: "domains: &doms {default: {specs: []}}"
+          control_no_anchor: "domains: {default: {specs: []}, auth: {specs: [auth1]}}"
+          control_anchor_elsewhere: "domains: {default: {specs: []}}, settings: {coverage: &c {tier2: 0}}"
+        commands: ["init --refresh", "init --refresh --dry-run"]
+      expected_output:
+        refused_cases_each_command: {exit_code: 1, stdout: "empty", specter_yaml_byte_unchanged: true}
+        refused_stderr_line_by_case:
+          anchored_default: "error: specter.yaml uses a YAML anchor or alias at domains.default; refresh cannot edit it safely, so edit domains.default.specs by hand"
+          alias_default: "error: specter.yaml uses a YAML anchor or alias at domains.default; refresh cannot edit it safely, so edit domains.default.specs by hand"
+          anchored_specs: "error: specter.yaml uses a YAML anchor or alias at domains.default.specs; refresh cannot edit it safely, so edit domains.default.specs by hand"
+          anchored_domains: "error: specter.yaml uses a YAML anchor or alias at domains; refresh cannot edit it safely, so edit domains.default.specs by hand"
+        refused_stderr_line_count: 1
+        control_no_anchor_refresh: {exit_code: 0, stdout: "updated specter.yaml: +1 added, -0 removed", default_specs: [pay], auth_specs: [auth1]}
+        control_anchor_elsewhere_refresh: {exit_code: 0, stdout: "updated specter.yaml: +2 added, -0 removed", default_specs: [auth1, pay], settings_coverage: {tier2: 0}, check_exit_code: 0}
+      references_constraints: [C-17]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1805,6 +1832,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.12.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-17 now makes refresh refuse when domains, domains.default or domains.default.specs carries a YAML anchor or is an alias, leaving the file unchanged. AC-97 covers four shared shapes and two controls."
     - version: "4.11.0"
       date: "2026-12-08"
       author: specter-team
