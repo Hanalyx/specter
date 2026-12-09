@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.4.0"
+  version: "8.5.0"
   status: approved
   tier: 1
 
@@ -1508,7 +1508,62 @@ spec:
       references_constraints: [C-14, C-16, C-19, C-23, C-24]
       priority: critical
 
+    - id: AC-53
+      description: >-
+        A test that passes and then runs again without finishing is scanned twice and warned once,
+        and its criterion is errored.
+      inputs:
+        file_reopen_json_lines_in_order:
+          - '{"Action":"run","Package":"p","Test":"TestX/demo-spec/AC-01"}'
+          - '{"Action":"pass","Package":"p","Test":"TestX/demo-spec/AC-01"}'
+          - '{"Action":"run","Package":"p","Test":"TestX/demo-spec/AC-01"}'
+        construction: "Write the three lines, each followed by LF, to reopen.json. Run ingest --go-test reopen.json, then ingest --go-test reopen.json --json, each into a fresh output path."
+      expected_output:
+        exit_code_each: 0
+        summary: "Scanned 2 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 0 with no runner-visible annotation."
+        stderr_warning_lines: ["warn: test \"TestX/demo-spec/AC-01\" in package \"p\" started but did not finish; counted as errored"]
+        results: [{spec_id: demo-spec, ac_id: AC-01, status: errored, passed: false}]
+        json_input_row: {file: reopen.json, kind: go-test, scanned: 2, extracted: 1, dropped: 0, extracted_tests: [TestX/demo-spec/AC-01, TestX/demo-spec/AC-01], dropped_tests: []}
+      references_constraints: [C-19, C-24]
+      priority: high
+
+    - id: AC-54
+      description: >-
+        Under --verbose, the interrupted-test warnings follow the summary and any per-input lines and
+        come before the JUnit duplicate-suffix warning and the drop lines.
+      inputs:
+        go_input: "The saved runner.json of AC-51's unannotated_interruption case, which ingest reads as interrupted TestCases and TestCases/plain in package example.com/repro."
+        junit_input: 'dup.xml containing <testsuites><testsuite name="s"><testcase name="z/AC-01#01" classname="c"></testcase></testsuite></testsuites>'
+        runs:
+          go_only: "ingest --verbose --go-test runner.json"
+          mixed: "ingest --verbose --go-test runner.json --junit dup.xml"
+        construction: Use a fresh output path for each run and compare complete stderr.
+      expected_output:
+        exit_code_each: 0
+        go_only_stderr_lines:
+          - "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation."
+          - "warn: test \"TestCases\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "warn: test \"TestCases/plain\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "  dropped: TestCases — no (spec_id, ac_id) pair found in name, classname, or output"
+          - "  dropped: TestCases/plain — no (spec_id, ac_id) pair found in name, classname, or output"
+        mixed_stderr_lines:
+          - "Scanned 4 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 3 with no runner-visible annotation."
+          - "warn: input \"dup.xml\" scanned 1 test cases; extracted 0 results"
+          - "warn: test \"TestCases\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "warn: test \"TestCases/plain\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "Warning: dropped JUnit testcase \"z/AC-01#01\" has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output)."
+          - "  dropped: z/AC-01#01 — no (spec_id, ac_id) pair found in name, classname, or output"
+          - "  dropped: TestCases — no (spec_id, ac_id) pair found in name, classname, or output"
+          - "  dropped: TestCases/plain — no (spec_id, ac_id) pair found in name, classname, or output"
+      references_constraints: [C-10, C-21, C-22, C-24]
+      priority: high
+
   changelog:
+    - version: "8.5.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "Add AC-53 and AC-54 under C-24 with no constraint change. AC-53 covers a test that passes and then runs again without finishing. AC-54 pins the order of the interrupted-test warnings under --verbose, alone and next to a JUnit duplicate-suffix warning."
     - version: "8.4.0"
       date: "2026-12-08"
       author: specter-team
