@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.9.0"
+  version: "4.10.0"
   status: draft
   tier: 2
 
@@ -309,15 +309,22 @@ spec:
         current directory. That is the directory every later command discovers specs in, so the
         manifest and discovery count the same specs. A `.spec.yaml` file elsewhere under the current
         directory MUST NOT be registered, parsed, or counted toward the C-16 drift description.
-        Instead init MUST write one line to stderr for each such file, sorted by path, in the form
-        `warn: <path> is outside <specs_dir>/ and was not registered; move it into <specs_dir>/ to include it`.
-        The path is relative to the current directory with `/` separators. The search for these
+        Instead init MUST write one line to stderr for each such file, sorted by the bytes of its
+        unquoted path, in the form
+        `warn: <quoted-path> is outside <specs_dir>/ and was not registered; move it into <specs_dir>/ to include it`.
+        The path is relative to the current directory with `/` separators. `<quoted-path>` is that
+        path as a Go double-quoted string literal, quotes included (strconv.Quote), the rule that
+        spec-ingest C-21 and C-24 use. A name that holds a newline or an escape sequence therefore
+        stays on one line and never reaches the terminal raw. A file under a sibling directory whose
+        name only starts with the specs directory's name, such as `specs-old/`, is outside it.
+        The search for these
         files skips the directories that default spec discovery skips: the default
         `settings.exclude` list, `testdata`, and `tests/fixtures`. Init never moves or copies a file.
         The warnings do not change the exit code. Rationale: init walked the whole current
         directory and registered a spec at the root, while discovery reads only `specs_dir`. The
         manifest then named a spec that `check` never saw, and `check` reported that all 0 specs
-        passed with exit 0.
+        passed with exit 0. The path is quoted because file names come from the repository: an
+        unquoted newline forged a second warning line, and an escape sequence reached the terminal.
       type: technical
       enforcement: error
 
@@ -1657,7 +1664,7 @@ spec:
       expected_output:
         init_exit_code: 0
         init_stdout_first_line: "Created specter.yaml with 0 spec(s) in system \"<directory name>\""
-        init_stderr_lines: ["warn: pay.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"]
+        init_stderr_lines: ["warn: \"pay.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"]
         manifest_default_specs_after_init: "absent or empty"
         manifest_default_description_contains: "Add spec IDs"
         manifest_default_description_contains_could_not_be_parsed: false
@@ -1690,9 +1697,9 @@ spec:
         init_stdout_first_line: "Created specter.yaml with 1 spec(s) in system \"<directory name>\""
         init_stdout_contains_could_not_be_parsed: false
         init_stderr_lines_in_order:
-          - "warn: broken.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"
-          - "warn: docs/docs.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"
-          - "warn: ship.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"broken.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"docs/docs.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"ship.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
         manifest_default_specs: [pay]
         check: {exit_code: 0, stdout: "All 1 specs passed structural checks."}
         control: {init_exit_code: 0, init_stderr: "empty", manifest_default_specs: [pay]}
@@ -1733,6 +1740,35 @@ spec:
       references_constraints: [C-22]
       priority: critical
 
+    - id: AC-95
+      description: >-
+        Init quotes each outside path, keeps one warning line per file whatever the name holds,
+        sorts by path bytes, and treats a sibling directory that shares the specs prefix as outside.
+      inputs:
+        workspace: "An empty directory outside any directory tree that holds a specter.yaml, with no specter.yaml. Every file below is a copy of one valid Tier 2 spec with id pay."
+        files:
+          - "specs/pay.spec.yaml"
+          - "a/x.spec.yaml"
+          - "a-b.spec.yaml"
+          - "specs-old/y.spec.yaml"
+          - "A file at the root whose name is nl, a newline (U+000A), then warn: fake.spec.yaml"
+          - "A file at the root whose name is esc, ESC (U+001B), [2J, then .spec.yaml"
+        command: init
+      expected_output:
+        init_exit_code: 0
+        init_stdout_first_line: "Created specter.yaml with 1 spec(s) in system \"<directory name>\""
+        init_stderr_lines_in_order:
+          - "warn: \"a-b.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"a/x.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"esc\\x1b[2J.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"nl\\nwarn: fake.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"specs-old/y.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+        stderr_line_count: 5
+        stderr_contains_esc_byte_0x1b: false
+        manifest_default_specs: [pay]
+      references_constraints: [C-45]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1745,6 +1781,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.10.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-45 now quotes the path in the init warning with Go string escaping, sorts by path bytes, and says a sibling directory such as specs-old/ is outside specs/. AC-92 and AC-93 now expect the quoted path. AC-95 covers a newline and an escape sequence in a name, the sort order, and the sibling directory."
     - version: "4.9.0"
       date: "2026-12-08"
       author: specter-team
