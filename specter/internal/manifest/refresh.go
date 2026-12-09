@@ -132,6 +132,9 @@ func RewriteDefaultSpecs(original []byte, defaultSpecs []string) ([]byte, error)
 	if root.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("specter.yaml: top level is not a mapping")
 	}
+	if path := sharedDefaultPath(root); path != "" {
+		return nil, fmt.Errorf("specter.yaml: %s uses a YAML anchor or alias", path)
+	}
 
 	domains := ensureMappingValue(root, "domains")
 	if domains == nil {
@@ -156,7 +159,8 @@ func RewriteDefaultSpecs(original []byte, defaultSpecs []string) ([]byte, error)
 
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
+	// Match the four-space indentation that init writes.
+	enc.SetIndent(4)
 	if err := enc.Encode(&doc); err != nil {
 		return nil, err
 	}
@@ -164,6 +168,54 @@ func RewriteDefaultSpecs(original []byte, defaultSpecs []string) ([]byte, error)
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// SharedDefaultPath reports the first of `domains`, `domains.default` and
+// `domains.default.specs` that carries a YAML anchor or is an alias, or ""
+// when none does (C-17). Refresh refuses such a file: editing a shared node
+// changes every domain that aliases it, and replacing an anchored list
+// leaves its aliases pointing at nothing. Anchors elsewhere in the file do
+// not matter. A file that does not parse as YAML returns "" and the error.
+// Pure.
+func SharedDefaultPath(original []byte) (string, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(original, &doc); err != nil {
+		return "", err
+	}
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return "", nil
+	}
+	return sharedDefaultPath(doc.Content[0]), nil
+}
+
+func sharedDefaultPath(root *yaml.Node) string {
+	shared := func(n *yaml.Node) bool {
+		return n.Anchor != "" || n.Kind == yaml.AliasNode
+	}
+	domains := mappingValue(root, "domains")
+	if domains == nil {
+		return ""
+	}
+	if shared(domains) {
+		return "domains"
+	}
+	if domains.Kind != yaml.MappingNode {
+		return ""
+	}
+	def := mappingValue(domains, "default")
+	if def == nil {
+		return ""
+	}
+	if shared(def) {
+		return "domains.default"
+	}
+	if def.Kind != yaml.MappingNode {
+		return ""
+	}
+	if specs := mappingValue(def, "specs"); specs != nil && shared(specs) {
+		return "domains.default.specs"
+	}
+	return ""
 }
 
 // mappingValue returns the value node for key in a mapping node, or nil.

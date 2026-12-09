@@ -2461,6 +2461,13 @@ func runInitRefresh(dryRun bool) error {
 		}
 	}
 
+	// C-17: refuse, in both modes, before proposing or writing anything when
+	// the default domain is shared through a YAML anchor or alias.
+	if path, _ := manifest.SharedDefaultPath(data); path != "" {
+		fmt.Fprintf(os.Stderr, "error: specter.yaml uses a YAML anchor or alias at %s; refresh cannot edit it safely, so edit domains.default.specs by hand\n", path)
+		return errSilent
+	}
+
 	updated, diff := manifest.RefreshManifestDomains(existing, specIDs)
 
 	if dryRun {
