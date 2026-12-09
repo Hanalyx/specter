@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.7.0"
+  version: "4.8.0"
   status: draft
   tier: 2
 
@@ -299,6 +299,25 @@ spec:
         For an explicit test glob, preserve readable matches under C-29 and AC-66;
         skip a directory that cannot be enumerated if settings.exclude matches it.
         An unreadable directory elsewhere in that glob walk still fails discovery.
+      type: technical
+      enforcement: error
+
+    - id: C-45
+      description: >-
+        `specter init` in scaffold mode MUST fill `domains.default.specs` only from spec files under
+        the directory that the manifest it writes names in `settings.specs_dir`, resolved against the
+        current directory. That is the directory every later command discovers specs in, so the
+        manifest and discovery count the same specs. A `.spec.yaml` file elsewhere under the current
+        directory MUST NOT be registered, parsed, or counted toward the C-16 drift description.
+        Instead init MUST write one line to stderr for each such file, sorted by path, in the form
+        `warn: <path> is outside <specs_dir>/ and was not registered; move it into <specs_dir>/ to include it`.
+        The path is relative to the current directory with `/` separators. The search for these
+        files skips the directories that default spec discovery skips: the default
+        `settings.exclude` list, `testdata`, and `tests/fixtures`. Init never moves or copies a file.
+        The warnings do not change the exit code. Rationale: init walked the whole current
+        directory and registered a spec at the root, while discovery reads only `specs_dir`. The
+        manifest then named a spec that `check` never saw, and `check` reported that all 0 specs
+        passed with exit 0.
       type: technical
       enforcement: error
 
@@ -1628,6 +1647,58 @@ spec:
       references_constraints: [C-17]
       priority: critical
 
+    - id: AC-92
+      description: >-
+        Init does not register a spec at the workspace root and names it instead. After the file
+        moves into specs/, refresh registers it and check finds it.
+      inputs:
+        workspace: "An empty directory outside any directory tree that holds a specter.yaml. Add pay.spec.yaml at its root: a valid spec with id pay, Tier 2, one criterion. No specs/ directory and no specter.yaml."
+        commands_in_order: ["init", "check", "mv pay.spec.yaml specs/", "init --refresh", "check"]
+      expected_output:
+        init_exit_code: 0
+        init_stdout_first_line: "Created specter.yaml with 0 spec(s) in system \"<directory name>\""
+        init_stderr_lines: ["warn: pay.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"]
+        manifest_default_specs_after_init: "absent or empty"
+        manifest_default_description_contains: "Add spec IDs"
+        manifest_default_description_contains_could_not_be_parsed: false
+        pay_spec_yaml_still_at_root_after_init: true
+        specs_dir_created: true
+        first_check: {exit_code: 0, stdout: "All 0 specs passed structural checks."}
+        refresh_default_specs: [pay]
+        second_check: {exit_code: 0, stdout: "All 1 specs passed structural checks."}
+      references_constraints: [C-45]
+      priority: high
+
+    - id: AC-93
+      description: >-
+        Init registers only specs under specs/ and names every other spec file outside the
+        skipped directories, whether or not it parses.
+      inputs:
+        workspace: "An empty directory outside any directory tree that holds a specter.yaml, with no specter.yaml. Each spec below is valid, Tier 2, with one criterion, unless noted."
+        files:
+          specs/pay.spec.yaml: "spec id pay"
+          ship.spec.yaml: "spec id ship"
+          docs/docs.spec.yaml: "spec id docs-spec"
+          broken.spec.yaml: "the text not: [valid, which is not valid YAML"
+          node_modules/x/nm.spec.yaml: "spec id nm-spec"
+          vendor/v.spec.yaml: "spec id vend-spec"
+          testdata/td.spec.yaml: "spec id td-spec"
+        commands_in_order: ["init", "check"]
+        control: "A second empty directory holding only specs/pay.spec.yaml. Run init there."
+      expected_output:
+        init_exit_code: 0
+        init_stdout_first_line: "Created specter.yaml with 1 spec(s) in system \"<directory name>\""
+        init_stdout_contains_could_not_be_parsed: false
+        init_stderr_lines_in_order:
+          - "warn: broken.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: docs/docs.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: ship.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it"
+        manifest_default_specs: [pay]
+        check: {exit_code: 0, stdout: "All 1 specs passed structural checks."}
+        control: {init_exit_code: 0, init_stderr: "empty", manifest_default_specs: [pay]}
+      references_constraints: [C-45]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1640,6 +1711,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.8.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "Add C-45. Init registers only specs under settings.specs_dir and names each spec file it finds elsewhere instead of registering it. AC-92 and AC-93 cover it."
     - version: "4.7.0"
       date: "2026-12-08"
       author: specter-team
