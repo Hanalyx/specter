@@ -603,7 +603,15 @@ specter init --ai <tool>
 
 **Behavior (v0.9.0+):**
 
-`specter init` scans the workspace's `specs/` directory and populates the manifest's default domain based on what it finds.
+`specter init` scans the workspace's `specs/` directory and populates the manifest's default domain based on what it finds. It registers only specs under the directory that the new manifest names in `settings.specs_dir`. Every later command reads specs from that directory, so the manifest and discovery count the same specs.
+
+A `.spec.yaml` file elsewhere under the current directory is not registered or parsed. For each such file, init writes one line to stderr, sorted by path:
+
+```text
+warn: pay.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it
+```
+
+Move the file into `specs/` and run `specter init --refresh` to register it. Init never moves or copies a file, and these warnings do not change the exit code. The search skips the same directories as spec discovery: the default `settings.exclude` list, `testdata`, and `tests/fixtures`.
 
 - **Greenfield workspace (no spec files):** emits a manifest with an empty `domains.default` entry whose description invites you to add spec IDs as you author them.
 - **Workspace with parseable specs:** reads each one, extracts its `spec.id`, and populates `domains.default.specs: [...]`.
@@ -650,6 +658,8 @@ the parse errors are resolved.
 
 `specter init --refresh` is the non-destructive counterpart to `--force`. It reads the existing `specter.yaml`, rescans `settings.specs_dir` (or default `specs/`), and updates **only** `domains.default.specs` with the current on-disk spec set. Every other field is preserved: `settings`, `registry`, system metadata, and any custom domains declared under `domains.<name>` (anything that isn't `default`).
 
+Refresh edits the file as written and replaces only the value of `domains.default.specs`. A declared key keeps its value, even a zero such as `settings.coverage.tier2: 0`. A key the file does not declare is not added, so a default such as `settings.strictness: threshold` is never written back. Comments and key order outside that list are kept.
+
 Specs claimed by a custom domain (listed under a non-default `domains.<name>.specs`) stay in that domain and are **not** migrated into `default`. A spec belongs to exactly one domain.
 
 Specs that were previously listed in `domains.default.specs` but are no longer discoverable on disk (deleted, renamed, or now failing to parse) are removed from the list. The summary line reports the change counts.
@@ -677,6 +687,20 @@ Run `specter init --refresh` (without --dry-run) to apply.
 ```
 
 **Flag conflict:** `--refresh` and `--force` are mutually exclusive. `--force` rewrites the entire manifest; `--refresh` is surgical. Combining them exits non-zero with a clear error.
+
+**Pre-push hook (`--install-hook`):**
+
+The hook runs `specter pre-push-check` and exits 1 when the check blocks the push. Lines you keep after the `# specter:end` marker run only when the check passes.
+
+When `specter` is not on the PATH that git uses, the hook blocks the push. It exits 1, writes nothing to stdout, and writes these lines to stderr:
+
+```text
+specter pre-push hook: 'specter' was not found on PATH; push blocked.
+  Install Specter, or add the directory that holds it to the PATH that git uses, then push again.
+  To skip this check on purpose, run: git push --no-verify
+```
+
+This often happens with version managers and GUI git clients, whose PATH can differ from your shell's. Run `specter init --install-hook` again to update an installed hook. It replaces only the region between the `# specter:begin v1` and `# specter:end` markers and keeps your own lines outside it.
 
 **Example (template):**
 
@@ -1191,6 +1215,22 @@ warn: input "unit.jsonl" scanned 2 test cases; extracted 0 results
 
 A count of zero means the file supplied no test cases. A positive count means
 ingest found test cases but extracted no criterion pairs from them.
+
+A Go test is interrupted when the runner reports that it started but never
+reports pass, fail or skip before the end of its input file. This happens when
+the package times out, a goroutine panics outside the test, the test calls
+`os.Exit`, or the file is cut short. Ingest records each interrupted test as
+`errored` for the criteria its name and output select, so a passing sibling
+for the same criterion cannot leave that criterion passed. An interrupted test
+counts once as scanned, and as dropped when it selects no pair. For each one,
+ingest writes a warning after the summary and any per-input warnings:
+
+```text
+warn: test "TestCases/demo-spec/AC-01/problem" in package "example.com/repro" started but did not finish; counted as errored
+```
+
+The warnings and the errored results do not change the exit code. JUnit input
+is unaffected.
 
 If tests use annotations only in source comments, ingest needs the runner to emit them in its output. See the explainer's Conventions A (test title) and B (runtime `t.Log`) for migrating.
 

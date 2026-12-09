@@ -10,6 +10,22 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ---
 
+## v0.16.1 - Unreleased
+
+### Fixed
+
+- The pre-push hook now blocks the push when `specter` is not on the PATH that git uses. In earlier releases the hook printed a notice and exited 0, so every push passed unchecked. This was common with version managers and GUI git clients. The hook now exits 1 and tells you how to fix the PATH and that `git push --no-verify` skips the check on purpose. A blocked check also exits at once, so your own lines after the `# specter:end` marker cannot turn a blocked push into a pass. **Action:** If you installed the hook, run `specter init --install-hook` again. It replaces only the Specter region and keeps your own lines. See spec-manifest C-22 and AC-94.
+
+- `ingest --go-test` now records an annotated Go test that started and never finished as `errored`. A package timeout, a panic in a background goroutine, `os.Exit` or a cut-off file used to leave no result, so a passing sibling for the same criterion kept it passed and `coverage --strict` exited 0 after a failed run. Each interrupted test counts once as scanned and gets one warning line on stderr. The exit code and the results file format do not change. See spec-ingest C-24 and AC-49 through AC-52.
+
+- `specter init` registers only specs under `settings.specs_dir`. In earlier releases it registered a spec at the workspace root that no later command read, so `check` reported that all 0 specs passed. Init now names each spec file outside the specs directory in a warning on stderr and leaves the file where it is. See spec-manifest C-45, AC-92 and AC-93.
+
+- `specter init --refresh` keeps declared settings as written. It dropped a declared `settings.coverage.tierN: 0`, which brought back the tier default, and it wrote `settings.strictness: threshold` into manifests that never declared it. Refresh now changes only `domains.default.specs` and keeps comments and key order elsewhere in the file. See spec-manifest C-17, AC-90 and AC-91.
+
+- `explain` now shortens long descriptions on a character boundary and counts its limits in characters. A cut inside a multi-byte character used to write invalid UTF-8 to stdout. See spec-explain C-15, AC-22 and AC-23.
+
+---
+
 ## v0.16.0 - 2026-12-06
 
 The CLI and the VS Code extension ship together at v0.16.0. With `specter.version` empty, the extension fetches CLI v0.16.0 by default, and it uses a CLI already on PATH when that CLI is at least v0.16.0 and older than v0.17.0.
