@@ -605,11 +605,13 @@ specter init --ai <tool>
 
 `specter init` scans the workspace's `specs/` directory and populates the manifest's default domain based on what it finds. It registers only specs under the directory that the new manifest names in `settings.specs_dir`. Every later command reads specs from that directory, so the manifest and discovery count the same specs.
 
-A `.spec.yaml` file elsewhere under the current directory is not registered or parsed. For each such file, init writes one line to stderr, sorted by path:
+A `.spec.yaml` file elsewhere under the current directory is not registered or parsed. This includes a sibling directory whose name starts with the same letters, such as `specs-old/`. For each such file, init writes one line to stderr, sorted by the bytes of the path:
 
 ```text
-warn: pay.spec.yaml is outside specs/ and was not registered; move it into specs/ to include it
+warn: "pay.spec.yaml" is outside specs/ and was not registered; move it into specs/ to include it
 ```
+
+The path is a quoted Go string, so a newline or an escape sequence in a file name prints as `\n` or `\x1b` and stays on one line.
 
 Move the file into `specs/` and run `specter init --refresh` to register it. Init never moves or copies a file, and these warnings do not change the exit code. The search skips the same directories as spec discovery: the default `settings.exclude` list, `testdata`, and `tests/fixtures`.
 
@@ -658,7 +660,13 @@ the parse errors are resolved.
 
 `specter init --refresh` is the non-destructive counterpart to `--force`. It reads the existing `specter.yaml`, rescans `settings.specs_dir` (or default `specs/`), and updates **only** `domains.default.specs` with the current on-disk spec set. Every other field is preserved: `settings`, `registry`, system metadata, and any custom domains declared under `domains.<name>` (anything that isn't `default`).
 
-Refresh edits the file as written and replaces only the value of `domains.default.specs`. A declared key keeps its value, even a zero such as `settings.coverage.tier2: 0`. A key the file does not declare is not added, so a default such as `settings.strictness: threshold` is never written back. Comments and key order outside that list are kept.
+Refresh edits the file as written and replaces only the value of `domains.default.specs`. A declared key keeps its value, even a zero such as `settings.coverage.tier2: 0`. A key the file does not declare is not added, so a default such as `settings.strictness: threshold` is never written back. Comments and key order outside that list are kept. Refresh writes with the four-space indentation that `init` uses, so a file with other indentation is reindented. It keeps one space before each trailing comment, and a trailing comment after a one-line `specs: [...]` list is dropped.
+
+Refresh refuses a file where `domains`, `domains.default` or `domains.default.specs` carries a YAML anchor or is an alias, because editing a shared node would also change every domain that aliases it. Anchors elsewhere in the file are fine. The refusal applies with or without `--dry-run`: refresh exits 1, writes nothing to stdout, leaves `specter.yaml` unchanged, and writes one line to stderr. For example:
+
+```text
+error: specter.yaml uses a YAML anchor or alias at domains.default; refresh cannot edit it safely, so edit domains.default.specs by hand
+```
 
 Specs claimed by a custom domain (listed under a non-default `domains.<name>.specs`) stay in that domain and are **not** migrated into `default`. A spec belongs to exactly one domain.
 
@@ -690,7 +698,7 @@ Run `specter init --refresh` (without --dry-run) to apply.
 
 **Pre-push hook (`--install-hook`):**
 
-The hook runs `specter pre-push-check` and exits 1 when the check blocks the push. Lines you keep after the `# specter:end` marker run only when the check passes.
+The hook runs `specter pre-push-check -- "$@"` and exits 1 when the check blocks the push. The `--` makes git's remote name and URL reach the check as arguments, so a push to a remote named like a flag, such as `--help`, is still checked. Lines you keep after the `# specter:end` marker run only when the check passes.
 
 When `specter` is not on the PATH that git uses, the hook blocks the push. It exits 1, writes nothing to stdout, and writes these lines to stderr:
 
