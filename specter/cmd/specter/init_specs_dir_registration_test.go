@@ -34,9 +34,11 @@ func tierTwoSpec(id string) string {
 `, id)
 }
 
-// outsideWarning is the C-45 stderr line for a spec file outside specs/.
+// outsideWarning is the C-45 stderr line for a spec file outside specs/. The
+// path is shown as a Go double-quoted string; callers pass plain ASCII paths
+// that need no escapes, so the quotes are written literally here.
 func outsideWarning(path string) string {
-	return "warn: " + path + " is outside specs/ and was not registered; move it into specs/ to include it"
+	return "warn: \"" + path + "\" is outside specs/ and was not registered; move it into specs/ to include it"
 }
 
 // outputLines splits command output into lines, dropping the final newline.
@@ -182,6 +184,53 @@ func TestInitRegistersOnlySpecsDir(t *testing.T) {
 		}
 		if errOut != "" {
 			t.Errorf("init stderr = %q, want empty", errOut)
+		}
+		if specs := defaultDomain(t, dir)["specs"]; !reflect.DeepEqual(specs, []any{"pay"}) {
+			t.Errorf("domains.default.specs after init = %#v, want [pay]", specs)
+		}
+	})
+}
+
+// @ac AC-95
+func TestInitQuotesOutsidePaths(t *testing.T) {
+	t.Run("spec-manifest/AC-95/quoted paths, one line each, byte order, sibling dir", func(t *testing.T) {
+		dir := newWorkspace(t, "names")
+		for _, path := range []string{
+			"specs/pay.spec.yaml",
+			"a/x.spec.yaml",
+			"a-b.spec.yaml",
+			"specs-old/y.spec.yaml",
+			"nl\nwarn: fake.spec.yaml",
+			"esc\x1b[2J.spec.yaml",
+		} {
+			writeRawFile(t, dir, path, tierTwoSpec("pay"))
+		}
+
+		out, errOut, code := runCLISplit(t, dir, "init")
+		if code != 0 {
+			t.Fatalf("init exit %d, want 0\nstdout:\n%s\nstderr:\n%q", code, out, errOut)
+		}
+		wantFirst := `Created specter.yaml with 1 spec(s) in system "names"`
+		if lines := outputLines(out); len(lines) == 0 || lines[0] != wantFirst {
+			t.Errorf("init stdout first line: got %q, want %q", lines, wantFirst)
+		}
+		const tail = " is outside specs/ and was not registered; move it into specs/ to include it"
+		wantErr := []string{
+			`warn: "a-b.spec.yaml"` + tail,
+			`warn: "a/x.spec.yaml"` + tail,
+			`warn: "esc\x1b[2J.spec.yaml"` + tail,
+			`warn: "nl\nwarn: fake.spec.yaml"` + tail,
+			`warn: "specs-old/y.spec.yaml"` + tail,
+		}
+		got := outputLines(errOut)
+		if !reflect.DeepEqual(got, wantErr) {
+			t.Errorf("init stderr lines =\n%q\nwant\n%q", got, wantErr)
+		}
+		if len(got) != 5 {
+			t.Errorf("init stderr has %d lines, want 5", len(got))
+		}
+		if strings.ContainsRune(errOut, 0x1b) {
+			t.Errorf("init stderr holds a raw ESC byte: %q", errOut)
 		}
 		if specs := defaultDomain(t, dir)["specs"]; !reflect.DeepEqual(specs, []any{"pay"}) {
 			t.Errorf("domains.default.specs after init = %#v, want [pay]", specs)
