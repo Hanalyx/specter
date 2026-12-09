@@ -18,6 +18,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -370,7 +371,8 @@ func discoverSpecs(config ...discoveryConfig) []string {
 // spec discovery run from the current directory, so it skips what that walk
 // skips: the default settings.exclude list, testdata, and tests/fixtures. It
 // reads no file contents and does not follow symlinked directories. Paths are
-// relative, use `/` separators, and are sorted.
+// relative, use `/` separators, and are sorted by their raw bytes. A sibling
+// such as specs-old/ is outside specs/.
 func specFilesOutside(specsDir string) []string {
 	inside := filepath.ToSlash(filepath.Clean(specsDir))
 	if inside == "." {
@@ -2216,9 +2218,11 @@ func initCmd() *cobra.Command {
 					fmt.Printf("Created %s/ for your .spec.yaml files\n", specsDir)
 				}
 			}
+			// The path comes from the repository, so it is Go-quoted: a newline
+			// cannot forge a second line and an escape cannot reach the terminal.
 			outsideDir := filepath.ToSlash(filepath.Clean(planned.SpecsDir()))
 			for _, path := range outside {
-				fmt.Fprintf(os.Stderr, "warn: %s is outside %s/ and was not registered; move it into %s/ to include it\n", path, outsideDir, outsideDir)
+				fmt.Fprintf(os.Stderr, "warn: %s is outside %s/ and was not registered; move it into %s/ to include it\n", strconv.Quote(path), outsideDir, outsideDir)
 			}
 
 			unparsedFiles := len(specFiles) - len(specIDs)
