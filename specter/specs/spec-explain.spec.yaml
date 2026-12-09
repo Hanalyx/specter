@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "4.0.0"
+  version: "4.1.0"
   status: draft
   tier: 2
 
@@ -134,6 +134,23 @@ spec:
         An unknown spec or criterion returns the spec-coverage C-10 stop document with empty
         entries, zeroed summary and stop_reason carrying kind unknown_scope and a message
         identifying the failed lookup. Use the text lookup's failure code.
+      type: technical
+      enforcement: error
+
+    - id: C-15
+      description: >-
+        When explain shortens text to fit a column, it MUST cut on a character boundary and count
+        the limit in characters (Unicode code points), so stdout is always valid UTF-8. The spec card
+        prints a criterion description longer than 50 characters as its first 47 characters followed
+        by "...". The schema reference prints a field description longer than 40 characters as its
+        first 37 characters followed by "...". Shorter text is printed unchanged. Rationale: the
+        limits were counted in bytes, and a cut inside a multi-byte character wrote invalid UTF-8
+        with exit 0. Three sites slice a string by bytes with the same pattern. They are
+        explainListMode in cmd/specter/main.go (maxDescLen), RenderSchemaReference in
+        internal/explain/explain.go, and TruncateSpecID in internal/coverage/coverage.go. Spec IDs
+        are ASCII under the schema pattern, so the third cannot split a character today. All three
+        should call one shared function that counts characters, so a later caller cannot repeat
+        the byte cut. Go's fmt pads by code points too, so the columns stay aligned.
       type: technical
       enforcement: error
 
@@ -430,6 +447,48 @@ spec:
       references_constraints: [C-14]
       priority: high
 
+    - id: AC-22
+      description: >-
+        The spec card shortens a long criterion description on a character boundary, so stdout
+        is valid UTF-8. Descriptions of 50 characters or fewer are printed whole.
+      inputs:
+        workspace: "One approved Tier 3 spec dotbar in specs/dotbar.spec.yaml. No specter.yaml and no results file. No test files."
+        criteria_descriptions_in_order:
+          AC-01: "Status bar shows the count of declared specs a·b coverage percent"
+          AC-02: "ééééééééééééééééééééééééééééééééééééééééé"
+          AC-03: "Status bar shows the count of declared specs abc"
+          AC-04: "Status bar shows the count of declared specs abcdef"
+        description_notes: "AC-01 has 65 characters. Its 47th character is the two-byte middle dot U+00B7. AC-02 is 41 copies of U+00E9, which is 41 characters and 82 bytes. AC-03 has 48 ASCII characters and AC-04 has 51."
+        command: "explain dotbar"
+      expected_output:
+        exit_code: 0
+        stdout_decodes_as_utf8: true
+        row_text_ends_with_after_trimming_trailing_spaces:
+          AC-01: "Status bar shows the count of declared specs a·..."
+          AC-02: "ééééééééééééééééééééééééééééééééééééééééé"
+          AC-03: "Status bar shows the count of declared specs abc"
+          AC-04: "Status bar shows the count of declared specs ab..."
+      references_constraints: [C-15]
+      priority: high
+
+    - id: AC-23
+      description: >-
+        The schema reference shortens a long field description on a character boundary.
+        Descriptions of 40 characters or fewer are printed whole.
+      inputs:
+        function: "explain.RenderSchemaReference"
+        schema_json: '{"type": "object", "properties": {"note": {"type": "string", "description": "Shows the count of declared specs abétail text here"}, "plain": {"type": "string", "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "short": {"type": "string", "description": "éééééééééééééééééééééééééééééééééééééééé"}}}'
+        description_notes: "The note description has 51 characters and its 37th character is the two-byte U+00E9. The plain description is 41 ASCII x characters. The short description is 40 copies of U+00E9, which is 40 characters and 80 bytes."
+      expected_output:
+        error: nil
+        output_decodes_as_utf8: true
+        row_text_ends_with:
+          note: "Shows the count of declared specs abé..."
+          plain: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+          short: "éééééééééééééééééééééééééééééééééééééééé"
+      references_constraints: [C-15]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
       version_range: ">=3.0.0 <5.0.0"
@@ -439,6 +498,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.1.0"
+      date: "2026-12-08"
+      author: "specter-team"
+      type: minor
+      description: "Add C-15. Explain shortens text on a character boundary and counts its limits in characters, so its output is valid UTF-8. AC-22 covers the spec card and AC-23 the schema reference."
     - version: "4.0.0"
       date: "2026-12-03"
       author: "specter-team"
