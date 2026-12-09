@@ -36,7 +36,6 @@ import (
 	"github.com/Hanalyx/specter/internal/textfmt"
 	"github.com/fsnotify/fsnotify"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 )
 
 var version = "dev"
@@ -2443,17 +2442,15 @@ func runInitRefresh(dryRun bool) error {
 		return nil
 	}
 
-	// Serialize and write.
-	out, err := yaml.Marshal(updated)
+	// C-17: rewrite only domains.default.specs in the file as written, so
+	// every other key keeps its declared value and no parse-time default
+	// is added.
+	out, err := manifest.RewriteDefaultSpecs(data, updated.Domains["default"].Specs)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error marshaling updated manifest: %v\n", err)
+		fmt.Fprintf(os.Stderr, "error updating specter.yaml: %v\n", err)
 		return errSilent
 	}
-	var sb strings.Builder
-	sb.WriteString("# Specter Project Manifest\n")
-	sb.WriteString("# See: https://github.com/Hanalyx/specter\n\n")
-	sb.Write(out)
-	if werr := os.WriteFile("specter.yaml", []byte(sb.String()), 0644); werr != nil {
+	if werr := os.WriteFile("specter.yaml", out, 0644); werr != nil {
 		fmt.Fprintf(os.Stderr, "error writing specter.yaml: %v\n", werr)
 		return errSilent
 	}

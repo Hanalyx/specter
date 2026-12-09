@@ -1,7 +1,11 @@
 package manifest
 
 import (
+	"bytes"
+	"fmt"
 	"sort"
+
+	"gopkg.in/yaml.v3"
 )
 
 // RefreshDiff describes the change that `specter init --refresh` would apply
@@ -103,4 +107,111 @@ func RefreshManifestDomains(existing *Manifest, discoveredIDs []string) (*Manife
 	}
 
 	return &out, diff
+}
+
+// RewriteDefaultSpecs returns the manifest text with only the value of
+// `domains.default.specs` replaced by defaultSpecs, written as a block list.
+// It edits the YAML node tree of the original text rather than serializing
+// the parsed Manifest, so every other key keeps the value the file declares,
+// even a zero, and a default applied at parse time is never written back
+// (C-17). Comments and key order in the rest of the file are kept. When the
+// file declares no `domains` mapping or no `default` domain, one is added
+// with the same description the scaffolder uses. Pure: text in, text out.
+func RewriteDefaultSpecs(original []byte, defaultSpecs []string) ([]byte, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(original, &doc); err != nil {
+		return nil, err
+	}
+	if doc.Kind != yaml.DocumentNode {
+		doc = yaml.Node{Kind: yaml.DocumentNode}
+	}
+	if len(doc.Content) == 0 {
+		doc.Content = []*yaml.Node{newMappingNode()}
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("specter.yaml: top level is not a mapping")
+	}
+
+	domains := ensureMappingValue(root, "domains")
+	if domains == nil {
+		return nil, fmt.Errorf("specter.yaml: domains is not a mapping")
+	}
+	def := mappingValue(domains, "default")
+	if def == nil || isNullNode(def) {
+		created := newMappingNode()
+		setMappingValue(created, "description", newStringNode("Default domain"))
+		setMappingValue(domains, "default", created)
+		def = created
+	}
+	if def.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("specter.yaml: domains.default is not a mapping")
+	}
+
+	list := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	for _, id := range defaultSpecs {
+		list.Content = append(list.Content, newStringNode(id))
+	}
+	setMappingValue(def, "specs", list)
+
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return nil, err
+	}
+	if err := enc.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// mappingValue returns the value node for key in a mapping node, or nil.
+func mappingValue(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// setMappingValue replaces the value for key, keeping the key's position and
+// comments, or appends the pair when the key is absent.
+func setMappingValue(m *yaml.Node, key string, value *yaml.Node) {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			m.Content[i+1] = value
+			return
+		}
+	}
+	m.Content = append(m.Content, newStringNode(key), value)
+}
+
+// ensureMappingValue returns the mapping stored under key, adding an empty
+// one when the key is absent or null. It returns nil when the key holds a
+// value of another kind.
+func ensureMappingValue(m *yaml.Node, key string) *yaml.Node {
+	v := mappingValue(m, key)
+	if v == nil || isNullNode(v) {
+		created := newMappingNode()
+		setMappingValue(m, key, created)
+		return created
+	}
+	if v.Kind != yaml.MappingNode {
+		return nil
+	}
+	return v
+}
+
+func isNullNode(n *yaml.Node) bool {
+	return n.Kind == yaml.ScalarNode && n.Tag == "!!null"
+}
+
+func newMappingNode() *yaml.Node {
+	return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+}
+
+func newStringNode(value string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
 }
