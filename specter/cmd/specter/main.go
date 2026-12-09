@@ -365,6 +365,29 @@ func discoverSpecs(config ...discoveryConfig) []string {
 	return discoveryMatches(files, err, settings.walkErr)
 }
 
+// specFilesOutside lists the spec files under the current directory that lie
+// outside specsDir, for init's warning (spec-manifest C-45). It is default
+// spec discovery run from the current directory, so it skips what that walk
+// skips: the default settings.exclude list, testdata, and tests/fixtures. It
+// reads no file contents and does not follow symlinked directories. Paths are
+// relative, use `/` separators, and are sorted.
+func specFilesOutside(specsDir string) []string {
+	inside := filepath.ToSlash(filepath.Clean(specsDir))
+	if inside == "." {
+		return nil
+	}
+	var out []string
+	for _, f := range discoverSpecs(discoveryConfig{manifest: manifest.Defaults()}) {
+		path := filepath.ToSlash(filepath.Clean(f))
+		if path == inside || strings.HasPrefix(path, inside+"/") {
+			continue
+		}
+		out = append(out, path)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func discoverTestFiles(glob string, config ...discoveryConfig) []string {
 	settings := discoverySettings(config)
 	patterns := settings.manifest.ExcludePatterns()
@@ -2097,7 +2120,7 @@ func initCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Initialize a specter.yaml project manifest",
-		Long:  "Scaffold a specter.yaml file from existing .spec.yaml files in the current directory. Groups all specs into a default domain with sensible settings.\n\nWith --template, creates a draft .spec.yaml file instead of specter.yaml.\n\nWith --refresh, updates only domains.default.specs in an existing manifest; preserves every other field.\n\nWith --install-hook, writes a git pre-push hook that blocks pushes lacking @spec/@ac annotation deltas.\n\nWith --ai <tool>, writes an AI assistant instruction file for the given tool (claude, codex, cursor, copilot, gemini).",
+		Long:  "Scaffold a specter.yaml file and register the .spec.yaml files under settings.specs_dir (specs/ by default) in a default domain with sensible settings. A .spec.yaml file elsewhere under the current directory is not registered; init names it in a warning on stderr.\n\nWith --template, creates a draft .spec.yaml file instead of specter.yaml.\n\nWith --refresh, updates only domains.default.specs in an existing manifest; preserves every other field.\n\nWith --install-hook, writes a git pre-push hook that blocks pushes lacking @spec/@ac annotation deltas.\n\nWith --ai <tool>, writes an AI assistant instruction file for the given tool (claude, codex, cursor, copilot, gemini).",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// --install-hook and --ai are different write targets; combining
 			// them silently would skip the second flag (early return). Reject
@@ -2143,7 +2166,16 @@ func initCmd() *cobra.Command {
 				name = filepath.Base(dir)
 			}
 
-			specFiles := discoverSpecs()
+			// C-45: register only specs under the specs directory that the
+			// written manifest names, which is where every later command
+			// looks. Spec files elsewhere are named on stderr, not parsed.
+			planned, perr := manifest.ParseManifest(manifest.ScaffoldManifest(name, "", nil))
+			if perr != nil {
+				fmt.Fprintf(os.Stderr, "error scaffolding specter.yaml: %v\n", perr)
+				return errSilent
+			}
+			specFiles := discoverSpecs(discoveryConfig{manifest: planned, root: "."})
+			outside := specFilesOutside(planned.SpecsDir())
 			var specIDs []string
 			var initParseErrors []coverage.ParseErrorEntry
 			for _, file := range specFiles {
@@ -2183,6 +2215,10 @@ func initCmd() *cobra.Command {
 					}
 					fmt.Printf("Created %s/ for your .spec.yaml files\n", specsDir)
 				}
+			}
+			outsideDir := filepath.ToSlash(filepath.Clean(planned.SpecsDir()))
+			for _, path := range outside {
+				fmt.Fprintf(os.Stderr, "warn: %s is outside %s/ and was not registered; move it into %s/ to include it\n", path, outsideDir, outsideDir)
 			}
 
 			unparsedFiles := len(specFiles) - len(specIDs)
