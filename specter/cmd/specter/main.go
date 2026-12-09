@@ -33,6 +33,7 @@ import (
 	"github.com/Hanalyx/specter/internal/reverse"
 	"github.com/Hanalyx/specter/internal/schema"
 	specsync "github.com/Hanalyx/specter/internal/sync"
+	"github.com/Hanalyx/specter/internal/textfmt"
 	"github.com/fsnotify/fsnotify"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
@@ -3123,10 +3124,7 @@ func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []
 		row := rows[i]
 		status := explainStatus(row.Status)
 		files := strings.Join(row.Files, ", ")
-		desc := ac.Description
-		if len(desc) > maxDescLen {
-			desc = desc[:maxDescLen-3] + "..."
-		}
+		desc := textfmt.Truncate(ac.Description, maxDescLen, "...")
 		fmt.Printf("  %-8s %-8s  %-40s  %s\n", status, ac.ID, desc, files)
 	}
 

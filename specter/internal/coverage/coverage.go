@@ -13,6 +13,7 @@ import (
 
 	"github.com/Hanalyx/specter/internal/annotation"
 	"github.com/Hanalyx/specter/internal/schema"
+	"github.com/Hanalyx/specter/internal/textfmt"
 	"github.com/Hanalyx/specter/internal/textscan"
 )
 
@@ -910,10 +911,7 @@ func TruncateSpecID(id string, maxLen int) string {
 	if maxLen < 2 {
 		return id
 	}
-	if len(id) <= maxLen {
-		return id
-	}
-	return id[:maxLen-1] + "…"
+	return textfmt.Truncate(id, maxLen, "…")
 }
 
 // DisplaySpecID is the default-cap convenience wrapper.
