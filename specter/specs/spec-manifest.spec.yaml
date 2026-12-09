@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.6.0"
+  version: "4.7.0"
   status: draft
   tier: 2
 
@@ -127,7 +127,7 @@ spec:
       enforcement: error
 
     - id: C-17
-      description: "`specter init --refresh` MUST update only `domains.default.specs` in an existing `specter.yaml`, leaving every other manifest field untouched: `system`, `settings`, `settings.tier_overrides`, and any custom domains the operator declared (anything under `domains.*` that isn't `default`). Rationale: after adding new specs, the operator needs a deterministic, non-destructive way to refresh the manifest; `--force` rewrites everything, losing manual configuration."
+      description: "`specter init --refresh` MUST update only `domains.default.specs` in an existing `specter.yaml`, leaving every other manifest field untouched: `system`, `settings`, `settings.tier_overrides`, and any custom domains the operator declared (anything under `domains.*` that isn't `default`). Untouched means each of those fields parses to the same YAML value before and after the refresh. A key the file declares stays with its value, even when the value is zero or equals the default. A key the file does not declare is not added, so a default applied at parse time, such as the C-24 `threshold` for `settings.strictness`, is never written back. A declared `settings.coverage.tierN: 0` is load-bearing because spec-coverage C-36 makes a declared zero mean zero. Rationale: after adding new specs, the operator needs a deterministic, non-destructive way to refresh the manifest; `--force` rewrites everything, losing manual configuration."
       type: business
       enforcement: error
 
@@ -1584,6 +1584,50 @@ spec:
       references_constraints: [C-25]
       priority: high
 
+    - id: AC-90
+      description: >-
+        Refresh keeps a declared zero coverage threshold and adds no threshold the manifest did not declare.
+      inputs:
+        workspace: "specs/pay.spec.yaml declares spec pay, Tier 2, approved, one criterion AC-01. No test files. .specter-results.json is {\"results\": []}."
+        manifests:
+          zero_only: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.coverage: {tier2: 0}"
+          zero_and_tier3: "The same, with settings.strictness: threshold and settings.coverage: {tier2: 0, tier3: 50}"
+          control_no_tier2: "The same, with settings.strictness: annotation and settings.coverage: {tier1: 100}"
+        command: "init --refresh, run once per manifest"
+        check_after_zero_only: "coverage --json"
+      expected_output:
+        refresh_exit_code: 0
+        default_specs_after: [pay]
+        settings_after_equals_settings_before: "true for all three manifests, comparing the parsed YAML mapping under settings"
+        zero_only_settings_after: {coverage: {tier2: 0}}
+        zero_and_tier3_coverage_after: {tier2: 0, tier3: 50}
+        control_no_tier2_coverage_after: {tier1: 100}
+        control_no_tier2_has_tier2_or_tier3_key: false
+        coverage_json_after_zero_only: {exit_code: 0, pay_threshold: 0, pay_passes_threshold: true}
+      references_constraints: [C-17]
+      priority: critical
+
+    - id: AC-91
+      description: >-
+        Refresh writes no settings.strictness key into a manifest that lacked one and keeps a declared one.
+      inputs:
+        workspace: "specs/pay.spec.yaml declares spec pay, Tier 2, approved, one criterion AC-01."
+        manifests:
+          no_strictness: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.coverage: {tier2: 0}"
+          block_no_strictness: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.annotation: {permissive: true}"
+          control_declared: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.strictness: annotation, settings.coverage: {tier1: 100}"
+        command: "init --refresh, run once per manifest"
+        check_after_block_no_strictness: "check"
+      expected_output:
+        refresh_exit_code: 0
+        no_strictness_has_strictness_key_after: false
+        block_no_strictness_has_strictness_key_after: false
+        block_no_strictness_annotation_after: {permissive: true}
+        control_declared_strictness_after: annotation
+        check_after_block_no_strictness: {exit_code: 0, stderr_contains_annotation_conflict: false}
+      references_constraints: [C-17]
+      priority: critical
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1596,6 +1640,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.7.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-17 now says what untouched means: a declared key keeps its value, even zero, and an undeclared key is not added. AC-90 covers a declared zero coverage threshold. AC-91 covers settings.strictness."
     - version: "4.6.0"
       date: "2026-12-03"
       author: specter-team
