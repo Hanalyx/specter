@@ -173,12 +173,23 @@ specter check [<spec-id>[:<ac-id>]] [--json] [--tier <n>] [--strict] [--test] [-
 ```
 
 Select a spec or one criterion, such as `specter check spec-coverage:AC-83`.
-The result names the selected scope. JSON includes it in `scope`. The checker
-resolves the selected spec's dependencies and reports any reference that blocks
-the check. A spec selector includes all of its criteria. An AC selector includes
-findings for that criterion and applicable spec-wide settings. The flags above
-control which checks run. An unknown selector or a workspace that fails to parse
-exits nonzero. Omit the selector to check the whole workspace.
+When a criterion has a unique definition, the report shows its description, its location,
+and the constraint IDs it cites. The structural verdict tells you whether the
+checker found errors for that target. A spec selector includes all its criteria.
+An AC selector includes findings for that criterion and applicable spec-wide
+settings. A dependency error can prevent the structural check from running.
+
+The test count is always zero for this command. The optional
+`--test` flag scans source annotations. To verify the implemented behavior,
+run the linked test with its test runner.
+
+In JSON, `scope` holds the selector. For a known, unambiguous target,
+`target.source` gives the file and line. A criterion's
+`target.references_constraints` lists its cited IDs. Read
+`structural_check.status` for the verdict (`pass`, `fail`, or `not_run`) and
+`test_execution.tests_run` for the execution count. A check that stops before
+it can evaluate the target reports `not_run` and exits nonzero. Omit the
+selector to check the whole workspace.
 
 **Options:**
 

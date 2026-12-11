@@ -14,7 +14,7 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Added
 
-- Run `specter check <spec-id>` or `specter check <spec-id>:<ac-id>` to check one spec or acceptance criterion. Text and JSON name the target and report errors that block it. (spec-check C-26, AC-88 through AC-91) ([c7e65d3](https://github.com/Hanalyx/specter/commit/c7e65d35799e91be0446ec0bde7edca4203de310))
+- Run `specter check <spec-id>` or `specter check <spec-id>:<ac-id>` to check one spec or acceptance criterion. Text and JSON show the requirement, its definition, the structural verdict, and the number of tests run. A selected criterion also lists the constraints it cites. (spec-check C-26, AC-88 through AC-92) ([47ef59f](https://github.com/Hanalyx/specter/commit/47ef59f44dd106fc32854e4cabd8eb8f3acb0f18))
 
 ### Changed
 
