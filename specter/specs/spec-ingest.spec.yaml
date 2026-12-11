@@ -231,7 +231,7 @@ spec:
       description: >-
         After ordinary JUnit name, classname and body selection, an otherwise
         dropped failed or errored testcase MUST retain its negative outcome
-        when its testsuite has a go.version property with a nonblank value and
+        when its testsuite has a go.version property with a nonblank XML value attribute and
         a direct sibling testcase has the same nonempty classname and the
         exact name obtained by removing canonical Go duplicate suffixes from
         the raw name per spec-annotation C-10. This sibling's raw name must

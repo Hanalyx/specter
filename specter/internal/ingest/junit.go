@@ -7,27 +7,22 @@ package ingest
 import (
 	"encoding/xml"
 	"fmt"
+	"strings"
+
+	"github.com/Hanalyx/specter/internal/annotation"
 )
 
-// junitRoot wraps the optional <testsuites> top-level and a possibly-bare
-// <testsuite>. Surefire-style XMLs sometimes omit the <testsuites> envelope.
-type junitRoot struct {
-	XMLName    xml.Name
-	Suites     []junitSuite `xml:"testsuite"`
-	Nested     []junitRoot  `xml:"testsuites"` // rarely nested, but seen in the wild
-	Standalone junitSuite   `xml:",chardata"`  // ignored; placeholder to silence decoder
-}
-
 type junitSuite struct {
-	Name      string    `xml:"name,attr"`
-	TestCase  []junitTC `xml:"testcase"`
-	Nested    []junitTS `xml:"testsuite"` // nested suites are valid JUnit
-	SystemOut string    `xml:"system-out"`
+	junitCases
+	Nested []junitCases `xml:"testsuite"`
 }
 
-type junitTS struct {
-	Name     string    `xml:"name,attr"`
-	TestCase []junitTC `xml:"testcase"`
+type junitCases struct {
+	TestCase   []junitTC `xml:"testcase"`
+	Properties []struct {
+		Name  string `xml:"name,attr"`
+		Value string `xml:"value,attr"`
+	} `xml:"properties>property"`
 }
 
 type junitTC struct {
@@ -64,46 +59,73 @@ func ParseJUnitStats(data []byte) (results []TestResult, scanned int, dropped []
 func ReadJUnitCases(data []byte) (RunnerFile, error) {
 	var root struct {
 		XMLName xml.Name
-		Suites  []junitSuite `xml:"testsuite"`
+		junitCases
+		Suites []junitSuite `xml:"testsuite"`
 	}
-	if err := xml.Unmarshal(data, &root); err == nil && len(root.Suites) > 0 {
-		return collectJUnitCases(root.Suites), nil
-	}
-	var single junitSuite
-	if err := xml.Unmarshal(data, &single); err != nil {
+	if err := xml.Unmarshal(data, &root); err != nil {
 		return RunnerFile{}, fmt.Errorf("parse junit: %w", err)
 	}
-	if len(single.TestCase) == 0 {
-		return RunnerFile{}, nil
+	var file RunnerFile
+	if root.XMLName.Local == "testsuite" || len(root.Suites) == 0 {
+		root.junitCases.record(&file)
 	}
-	return collectJUnitCases([]junitSuite{single}), nil
+	for _, suite := range root.Suites {
+		suite.junitCases.record(&file)
+		for _, nested := range suite.Nested {
+			nested.record(&file)
+		}
+	}
+	return file, nil
 }
 
-func collectJUnitCases(suites []junitSuite) RunnerFile {
-	var file RunnerFile
-	for _, suite := range suites {
-		for _, tc := range suite.TestCase {
-			file.record(tc.Name, testResultsFromCase(tc))
+type junitIdentity struct {
+	class, name string
+}
+
+func (s *junitCases) linkedSiblings() map[junitIdentity]annotation.Pair {
+	for _, property := range s.Properties {
+		if property.Name != "go.version" || strings.TrimSpace(property.Value) == "" {
+			continue
 		}
-		for _, nested := range suite.Nested {
-			for _, tc := range nested.TestCase {
-				file.record(tc.Name, testResultsFromCase(tc))
+		linked := make(map[junitIdentity]annotation.Pair)
+		for _, tc := range s.TestCase {
+			if tc.Classname == "" {
+				continue
+			}
+			if pairs := annotation.Name(tc.Name).Pairs; len(pairs) > 0 {
+				linked[junitIdentity{tc.Classname, tc.Name}] = pairs[0]
 			}
 		}
+		return linked
 	}
-	return file
+	return nil
 }
 
-func testResultsFromCase(tc junitTC) []TestResult {
-	status := StatusPassed
+func (s *junitCases) record(file *RunnerFile) {
+	// The original sibling may follow a failed duplicate in gotestsum output.
+	linked := s.linkedSiblings()
+	for _, tc := range s.TestCase {
+		status := tc.status()
+		rows := resultsFromAnnotations(tc.Name, tc.Classname, tc.SystemOut, status)
+		if len(rows) == 0 && len(linked) > 0 && (status == StatusFailed || status == StatusErrored) {
+			key := junitIdentity{tc.Classname, annotation.GoBaseName(tc.Name)}
+			if pair, ok := linked[key]; ok {
+				rows = []TestResult{{SpecID: pair[0], ACID: pair[1], Status: status, Name: tc.Name}}
+			}
+		}
+		file.record(tc.Name, rows)
+	}
+}
+
+func (tc *junitTC) status() Status {
 	switch {
 	case tc.Errored != nil:
-		status = StatusErrored
+		return StatusErrored
 	case tc.Failure != nil:
-		status = StatusFailed
+		return StatusFailed
 	case tc.Skipped != nil:
-		status = StatusSkipped
+		return StatusSkipped
+	default:
+		return StatusPassed
 	}
-
-	return resultsFromAnnotations(tc.Name, tc.Classname, tc.SystemOut, status)
 }
