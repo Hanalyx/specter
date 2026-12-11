@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,6 +51,40 @@ func TestManifestRelativeSpecDiscovery(t *testing.T) {
 					}
 				}
 			})
+		}
+	})
+}
+
+// @spec spec-manifest
+// @ac AC-101
+func TestDiscoveredParsePaths(t *testing.T) {
+	t.Run("spec-manifest/AC-101/display a manifest-relative path", func(t *testing.T) {
+		root := t.TempDir()
+		writeManifest(t, root, "system: {name: fixture}\n")
+		writeSpec(t, root, "broken.spec.yaml", "invalid: shape\n")
+		child := filepath.Join(root, "child")
+		if err := os.Mkdir(child, 0755); err != nil {
+			t.Fatal(err)
+		}
+		relative := filepath.Join("specs", "broken.spec.yaml")
+		text, code := runCLI(t, child, "parse")
+		if code != 1 || !strings.HasPrefix(text, "FAIL "+relative+"\n") {
+			t.Errorf("parse: exit %d, output %s", code, text)
+		}
+		for _, paths := range [][]string{nil, {filepath.Join("..", relative)}} {
+			args := append([]string{"parse", "--json"}, paths...)
+			out, code := runCLI(t, child, args...)
+			var record struct{ File string }
+			if err := json.Unmarshal([]byte(out), &record); err != nil {
+				t.Fatal(err)
+			}
+			want := relative
+			if len(paths) != 0 {
+				want = paths[0]
+			}
+			if code != 1 || record.File != want {
+				t.Errorf("%v: exit %d, file %q, want 1 and %q", args, code, record.File, want)
+			}
 		}
 	})
 }
