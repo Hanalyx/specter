@@ -5,7 +5,7 @@ This corpus freezes the portable source and real runner evidence for spec-check
 these sources in the Go tests. The 75 cases include the second named false-if
 layout and the independent AC-71 TS control. The optional empty Testé neighbor
 case is excluded. There are 38 independent Go modules and 37 script sources.
-Source annotations retain their measured line positions.
+The manifest records the source line for each annotation.
 
 `manifest.json` holds the approved expected values. These include pairs, source
 file and line, runner exits, scanned and dropped counts, and Go test names. The `diagnostics` list describes threshold mode without `--strict`.
@@ -18,7 +18,7 @@ Each script report has `expected_xml_cases` and `expected_xml_suites` fields.
 They freeze raw names and output fields, in order, from the saved real report. Missing
 output elements are JSON null. These fields contain no checker-derived values.
 
-`sources/` contains exact measured source bytes; each Go directory has its own
+`sources/` contains runner fixtures; each Go directory has its own
 `go.mod` selecting Go 1.27.3. Go source is stored as `fixture_test.go.txt`
 to keep planned invalid code outside normal Go tooling. Tests and manual replay
 copy the exact bytes to `fixture_test.go` in temporary modules. `reports/` holds
@@ -26,6 +26,9 @@ the measured JUnit or Go JSON streams. The reports, manifest and command capture
 and show the workstation checkout as `/workspace/spec-dd`. Other path components,
 locations, hostnames, timestamps and durations remain as evidence of the run.
 They do not define what a portable replay must produce.
+The direct Go registration fixture now waits for the subtest runner to return.
+Its saved report and provenance describe the original capture. The live check
+uses the updated source and expects the same parent and child test names.
 
 `provenance.json` bundles the published command files and stdout/stderr as base64,
 with byte lengths and SHA-256. Decode base64 to recover the bytes covered by each published checksum.

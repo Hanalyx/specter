@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.2.0"
+  version: "9.2.1"
   status: approved
   tier: 1
 
@@ -2090,8 +2090,9 @@ spec:
         registration_variants: >-
           Use the t.Run as a plain statement; under if false; under if true;
           as defer t.Run(...); and as go t.Run(...). In the direct go case
-          create done := make(chan bool) before registration, defer close(done)
-          in the callback and wait on <-done in the parent. Separately put
+          use a receiver that forwards Run to testing.T.Run and signals the
+          parent after Run returns. Wait for that signal before returning from
+          TestExample so the runner can report the child result. Separately put
           t.Run inside go func() { t.Run(...); close(done) }() and wait on done.
           Also invoke a local helper run := func(f func()) { f() } with
           run(func() { t.Run(...) }). Retain the full literal name in each case.
@@ -2412,6 +2413,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "9.2.1"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: patch
+      description: "AC-73 waits for the concurrent Go subtest registration to finish. A callback can return before the runner reports its result."
     - version: "9.2.0"
       date: "2026-12-04"
       author: "specter-team"

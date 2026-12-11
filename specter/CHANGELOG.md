@@ -12,7 +12,17 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ## v0.16.1 - Unreleased
 
+### Changed
+
+- Building Specter from source requires Go 1.27.5 or newer. ([6c2181e](https://github.com/Hanalyx/specter/commit/6c2181e1e483c9a7a601a52fc9a613d9fe5b1d9c))
+
 ### Fixed
+
+- `specter init --install-hook` stops if the hooks directory or pre-push hook is a symlink. (spec-manifest C-22, AC-99) ([f448f3c](https://github.com/Hanalyx/specter/commit/f448f3ccf3df2c5cdd3591233c80e6dc610d9b9a))
+
+- `specter init --install-hook` preserves user lines that mention a fence marker. Only complete shell marker lines delimit the managed region. (spec-manifest C-22, AC-100) ([683f165](https://github.com/Hanalyx/specter/commit/683f165e623f8f9864f8017d65bf4418453b0d7d))
+
+- `specter init --refresh` preserves a custom domain's empty specs list when it updates the default domain. (spec-manifest C-17, AC-98) ([ce06124](https://github.com/Hanalyx/specter/commit/ce061247c1a1fdfcd043530407c84a539d600b5d))
 
 - The pre-push hook now blocks the push when `specter` is not on the PATH that git uses. In earlier releases the hook printed a notice and exited 0, so every push passed unchecked. This was common with version managers and GUI git clients. The hook now exits 1 and tells you how to fix the PATH and that `git push --no-verify` skips the check on purpose. A blocked check also exits at once, so your own lines after the `# specter:end` marker cannot turn a blocked push into a pass. The hook passes `--` before git's arguments, so a push to a remote whose name starts with `-`, such as `--help`, is checked like any other push. **Action:** If you installed the hook, run `specter init --install-hook` again. It replaces only the Specter region and keeps your own lines. See spec-manifest C-22, AC-94 and AC-96.
 

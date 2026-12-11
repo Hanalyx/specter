@@ -2297,15 +2297,27 @@ func runInitInstallHook() error {
 		fmt.Fprintln(os.Stderr, "error: .git is not a directory (looks like a git worktree); install the hook from the primary working tree.")
 		return errSilent
 	}
-	if err := os.MkdirAll(hookDir, 0755); err != nil {
-		fmt.Fprintf(os.Stderr, "error creating %s: %v\n", hookDir, err)
+	gitDir, err := os.OpenRoot(".git")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error opening .git: %v\n", err)
 		return errSilent
 	}
-
+	defer func() { _ = gitDir.Close() }()
+	if err := verifyHookDirectory(gitDir, info); err != nil {
+		fmt.Fprintf(os.Stderr, "error opening .git: %v\n", err)
+		return errSilent
+	}
+	hooks, err := openHooksDirectory(gitDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error opening %s: %v\n", hookDir, err)
+		return errSilent
+	}
+	defer func() { _ = hooks.Close() }()
 	hookPath := filepath.Join(hookDir, "pre-push")
-	existing := ""
-	if data, err := os.ReadFile(hookPath); err == nil {
-		existing = string(data)
+	existing, err := readInstalledHook(hooks)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error reading %s: %v\n", hookPath, err)
+		return errSilent
 	}
 
 	// PrePushHookScript() returns the full fenced template (shebang + markers
@@ -2326,14 +2338,8 @@ func runInitInstallHook() error {
 		body = "#!/bin/sh\n" + body
 	}
 
-	if err := os.WriteFile(hookPath, []byte(body), 0755); err != nil {
+	if err := replaceInstalledHook(hooks, body); err != nil {
 		fmt.Fprintf(os.Stderr, "error writing %s: %v\n", hookPath, err)
-		return errSilent
-	}
-	// WriteFile preserves the requested mode on creation but not on overwrite
-	// of an existing file — chmod explicitly to ensure executable.
-	if err := os.Chmod(hookPath, 0755); err != nil {
-		fmt.Fprintf(os.Stderr, "error chmod %s: %v\n", hookPath, err)
 		return errSilent
 	}
 

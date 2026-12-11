@@ -290,3 +290,23 @@ func TestInitRefreshRefusesSharedDefault(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-98
+func TestRefreshKeepsEmptyCustomList(t *testing.T) {
+	t.Run("spec-manifest/AC-98/empty and populated custom domains", func(t *testing.T) {
+		dir := anchorWorkspace(t, anchorManifest("domains: {default: {specs: []}, other: {specs: []}, auth: {specs: [auth1]}}"))
+		out, errOut, code := runCLISplit(t, dir, "init", "--refresh")
+		if code != 0 {
+			t.Fatalf("refresh exit %d: %s %s", code, out, errOut)
+		}
+		domains := yamlMapping(t, parseManifestMap(t, readManifest(t, dir)), "domains")
+		want := map[string]any{
+			"default": map[string]any{"specs": []any{"pay"}},
+			"other":   map[string]any{"specs": []any{}},
+			"auth":    map[string]any{"specs": []any{"auth1"}},
+		}
+		if !reflect.DeepEqual(domains, want) {
+			t.Errorf("domains = %#v, want %#v", domains, want)
+		}
+	})
+}
