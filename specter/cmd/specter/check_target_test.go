@@ -3,6 +3,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -114,6 +116,17 @@ func TestCheckSelectedAnnotations(t *testing.T) {
 		beta := checkTargetResult(t, dir, "beta:AC-01", 1, "beta:AC-01", "--test", "--strict")
 		if len(beta.Diagnostics) != 1 || beta.Diagnostics[0].Kind != "unreachable_annotation" || beta.Summary.Errors != 1 {
 			t.Errorf("beta: %+v", beta)
+		}
+		nested := filepath.Join(dir, "cmd")
+		if err := os.Mkdir(nested, 0755); err != nil {
+			t.Fatal(err)
+		}
+		for _, globs := range []string{"", "  tests_glob: ['*_test.go']\n"} {
+			writeRawFile(t, dir, "specter.yaml", "schema_version: 1\nsystem:\n  name: fixture\nsettings:\n  specs_dir: .\n"+globs)
+			doc := checkTargetResult(t, nested, "beta:AC-01", 1, "beta:AC-01", "--test", "--strict")
+			if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Kind != "unreachable_annotation" {
+				t.Errorf("from nested directory with tests_glob %q: %+v", globs, doc)
+			}
 		}
 	})
 }
