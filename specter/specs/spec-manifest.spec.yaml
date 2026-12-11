@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.12.0"
+  version: "4.13.0"
   status: draft
   tier: 2
 
@@ -1820,6 +1820,18 @@ spec:
       references_constraints: [C-17]
       priority: high
 
+    - id: AC-98
+      description: Refresh keeps each custom domain as declared, including a specs key with an empty list.
+      inputs:
+        manifest_domains: {default: {specs: []}, other: {specs: []}, auth: {specs: [auth1]}}
+        discovered_specs: [pay, auth1]
+        command: init --refresh
+      expected_output:
+        exit_code: 0
+        parsed_domains: {default: {specs: [pay]}, other: {specs: []}, auth: {specs: [auth1]}}
+      references_constraints: [C-17, C-19]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1832,6 +1844,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.13.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Guard empty and populated custom domain lists on refresh."
     - version: "4.12.0"
       date: "2026-12-08"
       author: specter-team
