@@ -121,6 +121,7 @@ func Apply(content []byte, parseErrors []coverage.ParseErrorEntry) (Result, erro
 // Verify the entire candidate before returning it to either preview or apply.
 func stripTrustLevel(content []byte) ([]byte, bool, string) {
 	reader := yaml.NewDecoder(bytes.NewReader(content))
+	sourceLines := strings.Split(string(content), "\n")
 	var lines []int
 	var documents []trustLevelDocument
 	for {
@@ -132,7 +133,7 @@ func stripTrustLevel(content []byte) ([]byte, bool, string) {
 		if err != nil {
 			return content, false, "yaml parse failed: " + err.Error()
 		}
-		line, reason := docTrustLevelLine(content, &doc)
+		line, reason := docTrustLevelLine(sourceLines, &doc)
 		if reason != "" {
 			return content, false, reason
 		}
@@ -144,7 +145,7 @@ func stripTrustLevel(content []byte) ([]byte, bool, string) {
 	if len(lines) == 0 {
 		return content, false, ""
 	}
-	result := deleteSourceLines(content, lines)
+	result := deleteSourceLines(sourceLines, lines)
 	if !preservesOtherValues(result, documents) {
 		return content, false, "removing trust_level would change other YAML data"
 	}
@@ -184,7 +185,7 @@ func preservesOtherValues(candidate []byte, documents []trustLevelDocument) bool
 // docTrustLevelLine inspects one document and returns the key-node
 // source line for the `spec.trust_level` key. Returns (0, "") when the
 // key is absent. Unsafe source shapes return a reason for manual editing.
-func docTrustLevelLine(content []byte, doc *yaml.Node) (int, string) {
+func docTrustLevelLine(sourceLines []string, doc *yaml.Node) (int, string) {
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
 		return 0, ""
 	}
@@ -218,7 +219,7 @@ func docTrustLevelLine(content []byte, doc *yaml.Node) (int, string) {
 	if val.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
 		return 0, "trust_level uses a block scalar"
 	}
-	if keyNode.Line != val.Line || !valueOccupiesOneSourceLine(content, val.Line, keyNode.Column) {
+	if keyNode.Line != val.Line || !entryOccupiesOneSourceLine(sourceLines, keyNode, val) {
 		return 0, "trust_level value spans multiple lines"
 	}
 	return keyNode.Line, ""
@@ -228,14 +229,13 @@ func docTrustLevelLine(content []byte, doc *yaml.Node) (int, string) {
 // lineNums removed. All other bytes are byte-preserved. C-17 line-
 // targeted deletion mechanism: callers obtain lineNums from yaml.v3
 // Node.Line so string-literal contents of the source are never touched.
-func deleteSourceLines(content []byte, lineNums []int) []byte {
+func deleteSourceLines(sourceLines []string, lineNums []int) []byte {
 	skip := make(map[int]bool, len(lineNums))
 	for _, n := range lineNums {
 		skip[n] = true
 	}
-	src := strings.Split(string(content), "\n")
-	out := make([]string, 0, len(src))
-	for i, line := range src {
+	out := make([]string, 0, len(sourceLines))
+	for i, line := range sourceLines {
 		if skip[i+1] { // i is 0-based; yaml.v3 Line is 1-based
 			continue
 		}
@@ -244,41 +244,28 @@ func deleteSourceLines(content []byte, lineNums []int) []byte {
 	return []byte(strings.Join(out, "\n"))
 }
 
-// valueOccupiesOneSourceLine returns true when the value rooted at
-// (1-based) `valLine` does NOT extend onto subsequent source lines as a
-// continuation of a folded plain scalar or a multi-line quoted scalar.
-// `keyCol` is the 1-based column where the parent key starts; any
-// non-blank line whose indentation exceeds `keyCol-1` after `valLine` is
-// treated as continuation.
-//
-// Document separators (`---`, `...`) end the current document and the
-// search. Blank lines and YAML comments are skipped.
-func valueOccupiesOneSourceLine(content []byte, valLine int, keyCol int) bool {
-	parentIndent := keyCol - 1 // 0-based indent count of the parent key
-	lines := strings.Split(string(content), "\n")
-	// 1-based valLine maps to lines[valLine-1] for the value's first
-	// source line; we walk lines[valLine] onward.
-	for j := valLine; j < len(lines); j++ {
-		line := lines[j]
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		if trimmed == "---" || trimmed == "..." {
-			// End of current YAML document — anything beyond is a separate
-			// document, not a continuation of this value.
-			return true
-		}
-		nextIndent := len(line) - len(strings.TrimLeft(line, " \t"))
-		if nextIndent <= parentIndent {
-			// Same or lesser indent → next sibling key (or unrelated
-			// content). Value occupies just its first line.
-			return true
-		}
-		// Greater indent → continuation. Value spans multiple lines.
+// Reparse the physical line as a standalone YAML entry. An open quote is
+// incomplete even when its next line starts with a hash. A continued plain
+// scalar parses on its first line but has a different value in the full file.
+func entryOccupiesOneSourceLine(lines []string, key, value *yaml.Node) bool {
+	if key.Line < 1 || key.Line > len(lines) {
 		return false
 	}
-	return true
+	line := strings.TrimSuffix(lines[key.Line-1], "\r")
+	if strings.ContainsAny(line, "\r\u0085\u2028\u2029") {
+		return false
+	}
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(line), &doc) != nil || len(doc.Content) != 1 {
+		return false
+	}
+	entry := doc.Content[0]
+	if entry.Kind != yaml.MappingNode || len(entry.Content) != 2 {
+		return false
+	}
+	lineKey, lineValue := entry.Content[0], entry.Content[1]
+	return lineKey.Kind == yaml.ScalarNode && lineKey.Tag == key.Tag && lineKey.Value == key.Value &&
+		lineValue.Kind == yaml.ScalarNode && lineValue.Tag == value.Tag && lineValue.Value == value.Value
 }
 
 // findMappingValue returns the value Node for a given key in a Mapping
