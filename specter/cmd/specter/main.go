@@ -330,6 +330,7 @@ func pluralize(word string, n int) string {
 type discoveryConfig struct {
 	manifest *manifest.Manifest
 	root     string
+	testRoot string // nonempty when scoped test discovery follows the manifest
 	walkErr  *error
 }
 
@@ -401,14 +402,37 @@ func specFilesOutside(specsDir string) []string {
 	return out
 }
 
+// Test patterns, exclusions, and diagnostics use paths relative to the walk root.
+// The paths returned by the walk remain usable for reading the matched files.
+func (d discoveryConfig) testPath(path string) string {
+	if d.testRoot == "" {
+		return path
+	}
+	relative, _ := filepath.Rel(d.testRoot, path) // both come from the same walk
+	return relative
+}
+
 func discoverTestFiles(glob string, config ...discoveryConfig) []string {
 	settings := discoverySettings(config)
 	patterns := settings.manifest.ExcludePatterns()
 	selection := testSelection{pattern: glob, excluded: func(path, name string) bool {
 		return manifestExcludesDir(patterns, filepath.ToSlash(path), name)
 	}}
-	files, err := walkMatchingFiles(".", selection.skipDir, selection.excluded, func(path string, isDir bool) bool {
-		return !isDir && selection.matches(path)
+	root := settings.testRoot
+	if root == "" {
+		root = "."
+	}
+	workspaceDir := func(predicate func(string, string) bool) func(string, string) bool {
+		if settings.testRoot == "" {
+			return predicate
+		}
+		return func(path, _ string) bool {
+			relative := settings.testPath(path)
+			return predicate(relative, filepath.Base(relative))
+		}
+	}
+	files, err := walkMatchingFiles(root, workspaceDir(selection.skipDir), workspaceDir(selection.excluded), func(path string, isDir bool) bool {
+		return !isDir && selection.matches(settings.testPath(path))
 	})
 	if glob != "" {
 		slices.Sort(files)
@@ -905,6 +929,9 @@ func checkCmd() *cobra.Command {
 			// --strict` exited 0. They join `extra` and the checker owns both
 			// the upgrade and the summary.
 			if testAnnotations {
+				if target != nil {
+					discovery.testRoot = manifestRoot
+				}
 				testFiles := selectTestFiles("", discovery)
 				if walkErr != nil {
 					return refuseCheckDiscovery(jsonOutput, strict, walkErr, scope)
@@ -915,7 +942,7 @@ func checkCmd() *cobra.Command {
 					if !ok {
 						continue
 					}
-					contents[path] = string(data)
+					contents[discovery.testPath(path)] = string(data)
 				}
 				extra = append(extra, checker.CheckTestAnnotationsFor(contents, specs, target)...)
 

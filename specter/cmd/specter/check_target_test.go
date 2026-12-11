@@ -106,8 +106,12 @@ func TestCheckSelectedInvalid(t *testing.T) {
 // @ac AC-91
 func TestCheckSelectedAnnotations(t *testing.T) {
 	t.Run("spec-check/AC-91/shared AC names in different specs", func(t *testing.T) {
-		dir := checkTargetWorkspace(t)
-		writeRawFile(t, dir, "beta.spec.yaml", bareCriterionSpec("beta", 1))
+		// A project may itself have a name normally excluded below the root.
+		dir := filepath.Join(t.TempDir(), "dist")
+		const settings = "schema_version: 1\nsystem:\n  name: fixture\nsettings:\n  specs_dir: specs\n"
+		writeRawFile(t, dir, "specter.yaml", settings)
+		writeRawFile(t, dir, "specs/alpha.spec.yaml", bareCriterionSpec("alpha", 1))
+		writeRawFile(t, dir, "specs/beta.spec.yaml", bareCriterionSpec("beta", 1))
 		writeRawFile(t, dir, "beta_test.go", "package beta\nimport \"testing\"\n// @spec beta\n// @ac AC-01\nfunc TestBeta(t *testing.T) {}\n")
 		alpha := checkTargetResult(t, dir, "alpha:AC-01", 0, "alpha:AC-01", "--test", "--strict")
 		if len(alpha.Diagnostics) != 0 {
@@ -122,7 +126,7 @@ func TestCheckSelectedAnnotations(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, globs := range []string{"", "  tests_glob: ['*_test.go']\n"} {
-			writeRawFile(t, dir, "specter.yaml", "schema_version: 1\nsystem:\n  name: fixture\nsettings:\n  specs_dir: .\n"+globs)
+			writeRawFile(t, dir, "specter.yaml", settings+globs)
 			doc := checkTargetResult(t, nested, "beta:AC-01", 1, "beta:AC-01", "--test", "--strict")
 			if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Kind != "unreachable_annotation" {
 				t.Errorf("from nested directory with tests_glob %q: %+v", globs, doc)
