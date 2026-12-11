@@ -10,11 +10,14 @@ import (
 
 // @ac AC-40
 func TestDoctorFixPreservesUnsafeTrustLevels(t *testing.T) {
-	for _, tc := range []struct{ name, data, reason string }{
-		{"flow", "spec: {id: a, trust_level: high}\n", "flow"},
-		{"wrapped flow", "spec: {id: a,\n  trust_level: high, version: 1.0.0}\n", "flow"},
-		{"anchor", "spec:\n  id: a\n  trust_level: &value high\n  other: *value\n", "anchor"},
-		{"safe control", "spec:\n  id: a\n  trust_level: high\n", ""},
+	for _, tc := range []struct{ name, data, reason, rewritten string }{
+		{"flow", "spec: {id: a, trust_level: high}\n", "flow", ""},
+		{"wrapped flow", "spec: {id: a,\n  trust_level: high, version: 1.0.0}\n", "flow", ""},
+		{"anchor", "spec:\n  id: a\n  trust_level: &value high\n  other: *value\n", "anchor", ""},
+		{"double quoted across keys", "spec:\n  id: a\n  trust_level: \"first\n    # second\"\n  version: 1.0.0\n", "spans multiple lines", ""},
+		{"single quoted at EOF", "spec:\n  id: a\n  trust_level: 'first\n\n    # second'", "spans multiple lines", ""},
+		{"safe control", "spec:\n  id: a\n  trust_level: high\n", "", "spec:\n  id: a\n"},
+		{"quoted entry followed by a comment", "spec:\n  id: a\n  'trust_level': \"first # second\"\n    # user comment\n", "", "spec:\n  id: a\n    # user comment\n"},
 	} {
 		t.Run("spec-doctor/AC-40/"+tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -42,7 +45,7 @@ func TestDoctorFixPreservesUnsafeTrustLevels(t *testing.T) {
 				} else {
 					action := "would rewrite"
 					if flag == "--yes" {
-						want = "spec:\n  id: a\n"
+						want = tc.rewritten
 						action = "rewrite"
 					}
 					if !strings.Contains(out, "  "+action+" "+name+" (strip-trust-level)") {
