@@ -19,6 +19,7 @@ package checker
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -39,6 +40,13 @@ var tacLooseAcRE = regexp.MustCompile(`(?i)\bac[-_]?\d+\w*\b`)
 // The diagnostic list is deterministic (files sorted alphabetically; line
 // order preserved within each file).
 func CheckTestAnnotations(testFiles map[string]string, specs []schema.SpecAST) []CheckDiagnostic {
+	return CheckTestAnnotationsFor(testFiles, specs, nil)
+}
+
+// CheckTestAnnotationsFor retains the entire declaration table. In a file that
+// cites several specs a missing AC belongs to all those specs, so a selected
+// spec, when supplied, is the appropriate owner of that diagnostic.
+func CheckTestAnnotationsFor(testFiles map[string]string, specs []schema.SpecAST, target *Target) []CheckDiagnostic {
 	// Lookup: spec id → set of valid AC ids.
 	validACs := make(map[string]map[string]bool, len(specs))
 	for i := range specs {
@@ -58,12 +66,12 @@ func CheckTestAnnotations(testFiles map[string]string, specs []schema.SpecAST) [
 
 	var diags []CheckDiagnostic
 	for _, path := range paths {
-		diags = append(diags, scanFileAnnotations(path, testFiles[path], validACs)...)
+		diags = append(diags, scanFileAnnotations(path, testFiles[path], validACs, target)...)
 	}
 	return diags
 }
 
-func scanFileAnnotations(path, content string, validACs map[string]map[string]bool) []CheckDiagnostic {
+func scanFileAnnotations(path, content string, validACs map[string]map[string]bool, target *Target) []CheckDiagnostic {
 	var diags []CheckDiagnostic
 
 	// declaredSpecs accumulates every `@spec <id>` header seen in the file.
@@ -171,15 +179,20 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 				if !inAny {
 					// Name the declared specs in the error so the operator
 					// can see which specs were checked.
+					owner := knownDeclared[0]
+					if target != nil && slices.Contains(knownDeclared, target.SpecID) {
+						owner = target.SpecID
+					}
 					specsNamed := strings.Join(knownDeclared, ", ")
 					reportSpec := knownDeclared[0]
 					if len(knownDeclared) > 1 {
 						reportSpec = "(" + specsNamed + ")"
 					}
 					diags = append(diags, CheckDiagnostic{
+						subject:  Target{ACID: tok},
 						Kind:     "unknown_ac_ref",
 						Severity: "error",
-						SpecID:   knownDeclared[0],
+						SpecID:   owner,
 						Message: fmt.Sprintf("test %s:%d references @ac %s but no declared spec %s declares that AC",
 							path, lineNum, tok, reportSpec),
 					})
@@ -193,6 +206,7 @@ func scanFileAnnotations(path, content string, validACs map[string]map[string]bo
 					lastSpec = declaredSpecs[len(declaredSpecs)-1]
 				}
 				diags = append(diags, CheckDiagnostic{
+					subject:  Target{ACID: tok},
 					Kind:     "malformed_ac_id",
 					Severity: "error",
 					SpecID:   lastSpec,

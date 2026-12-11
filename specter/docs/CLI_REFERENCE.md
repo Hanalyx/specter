@@ -169,8 +169,16 @@ Run structural type-checking rules across the spec dependency graph. Detects sem
 **Synopsis:**
 
 ```
-specter check [--json] [--tier <n>] [--strict] [--test] [--concrete]
+specter check [<spec-id>[:<ac-id>]] [--json] [--tier <n>] [--strict] [--test] [--concrete]
 ```
+
+Select a spec or one criterion, such as `specter check spec-coverage:AC-83`.
+The result names the selected scope. JSON includes it in `scope`. The checker
+resolves the selected spec's dependencies and reports any reference that blocks
+the check. A spec selector includes all of its criteria. An AC selector includes
+findings for that criterion and applicable spec-wide settings. The flags above
+control which checks run. An unknown selector or a workspace that fails to parse
+exits nonzero. Omit the selector to check the whole workspace.
 
 **Options:**
 

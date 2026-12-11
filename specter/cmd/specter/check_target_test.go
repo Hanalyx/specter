@@ -93,6 +93,11 @@ func TestCheckSelectedInvalid(t *testing.T) {
 		if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Kind != "parse_error" {
 			t.Errorf("incomplete parse: %+v", doc)
 		}
+		writeRawFile(t, dir, "specter.yaml", "settings: [\n")
+		doc = checkTargetResult(t, dir, "alpha:AC-01", 1, "alpha:AC-01")
+		if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Kind != "manifest_error" {
+			t.Errorf("invalid discovery settings: %+v", doc)
+		}
 	})
 }
 
