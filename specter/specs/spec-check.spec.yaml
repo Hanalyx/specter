@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.2.1"
+  version: "9.3.0"
   status: approved
   tier: 1
 
@@ -380,6 +380,22 @@ spec:
         path and OS error on stderr. In JSON, emit the normal check document with a
         discovery_error diagnostic at error severity whose message names the same path
         and cause. A partial input set cannot support a successful structural verdict.
+      type: technical
+      enforcement: error
+
+    - id: C-26
+      description: >-
+        check accepts one optional selector, a spec ID or spec-id:AC-id. Check the exact target
+        using the loaded workspace, including its transitive dependency graph. Report resolver errors
+        that prevent checking that target. A spec lookup reports the spec's structural diagnostics.
+        An AC lookup reports findings for that criterion and applicable spec-wide settings.
+        A different spec's independent errors, or another AC's findings, MUST NOT affect the
+        selected verdict. Keep the complete workspace symbol table for test annotation checks.
+        A failed discovery, parse or manifest load still prevents a clean result. Preserve the
+        existing flags, severity, summary and exit rules. Text identifies the selected scope;
+        JSON adds its literal selector as scope on successful and failed lookups.
+        Reject malformed or multiple operands and unknown targets. With no operand preserve
+        the workspace command and its output.
       type: technical
       enforcement: error
 
@@ -2412,7 +2428,62 @@ spec:
       references_constraints: [C-10, C-23]
       priority: critical
 
+    - id: AC-88
+      description: Check one spec independently of a broken unrelated dependency and one AC independently of a sibling's vague example.
+      inputs:
+        workspace: Tier 1 alpha has concrete AC-01 and vague AC-02. Both cite C-01. Unrelated beta has a missing dependency.
+        flags: [--concrete]
+      expected_output:
+        alpha: only vague_criterion for AC-02; exit 1
+        alpha_AC_01: zero diagnostics and exit 0
+        alpha_AC_02: only vague_criterion for AC-02; exit 1
+        formats: both identify the exact scope and JSON summary counts its errors
+        no_operand: workspace resolver failure for beta, without a JSON scope
+      references_constraints: [C-26]
+      priority: high
+
+    - id: AC-89
+      description: A selected criterion reports a failing dependency reached through its spec and its parent's dependency.
+      inputs:
+        edges: [alpha requires middle, middle requires absent, unrelated requires elsewhere]
+        selector: alpha:AC-01
+      expected_output:
+        exit: 1
+        diagnostic: dangling_reference names middle and absent; scope identifies alpha:AC-01
+        unrelated_error_present: false
+      references_constraints: [C-26]
+      priority: high
+
+    - id: AC-90
+      description: Invalid selectors and an incomplete parse never fall back to checking the workspace.
+      inputs:
+        operands: [missing-spec, "alpha:AC-99", "alpha:", "alpha:AC-1", "alpha:AC-01:extra", "two separate operands"]
+        control: a valid selector with a syntactically broken spec file
+      expected_output:
+        exit: 1
+        lookup_failure: text and JSON identify the input and explain the unknown or invalid target
+        incomplete_graph: parse_error with selected scope
+      references_constraints: [C-26]
+      priority: high
+
+    - id: AC-91
+      description: Targeted test annotation checks attribute findings to their spec and criterion even when two specs use AC-01.
+      inputs:
+        workspace: alpha and beta each declare AC-01. Only beta's test has an unreachable annotation for AC-01.
+        flags: [--test, --strict]
+      expected_output:
+        alpha_AC_01: zero errors and exit 0
+        beta_AC_01: unreachable_annotation for beta and exit 1
+      references_constraints: [C-26]
+      priority: high
+
   changelog:
+    - version: "9.3.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Add C-26 and AC-88 through AC-91 for checking one spec or criterion with its dependency context."
+
     - version: "9.2.1"
       date: "2026-12-11"
       author: "specter-team"
