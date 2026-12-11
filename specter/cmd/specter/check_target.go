@@ -10,7 +10,7 @@ import (
 	"github.com/Hanalyx/specter/internal/resolver"
 )
 
-func parseCheckTarget(args []string) (*checker.Target, error) {
+func parseTarget(args []string) (*checker.Target, error) {
 	if len(args) == 0 {
 		return nil, nil
 	}

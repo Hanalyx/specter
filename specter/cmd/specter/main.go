@@ -823,7 +823,7 @@ func checkCmd() *cobra.Command {
 					Kind: kind, Severity: "error", Message: err.Error(),
 				}), false, 0, jsonOutput, report)
 			}
-			target, err := parseCheckTarget(args)
+			target, err := parseTarget(args)
 			if err != nil {
 				return refuse("unknown_scope", err)
 			}
@@ -849,7 +849,8 @@ func checkCmd() *cobra.Command {
 			}
 
 			if target != nil {
-				if err := report.locate(inputs, *target, manifestRoot); err != nil {
+				report.Target, report.Structural.Lookup, err = locateTarget(inputs, *target, manifestRoot)
+				if err != nil {
 					return refuse("unknown_scope", err)
 				}
 				inputs = checkTargetInputs(inputs, *target)
