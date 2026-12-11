@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.5.0"
+  version: "8.6.0"
   status: approved
   tier: 1
 
@@ -63,7 +63,8 @@ spec:
         names and classnames, including complete canonical ID validation; invalid tokens MUST NOT
         be shortened to valid substrings. Selection is per test: the first valid
         pair in the test name wins; otherwise the first valid pair in the JUnit
-        classname wins; otherwise select body evidence per C-12. A selected name
+        classname wins; otherwise select body evidence per C-12. When none selects a pair,
+        the C-21 duplicate outcome rule may select a pair from a sibling. A selected name
         or classname pair produces exactly one result and suppresses all lower
         priority evidence. Go has no classname fallback and MUST NOT derive a
         spec ID from Package. JUnit body evidence is the testcase's system-out
@@ -221,19 +222,31 @@ spec:
         reservation can displace previously selected body evidence. Do not infer
         suffix origin from preceding events. C-18 aggregation and clearing remain
         keyed by raw (Package, Test); equal projected names MUST NOT combine
-        output, even when tests interleave. JUnit uses generic Name regardless
-        of a name's resemblance to Go output. Source and Body IDs remain strict.
+        output, even when tests interleave. JUnit uses generic Name for direct selection. C-21 defines when a failed or
+        errored JUnit testcase can inherit its sibling's pair. Source and Body IDs remain strict.
       type: technical
       enforcement: error
 
     - id: C-21
       description: >-
-        On successful runner ingestion, the CLI MUST warn on stderr for each
+        After ordinary JUnit name, classname and body selection, an otherwise
+        dropped failed or errored testcase MUST retain its negative outcome
+        when its testsuite has a go.version property with a nonblank value and
+        a direct sibling testcase has the same nonempty classname and the
+        exact name obtained by removing canonical Go duplicate suffixes from
+        the raw name per spec-annotation C-10. This sibling's raw name must
+        select a whole pair under generic Name. Use its first pair. Keep the
+        original suffixed name in extracted_tests, in traversal order. The
+        sibling may precede or follow the duplicate. Only local suite properties
+        and local siblings count. A matching name in a different suite, class or
+        input file supplies no evidence. A passing or skipped suffixed row
+        cannot supply new evidence this way. Retained rows participate in
+        C-08 and normal counts. The CLI MUST warn on stderr for each
         dropped JUnit testcase whose name has at least one spec-annotation
         GoName pair and no generic Name pair. Evaluate only names of cases
-        actually dropped after C-03/C-12 selection, using the two existing
+        still dropped after the selection rules above, using the two existing
         grammar contexts. Detection MUST be pure internal logic; the CLI owns
-        printing. Do not apply GoName to JUnit result selection. The warning
+        printing. A suffix alone cannot select a JUnit result. The warning
         describes a name pattern, never a claim that Go produced the case.
         Decision for owner review: warn without --verbose and retain the existing exit
         code, so ordinary CI logs expose lost evidence without changing gates.
@@ -996,7 +1009,7 @@ spec:
       priority: critical
 
     - id: AC-30
-      description: A real gotestsum duplicate export warns while retaining the measured JUnit result.
+      description: A real gotestsum export retains the failed duplicate under its sibling's pair.
       inputs:
         construction: >-
           In a fresh Go module, TestDup calls t.Run("user-create/AC-03", ...)
@@ -1013,10 +1026,8 @@ spec:
         ingest_exit: 0
         stdout: "Wrote 1 result entries to results.json\n"
         stderr: |
-          Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.
-          Warning: dropped JUnit testcase "TestDup/user-create/AC-03#01" has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).
-        results: [{spec_id: user-create, ac_id: AC-03, status: passed, passed: true}]
-        result_bytes: "{\n  \"results\": [\n    {\n      \"spec_id\": \"user-create\",\n      \"ac_id\": \"AC-03\",\n      \"status\": \"passed\",\n      \"passed\": true\n    }\n  ]\n}"
+          Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation.
+        results: [{spec_id: user-create, ac_id: AC-03, status: failed, passed: false}]
       references_constraints: [C-01, C-03, C-04, C-09, C-20, C-21]
       priority: critical
 
@@ -1119,17 +1130,17 @@ spec:
           both with Package p and no body. Each output starts absent.
       expected_output:
         go_only_summary: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
-        mixed_summary: "Scanned 6 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 3 with no runner-visible annotation."
-        mixed_with_extra_drops_summary: "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 5 with no runner-visible annotation."
-        warning_counts: [0, 1, 1]
-        mixed_warning: Exactly AC-30's warning; no Go drop contributes a warning or omitted count.
+        mixed_summary: "Scanned 6 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation."
+        mixed_with_extra_drops_summary: "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 4 with no runner-visible annotation."
+        warning_counts: [0, 0, 0]
+        mixed_warning: No JUnit suffix is dropped in this fixture. Go drops produce no JUnit warnings.
         result_each: [{spec_id: user-create, ac_id: AC-03, status: failed, passed: false}]
         exit_each: 0
       references_constraints: [C-02, C-03, C-08, C-19, C-20, C-21]
       priority: critical
 
     - id: AC-35
-      description: Warnings leave results, streams, merge and strict coverage unchanged.
+      description: A failed JUnit duplicate blocks strict coverage across stream, merge and replacement modes.
       inputs:
         construction: >-
           Use AC-30's two exports. Create fresh JUnit-only, Go-only and combined
@@ -1140,24 +1151,16 @@ spec:
           replacement of that prefilled output. Use a workspace with only approved Tier 1 user-create
           at version 1.0.0, C-01 and AC-03 referencing C-01, one Go test source
           annotated @spec user-create and @ac AC-03, and default threshold
-          strictness. Compare ingest stdout and result bytes against the spec-ingest
-          7.0.0 baselines from the same workspace and output paths. Only the C-21
-          warning lines may differ on ingest stderr. For each artifact, run the
-          same build of coverage --strict --json twice in the same workspace,
-          first with the saved 7.0.0 results and then with the new results.
-          Coverage stdout and stderr must match byte for byte, and the two
-          coverage exit codes must match.
+          strictness. Run coverage --strict --json on each result.
       expected_output:
-        junit_status_and_coverage: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        junit_status_and_coverage: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
         go_combined_and_merged_status_and_coverage: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
         junit_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
         go_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
         combined_stream_counts: {scanned: 6, extracted: 1, zero_test_event_packages: 0}
         merged_stream_counts: {scanned: 6, extracted: 2, zero_test_event_packages: 0}
-        prefilled_junit_output_after_replacement: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        prefilled_junit_output_after_replacement: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
         merge_orders_and_prefilled_outputs_byte_equal: true
-        baseline_ingest_stdout_and_result_bytes_equal: true
-        same_build_coverage_stdout_stderr_and_exit_equal: true
         no_warning_metadata_in_results_or_streams: true
         merge_warning_count: 0
         ingest_and_merge_exit_each: 0
@@ -1558,7 +1561,24 @@ spec:
       references_constraints: [C-10, C-21, C-22, C-24]
       priority: high
 
+    - id: AC-55
+      description: Only a failed or errored duplicate with matching Go suite and sibling evidence can inherit a pair.
+      inputs:
+        twin: 'A testcase named TestDup/cart/AC-01 with classname pkg in a testsuite declaring property go.version with value go1.27.3.'
+        duplicate: 'A failed testcase named TestDup/cart/AC-01#01 in the same suite and class. Test both orders, an error child, a canonical suffix chain, and a suffixed path ancestor.'
+        controls: 'Vary one input at a time: missing or blank property, missing twin, different suite, class or file, empty classname, a twin sharing the pair but a different path, noncanonical #001, pass, skip, and explicit generic name, classname or body evidence.'
+      expected_output:
+        failed_or_errored: 'In either order, preserve the raw names, count 2 scanned and 0 dropped, merge to one cart/AC-01 with the negative status and passed false.'
+        controls: 'A missing prerequisite leaves the suffixed row dropped. A passing or skipped duplicate alone cannot supply a result. Explicit ordinary evidence retains its own pair and status.'
+      references_constraints: [C-03, C-08, C-21]
+      priority: critical
+
   changelog:
+    - version: "8.6.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "C-21 retains negative JUnit outcomes backed by a named sibling in a Go-marked suite. AC-30, AC-34, AC-35 and AC-55 cover the exported fixture, strict coverage and attribution boundaries."
     - version: "8.5.0"
       date: "2026-12-08"
       author: specter-team
