@@ -26,8 +26,9 @@ import (
 // region in a generated file. Use MarkdownMarkers for AI instruction files;
 // ShellMarkers for the pre-push hook.
 type FencedMarkers struct {
-	Begin string
-	End   string
+	Begin      string
+	End        string
+	wholeLines bool
 }
 
 // MarkdownMarkers wraps content in HTML comments. Renders invisibly in
@@ -44,8 +45,9 @@ func MarkdownMarkers(version string) FencedMarkers {
 // would be a syntax error in shell.
 func ShellMarkers(version string) FencedMarkers {
 	return FencedMarkers{
-		Begin: fmt.Sprintf("# specter:begin %s", version),
-		End:   "# specter:end",
+		Begin:      fmt.Sprintf("# specter:begin %s", version),
+		End:        "# specter:end",
+		wholeLines: true,
 	}
 }
 
@@ -62,8 +64,12 @@ func ReplaceFencedRegion(original string, markers FencedMarkers, body string) (s
 	begin := markers.Begin
 	end := markers.End
 
-	beginIdx := markerLineIndex(original, begin)
-	endIdx := markerLineIndex(original, end)
+	index := strings.Index
+	if markers.wholeLines {
+		index = markerLineIndex
+	}
+	beginIdx := index(original, begin)
+	endIdx := index(original, end)
 
 	switch {
 	case beginIdx >= 0 && endIdx >= 0:
