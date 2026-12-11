@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "5.1.0"
+  version: "5.2.0"
   status: draft
   tier: 2
 
@@ -702,6 +702,17 @@ spec:
       references_constraints: [C-15, C-17]
       priority: high
 
+    - id: AC-42
+      description: The drift note names the first pattern in report order that covers every discovered spec when there are at least two.
+      inputs:
+        workspace: Two specs each have an extra field under spec. One also lacks status, tier and context.
+        control: Two failing specs have no shared error pattern.
+      expected_output:
+        shared_error: The note names additionalProperties at spec although required has more occurrences.
+        control: The command lists the patterns and omits the drift note.
+      references_constraints: [C-09]
+      priority: high
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
@@ -714,6 +725,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "5.2.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: Check all error patterns for schema drift, keeping their existing report order.
     - version: "5.1.0"
       date: "2026-12-11"
       author: specter-team
