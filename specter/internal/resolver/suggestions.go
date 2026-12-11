@@ -1,9 +1,8 @@
 package resolver
 
 import (
-	"fmt"
+	"path/filepath"
 	"sort"
-	"strings"
 )
 
 // levenshtein computes the edit distance between two strings.
@@ -85,13 +84,9 @@ func closestMatches(target string, candidates []string, maxN int) []string {
 	return result
 }
 
-// inferSpecFilePath converts a spec ID to a likely file path.
-// "handler-interface"  → "specs/handler/interface.spec.yaml"
-// "auth"               → "specs/auth.spec.yaml"
-func inferSpecFilePath(id string) string {
-	parts := strings.SplitN(id, "-", 2)
-	if len(parts) == 2 {
-		return fmt.Sprintf("specs/%s/%s.spec.yaml", parts[0], parts[1])
+func missingSpecPath(specsDir, sourceFile, id string) string {
+	if specsDir == "" {
+		specsDir = filepath.Dir(sourceFile)
 	}
-	return fmt.Sprintf("specs/%s.spec.yaml", id)
+	return filepath.Join(specsDir, id+".spec.yaml")
 }

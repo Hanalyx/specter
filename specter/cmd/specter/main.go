@@ -603,9 +603,9 @@ func resolveCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// C-31: surface a rejected manifest before the graph is built
 			// against defaults.
-			warnManifestRejected()
+			m, root := warnManifestRejected()
 
-			files := discoverSpecs()
+			files := discoverSpecs(discoveryConfig{manifest: m, root: root})
 			if len(files) == 0 {
 				fmt.Print(noSpecsMessage())
 				return errSilent
@@ -617,7 +617,16 @@ func resolveCmd() *cobra.Command {
 				return errSilent
 			}
 
-			graph := resolver.ResolveSpecs(inputs)
+			var specsDir string
+			if root != "" {
+				specsDir = filepath.Join(root, m.SpecsDir())
+				if cwd, err := os.Getwd(); err == nil {
+					if rel, err := filepath.Rel(cwd, specsDir); err == nil {
+						specsDir = rel
+					}
+				}
+			}
+			graph := resolver.ResolveSpecsInDir(inputs, specsDir)
 			var nodeIDs []string
 			if dotOutput || mermaidOutput {
 				nodeIDs = slices.Sorted(maps.Keys(graph.Nodes))
