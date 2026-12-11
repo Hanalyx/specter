@@ -88,3 +88,20 @@ func TestDiscoveredParsePaths(t *testing.T) {
 		}
 	})
 }
+
+// @spec spec-manifest
+// @ac AC-101
+func TestSpecDiscoveryExcludedRootName(t *testing.T) {
+	t.Run("spec-manifest/AC-101/exclusions apply beneath the workspace", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "vendor")
+		writeRawFile(t, root, "specter.yaml", "system: {name: fixture}\nsettings: {specs_dir: .}\n")
+		writeRawFile(t, root, "demo.spec.yaml", minimalValidSpec("demo", 1))
+		writeRawFile(t, root, "sub/vendor/ignored.spec.yaml", "invalid: excluded")
+		for _, cwd := range []string{root, filepath.Join(root, "sub")} {
+			out, code := runCLI(t, cwd, "check")
+			if code != 0 || !strings.Contains(out, "All 1 specs passed") {
+				t.Errorf("from %s: exit %d, output %s", cwd, code, out)
+			}
+		}
+	})
+}
