@@ -53,21 +53,19 @@ func newScopedCheckReport(args []string) *scopedCheckReport {
 
 // Only publish a definition when an ID identifies one declaration. The resolver
 // and structural checker retain ownership of diagnostics for duplicate IDs.
-func (report *scopedCheckReport) locate(inputs []resolver.SpecInput, target checker.Target, root string) error {
+func locateTarget(inputs []resolver.SpecInput, target checker.Target, root string) (*checkDefinition, string, error) {
 	var input *resolver.SpecInput
 	for i := range inputs {
 		if inputs[i].Spec.ID != target.SpecID {
 			continue
 		}
 		if input != nil {
-			report.Structural.Lookup = "ambiguous"
-			return nil
+			return nil, "ambiguous", nil
 		}
 		input = &inputs[i]
 	}
 	if input == nil {
-		report.Structural.Lookup = "not_found"
-		return fmt.Errorf("unknown spec %q", target.SpecID)
+		return nil, "not_found", fmt.Errorf("unknown spec %q", target.SpecID)
 	}
 	file := input.File
 	if root != "" && filepath.IsAbs(file) {
@@ -84,8 +82,7 @@ func (report *scopedCheckReport) locate(inputs []resolver.SpecInput, target chec
 				continue
 			}
 			if definition.References != nil {
-				report.Structural.Lookup = "ambiguous"
-				return nil
+				return nil, "ambiguous", nil
 			}
 			references := append([]string{}, ac.ReferencesConstraints...)
 			definition.Description = ac.Description
@@ -93,13 +90,10 @@ func (report *scopedCheckReport) locate(inputs []resolver.SpecInput, target chec
 			definition.References = &references
 		}
 		if definition.References == nil {
-			report.Structural.Lookup = "not_found"
-			return fmt.Errorf("unknown criterion %q in spec %q", target.ACID, target.SpecID)
+			return nil, "not_found", fmt.Errorf("unknown criterion %q in spec %q", target.ACID, target.SpecID)
 		}
 	}
-	report.Structural.Lookup = "found"
-	report.Target = definition
-	return nil
+	return definition, "found", nil
 }
 
 // Keep prose readable and prevent a selector, definition, path or diagnostic
@@ -111,9 +105,9 @@ func checkReportText(s string) string {
 	return s
 }
 
-func (report *scopedCheckReport) print() {
-	fmt.Println(checkReportText(report.scope))
-	if target := report.Target; target != nil {
+func printTarget(selector string, target *checkDefinition) {
+	fmt.Println(checkReportText(selector))
+	if target != nil {
 		fmt.Println(checkReportText(target.Description))
 		source := checkReportText(target.Source.File)
 		if target.Source.Line > 0 {
@@ -129,6 +123,10 @@ func (report *scopedCheckReport) print() {
 		fmt.Println("Defined in", source)
 		fmt.Println()
 	}
+}
+
+func (report *scopedCheckReport) print() {
+	printTarget(report.scope, report.Target)
 	s := report.Structural
 	lookup := map[string]string{
 		"not_run":   "target lookup not run",
