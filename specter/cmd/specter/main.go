@@ -360,9 +360,9 @@ func discoverSpecs(config ...discoveryConfig) []string {
 		root = filepath.Join(workspace, settings.manifest.SpecsDir())
 	}
 	patterns := settings.manifest.ExcludePatterns()
-	skip := func(path, name string) bool {
+	skip := func(path, _ string) bool {
 		path, _ = filepath.Rel(workspace, path) // both come from the same walk
-		return manifestExcludesDir(patterns, filepath.ToSlash(path), name) ||
+		return manifestExcludesDir(patterns, filepath.ToSlash(path), filepath.Base(path)) ||
 			strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
 			strings.HasPrefix(path, "testdata")
 	}
