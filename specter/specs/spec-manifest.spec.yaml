@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.16.0"
+  version: "4.16.1"
   status: draft
   tier: 2
 
@@ -1869,7 +1869,7 @@ spec:
         files: 'One valid spec in custom, an invalid spec in custom/vendor-copy, and another in sub/custom'
         invocation_dirs: [".", "sub"]
       expected_output:
-        parse: The same PASS line for the valid spec, with its manifest-relative path.
+        parse: The same PASS line for the valid spec. Text diagnostics and JSON records name discovered specs relative to the manifest. Explicit file arguments keep their supplied paths.
         check: One spec passes structural checks in both directories.
         coverage: Both reports include the valid spec and no parse errors.
         doctor: Both runs find one spec and report that it parses.
@@ -1889,6 +1889,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.16.1"
+      date: "2026-12-11"
+      author: specter-team
+      type: patch
+      description: Clarify the display path for discovered specs in parse text and JSON.
     - version: "4.16.0"
       date: "2026-12-11"
       author: specter-team
