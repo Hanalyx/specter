@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "4.1.0"
+  version: "4.2.0"
   status: draft
   tier: 2
 
@@ -489,6 +489,21 @@ spec:
       references_constraints: [C-15]
       priority: high
 
+    - id: AC-24
+      description: The field reference describes constraint.validation as metadata. Its rule is never applied to AC example values.
+      inputs:
+        field_reference: explain schema spec.constraints.items.validation
+        rule: {field: postcode, rule: min, value: 8}
+        citing_ac_inputs: {postcode: 3}
+        command: check --concrete
+      expected_output:
+        field_description: The parser checks the declaration's shape. No command applies the rule to example values.
+        schema_reference_and_checker_assumptions_agree: true
+        valid_declaration_check_exit: 0
+        unknown_rule_parse_exit: 1
+      references_constraints: [C-11]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
       version_range: ">=3.0.0 <5.0.0"
@@ -498,6 +513,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.2.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: Describe the shape check and the limits of constraint rule metadata in field help.
     - version: "4.1.0"
       date: "2026-12-08"
       author: "specter-team"
