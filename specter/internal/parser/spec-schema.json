@@ -257,7 +257,7 @@
           "description": "The type of validation rule."
         },
         "value": {
-          "description": "The value for the rule. Type depends on the rule type.",
+          "description": "The recorded operand. Each rule accepts any of the listed types.",
           "oneOf": [
             { "type": "string" },
             { "type": "number" },

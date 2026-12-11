@@ -203,7 +203,7 @@ Use this object to record a rule on a constraint. The parser checks the declarat
 |---|---|---|---|
 | `field` | **Yes** | `string` | The field this validation applies to. |
 | `rule` | **Yes** | `string`, enum: `type`, `min`, `max`, `pattern`, `enum`, `required`, `format`, `custom` | The type of validation rule. |
-| `value` | **Yes** | `string` or `number` or `boolean` or `string[]` | The value for the rule. Actual type depends on the rule type. |
+| `value` | **Yes** | `string` or `number` or `boolean` or `string[]` | The recorded operand. Each rule accepts any of the listed types. |
 
 ```yaml
 validation:

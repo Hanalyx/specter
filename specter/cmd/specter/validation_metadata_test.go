@@ -30,10 +30,14 @@ func TestConstraintValidationReference(t *testing.T) {
 		}
 		spec := minimalValidSpec("addresses", 1)
 		spec = strings.Replace(spec, "enforcement: error", "enforcement: error\n      validation: {field: postcode, rule: min, value: 8}", 1)
-		spec = strings.Replace(spec, "priority: high", "priority: high\n      inputs: {postcode: 3}\n      expected_output: {accepted: false}", 1)
+		spec = strings.Replace(spec, "priority: high", "priority: high\n      inputs: {postcode: 3}\n      expected_output: {accepted: true}", 1)
 		writeSpec(t, dir, "addresses.spec.yaml", spec)
 		if out, code := runCLI(t, dir, "check", "--concrete"); code != 0 || !strings.Contains(out, "All 1 specs passed") {
 			t.Errorf("check with example below the minimum: exit %d, output %s", code, out)
+		}
+		writeSpec(t, dir, "addresses.spec.yaml", strings.Replace(spec, "value: 8", "value: eight", 1))
+		if out, code := runCLI(t, dir, "parse"); code != 0 {
+			t.Errorf("parse with a string operand: exit %d, output %s", code, out)
 		}
 		writeSpec(t, dir, "addresses.spec.yaml", strings.Replace(spec, "rule: min", "rule: unknown", 1))
 		if out, code := runCLI(t, dir, "parse"); code != 1 || !strings.Contains(out, "validation.rule") {
