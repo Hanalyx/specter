@@ -16,6 +16,7 @@ package migrate
 import (
 	"bytes"
 	"io"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -116,81 +117,73 @@ func Apply(content []byte, parseErrors []coverage.ParseErrorEntry) (Result, erro
 	return result, nil
 }
 
-// stripTrustLevel removes the `trust_level: <plain-scalar>` line under
-// the `spec:` key, by yaml.v3 key-node line number (NOT by content-
-// pattern regex). yaml.v3 already knows which source lines are keys
-// and which are scalar content, so a mention of `trust_level: high`
-// inside a description block scalar is never matched. C-17 mandates
-// this mechanism; C-15 mandates refusal when the value's shape would
-// require multi-line deletion.
-//
-// Refuses (returns reason) when the value's YAML shape is unsafe:
-// block scalar (`|` / `>`), sequence/mapping value, anchor/alias, or
-// any plain/quoted scalar whose source span exceeds one line. Plain
-// scalar values on a single line (`high`, `"high"`, `0.5`) rewrite as
-// before; surrounding lines (comments, blank lines, description blocks)
-// are byte-preserved.
+// stripTrustLevel removes only the dedicated source lines for spec.trust_level.
+// Verify the entire candidate before returning it to either preview or apply.
 func stripTrustLevel(content []byte) ([]byte, bool, string) {
-	lines, reason := trustLevelLineSet(content)
-	if reason != "" {
-		return content, false, reason
-	}
-	if len(lines) == 0 {
-		return content, false, ""
-	}
-	return deleteSourceLines(content, lines), true, ""
-}
-
-// trustLevelLineSet inspects every YAML document in `content` and
-// returns the set of (1-based) source line numbers occupied by the
-// `spec.trust_level` key. yaml.v3 reports the key node's absolute line
-// number across the stream, so multi-document files yield the correct
-// per-doc lines.
-//
-// Returns (nil, reason) on the first document whose trust_level value
-// has a structurally unsafe shape (C-15): non-scalar value, block
-// scalar `|`/`>`, or a scalar whose source span exceeds one line.
-// Whole-file refusal is intentional — partial rewrite across documents
-// is not byte-safe.
-//
-// Returns (nil, "yaml parse failed: ...") when the file does not parse
-// as YAML — specter parse has already reported the error; refuse rather
-// than slice lines out of an unparseable file.
-//
-// Returns ([], "") when no document declares trust_level (no-op).
-//
-// C-17 (v1.9.0).
-func trustLevelLineSet(content []byte) ([]int, string) {
-	dec := yaml.NewDecoder(bytes.NewReader(content))
+	reader := yaml.NewDecoder(bytes.NewReader(content))
 	var lines []int
+	var documents []trustLevelDocument
 	for {
 		var doc yaml.Node
-		err := dec.Decode(&doc)
+		err := reader.Decode(&doc)
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return nil, "yaml parse failed: " + err.Error()
+			return content, false, "yaml parse failed: " + err.Error()
 		}
 		line, reason := docTrustLevelLine(content, &doc)
 		if reason != "" {
-			return nil, reason
+			return content, false, reason
 		}
 		if line > 0 {
 			lines = append(lines, line)
 		}
+		documents = append(documents, trustLevelDocument{original: doc, remove: line > 0})
 	}
-	return lines, ""
+	if len(lines) == 0 {
+		return content, false, ""
+	}
+	result := deleteSourceLines(content, lines)
+	if !preservesOtherValues(result, documents) {
+		return content, false, "removing trust_level would change other YAML data"
+	}
+	return result, true, ""
+}
+
+type trustLevelDocument struct {
+	original yaml.Node
+	remove   bool
+}
+
+func preservesOtherValues(candidate []byte, documents []trustLevelDocument) bool {
+	reader := yaml.NewDecoder(bytes.NewReader(candidate))
+	for _, doc := range documents {
+		var want, got any
+		if doc.original.Decode(&want) != nil || reader.Decode(&got) != nil {
+			return false
+		}
+		if doc.remove {
+			root, _ := want.(map[string]any)
+			spec, ok := root["spec"].(map[string]any)
+			if !ok {
+				return false
+			}
+			// Decoding expands aliases. Other uses of this mapping must still
+			// compare equal to their values before the rewrite.
+			delete(spec, "trust_level")
+		}
+		if !reflect.DeepEqual(got, want) {
+			return false
+		}
+	}
+	var extra yaml.Node
+	return reader.Decode(&extra) == io.EOF
 }
 
 // docTrustLevelLine inspects one document and returns the key-node
 // source line for the `spec.trust_level` key. Returns (0, "") when the
-// key is absent. Returns (0, reason) for any unsafe shape per C-15:
-//
-//   - (a) Kind != ScalarNode (sequence, mapping, alias)
-//   - (b) Style is Literal/Folded (block scalars `|` / `>`)
-//   - (c) value's source span exceeds one line (folded plain scalar,
-//     multi-line quoted scalar, plain-scalar continuation)
+// key is absent. Unsafe source shapes return a reason for manual editing.
 func docTrustLevelLine(content []byte, doc *yaml.Node) (int, string) {
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
 		return 0, ""
@@ -204,6 +197,12 @@ func docTrustLevelLine(content []byte, doc *yaml.Node) (int, string) {
 	if val == nil {
 		return 0, ""
 	}
+	if spec.Style&yaml.FlowStyle != 0 {
+		return 0, "trust_level belongs to a flow mapping"
+	}
+	if keyNode.Anchor != "" || val.Anchor != "" {
+		return 0, "trust_level key or value carries an anchor"
+	}
 	if val.Kind != yaml.ScalarNode {
 		switch val.Kind {
 		case yaml.SequenceNode:
@@ -216,10 +215,10 @@ func docTrustLevelLine(content []byte, doc *yaml.Node) (int, string) {
 			return 0, "trust_level value is not a scalar"
 		}
 	}
-	if val.Style == yaml.LiteralStyle || val.Style == yaml.FoldedStyle {
+	if val.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
 		return 0, "trust_level uses a block scalar"
 	}
-	if !valueOccupiesOneSourceLine(content, val.Line, keyNode.Column) {
+	if keyNode.Line != val.Line || !valueOccupiesOneSourceLine(content, val.Line, keyNode.Column) {
 		return 0, "trust_level value spans multiple lines"
 	}
 	return keyNode.Line, ""
