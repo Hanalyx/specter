@@ -202,7 +202,10 @@ func systemJSONCommands(t *testing.T, dir string, path []string) []string {
 	var commands []string
 	for _, line := range strings.Split(help, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) > 0 && (fields[0] == "--json" || (len(fields) > 1 && strings.HasSuffix(fields[0], ",") && fields[1] == "--json")) {
+		if len(fields) > 1 && strings.HasSuffix(fields[0], ",") {
+			fields = fields[1:]
+		}
+		if len(fields) > 0 && strings.TrimSuffix(fields[0], "[=true|false]") == "--json" {
 			commands = append(commands, strings.Join(path, " "))
 			break
 		}
