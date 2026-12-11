@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.2.1"
+  version: "9.2.2"
   status: approved
   tier: 1
 
@@ -18,7 +18,7 @@ spec:
       - "spec-resolve.spec.yaml"
     assumptions:
       - "Input is a validated SpecGraph from spec-resolve"
-      - "Constraints with validation rules enable deterministic checking"
+      - "The parser checks the shape of constraint.validation. No command applies the rule to example values."
       - "Free-text constraints are checked by AI in a later phase"
 
   objective:
@@ -2413,6 +2413,11 @@ spec:
       priority: critical
 
   changelog:
+    - version: "9.2.2"
+      date: "2026-12-11"
+      author: specter-team
+      type: patch
+      description: Correct the assumption about constraint.validation. Only its shape is checked.
     - version: "9.2.1"
       date: "2026-12-11"
       author: "specter-team"
