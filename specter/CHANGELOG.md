@@ -12,11 +12,21 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ## v0.16.1 - Unreleased
 
+### Added
+
+- Run `specter check <spec-id>` or `specter check <spec-id>:<ac-id>` to check one spec or acceptance criterion. Text and JSON name the target and report errors that block it. (spec-check C-26, AC-88 through AC-91) ([c7e65d3](https://github.com/Hanalyx/specter/commit/c7e65d35799e91be0446ec0bde7edca4203de310))
+
 ### Changed
 
 - Building Specter from source requires Go 1.27.5 or newer. ([6c2181e](https://github.com/Hanalyx/specter/commit/6c2181e1e483c9a7a601a52fc9a613d9fe5b1d9c))
 
 ### Fixed
+
+- When a Go JUnit report identifies a failed or errored duplicate subtest and its original sibling, ingest keeps the failure. Strict coverage can now fail on a report that previously passed. (spec-ingest C-21, AC-55) ([588f130](https://github.com/Hanalyx/specter/commit/588f130a557ca37633a95dc97d68961b23c09277))
+
+- Spec discovery uses the directory containing `specter.yaml`. From a child directory, `parse`, `check`, `coverage`, `doctor` and `sync` find the same specs as at the root. (spec-manifest C-30, AC-101) ([699096d](https://github.com/Hanalyx/specter/commit/699096d3dbee97c85fd032e54cc2530a3f8d864a))
+
+- `doctor --fix` leaves a spec unchanged and asks for a manual edit if removing `spec.trust_level` would change other YAML data. Dry runs report the same refusal. (spec-doctor AC-40 and AC-41) ([a7c71d2](https://github.com/Hanalyx/specter/commit/a7c71d204ae3c3022a1d6364e6a1726f65ca84be))
 
 - `specter init --install-hook` stops if the hooks directory or pre-push hook is a symlink. (spec-manifest C-22, AC-99) ([f448f3c](https://github.com/Hanalyx/specter/commit/f448f3ccf3df2c5cdd3591233c80e6dc610d9b9a))
 
@@ -33,6 +43,10 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 - `specter init --refresh` keeps declared settings as written. It dropped a declared `settings.coverage.tierN: 0`, which brought back the tier default, and it wrote `settings.strictness: threshold` into manifests that never declared it. Refresh now changes only the value of `domains.default.specs`. It keeps key order and comments elsewhere in the file and writes with the four-space indentation that `init` uses. A file with other indentation is reindented, one space is kept before each trailing comment, and a trailing comment after a `specs: [...]` list on one line is dropped. When `domains`, `domains.default` or `domains.default.specs` carries a YAML anchor or is an alias, refresh refuses with exit 1 and leaves the file unchanged, with or without `--dry-run`. Edit `domains.default.specs` by hand in that case. See spec-manifest C-17 and AC-90, AC-91 and AC-97.
 
 - `explain` now shortens long descriptions on a character boundary and counts its limits in characters. A cut inside a multi-byte character used to write invalid UTF-8 to stdout. See spec-explain C-15, AC-22 and AC-23.
+
+### Documentation
+
+- The schema reference and field help now describe `constraint.validation` as rule metadata. Specter checks the declaration's shape. No command applies the rule to example values. (spec-explain AC-24) ([8cecccc](https://github.com/Hanalyx/specter/commit/8cecccc8dc1faa1adee9c16ab8286a7149f61c13))
 
 ---
 
