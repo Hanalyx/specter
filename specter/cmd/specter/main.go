@@ -525,6 +525,9 @@ func parseCmd() *cobra.Command {
 			hasErrors := false
 			for _, file := range files {
 				data, err := os.ReadFile(file)
+				if discover && filepath.IsAbs(file) {
+					file, _ = filepath.Rel(workspace, file) // display discovered paths from the manifest
+				}
 				if err != nil {
 					fmt.Fprintf(os.Stderr, "FAIL %s: %v\n", file, err)
 					hasErrors = true
@@ -549,9 +552,6 @@ func parseCmd() *cobra.Command {
 				}
 
 				if result.OK {
-					if discover && filepath.IsAbs(file) {
-						file, _ = filepath.Rel(workspace, file)
-					}
 					fmt.Printf("PASS %s — %s@%s\n", file, result.Value.ID, result.Value.Version)
 				} else {
 					fmt.Fprintf(os.Stderr, "FAIL %s\n", file)
