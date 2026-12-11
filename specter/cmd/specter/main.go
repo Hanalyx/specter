@@ -345,12 +345,23 @@ func discoverSpecs(config ...discoveryConfig) []string {
 	settings := discoverySettings(config)
 	// Without specter.yaml, doctor walks from the working directory (spec-doctor C-10).
 	root := "."
+	workspace := "."
 	if settings.root != "" {
-		root = settings.manifest.SpecsDir()
+		// Keep the usual relative paths at the workspace root. From below it,
+		// use the loaded manifest's directory for I/O and glob matching.
+		cwd, err := os.Getwd()
+		if err != nil {
+			return discoveryMatches(nil, err, settings.walkErr)
+		}
+		if settings.root != cwd {
+			workspace = settings.root
+		}
+		root = filepath.Join(workspace, settings.manifest.SpecsDir())
 	}
 	patterns := settings.manifest.ExcludePatterns()
 	skip := func(path, name string) bool {
-		return manifestExcludesDir(patterns, path, name) ||
+		path, _ = filepath.Rel(workspace, path) // both come from the same walk
+		return manifestExcludesDir(patterns, filepath.ToSlash(path), name) ||
 			strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
 			strings.HasPrefix(path, "testdata")
 	}
@@ -499,11 +510,12 @@ func parseCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// C-31: surface a rejected manifest before the run reports
 			// anything computed against defaults.
-			warnManifestRejected()
+			m, workspace := warnManifestRejected()
 
 			files := args
-			if len(files) == 0 || files[0] == "" {
-				files = discoverSpecs()
+			discover := len(files) == 0 || files[0] == ""
+			if discover {
+				files = discoverSpecs(discoveryConfig{manifest: m, root: workspace})
 			}
 			if len(files) == 0 {
 				fmt.Print(noSpecsMessage())
@@ -537,6 +549,9 @@ func parseCmd() *cobra.Command {
 				}
 
 				if result.OK {
+					if discover && filepath.IsAbs(file) {
+						file, _ = filepath.Rel(workspace, file)
+					}
 					fmt.Printf("PASS %s — %s@%s\n", file, result.Value.ID, result.Value.Version)
 				} else {
 					fmt.Fprintf(os.Stderr, "FAIL %s\n", file)
@@ -2074,13 +2089,13 @@ func loadManifest() (*manifest.Manifest, string, error) {
 //
 // The commands that already fail on a rejected manifest (`check`, `coverage`,
 // `sync`, `init --refresh`) keep their non-zero exit and do not call this.
-func warnManifestRejected() *manifest.Manifest {
-	m, _, err := loadManifest()
+func warnManifestRejected() (*manifest.Manifest, string) {
+	m, root, err := loadManifest()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "warn:", err)
 		fmt.Fprintln(os.Stderr, "      the manifest was ignored; default settings are in effect")
 	}
-	return m
+	return m, root
 }
 
 // Load once at command entry so early exits see the same notices as a full run.
@@ -3066,7 +3081,7 @@ func explainCmd() *cobra.Command {
 			// C-31: surface a rejected manifest. The reference surfaces
 			// above (`explain annotation`, `explain schema`) never read the
 			// manifest, so the warning belongs on this branch alone.
-			m := warnManifestRejected()
+			m, _ := warnManifestRejected()
 
 			// Load all specs
 			specFiles := discoverSpecs()
