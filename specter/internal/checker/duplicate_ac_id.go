@@ -57,6 +57,7 @@ func checkDuplicateACIDs(spec *schema.SpecAST) []CheckDiagnostic {
 			continue
 		}
 		diagnostics = append(diagnostics, CheckDiagnostic{
+			subject:  Target{SpecID: spec.ID, ACID: acID},
 			Kind:     "duplicate_ac_id",
 			Severity: "error",
 			Message: fmt.Sprintf("Acceptance criterion %s in %q is declared %d times, at positions %s. Acceptance criterion ids must be unique within a spec.",

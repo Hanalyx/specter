@@ -789,17 +789,35 @@ func checkCmd() *cobra.Command {
 	var testAnnotations bool
 	var concrete bool
 	cmd := &cobra.Command{
-		Use:   "check",
+		Use:   "check [<spec-id>[:<ac-id>]]",
 		Short: "Run type-checking rules across the spec graph",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			var scope *string
+			if len(args) > 0 {
+				requested := strings.Join(args, " ")
+				scope = &requested
+			}
+			refuse := func(kind string, err error) error {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return renderCheckResult(earlyCheckResult(strict, checker.CheckDiagnostic{
+					Kind: kind, Severity: "error", Message: err.Error(),
+				}), false, 0, jsonOutput, scope)
+			}
+			target, err := parseCheckTarget(args)
+			if err != nil {
+				return refuse("unknown_scope", err)
+			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
+			if target != nil && mErr != nil {
+				return refuse("manifest_error", mErr)
+			}
 			var walkErr error
 			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
 			files := discoverSpecs(discovery)
 			if walkErr != nil {
-				return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+				return refuseCheckDiscovery(jsonOutput, strict, walkErr, scope)
 			}
-			inputs, _, hasErrors := parseAllSpecs(files)
+			inputs, specs, hasErrors := parseAllSpecs(files)
 			if hasErrors {
 				// AC-46: parseAllSpecs already named every violation on
 				// stderr. The document says the run stopped, and why.
@@ -807,9 +825,15 @@ func checkCmd() *cobra.Command {
 					Kind:     "parse_error",
 					Severity: "error",
 					Message:  "one or more specs failed to parse; the schema violations are on stderr",
-				}), false, 0, jsonOutput)
+				}), false, 0, jsonOutput, scope)
 			}
 
+			if target != nil {
+				inputs, err = checkTargetInputs(inputs, *target)
+				if err != nil {
+					return refuse("unknown_scope", err)
+				}
+			}
 			graph := resolver.ResolveSpecs(inputs)
 			resolverErrors := 0
 			for _, d := range graph.Diagnostics {
@@ -836,21 +860,14 @@ func checkCmd() *cobra.Command {
 						Message:  d.Message,
 					})
 				}
-				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput)
+				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput, scope)
 			}
 
 			if mErr != nil {
 				// The stderr line stays: text mode's output is unchanged by
 				// AC-46, which is about what stdout carries.
-				fmt.Fprintln(os.Stderr, "error:", mErr)
-				return renderCheckResult(earlyCheckResult(strict, checker.CheckDiagnostic{
-					Kind:     "manifest_error",
-					Severity: "error",
-					Message:  mErr.Error(),
-				}), false, 0, jsonOutput)
+				return refuse("manifest_error", mErr)
 			}
-
-			_, specs, _ := parseAllSpecs(files)
 
 			// Tier conflict warnings (spec-manifest C-14, qualified because
 			// spec-check C-14 elsewhere is a different constraint) and the
@@ -890,7 +907,7 @@ func checkCmd() *cobra.Command {
 			if testAnnotations {
 				testFiles := selectTestFiles("", discovery)
 				if walkErr != nil {
-					return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+					return refuseCheckDiscovery(jsonOutput, strict, walkErr, scope)
 				}
 				contents := make(map[string]string, len(testFiles))
 				for _, path := range testFiles {
@@ -900,7 +917,7 @@ func checkCmd() *cobra.Command {
 					}
 					contents[path] = string(data)
 				}
-				extra = append(extra, checker.CheckTestAnnotations(contents, specs)...)
+				extra = append(extra, checker.CheckTestAnnotationsFor(contents, specs, target)...)
 
 				// spec-check C-10: under `check --test`, also run the
 				// unreachable_annotation scan. A source-comment @ac
@@ -925,6 +942,7 @@ func checkCmd() *cobra.Command {
 			}
 
 			opts := &checker.CheckOptions{
+				Target:           target,
 				ExtraDiagnostics: extra,
 				Strict:           strict || m.Settings.Strict,
 				WarnOnDraft:      m.Settings.WarnOnDraft,
@@ -940,7 +958,7 @@ func checkCmd() *cobra.Command {
 			// AC-46: the ordinary path ends at the same renderer the three
 			// early returns use. One render site, so a state added later
 			// cannot quietly acquire an empty stdout.
-			return renderCheckResult(checker.CheckSpecs(graph, opts), true, len(graph.Nodes), jsonOutput)
+			return renderCheckResult(checker.CheckSpecs(graph, opts), true, len(graph.Nodes), jsonOutput, scope)
 		},
 	}
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
@@ -971,18 +989,26 @@ func checkCmd() *cobra.Command {
 // human-readable reason and a second account of it would change output that
 // existing callers parse. --json writes the document either way, which is the
 // point: missing JSON diagnostics is stdout being empty in exactly those states.
-func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool) error {
+func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool, scope *string) error {
+	result.Scope = scope
 	if jsonOutput {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(result)
 		return checkExitVerdict(result)
 	}
+	if scope != nil {
+		fmt.Printf("Scope: %q\n", *scope)
+	}
 	if !reached {
 		return checkExitVerdict(result)
 	}
 	if len(result.Diagnostics) == 0 {
-		fmt.Printf("All %d specs passed structural checks.\n", nodeCount)
+		if scope == nil {
+			fmt.Printf("All %d specs passed structural checks.\n", nodeCount)
+		} else {
+			fmt.Println("Selected scope passed structural checks.")
+		}
 		return nil
 	}
 	for _, d := range result.Diagnostics {
@@ -1014,11 +1040,11 @@ func discoveryMessage(err error) string {
 	return fmt.Sprintf("discovery failed: %v", err)
 }
 
-func refuseCheckDiscovery(jsonOutput, strict bool, err error) error {
+func refuseCheckDiscovery(jsonOutput, strict bool, err error, scope *string) error {
 	msg := discoveryMessage(err)
 	fmt.Fprintln(os.Stderr, "error:", msg)
 	result := earlyCheckResult(strict, checker.CheckDiagnostic{Kind: "discovery_error", Severity: "error", Message: msg})
-	_ = renderCheckResult(result, false, 0, jsonOutput)
+	_ = renderCheckResult(result, false, 0, jsonOutput, scope)
 	return errDiscovery
 }
 
