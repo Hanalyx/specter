@@ -816,16 +816,12 @@ func checkCmd() *cobra.Command {
 		Use:   "check [<spec-id>[:<ac-id>]]",
 		Short: "Run type-checking rules across the spec graph",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var scope *string
-			if len(args) > 0 {
-				requested := strings.Join(args, " ")
-				scope = &requested
-			}
+			report := newScopedCheckReport(args)
 			refuse := func(kind string, err error) error {
 				fmt.Fprintln(os.Stderr, "error:", err)
 				return renderCheckResult(earlyCheckResult(strict, checker.CheckDiagnostic{
 					Kind: kind, Severity: "error", Message: err.Error(),
-				}), false, 0, jsonOutput, scope)
+				}), false, 0, jsonOutput, report)
 			}
 			target, err := parseCheckTarget(args)
 			if err != nil {
@@ -839,7 +835,7 @@ func checkCmd() *cobra.Command {
 			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
 			files := discoverSpecs(discovery)
 			if walkErr != nil {
-				return refuseCheckDiscovery(jsonOutput, strict, walkErr, scope)
+				return refuseCheckDiscovery(jsonOutput, strict, walkErr, report)
 			}
 			inputs, specs, hasErrors := parseAllSpecs(files)
 			if hasErrors {
@@ -849,14 +845,14 @@ func checkCmd() *cobra.Command {
 					Kind:     "parse_error",
 					Severity: "error",
 					Message:  "one or more specs failed to parse; the schema violations are on stderr",
-				}), false, 0, jsonOutput, scope)
+				}), false, 0, jsonOutput, report)
 			}
 
 			if target != nil {
-				inputs, err = checkTargetInputs(inputs, *target)
-				if err != nil {
+				if err := report.locate(inputs, *target, manifestRoot); err != nil {
 					return refuse("unknown_scope", err)
 				}
+				inputs = checkTargetInputs(inputs, *target)
 			}
 			graph := resolver.ResolveSpecs(inputs)
 			resolverErrors := 0
@@ -868,7 +864,13 @@ func checkCmd() *cobra.Command {
 					fmt.Fprintf(os.Stderr, "warn [%s] %s\n", d.Kind, d.Message)
 				}
 			}
+			if report != nil {
+				report.Structural.Resolution = "resolved"
+			}
 			if resolverErrors > 0 {
+				if report != nil {
+					report.Structural.Resolution = "failed"
+				}
 				fmt.Fprintf(os.Stderr, "\n%d resolver error(s) — fix dependency issues before running check\n", resolverErrors)
 				// AC-46: the resolver's own diagnostics carry the document
 				// rather than a synthesized summary of them. A consumer that
@@ -884,7 +886,7 @@ func checkCmd() *cobra.Command {
 						Message:  d.Message,
 					})
 				}
-				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput, scope)
+				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput, report)
 			}
 
 			if mErr != nil {
@@ -934,7 +936,7 @@ func checkCmd() *cobra.Command {
 				}
 				testFiles := selectTestFiles("", discovery)
 				if walkErr != nil {
-					return refuseCheckDiscovery(jsonOutput, strict, walkErr, scope)
+					return refuseCheckDiscovery(jsonOutput, strict, walkErr, report)
 				}
 				contents := make(map[string]string, len(testFiles))
 				for _, path := range testFiles {
@@ -985,7 +987,11 @@ func checkCmd() *cobra.Command {
 			// AC-46: the ordinary path ends at the same renderer the three
 			// early returns use. One render site, so a state added later
 			// cannot quietly acquire an empty stdout.
-			return renderCheckResult(checker.CheckSpecs(graph, opts), true, len(graph.Nodes), jsonOutput, scope)
+			if report != nil {
+				report.Structural.AnnotationScan = testAnnotations
+				report.Structural.Concrete = concrete
+			}
+			return renderCheckResult(checker.CheckSpecs(graph, opts), true, len(graph.Nodes), jsonOutput, report)
 		},
 	}
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
@@ -1016,33 +1022,49 @@ func checkCmd() *cobra.Command {
 // human-readable reason and a second account of it would change output that
 // existing callers parse. --json writes the document either way, which is the
 // point: missing JSON diagnostics is stdout being empty in exactly those states.
-func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool, scope *string) error {
-	result.Scope = scope
+func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool, report *scopedCheckReport) error {
+	verdict := checkExitVerdict(result)
+	if report != nil {
+		result.Scope = &report.scope
+		if reached {
+			report.Structural.Status = "pass"
+			if verdict != nil {
+				report.Structural.Status = "fail"
+			}
+			count := len(result.Diagnostics)
+			report.Structural.Findings = &count
+		}
+	}
 	if jsonOutput {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(result)
-		return checkExitVerdict(result)
+		_ = enc.Encode(struct {
+			*checker.CheckResult
+			*scopedCheckReport
+		}{result, report})
+		return verdict
 	}
-	if scope != nil {
-		fmt.Printf("Scope: %q\n", *scope)
+	if report != nil {
+		report.print()
 	}
 	if !reached {
-		return checkExitVerdict(result)
+		return verdict
 	}
 	if len(result.Diagnostics) == 0 {
-		if scope == nil {
+		if report == nil {
 			fmt.Printf("All %d specs passed structural checks.\n", nodeCount)
-		} else {
-			fmt.Println("Selected scope passed structural checks.")
 		}
-		return nil
+		return verdict
 	}
 	for _, d := range result.Diagnostics {
-		fmt.Println(formatCheckDiagnostic(d))
+		line := formatCheckDiagnostic(d)
+		if report != nil {
+			line = checkReportText(line)
+		}
+		fmt.Println(line)
 	}
 	fmt.Printf("\n%d error(s), %d warning(s), %d info\n", result.Summary.Errors, result.Summary.Warnings, result.Summary.Info)
-	return checkExitVerdict(result)
+	return verdict
 }
 
 func formatCheckDiagnostic(d checker.CheckDiagnostic) string {
@@ -1067,11 +1089,11 @@ func discoveryMessage(err error) string {
 	return fmt.Sprintf("discovery failed: %v", err)
 }
 
-func refuseCheckDiscovery(jsonOutput, strict bool, err error, scope *string) error {
+func refuseCheckDiscovery(jsonOutput, strict bool, err error, report *scopedCheckReport) error {
 	msg := discoveryMessage(err)
 	fmt.Fprintln(os.Stderr, "error:", msg)
 	result := earlyCheckResult(strict, checker.CheckDiagnostic{Kind: "discovery_error", Severity: "error", Message: msg})
-	_ = renderCheckResult(result, false, 0, jsonOutput, scope)
+	_ = renderCheckResult(result, false, 0, jsonOutput, report)
 	return errDiscovery
 }
 
