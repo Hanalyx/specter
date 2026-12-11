@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.15.0"
+  version: "4.16.0"
   status: draft
   tier: 2
 
@@ -192,7 +192,7 @@ spec:
       enforcement: error
 
     - id: C-30
-      description: "`settings.specs_dir` MUST be a workspace-relative path that cannot escape the manifest's directory. ParseManifest MUST reject any of the following with a clear error naming the offending field and the offending value: (a) absolute paths (`filepath.IsAbs(s) == true`), including Windows drive-prefixed and UNC paths; (b) paths containing any `..` segment when split on the OS path separator (forward slash on Unix, backslash or forward slash on Windows); (c) values resolving to outside the manifest's containing directory after lexical cleaning. The empty value is treated as the default (`specs`) and is allowed. The check happens at parse time so every downstream consumer — `discoverSpecs`, `doctor --fix`, `coverage`, `sync` — inherits the guarantee without per-call validation. Rationale: v0.13 security audit H1 surfaced that `discoverSpecs` set `root = m.SpecsDir()` and called `filepath.Walk(root, ...)` with no boundary check; `doctor --fix` then wrote back to absolute paths returned by Walk. A malicious workspace dropping `specter.yaml` with `settings.specs_dir: /home/victim/private` could trigger arbitrary-file overwrite when the operator ran `doctor --fix`. Closing this at parse time is the smallest, most general fix."
+      description: "`settings.specs_dir` MUST be a workspace-relative path that cannot escape the manifest's directory. Spec discovery MUST resolve the configured directory and its exclusion patterns from the directory containing the loaded manifest, even when invoked from a subdirectory. ParseManifest MUST reject any of the following with a clear error naming the offending field and the offending value: (a) absolute paths (`filepath.IsAbs(s) == true`), including Windows drive-prefixed and UNC paths; (b) paths containing any `..` segment when split on the OS path separator (forward slash on Unix, backslash or forward slash on Windows); (c) values resolving to outside the manifest's containing directory after lexical cleaning. The empty value is treated as the default (`specs`) and is allowed. The check happens at parse time so every downstream consumer — `discoverSpecs`, `doctor --fix`, `coverage`, `sync` — inherits the guarantee without per-call validation. Rationale: v0.13 security audit H1 surfaced that `discoverSpecs` set `root = m.SpecsDir()` and called `filepath.Walk(root, ...)` with no boundary check; `doctor --fix` then wrote back to absolute paths returned by Walk. A malicious workspace dropping `specter.yaml` with `settings.specs_dir: /home/victim/private` could trigger arbitrary-file overwrite when the operator ran `doctor --fix`. Closing this at parse time is the smallest, most general fix."
       type: business
       enforcement: error
 
@@ -1862,6 +1862,21 @@ spec:
       references_constraints: [C-22]
       priority: high
 
+    - id: AC-101
+      description: Commands find the same specs from the manifest directory and from a child directory.
+      inputs:
+        settings: 'specs_dir: custom, exclude: ["custom/vendor*"]'
+        files: 'One valid spec in custom, an invalid spec in custom/vendor-copy, and another in sub/custom'
+        invocation_dirs: [".", "sub"]
+      expected_output:
+        parse: The same PASS line for the valid spec, with its manifest-relative path.
+        check: One spec passes structural checks in both directories.
+        coverage: Both reports include the valid spec and no parse errors.
+        doctor: Both runs find one spec and report that it parses.
+        sync: Both parse phases pass with one spec.
+      references_constraints: [C-29, C-30]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1874,6 +1889,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.16.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: Anchor spec discovery and its exclusion paths to the manifest directory.
     - version: "4.15.0"
       date: "2026-12-11"
       author: specter-team
