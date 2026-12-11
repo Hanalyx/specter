@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "5.0.0"
+  version: "5.1.0"
   status: draft
   tier: 2
 
@@ -118,7 +118,16 @@ spec:
       enforcement: error
 
     - id: C-15
-      description: "When a spec rewrite predicate matches but the targeted value is structurally unsafe for line-targeted deletion, `--fix` MUST emit an `unhandled` diagnostic naming the file and the reason instead of producing a partial rewrite. The file MUST remain byte-unchanged. The underlying invariant for line-targeted deletion is `the value occupies exactly one source line` — refusal MUST trigger when ANY of the following hold: (a) `Node.Kind` is not `ScalarNode` (sequence, mapping, alias); (b) `Node.Style` is `LiteralStyle` or `FoldedStyle` (block scalars `|`/`>`); (c) the value's source span exceeds one line — folded plain scalars, multi-line quoted scalars, or any source-shape where a non-blank/non-comment line at greater indentation than the key follows the value's first line. Detection MUST iterate every YAML document in the file (via `yaml.Decoder` for multi-document files) — the rewrite predicate fires per parse-error per file, but the safety check MUST cover every document so that an unsafe shape in document N>0 still refuses the whole-file rewrite. The summary MUST split into two blocks: `doctor --fix: N file(s) rewritten` (successful) and `doctor --fix: N file(s) need manual edit` (refused), with each manual-edit entry on its own line in the form `  skip <file> — <reason>`. Rationale: line-targeted deletion (C-17) is byte-preserving (its strength) but a single deleted line cannot represent a value that spans multiple lines (its limit); refusal is safer than corruption. Earlier wording (v1.5.0) enumerated specific unsafe shapes; v1.6.0 named the underlying invariant so future YAML idioms that span lines without a block-scalar indicator (folded plain, quoted multi-line) are correctly refused. v1.9.0 retains the same invariant under the new deletion mechanism."
+      description: >-
+        A line-targeted spec rewrite MUST refuse the whole file if the key and its scalar
+        value cannot be removed together on a single source line without changing other data.
+        Refuse flow-style spec mappings, anchored keys or values, aliases, collections, block
+        scalars and values that extend across source lines. Inspect all YAML documents before
+        accepting the edit. Reparse the proposed bytes and verify that each document retains
+        its original data apart from the targeted key. If verification fails, keep every
+        byte and list the file once under `doctor --fix: N file(s) need manual edit` as
+        `  skip <file> — <reason>`. Preview and apply MUST make the same decision. Report
+        only accepted rewrites in the rewritten count.
       type: business
       enforcement: error
 
@@ -149,7 +158,7 @@ spec:
       enforcement: error
 
     - id: C-17
-      description: "When `--fix` applies a rewrite that deletes a key/value line in a `.spec.yaml`, the deletion mechanism MUST identify the source line by yaml.v3 `Node.Line` (the absolute line number reported by the parser for the key node) and remove EXACTLY that line, NOT by matching the line content against a regex over all source lines. Rationale: a content-pattern regex over every line falsely matches the deprecated field name when it appears inside a string-literal value (e.g., a `description:` block scalar that mentions `trust_level: high` in prose). The yaml.v3 parser already knows which lines are keys and which are scalar content; the deletion MUST use that knowledge. Multi-document YAML files MUST collect line numbers from every document's key node before any deletion. The structural-safety invariant in C-15 (value occupies exactly one source line) MUST still hold — refusal is unchanged. Closes the v0.12 BETA gate's named string-literal corruption gap."
+      description: "When `--fix` applies a rewrite that deletes a key/value line in a `.spec.yaml`, the deletion mechanism MUST identify the source line by yaml.v3 `Node.Line` (the absolute line number reported by the parser for the key node) and remove EXACTLY that line, NOT by matching the line content against a regex over all source lines. Rationale: a content-pattern regex over every line falsely matches the deprecated field name when it appears inside a string-literal value (e.g., a `description:` block scalar that mentions `trust_level: high` in prose). The yaml.v3 parser already knows which lines are keys and which are scalar content; the deletion MUST use that knowledge. Multi-document YAML files MUST collect line numbers from every document's key node before any deletion. Each proposed deletion MUST pass the whole-file preservation check in C-15. Closes the v0.12 BETA gate's named string-literal corruption gap."
       type: technical
       enforcement: error
 
@@ -663,6 +672,36 @@ spec:
       references_constraints: [C-04, C-05, C-06]
       priority: high
 
+    - id: AC-40
+      description: Preview and apply both refuse unsafe trust_level deletions, and both accept a plain block entry on its own line.
+      inputs:
+        commands: ["doctor --fix --dry-run", "doctor --fix --yes"]
+        file: specs/a.spec.yaml
+        cases:
+          flow_one_line: "spec: {id: a, trust_level: high}"
+          flow_wrapped: "spec: {id: a,\n  trust_level: high, version: 1.0.0}"
+          anchored: "spec:\n  id: a\n  trust_level: &value high\n  other: *value"
+          control: "spec:\n  id: a\n  trust_level: high\n"
+      expected_output:
+        unsafe_summary: "1 file(s) need manual edit, one skip line naming specs/a.spec.yaml and the reason, zero rewrites"
+        unsafe_file: byte-identical for both commands
+        control_preview: one proposed rewrite, bytes unchanged
+        control_apply: "one rewrite, file equals spec:\n  id: a\n"
+      references_constraints: [C-11, C-12, C-15, C-17]
+      priority: high
+
+    - id: AC-41
+      description: A proposed trust_level edit is safe across the whole YAML stream or the entire file stays as written.
+      inputs:
+        documents: valid block entry, one-key spec mapping, shared spec mapping, and a multi-document file with safe and unsafe shapes
+        variations: quoted and multiline values, aliases, explicit keys, line endings, and nearby keys
+      expected_output:
+        applied: same number of YAML documents, each semantically equal to its input with only the explicit spec.trust_level entry removed
+        refused: reason supplied and all original bytes preserved
+        no_match: all original bytes preserved
+      references_constraints: [C-15, C-17]
+      priority: high
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
@@ -675,6 +714,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "5.1.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "C-15 and C-17 require a whole-file preservation check before removing trust_level. AC-40 and AC-41 cover preview, apply and the decoded document stream."
     - version: "5.0.0"
       date: "2026-12-03"
       author: "specter-team"

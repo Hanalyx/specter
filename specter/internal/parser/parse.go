@@ -104,8 +104,13 @@ func ParseSpec(yamlContent string) ParseResult {
 	}
 
 	// Step 1: Parse YAML (C-05, C-06)
+	var source yaml.Node
 	var raw interface{}
-	if err := yaml.Unmarshal([]byte(yamlContent), &raw); err != nil {
+	err := yaml.Unmarshal([]byte(yamlContent), &source)
+	if err == nil {
+		err = source.Decode(&raw)
+	}
+	if err != nil {
 		pe := ParseError{
 			Path:    "",
 			Type:    "yaml_syntax",
@@ -127,8 +132,7 @@ func ParseSpec(yamlContent string) ParseResult {
 	normalized := normalizeYAML(raw)
 
 	// Step 2: Validate against JSON Schema (C-01, C-03, C-07)
-	err := compiledSchema.Validate(normalized)
-	if err != nil {
+	if err := compiledSchema.Validate(normalized); err != nil {
 		validationErr, ok := err.(*jsonschema.ValidationError)
 		if !ok {
 			return ParseResult{OK: false, Errors: []ParseError{
@@ -145,7 +149,7 @@ func ParseSpec(yamlContent string) ParseResult {
 
 	// Step 3: Unmarshal into typed struct (C-04)
 	var doc schema.SpecDocument
-	if err := yaml.Unmarshal([]byte(yamlContent), &doc); err != nil {
+	if err := source.Decode(&doc); err != nil {
 		return ParseResult{OK: false, Errors: []ParseError{
 			{Path: "", Type: "unmarshal", Message: err.Error()},
 		}}
@@ -172,6 +176,7 @@ func ParseSpec(yamlContent string) ParseResult {
 		return ParseResult{OK: false, Errors: xrefErrors}
 	}
 
+	recordIDLines(source.Content[0], &doc.Spec)
 	return ParseResult{OK: true, Value: &doc.Spec}
 }
 

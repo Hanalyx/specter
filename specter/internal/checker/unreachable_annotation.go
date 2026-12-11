@@ -123,15 +123,34 @@ func detectLanguage(path string) string {
 // Severity is always warning, never error, per C-10's contract:
 // "_unknown is always severity = warning regardless of strictness."
 func emitUnknownForAllAcs(path, content string) []CheckDiagnostic {
-	var diags []CheckDiagnostic
-	for _, ac := range findAcSourceComments(content) {
-		diags = append(diags, CheckDiagnostic{
-			Kind:     "unreachable_annotation_unknown",
-			Severity: "warning",
-			Message:  formatUnknownMessage(path, ac.line, ac.id),
-		})
+	var diagnostics []CheckDiagnostic
+	var inBacktick, inTripleDouble, inTripleSingle bool
+	var specID string
+	for index, line := range strings.Split(content, "\n") {
+		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
+		if inBacktick || inTripleDouble || inTripleSingle {
+			continue
+		}
+		for _, record := range annotation.Source(line).Records {
+			switch record.Tag {
+			case "spec":
+				specID = ""
+				if len(record.Valid) > 0 && record.Valid[0] {
+					specID = record.Raw[0]
+				}
+			case "ac":
+				for j, id := range record.Raw {
+					if record.Valid[j] {
+						diagnostics = append(diagnostics, CheckDiagnostic{
+							subject: Target{SpecID: specID, ACID: id}, Kind: "unreachable_annotation_unknown", Severity: "warning",
+							Message: formatUnknownMessage(path, index+1, id),
+						})
+					}
+				}
+			}
+		}
 	}
-	return diags
+	return diagnostics
 }
 
 // acComment tracks an @ac source comment's location and id.
@@ -144,37 +163,6 @@ type acComment struct {
 type specComment struct {
 	line int    // 1-indexed
 	id   string // e.g., "spec-check"
-}
-
-// findAcSourceComments returns every "@ac AC-NN" source comment in
-// the file, regardless of language. Matches both `// @ac AC-NN`
-// (Go/TS/JS style) and `# @ac AC-NN` (Python style). Skips lines
-// inside multi-line string literals — reuses the same multiline-state
-// machine as scanFileAnnotations in test_annotations.go.
-func findAcSourceComments(content string) []acComment {
-	var out []acComment
-	lines := strings.Split(content, "\n")
-
-	var inBacktick, inTripleDouble, inTripleSingle bool
-	for i, line := range lines {
-		// Update multi-line string state. Annotations inside string
-		// literals are payload (e.g., docs strings), not directives.
-		inBacktick, inTripleDouble, inTripleSingle = textscan.Advance(line, inBacktick, inTripleDouble, inTripleSingle)
-		if inBacktick || inTripleDouble || inTripleSingle {
-			continue
-		}
-
-		for _, r := range annotation.Source(line).Records {
-			if r.Tag == "ac" {
-				for j, id := range r.Raw {
-					if r.Valid[j] {
-						out = append(out, acComment{i + 1, id})
-					}
-				}
-			}
-		}
-	}
-	return out
 }
 
 // formatUnreachableMessage builds the user-visible message for an
