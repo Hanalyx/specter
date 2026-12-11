@@ -62,8 +62,8 @@ func ReplaceFencedRegion(original string, markers FencedMarkers, body string) (s
 	begin := markers.Begin
 	end := markers.End
 
-	beginIdx := strings.Index(original, begin)
-	endIdx := strings.Index(original, end)
+	beginIdx := markerLineIndex(original, begin)
+	endIdx := markerLineIndex(original, end)
 
 	switch {
 	case beginIdx >= 0 && endIdx >= 0:
@@ -103,4 +103,20 @@ func ReplaceFencedRegion(original string, markers FencedMarkers, body string) (s
 		b.WriteString("\n")
 		return b.String(), nil
 	}
+}
+
+// markerLineIndex returns the byte offset of the first complete marker line.
+func markerLineIndex(text, marker string) int {
+	offset := 0
+	for raw := range strings.SplitAfterSeq(text, "\n") {
+		line := raw
+		if content, ok := strings.CutSuffix(raw, "\n"); ok {
+			line = strings.TrimSuffix(content, "\r")
+		}
+		if line == marker {
+			return offset
+		}
+		offset += len(raw)
+	}
+	return -1
 }
