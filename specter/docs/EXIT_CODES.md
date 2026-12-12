@@ -65,7 +65,7 @@ Stable row is reachable.
 | Code | Commands | Condition | Standing |
 |---|---|---|---|
 | `0` | all | The command completed and every gate it ran passed. | Stable |
-| `1` | all | Everything else. See the breakdown below. | Shipped, overloaded, frozen |
+| `1` | all | General failure. See the breakdown below. | Shipped, overloaded |
 | `2` | `coverage`, `sync` | Effective strictness `zero-tolerance`, and at least one annotated acceptance criterion has a results-file status other than `passed`. | Stable |
 | `2` | `coverage`, `sync` | A `settings.annotation` block is declared with `permissive: false`, and at least one acceptance criterion has no test at all. | Stable |
 | `3` | `coverage`, `sync` | At least one acceptance criterion carries `approval_gate: true` with an unset `approval_date`, under effective strictness `zero-tolerance` **or** under a declared `settings.annotation` block. | Stable |
@@ -109,9 +109,11 @@ never ran". Until code 1 is re-carved, a driver has to read stderr. Cobra usage
 errors are the one class that is easy to separate: they print `error: ` followed
 by a hint to run `specter --help`, and no gate does that.
 
-**Code 1 is frozen.** Do not add a new condition to it. The release plan defers
-separating these cases to the v1.0 contract release, because moving conditions off 1 breaks
-callers that read it today.
+Return `0` on success. On failure, return the documented code for that
+condition, or `1` if no specific code applies. Until v1.0, failures that
+already return `1` keep that code. This preserves compatibility for callers
+that check for `1` while allowing fixes for failures that previously returned
+`0`.
 
 ### Code 2 has two gate triggers
 
@@ -348,7 +350,7 @@ reachable, which `spec-sync` AC-18 enforces.
 | Band | Purpose | Allocated to |
 |---|---|---|
 | `0` | Success | Shipped |
-| `1` | Unclassified failure. Frozen. | Shipped |
+| `1` | General failure. See the [code 1 policy](#code-1). | Shipped |
 | `2` to `9` | Spec and coverage contract | `2` and `3` shipped. `4` to `9` free. |
 | `10` to `19` | Orchestration gates | `10` shipped (`diff --exit-code`). `11` and `12` shipped (`classify`). `13` to `19` free. |
 | `20` to `29` | Evidence stream validation | `20` shipped (stream validation). `21` planned. `22` to `29` free. |
