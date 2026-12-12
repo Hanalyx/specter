@@ -17,10 +17,11 @@ import (
 // ResultEntry records the outcome of a single AC in a specific spec.
 // Status (v1.9.0+) is the canonical field; Passed is derived for back-compat.
 type ResultEntry struct {
-	SpecID string `json:"spec_id"`
-	ACID   string `json:"ac_id"`
-	Status string `json:"status,omitempty"`
-	Passed bool   `json:"passed"`
+	SpecID         string `json:"spec_id"`
+	ACID           string `json:"ac_id"`
+	TestedRevision string `json:"tested_revision,omitempty"`
+	Status         string `json:"status,omitempty"`
+	Passed         bool   `json:"passed"`
 
 	// Stream names the body of evidence this entry came from. Optional, and
 	// an empty one reads as DefaultStream, so every file written before the
