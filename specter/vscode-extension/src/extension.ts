@@ -46,6 +46,7 @@ import {
   criterionVerdict,
   measuredEntry,
   formatSyncCompletion,
+  formatTier1Evidence,
   resolveWorkspacePathPure,
   matchFileInIndex,
   CoverageReportStore,
@@ -386,6 +387,7 @@ function teardownFolder(folder: vscode.WorkspaceFolder): void {
   // AC-54: a removed folder's report must not linger in the merged view.
   coverageReports.delete(key);
   coverageErrorFolders.delete(key);
+  if (!coverageErrorFolders.size) updateStatusBar(coverageReports.merged());
   treeProvider?.refresh();
 }
 
@@ -743,6 +745,7 @@ async function runCoverageForFolder(
     // C-38: the same build reads the test files the report lists and
     // publishes that peer evidence with the index.
     await specIndexes.rebuild(key, report, client, file => fs.promises.readFile(file, 'utf8'));
+    treeProvider?.refreshSpecIndex();
     return intake;
   } catch (e) {
     // AC-59: the run yielded no parseable document, either because it failed
@@ -853,6 +856,7 @@ function logDriftFailure(filePath: string): (err: unknown) => void {
 
 function setStatusBarError(tooltip: string): void {
   if (!statusBarItem) return;
+  statusBarItem.show();
   statusBarItem.text = '$(error) Specter: error';
   statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
   statusBarItem.tooltip = tooltip;
@@ -866,12 +870,18 @@ function updateStatusBar(report: MergedCoverageReport | null): void {
   // lives in statusBarPresentation, where its outcome is testable; a copy here
   // would be a second rule that can disagree with the tested one.
   const presentation = statusBarPresentation(report);
-  if (presentation.kind === 'hidden') return;
+  if (presentation.kind === 'hidden') {
+    statusBarItem.hide();
+    return;
+  }
+  statusBarItem.show();
   if (presentation.kind === 'error') {
     setStatusBarError(presentation.message);
     return;
   }
   statusBarItem.text = presentation.text;
+  statusBarItem.tooltip = presentation.tooltip;
+  statusBarItem.command = 'specter.openInsights';
   statusBarItem.backgroundColor = presentation.colorToken
     ? new vscode.ThemeColor(presentation.colorToken)
     : undefined;
@@ -1131,6 +1141,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
   // -- File decoration provider (AC-20)
   ctx.subscriptions.push(
     vscode.window.registerFileDecorationProvider({
+      onDidChangeFileDecorations: treeProvider?.onDidChangeTreeData,
       provideFileDecoration(uri) {
         if (!uri.fsPath.endsWith('.spec.yaml')) return;
         const entry = coverageEntryFor(uri);
@@ -1149,6 +1160,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
   // -- AC-05: Gutter icons on ACs in spec files via CodeLens
   ctx.subscriptions.push(
     vscode.languages.registerCodeLensProvider(specYamlSelector, {
+      onDidChangeCodeLenses: treeProvider?.onDidChangeTreeData,
       provideCodeLenses(doc) {
         const entry = coverageEntryFor(doc.uri);
         if (!entry) return [];
@@ -1157,6 +1169,9 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           coveredACs: entry.coveredACs ?? [],
           uncoveredACs: entry.uncoveredACs ?? [],
         });
+        const outcomes = new Map(entry.tier1Evidence
+          ? entry.criteria.map(row => [row.acID, row.resultStatus] as const)
+          : []);
 
         const lenses: vscode.CodeLens[] = [];
         for (let i = 0; i < doc.lineCount; i++) {
@@ -1170,7 +1185,10 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           const icon = dec.kind === 'covered' ? '$(check)'
             : dec.kind === 'uncovered' ? '$(circle-slash)'
             : '$(warning)';
-          const label = dec.endOfLineText ? `${icon} ${dec.endOfLineText}` : `${icon} ${dec.kind}`;
+          let label = `${icon} ${dec.endOfLineText || dec.kind}`;
+          const outcome = outcomes.get(acID);
+          if (outcome === null) label += ' · no recorded result';
+          else if (outcome !== undefined) label += ` · recorded: ${outcome}`;
           lenses.push(new vscode.CodeLens(new vscode.Range(i, 0, i, 0), {
             title: label,
             command: '',
@@ -1405,16 +1423,10 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     vscode.commands.registerCommand('specter.openInsights', () => {
       // AC-54: aggregate view across all folders' reports.
-      const coverageReport = coverageReports.merged();
-      if (!coverageReport) {
+      if (!coverageReports.merged()) {
         vscode.window.showInformationMessage('Specter coverage not yet loaded.');
         return;
       }
-      // v0.9.0: Insights now renders parse failures AND coverage cards in
-      // one view. Previously it short-circuited on parse errors or — worse
-      // — silently claimed "all specs passing" when entries was empty.
-      const entries = coverageReport.entries ?? [];
-      const parseErrors = coverageReport.parseErrors ?? [];
       const panel = vscode.window.createWebviewPanel(
         'specterInsights',
         'Specter Insights',
@@ -1427,22 +1439,30 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
           localResourceRoots: [],
         },
       );
-      // Generate a per-render nonce for the inline <script>. The CSP in
-      // renderInsightsHTML refuses any script that doesn't carry this nonce,
-      // so a future regression that misses an escapeHtml call cannot execute.
-      const nonce = require('crypto').randomBytes(16).toString('hex');
-      // C-37: each card's content comes from the folder whose measurement
-      // produced its entry, so the cards are built folder by folder.
-      const cards = Array.from(clients.keys()).flatMap(key =>
-        buildInsightCards(coverageReports.get(key)?.entries ?? [], specIndexes.get(key)),
-      );
-      panel.webview.html = renderInsightsHTML({
-        cards,
-        parseErrors,
-        specCandidatesCount: coverageReport.specCandidatesCount ?? 0,
-        entryCount: entries.length,
-        nonce,
-      });
+      const render = () => {
+        const coverageReport = coverageReports.merged();
+        const cards = Array.from(clients.keys()).flatMap(key =>
+          buildInsightCards(coverageReports.get(key)?.entries ?? [], specIndexes.get(key)),
+        );
+        const evidence = Array.from(clients.keys()).flatMap(folder =>
+          (coverageReports.get(folder)?.entries ?? []).flatMap(entry => entry.tier1Evidence
+            ? [{ folder, specID: entry.specID, detail: formatTier1Evidence(entry.tier1Evidence) }]
+            : []),
+        );
+        panel.webview.html = renderInsightsHTML({
+          evidence,
+          refusedFolders: Object.keys(coverageReport?.folderStopReasons ?? {}),
+          cards,
+          parseErrors: coverageReport?.parseErrors ?? [],
+          specCandidatesCount: coverageReport?.specCandidatesCount ?? 0,
+          entryCount: coverageReport?.entries.length ?? 0,
+          nonce: crypto.randomBytes(16).toString('hex'),
+        });
+      };
+      render();
+      const refresh = treeProvider?.onDidChangeTreeData(render);
+      const indexUpdate = treeProvider?.onDidUpdateSpecIndex(render);
+      panel.onDidDispose(() => { refresh?.dispose(); indexUpdate?.dispose(); });
       // AC-39: parse-failure cards emit {openFile: path} messages when the
       // user clicks the header. Route them to vscode.open with the
       // resolved absolute URI so the file opens at the reported line.
@@ -1918,6 +1938,8 @@ function toVscodeDiagnostic(d: ReturnType<typeof buildDiagnostics>[0]): vscode.D
 }
 
 interface RenderInsightsInput {
+  evidence: Array<{ folder: string; specID: string; detail: string }>;
+  refusedFolders: string[];
   cards: ReturnType<typeof buildInsightCards>;
   parseErrors: Array<{ file: string; line?: number; message: string; type?: string; path?: string }>;
   specCandidatesCount: number;
@@ -1934,6 +1956,8 @@ function renderInsightsHTML(input: RenderInsightsInput): string {
   const status = computeInsightsStatus({
     parseErrorCount: parseErrors.length,
     uncoveredCardCount: cards.length,
+    evidenceCount: input.evidence.length,
+    refusalCount: input.refusedFolders.length,
     entryCount,
     specCandidatesCount,
   });
@@ -1975,6 +1999,17 @@ function renderInsightsHTML(input: RenderInsightsInput): string {
       </section>
     `;
   }
+
+  const evidenceSection = input.evidence.length
+    ? `<section><h2>Tier 1 critical evidence</h2><ul>${input.evidence.map(row =>
+      `<li><strong>${escapeHtml(row.specID)}</strong> (${escapeHtml(row.folder)}) · ${escapeHtml(row.detail)}</li>`,
+    ).join('')}</ul></section>`
+    : '';
+  const refusedSection = input.refusedFolders.length
+    ? `<section><h2>Coverage did not run</h2><ul>${input.refusedFolders.map(folder =>
+      `<li>${escapeHtml(folder)}</li>`,
+    ).join('')}</ul></section>`
+    : '';
 
   // Normal uncovered-AC cards (may be empty).
   const cardHTML = cards.map(card => {
@@ -2022,6 +2057,8 @@ function renderInsightsHTML(input: RenderInsightsInput): string {
 </head>
 <body>
 ${header}
+${refusedSection}
+${evidenceSection}
 ${parseErrorHTML}
 ${coverageSection}
 <script nonce="${nonce}">
@@ -2055,7 +2092,7 @@ function escapeAttr(s: string): string {
 // AC-11: Tree view provider
 // ---------------------------------------------------------------------------
 
-type TreeElement = { kind: 'spec'; specID: string; file: string; children: TreeElement[] }
+type TreeElement = { kind: 'spec'; specID: string; file: string; evidenceDetail?: string; children: TreeElement[] }
   | { kind: 'ac'; id: string; icon: 'covered' | 'uncovered'; children: TreeElement[] }
   | { kind: 'testFile'; path: string }
   | { kind: 'message'; label: string; detail?: string; iconId?: string }
@@ -2079,8 +2116,11 @@ function resolveWorkspacePath(p: string): string {
 }
 
 class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
-  private _onDidChange = new vscode.EventEmitter<void>();
+  private _onDidChange = new vscode.EventEmitter<undefined>();
   readonly onDidChangeTreeData = this._onDidChange.event;
+  private readonly indexUpdates = new vscode.EventEmitter<void>();
+  readonly onDidUpdateSpecIndex = this.indexUpdates.event;
+  refreshSpecIndex(): void { this.indexUpdates.fire(); }
 
   // Caches rebuilt each time getChildren(undefined) runs. Needed so
   // TreeView.reveal() can walk from a leaf back up to its parent and so
@@ -2089,7 +2129,7 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
   private parentMap = new WeakMap<object, TreeElement>();
   private fileIndex = new Map<string, TreeElement>();
 
-  refresh(): void { this._onDidChange.fire(); }
+  refresh(): void { this._onDidChange.fire(undefined); }
 
   getTreeItem(el: TreeElement): vscode.TreeItem {
     switch (el.kind) {
@@ -2104,6 +2144,10 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           item.resourceUri = uri;
           item.command = { command: 'vscode.open', title: 'Open Spec', arguments: [uri] };
           item.tooltip = el.file;
+        }
+        if (el.evidenceDetail) {
+          item.description = el.evidenceDetail;
+          item.tooltip = [el.file, el.evidenceDetail].filter(Boolean).join('\n');
         }
         return item;
       }
@@ -2196,7 +2240,7 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           });
           return group;
         }
-        const specEl: TreeElement = { kind: 'spec', specID: n.specID, file: n.file, children: [] };
+        const specEl: TreeElement = { kind: 'spec', specID: n.specID, file: n.file, evidenceDetail: n.evidenceDetail, children: [] };
         specEl.children = n.children.map(ac => {
           const acEl: TreeElement = {
             kind: 'ac', id: ac.id, icon: ac.icon,

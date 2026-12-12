@@ -105,6 +105,8 @@ export function formatSpecContextForAI(spec: SpecEntry): string {
 // ---------------------------------------------------------------------------
 
 export interface InsightsStatusInput {
+  evidenceCount?: number;
+  refusalCount?: number;
   parseErrorCount: number;
   uncoveredCardCount: number;
   entryCount: number;
@@ -130,7 +132,9 @@ export function computeInsightsStatus(input: InsightsStatusInput): InsightsStatu
   const hasUncovered = uncoveredCardCount > 0;
 
   let header: string;
-  if (hasParseErrors && hasUncovered) {
+  if (input.refusalCount) {
+    header = `Coverage did not run for ${input.refusalCount} folder(s)`;
+  } else if (hasParseErrors && hasUncovered) {
     header = `Specter Insights — ${parseErrorCount} parse error(s), ${uncoveredCardCount} spec(s) need coverage attention`;
   } else if (hasParseErrors) {
     header = entryCount > 0
@@ -138,6 +142,8 @@ export function computeInsightsStatus(input: InsightsStatusInput): InsightsStatu
       : `Specter Insights — every discovered spec failed to parse`;
   } else if (hasUncovered) {
     header = `Specter Insights — ${uncoveredCardCount} spec(s) need attention`;
+  } else if (input.evidenceCount) {
+    header = 'All measured specs meet their coverage thresholds';
   } else {
     header = specCandidatesCount === 0
       ? `Specter Insights — no specs in this workspace`
