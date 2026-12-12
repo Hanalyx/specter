@@ -311,9 +311,8 @@ func SortParseErrors(errs []ParseErrorEntry) []ParseErrorEntry {
 }
 
 // SummarizeParseErrors groups a flat list of parse errors by (type, path).
-// Patterns are returned sorted by count desc so the most widespread issue
-// surfaces first. The top pattern plus total-file count is usually enough
-// to name schema drift without further analysis.
+// Patterns are ranked by occurrence count. One file can contribute several
+// occurrences of the same pattern.
 //
 // C-37: the order is total, not just by count. Ties break by type ascending
 // and then by path ascending, and the file list inside each pattern is sorted
@@ -363,6 +362,19 @@ func SummarizeParseErrors(errs []ParseErrorEntry) []ParseErrorPattern {
 		return out[i].Path < out[j].Path
 	})
 	return out
+}
+
+// SharedParseErrorPattern returns the first ranked pattern present in every
+// file in a population of two or more files.
+func SharedParseErrorPattern(patterns []ParseErrorPattern, fileCount int) *ParseErrorPattern {
+	if fileCount >= 2 {
+		for i := range patterns {
+			if len(patterns[i].Files) == fileCount {
+				return &patterns[i]
+			}
+		}
+	}
+	return nil
 }
 
 type CoverageSummary struct {

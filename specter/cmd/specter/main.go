@@ -2321,8 +2321,7 @@ func initCmd() *cobra.Command {
 				fmt.Printf("Warning: %d spec file(s) were discovered but could not be parsed:\n", unparsedFiles)
 				patterns := coverage.SummarizeParseErrors(initParseErrors)
 				if len(patterns) > 0 {
-					top := patterns[0]
-					if len(top.Files) == unparsedFiles && unparsedFiles > 1 {
+					if top := coverage.SharedParseErrorPattern(patterns, unparsedFiles); top != nil {
 						pathPart := ""
 						if top.Path != "" {
 							pathPart = fmt.Sprintf(" at %q", top.Path)
@@ -2749,11 +2748,9 @@ func doctorCmd() *cobra.Command {
 				// discovered spec, that's schema drift, not N bugs.
 				patterns := coverage.SummarizeParseErrors(allParseErrs)
 				if len(patterns) > 0 && len(specFiles) > 0 {
-					top := patterns[0]
-					affected := len(top.Files)
 					fmt.Println()
 					fmt.Println("  Pattern analysis:")
-					if affected == len(specFiles) && len(specFiles) > 1 {
+					if top := coverage.SharedParseErrorPattern(patterns, len(specFiles)); top != nil {
 						pathPart := ""
 						if top.Path != "" {
 							pathPart = fmt.Sprintf(" at %q", top.Path)
