@@ -409,6 +409,9 @@ func projectGo(decl *ast.FuncDecl, fs *token.FileSet) *runnerRecord {
 					if len(q.Args) == 2 {
 						cb, _ = q.Args[1].(*ast.FuncLit)
 					}
+					if !lit || cb == nil {
+						r.unknownGoRegistration = true
+					}
 					if !lit || cb == nil || conditional {
 						r.uncertain = true
 					}

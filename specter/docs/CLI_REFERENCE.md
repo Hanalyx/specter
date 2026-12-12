@@ -506,13 +506,36 @@ Run the full validation pipeline: parse → resolve → check → coverage. Exit
 **Synopsis:**
 
 ```
-specter sync [--json] [--tests <glob>] [--only <phase>] [--strict] [--strictness <level>]
+specter sync [<spec-id>[:<ac-id>]] [--run] [--json] [--tests <glob>] [--only <phase>] [--strict] [--strictness <level>]
 ```
+
+`specter sync spec-coverage:AC-83` follows the selected requirement through
+parse, resolve, check and coverage. Each phase reports its status. The report
+shows the requirement, its source location and its citations. Coverage identifies
+the recorded results used. The test count is zero for this invocation.
+
+Add `--run` to obtain fresh Go evidence. Specter selects literal named
+subtests in active `_test.go` files whose source annotations and runner names
+link to the selected criterion. For a whole spec, each criterion needs a
+supported link. Each selected subtest runs through `go test -json -count=1`
+in its package. The package's normal startup, test parent and any selected
+descendants can also run. The report labels observed test names and outcomes
+as target or wider, gives the count of observed starts, and identifies an
+incomplete event stream. The tested Git revision is available when the
+worktree stays at the same clean revision, including ignored files. Go build
+flags, an active Go workspace or a local module replacement leave the revision
+unknown.
+
+A missing link, unsupported runner or registration, absent test event, skip,
+failure or interrupted runner prevents fresh verification. The fresh run
+uses in-memory results. Both modes preserve `.specter-results.json`.
+Scoped validation runs all four phases and stops at a blocker.
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
+| `--run` | With a spec or AC selector, run its linked Go subtests. |
 | `--json` | Output the pipeline result as JSON. |
 | `--tests <glob>` | Glob pattern for test files. |
 | `--only <phase>` | Run only one phase: `parse`, `resolve`, `check`, or `coverage`. Prerequisites run without halting on failure. |
