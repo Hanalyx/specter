@@ -20,6 +20,7 @@
 import {
   addSpec,
   coverageDocument,
+  coverageEntry,
   parseDocument,
   parseErrorDocument,
   refusalDocument,
@@ -1593,5 +1594,53 @@ describe('[spec-vscode/AC-97] an index changes only by publishing a complete bui
     await Promise.all([save, removed, added]);
     await w.settle();
     expect(await insights(w, sharedTest(A))).toEqual(BOTH);
+  });
+});
+
+// @spec spec-vscode
+// @ac AC-118
+describe('[spec-vscode/AC-118] Tier 1 CodeLens reads each recorded outcome', () => {
+  it('shows a missing result on a covered criterion and updates after a new measurement', async () => {
+    const spec = smallSpec('test-simple', { 'AC-01': 'Create an order', 'AC-02': 'Reject a duplicate' }, 1);
+    const report = (advisory: boolean, status: string | null) => {
+      const fixture = {
+        specId: spec.id, tier: 1, covered: ['AC-01', 'AC-02'], uncovered: [], specFile: SIMPLE_RELATIVE,
+      };
+      return {
+        ...coverageDocument([fixture]),
+        entries: [{
+          ...coverageEntry(fixture),
+          criteria: fixture.covered.map(ac => ({
+            ac_id: ac, status: 'covered', result_status: ac === 'AC-01' ? status : 'passed', files: ['orders_test.go'],
+          })),
+        }],
+        ...(advisory ? { tier1_evidence: [{
+          spec_id: spec.id, threshold: 100, threshold_source: 'default', weak_threshold: false,
+          critical_total: 2, critical_linked: 2, critical_passed: status === 'passed' ? 2 : 1,
+        }] } : {}),
+      };
+    };
+    const w = await activateIn([ROOT], setup => {
+      setup.files.write(MANIFEST, MANIFEST_TEXT);
+      addSpec(setup, SIMPLE_FILE, spec);
+      setup.cli.coverageReturns(ROOT, report(true, null));
+    });
+    async function title(ac: string): Promise<string | undefined> {
+      const line = w.host.locate(SIMPLE_FILE, 'id: ' + ac).line;
+      return (await w.host.codeLenses(SIMPLE_FILE)).find(lens => lens.line === line)?.title;
+    }
+
+    const requests = w.cli.requestsFor('coverage', { cwd: ROOT }).length;
+    expect(await title('AC-01')).toContain('no recorded result');
+    expect(await title('AC-02')).toContain('recorded: passed');
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(requests);
+
+    w.cli.coverageReturns(ROOT, report(true, 'failed'));
+    await runSync(w);
+    expect(await title('AC-01')).toContain('recorded: failed');
+
+    w.cli.coverageReturns(ROOT, report(false, 'passed'));
+    await runSync(w);
+    expect(await title('AC-01')).not.toContain('recorded');
   });
 });
