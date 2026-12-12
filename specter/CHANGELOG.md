@@ -14,6 +14,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Added
 
+- In VS Code, right-click a spec or AC in the Coverage sidebar to explain it, check its structure, inspect recorded test evidence, or run scoped sync. Choose **Run Linked Tests** to execute supported Go tests for that selection in a trusted workspace. The report includes the CLI exit code and JSON. ([scoped actions](https://github.com/Hanalyx/specter/commit/4e6e0b3))
+
 - `specter coverage` and `specter sync` show how many critical Tier 1 criteria have linked tests and how many have a recorded pass. Both commands warn when a spec or manifest lowers the effective Tier 1 threshold below 100%. ([Tier 1 evidence](https://github.com/Hanalyx/specter/commit/3895ca3))
 
 - In VS Code, the Coverage sidebar, Insights, and Explorer tooltip show the CLI's critical Tier 1 counts and threshold warnings. CodeLens shows each measured Tier 1 criterion's recorded outcome, including when it has no recorded result. ([editor coverage](https://github.com/Hanalyx/specter/commit/8538da4))
@@ -33,6 +35,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 - Building Specter from source requires Go 1.27.5 or newer. ([6c2181e](https://github.com/Hanalyx/specter/commit/6c2181e1e483c9a7a601a52fc9a613d9fe5b1d9c))
 
 ### Fixed
+
+- The VS Code Coverage sidebar now lists a test file under the AC that links it, including when its recorded result failed. ([criterion links](https://github.com/Hanalyx/specter/commit/4e90190))
 
 - `specter doctor` and `specter init` now identify a parse error shared across files even when one file has more errors of another kind. ([drift detection](https://github.com/Hanalyx/specter/commit/f7cc3db))
 
