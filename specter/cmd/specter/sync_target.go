@@ -43,7 +43,7 @@ type selectedSyncReport struct {
 	Execution   selectedExecution         `json:"test_execution"`
 }
 
-func runSelectedSync(ctx context.Context, args []string, opts selectedSyncOptions) error {
+func runSelectedSync(ctx context.Context, args []string, opts selectedSyncOptions) (int, error) {
 	r := selectedSyncReport{Scope: strings.Join(args, " "), Lookup: "not_run", Source: "none", Execution: selectedExecution{Tests: []observedGoTest{}, Complete: true}}
 	for _, p := range []string{"parse", "resolve", "check", "coverage"} {
 		r.Phases = append(r.Phases, syncPhase{Phase: p, Status: "not_run"})
@@ -54,15 +54,15 @@ func runSelectedSync(ctx context.Context, args []string, opts selectedSyncOption
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(r); err != nil {
-			return err
+			return 1, err
 		}
 	} else {
 		r.print()
 	}
 	if code == exitDiscovery {
-		return errDiscovery
+		return code, errDiscovery
 	}
-	return exitOnGateCode(code)
+	return code, nil
 }
 func (r *selectedSyncReport) stop(phase int, code int, message string) int {
 	r.Reason = message
@@ -144,7 +144,7 @@ func (r *selectedSyncReport) validate(ctx context.Context, args []string, opts s
 		}
 		relative := filepath.ToSlash(discovery.testPath(path))
 		files[relative] = string(data)
-		matches, open := coverage.ExtractAnnotationsChecked(string(data), relative)
+		matches, open := coverage.ExtractEvidenceAnnotations(string(data), relative)
 		if open != nil {
 			if opts.run {
 				return r.stop(2, 1, fmt.Sprintf("%s:%d: unclosed raw string prevents complete selection", open.File, open.Line))

@@ -1717,8 +1717,14 @@ func syncCmd() *cobra.Command {
 		Use:   "sync [<spec-id>[:<ac-id>]]",
 		Short: "Run full validation pipeline (parse + resolve + check + coverage)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// Both forms route a rendered gate verdict through the same exit mapping.
+			routeGate := func(code int) error { return exitOnGateCode(code) }
 			if len(args) > 0 || runTests {
-				return runSelectedSync(cmd.Context(), args, selectedSyncOptions{json: jsonOutput, run: runTests, strict: strict, tests: testsGlob, only: onlyPhase, level: strictnessFlag})
+				code, err := runSelectedSync(cmd.Context(), args, selectedSyncOptions{json: jsonOutput, run: runTests, strict: strict, tests: testsGlob, only: onlyPhase, level: strictnessFlag})
+				if err != nil {
+					return err
+				}
+				return routeGate(code)
 			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
 			if onlyPhase != "" && !validSyncPhases[onlyPhase] {
@@ -1825,7 +1831,7 @@ func syncCmd() *cobra.Command {
 				// Code 1 stays with errSilent at the call site, exactly as
 				// before, so the threshold path is unchanged. Every other code
 				// is routed by the one helper both commands share.
-				_ = exitOnGateCode(code)
+				_ = routeGate(code)
 			}
 
 			if jsonOutput {

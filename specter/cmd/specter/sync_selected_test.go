@@ -51,8 +51,9 @@ type selectedSyncDocument struct {
 	}
 	Phases    []struct{ Phase, Status, Message string }
 	Execution struct {
-		Count *int `json:"tests_run"`
-		Tests []struct {
+		Revision string `json:"tested_revision"`
+		Count    *int   `json:"tests_run"`
+		Tests    []struct {
 			Name, Outcome string
 			Target        bool
 		}
@@ -178,6 +179,31 @@ func TestSelectedSyncArguments(t *testing.T) {
 		out, _, code := runCLISplit(t, dir, "sync", "--only", "parse", "--json")
 		if code != 0 || strings.Contains(out, `"test_execution"`) {
 			t.Fatal(out, code)
+		}
+	})
+}
+
+// @ac AC-32
+func TestSelectedSyncTestedRevision(t *testing.T) {
+	t.Run("spec-sync/AC-32/only a clean checkout supplies a tested revision", func(t *testing.T) {
+		dir := selectedSyncWorkspace(t)
+		t.Setenv("GOWORK", "off")
+		t.Setenv("GOFLAGS", "")
+		t.Setenv("GOENV", "off")
+		env := hermeticGitEnv(t)
+		mustGit(t, dir, env, "init", "-q")
+		writeRawFile(t, dir, ".gitignore", "extra_test.go\n")
+		mustGit(t, dir, env, "add", "-f", ".")
+		mustGit(t, dir, env, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
+		head := strings.TrimSpace(mustGit(t, dir, env, "rev-parse", "HEAD"))
+		doc, _ := selectedSyncProbe(t, dir, 0, "spec-coverage:AC-83", "--run")
+		if doc.Execution.Revision != head {
+			t.Fatalf("clean tested revision %q, want %q", doc.Execution.Revision, head)
+		}
+		writeRawFile(t, dir, "extra_test.go", "package parcel\nconst TestInput = 42\n")
+		doc, _ = selectedSyncProbe(t, dir, 0, "spec-coverage:AC-83", "--run")
+		if doc.Execution.Revision != "" {
+			t.Fatalf("ignored Go test input absent from commit %s", doc.Execution.Revision)
 		}
 	})
 }
