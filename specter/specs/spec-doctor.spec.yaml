@@ -1,6 +1,6 @@
 spec:
   id: spec-doctor
-  version: "5.1.0"
+  version: "5.3.0"
   status: draft
   tier: 2
 
@@ -175,6 +175,16 @@ spec:
         read. Apply spec-security C-01 to non-regular targets, growth during the read and
         skip warnings, and continue scanning the remaining files.
       type: security
+      enforcement: error
+
+    - id: C-20
+      description: Doctor MUST offer a versioned JSON health report with the text mode's exit status and deterministic findings. Parse findings identify the workspace-relative file, rule, field path and message. Health checks retain their status. A drift summary does not duplicate member findings.
+      type: technical
+      enforcement: error
+
+    - id: C-21
+      description: Doctor MUST compare a saved JSON health report against current findings and report new, fixed and unchanged findings. Moving an error to another line leaves its identity unchanged. Malformed and incompatible baselines fail explicitly. Baseline comparison and JSON reporting are read-only diagnostic modes.
+      type: technical
       enforcement: error
 
   acceptance_criteria:
@@ -702,6 +712,39 @@ spec:
       references_constraints: [C-15, C-17]
       priority: high
 
+    - id: AC-42
+      description: The drift note names the first pattern in report order that covers every discovered spec when there are at least two.
+      inputs:
+        workspace: Two specs each have an extra field under spec. One also lacks status, tier and context.
+        control: Two failing specs have no shared error pattern.
+      expected_output:
+        shared_error: The note names additionalProperties at spec although required has more occurrences.
+        control: The command lists the patterns and omits the drift note.
+      references_constraints: [C-09]
+      priority: high
+
+    - id: AC-43
+      description: Doctor JSON preserves health status and emits distinct parse findings deterministically.
+      inputs:
+        invalid: A spec missing three required fields.
+        valid: A workspace passing every mandatory health check.
+      expected_output:
+        invalid: Exit 1 with three parse findings, in the same order on successive runs.
+        valid: Exit 0 with JSON check statuses.
+      references_constraints: [C-20]
+      priority: high
+
+    - id: AC-44
+      description: Doctor compares baseline findings by identity and rejects invalid baseline input.
+      inputs:
+        change: Repair one invalid file, add another, and move an unchanged error down one line.
+        invalid_baseline: A coverage report or truncated JSON document.
+      expected_output:
+        diff: The repaired finding is fixed, the added finding is new and the moved finding is unchanged. Current health determines the exit code.
+        invalid_baseline: Exit 1 with a baseline diagnostic.
+      references_constraints: [C-21]
+      priority: high
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
@@ -714,6 +757,16 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "5.3.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: Define machine-readable health findings and baseline comparisons.
+    - version: "5.2.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: Check all error patterns for schema drift, keeping their existing report order.
     - version: "5.1.0"
       date: "2026-12-11"
       author: specter-team

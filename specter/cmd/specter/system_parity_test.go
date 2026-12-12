@@ -79,10 +79,16 @@ func systemInvocation(t *testing.T, dir, command, mode string) (args []string, w
 	result := passedResult
 	switch mode {
 	case "clean":
+		if command == "doctor" {
+			witness = "All 1 spec(s) meet coverage thresholds"
+		}
 		if command == "explain" {
 			args = append(args, "sample")
 			witness = "AC-01"
 		}
+	case "invalid doctor baseline":
+		writeRawFile(t, dir, "invalid-baseline.json", "{}")
+		return append(args, "--diff", "invalid-baseline.json"), "expected a saved doctor --json report"
 	case "unknown spec":
 		args = append(args, "missing-spec")
 		witness = "not found"
@@ -160,6 +166,9 @@ func systemInvocation(t *testing.T, dir, command, mode string) (args []string, w
 	case "below tier threshold":
 		sample = systemSample("sample", "AC-01", "AC-02")
 		witness = "1 spec(s) below coverage threshold"
+		if command == "doctor" {
+			witness = "1 spec(s) below tier coverage threshold"
+		}
 	case "mandatory annotation absent":
 		sample = strings.Replace(systemSample("sample", "AC-01", "AC-02"), "coverage_threshold: 100", "coverage_threshold: 0", 1)
 		writeManifest(t, dir, systemManifest+"  annotation: {permissive: false}\n")

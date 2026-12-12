@@ -249,7 +249,7 @@ Generate a spec-to-test traceability matrix. Scans test files for `@spec` and `@
 **Synopsis:**
 
 ```
-specter coverage [--json] [--constraints] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
+specter coverage [<spec-id>[:<ac-id>]] [--json] [--constraints] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
 ```
 
 **Options:**
@@ -264,6 +264,33 @@ specter coverage [--json] [--constraints] [--failing] [--strict] [--scope <domai
 | `--strictness <level>` | manifest setting | Override `settings.strictness`. Values: `annotation`, `threshold`, `zero-tolerance`. `threshold` and `zero-tolerance` route through the same strict path as `--strict`: `.specter-results.json` is required (the error names the active mode and offers both remedies) and non-passed annotated ACs demote across all tiers. Because the manifest default is `threshold`, plain `specter coverage` behaves strictly unless `settings.strictness: annotation` is set. `annotation` keeps structural annotation counting. `--strict` enables the same strict path and is equivalent to `--strictness threshold` under the default manifest strictness; it does not override a manifest-set level (a `zero-tolerance` manifest keeps its zero-tolerance gates under `--strict`, and `--strict` with `strictness: annotation` is an error). |
 | `--tests <glob>` | auto-discover | Glob pattern for test files. Default discovers `*.test.ts`, `*.test.js`, `*.test.py`, `*_test.go`, `*_test.py`. |
 | `--quiet` | none | Suppress per-AC source-only hints under `--strict`. JSON output still includes `diagnostic_hints`. |
+
+**Inspect one requirement**
+
+```bash
+specter coverage spec-coverage:AC-83
+specter coverage spec-coverage --json
+```
+
+A selector limits the coverage policy to the named criterion or every
+criterion in the named spec. The report shows each criterion's definition,
+cited constraints, and linked test locations. For each matching result in
+`.specter-results.json`, it shows the recorded outcome, stream, evidence
+source, and the entry's optional `tested_revision`. An absent revision reads
+as unknown. The command reads existing evidence and executes zero tests.
+
+Under annotation policy, a source link can count toward coverage while the
+recorded result is still missing. Under threshold policy, a missing artifact
+produces `NOT MEASURED` and leaves source links visible. A valid artifact
+with no matching result produces a measured verdict under the selected
+policy. An unknown or ambiguous selector exits nonzero and identifies the
+selection error.
+
+The selected JSON document includes `scope`, `target`, `criteria`,
+`policy`, and `test_execution.tests_run`. Each criterion groups its definition,
+`linked_tests`, `recorded_results`, `policy_status`, and `missing` evidence.
+A refusal includes `stop_reason`. Without an operand the command emits the
+workspace matrix.
 
 **Annotation format:**
 
@@ -506,13 +533,36 @@ Run the full validation pipeline: parse → resolve → check → coverage. Exit
 **Synopsis:**
 
 ```
-specter sync [--json] [--tests <glob>] [--only <phase>] [--strict] [--strictness <level>]
+specter sync [<spec-id>[:<ac-id>]] [--run] [--json] [--tests <glob>] [--only <phase>] [--strict] [--strictness <level>]
 ```
+
+`specter sync spec-coverage:AC-83` follows the selected requirement through
+parse, resolve, check and coverage. Each phase reports its status. The report
+shows the requirement, its source location and its citations. Coverage identifies
+the recorded results used. The test count is zero for this invocation.
+
+Add `--run` to obtain fresh Go evidence. Specter selects literal named
+subtests in active `_test.go` files whose source annotations and runner names
+link to the selected criterion. For a whole spec, each criterion needs a
+supported link. Each selected subtest runs through `go test -json -count=1`
+in its package. The package's normal startup, test parent and any selected
+descendants can also run. The report labels observed test names and outcomes
+as target or wider, gives the count of observed starts, and identifies an
+incomplete event stream. The tested Git revision is available when the
+worktree stays at the same clean revision, including ignored files. Go build
+flags, an active Go workspace or a local module replacement leave the revision
+unknown.
+
+A missing link, unsupported runner or registration, absent test event, skip,
+failure or interrupted runner prevents fresh verification. The fresh run
+uses in-memory results. Both modes preserve `.specter-results.json`.
+Scoped validation runs all four phases and stops at a blocker.
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
+| `--run` | With a spec or AC selector, run its linked Go subtests. |
 | `--json` | Output the pipeline result as JSON. |
 | `--tests <glob>` | Glob pattern for test files. |
 | `--only <phase>` | Run only one phase: `parse`, `resolve`, `check`, or `coverage`. Prerequisites run without halting on failure. |
@@ -748,18 +798,35 @@ Run pre-flight project health checks before the full pipeline. Reports `PASS`, `
 **Synopsis:**
 
 ```
-specter doctor [--fix] [--dry-run] [--yes]
+specter doctor [--json] [--diff <baseline.json>]
+specter doctor --fix [--dry-run] [--yes]
 ```
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
+| `--json` | Emit health checks and findings in a versioned JSON report. |
+| `--diff <baseline.json>` | Compare current findings with a saved `doctor --json` report. |
 | `--fix` | Apply known-safe schema-drift rewrites in place. Currently beta-gated. |
 | `--dry-run` | With `--fix`, print what would change without writing files. Skips the beta prompt. |
 | `--yes`, `-y` | Skip the `--fix` beta confirmation prompt for non-interactive use. |
 
 If the prompt receives no bytes before EOF, as with `specter doctor --fix </dev/null`, the command exits 1 and leaves all files unchanged. Use `--yes` to apply repairs in CI.
+
+Save the initial report before editing specs, then run the comparison:
+
+```sh
+specter doctor --json > before.json
+specter doctor --diff before.json
+```
+
+Text lists new and fixed findings and counts unchanged ones. Add `--json`
+to get all three lists. Parse findings match by workspace-relative file,
+rule, field path and message. Moving a finding to another line preserves the
+match. The drift summary adds no extra finding. Both modes exit 1 if any
+current health check fails, even when all findings are unchanged. Use
+`--fix` in a separate invocation.
 
 **Checks performed:**
 
@@ -848,6 +915,13 @@ specter explain <spec-id>[:<ac-id>] [--json]
 |----------|-------------|
 | `<spec-id>` | The spec ID to explain. Lists each criterion, its status and its annotating test files. |
 | `<spec-id>:<ac-id>` | Show one criterion and its annotating files, or an annotation example when it has none. |
+
+For a single criterion, the report shows its description, definition file and
+line, and the constraints it cites. A source location requires a matching
+`@spec` and `@ac` in the implementation file named by
+`generated_from.source_file`. The report lists each matching location. A
+criterion without that evidence has no implementation link. The test
+execution count is zero.
 
 The card and detail use the same coverage verdict. An annotated criterion with a failed result reads `UNCOVERED` in threshold mode and keeps its test paths. A declared annotation policy labels a criterion without a test `NO TEST`. If required results are missing, every criterion reads `NO RESULTS`, its known paths remain visible, and a successful explanation exits 0. Run `specter ingest`, or select structural coverage in the manifest when there is no declared annotation block.
 

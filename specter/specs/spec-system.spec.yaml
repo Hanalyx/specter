@@ -1,6 +1,6 @@
 spec:
   id: spec-system
-  version: "4.0.0"
+  version: "5.0.0"
   status: draft
   tier: 2
 
@@ -62,6 +62,7 @@ spec:
             check: check
             classify: classify BASE..HEAD for a committed docs-only change with --forbid implementation
             ingest: Run a passing JUnit file and separately merge its resulting artifact into a fresh output.
+            doctor: doctor in the measured workspace
             explain: explain sample in the measured workspace
             coverage: coverage --strictness threshold
             sync: sync --strictness threshold
@@ -85,6 +86,8 @@ spec:
             invalid YAML: unfinished mapping value [
             schema violation: remove spec.objective
             parse failure: discover the invalid YAML file
+          doctor:
+            invalid doctor baseline: Compare the current workspace with a JSON object lacking a doctor report header.
           resolver:
             duplicate spec ID: two different spec files declare sample
             missing dependency: sample depends on absent missing-spec
@@ -149,6 +152,13 @@ spec:
             cannot write output file: place a directory at the generated filename inside a writable
               output directory
         failure_modes:
+          doctor:
+            - no specs
+            - parse failure
+            - manifest rejected
+            - missing results
+            - below tier threshold
+            - invalid doctor baseline
           classify:
             - invalid range syntax
             - missing endpoint
@@ -391,6 +401,11 @@ spec:
       references_constraints: [C-01, C-03]
 
   changelog:
+    - version: "5.0.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: major
+      description: "Extend AC-01 to doctor health findings and rejected baseline input."
     - version: "4.0.0"
       date: "2026-12-02"
       author: specter-team

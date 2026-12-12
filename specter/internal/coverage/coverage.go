@@ -311,9 +311,8 @@ func SortParseErrors(errs []ParseErrorEntry) []ParseErrorEntry {
 }
 
 // SummarizeParseErrors groups a flat list of parse errors by (type, path).
-// Patterns are returned sorted by count desc so the most widespread issue
-// surfaces first. The top pattern plus total-file count is usually enough
-// to name schema drift without further analysis.
+// Patterns are ranked by occurrence count. One file can contribute several
+// occurrences of the same pattern.
 //
 // C-37: the order is total, not just by count. Ties break by type ascending
 // and then by path ascending, and the file list inside each pattern is sorted
@@ -365,6 +364,19 @@ func SummarizeParseErrors(errs []ParseErrorEntry) []ParseErrorPattern {
 	return out
 }
 
+// SharedParseErrorPattern returns the first ranked pattern present in every
+// file in a population of two or more files.
+func SharedParseErrorPattern(patterns []ParseErrorPattern, fileCount int) *ParseErrorPattern {
+	if fileCount >= 2 {
+		for i := range patterns {
+			if len(patterns[i].Files) == fileCount {
+				return &patterns[i]
+			}
+		}
+	}
+	return nil
+}
+
 type CoverageSummary struct {
 	TotalSpecs       int `json:"total_specs"`
 	FullyCovered     int `json:"fully_covered"`
@@ -391,7 +403,7 @@ type CoverageSummary struct {
 // the string. Only specter coverage drops them, through
 // ExtractAnnotationsChecked (C-53).
 func ExtractAnnotations(fileContent, filePath string) []AnnotationMatch {
-	matches, _ := scanAnnotations(fileContent, filePath)
+	matches, _ := scanAnnotations(fileContent, filePath, nil)
 	return matches
 }
 
@@ -410,17 +422,37 @@ type UnclosedRawString struct {
 // template literal or Python triple-quoted string is outside C-53 and
 // returns its annotations as before.
 func ExtractAnnotationsChecked(fileContent, filePath string) ([]AnnotationMatch, *UnclosedRawString) {
-	matches, open := scanAnnotations(fileContent, filePath)
+	matches, open := scanAnnotations(fileContent, filePath, nil)
 	if open != nil {
 		return nil, open
 	}
 	return matches, nil
 }
 
+// ExtractEvidenceAnnotations retains every source location for a scoped report.
+// Ordinary coverage needs just one annotation per file and criterion, but two
+// tests in the same file may independently link to the same requirement.
+func ExtractEvidenceAnnotations(content, path string) ([]AnnotationMatch, *UnclosedRawString) {
+	var links []AnnotationMatch
+	matches, open := scanAnnotations(content, path, func(spec, ac string, line int) {
+		links = append(links, AnnotationMatch{File: path, SpecID: spec, ACIDs: []string{ac}, Lines: map[string]int{ac: line}})
+	})
+	if open != nil {
+		return nil, open
+	}
+	// A spec-only marker still contributes to workspace annotation discovery.
+	for _, match := range matches {
+		if len(match.ACIDs) == 0 {
+			links = append(links, match)
+		}
+	}
+	return links, nil
+}
+
 // scanAnnotations reads the annotations in one test file. For a Go file
 // whose scan ends inside a raw string, it also reports where that string
 // opens.
-func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *UnclosedRawString) {
+func scanAnnotations(fileContent, filePath string, observe func(string, string, int)) ([]AnnotationMatch, *UnclosedRawString) {
 	matchMap := make(map[string]map[string]bool)
 	// lineMap[spec_id][ac_id] → 1-based line number of the first @ac
 	// occurrence for that pair. Spec-coverage C-28 (v0.12 / GH #80) uses
@@ -472,6 +504,9 @@ func scanAnnotations(fileContent, filePath string) ([]AnnotationMatch, *Unclosed
 					for j, acID := range record.Raw {
 						if !record.Valid[j] {
 							continue
+						}
+						if observe != nil {
+							observe(currentSpecID, acID, lineNum)
 						}
 						matchMap[currentSpecID][acID] = true
 						// First occurrence wins, including after reselecting a spec.
