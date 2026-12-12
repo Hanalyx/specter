@@ -92,3 +92,23 @@ func TestExplainImplementationEvidence(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-26
+func TestExplainReportsEveryImplementationLine(t *testing.T) {
+	t.Run("spec-explain/AC-26/distinct lines and incomplete scans", func(t *testing.T) {
+		dir := t.TempDir()
+		writeSpec(t, dir, "parcel.spec.yaml", explainLinkSpec()+"\n  generated_from: {source_file: src/parcel.go}\n")
+		const source = "package parcel\n// @spec parcel\n// @ac AC-01 AC-01\nconst One = 1\n// @ac AC-01\nconst Two = 2\n"
+		writeRawFile(t, dir, "src/parcel.go", source)
+		doc := explainRowDoc(t, dir, "parcel:AC-01")
+		implementation := doc["implementation"].(map[string]any)
+		locs := jsonObjects(t, implementation, "locations", 2)
+		sameEvidence(t, locs[0]["line"], 3.0)
+		sameEvidence(t, locs[1]["line"], 5.0)
+		writeRawFile(t, dir, "src/parcel.go", source+"var broken = `\n")
+		doc = explainRowDoc(t, dir, "parcel:AC-01")
+		impl := doc["implementation"].(map[string]any)
+		sameEvidence(t, impl["status"], "unavailable")
+		sameEvidence(t, impl["locations"], []any{})
+	})
+}

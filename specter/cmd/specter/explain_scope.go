@@ -98,7 +98,12 @@ func implementationEvidence(workspace string, spec *schema.SpecAST, acID string,
 		result.Status = "unavailable"
 		return result
 	}
-	for _, match := range coverage.ExtractAnnotations(string(data), source) {
+	matches, incomplete := coverage.ExtractEvidenceAnnotations(string(data), source)
+	if incomplete != nil {
+		result.Status = "unavailable"
+		return result
+	}
+	for _, match := range matches {
 		if line := match.Lines[acID]; match.SpecID == spec.ID && line > 0 {
 			result.Status = "linked"
 			result.Locations = append(result.Locations, implementationLocation{
@@ -106,6 +111,7 @@ func implementationEvidence(workspace string, spec *schema.SpecAST, acID string,
 			})
 		}
 	}
+	result.Locations = slices.Compact(result.Locations) // repeated tokens on the same source line
 	return result
 }
 
