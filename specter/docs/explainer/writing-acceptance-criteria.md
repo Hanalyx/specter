@@ -226,11 +226,9 @@ everything Tier 1 produces a wall of failures nobody can act on. Marking
 everything Tier 3 produces a green build that proves very little. The defaults
 are overridable per spec with `coverage_threshold`.
 
-One trap in that override. `coverage_threshold: 0` is schema-valid but does not
-mean zero. The code reads it as unset and falls back to the tier default, so a
-Tier 1 spec set to `0` gets 100 instead of the loosest possible setting. A
-negative value is rejected at parse, so `0` is the only value that surprises you.
-If you want a low bar, write `1`.
+Omit `coverage_threshold` to inherit the configured tier threshold. Set
+`coverage_threshold: 0` to permit zero percent coverage for that spec.
+An explicit zero survives `specter init --refresh`.
 
 ## Rule 7: know what `approval_gate` does and when
 
