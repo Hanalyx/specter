@@ -31,7 +31,7 @@ func TestParcel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer listener.Close()
+		defer func() { _ = listener.Close() }()
 		t.Setenv("SPECTER_FIXTURE_LISTENER", listener.Addr().String())
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
@@ -47,7 +47,7 @@ func TestParcel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		cancel()
 		if err := <-done; err == nil || execution.Complete {
 			t.Fatal("interruption should be incomplete", err, execution)
