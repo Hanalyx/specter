@@ -50,12 +50,27 @@ describe('[spec-vscode/AC-118] Tier 1 evidence intake', () => {
     expect(store.get('/b')?.entries[0]).toHaveProperty('tier1Evidence.criticalPassed', 0);
   });
 
+  it('looks up IDs without JavaScript object-key collisions and ignores extra fields', async () => {
+    await receive(store, '/a', {
+      ...report, entries: [{ ...entry, spec_id: 'constructor' }],
+      tier1_evidence: [{ ...evidence, spec_id: 'constructor', future_criterion_count: 99 }],
+    });
+    expect(store.get('/a')?.entries[0]).toHaveProperty('tier1Evidence.specID', 'constructor');
+    expect(store.get('/a')?.entries[0]).not.toHaveProperty('tier1Evidence.future_criterion_count');
+  });
+
   it.each([
     ['missing evidence', { ...report, tier1_evidence: null }],
     ['unrelated spec', { ...report, tier1_evidence: [{ ...evidence, spec_id: 'other' }] }],
     ['unmeasured refusal', { ...report, stop_reason: { kind: 'unmet_precondition', message: 'Missing results' }, tier1_evidence: [evidence] }],
     ['lower tier', { ...report, entries: [{ ...entry, tier: 2 }], tier1_evidence: [evidence] }],
     ['missing count', { ...report, tier1_evidence: [{ ...evidence, critical_passed: undefined }] }],
+    ['unrecognized threshold source', { ...report, tier1_evidence: [{ ...evidence, threshold_source: 'future' }] }],
+    ['non-numeric threshold', { ...report, tier1_evidence: [{ ...evidence, threshold: '50' }] }],
+    ['fractional count', { ...report, tier1_evidence: [{ ...evidence, critical_passed: 0.5 }] }],
+    ['negative count', { ...report, tier1_evidence: [{ ...evidence, critical_passed: -1 }] }],
+    ['count above total', { ...report, tier1_evidence: [{ ...evidence, critical_passed: 4 }] }],
+    ['ambiguous spec entry', { ...report, entries: [entry, entry], tier1_evidence: [evidence] }],
     ['ambiguous evidence', { ...report, tier1_evidence: [evidence, { ...evidence, critical_passed: 0 }] }],
   ])('clears a previous advisory on %s', async (_label, doc) => {
     await receive(store, '/a', { ...report, tier1_evidence: [evidence] });
