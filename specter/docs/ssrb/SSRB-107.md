@@ -1,8 +1,12 @@
 # SSRB-107: Keep, replace, or retire `constraint.validation`
 
-Status: ACCEPT (evidence policy). NEEDS-DESIGN (typed comparisons and validation retirement).
+| Decision | Status |
+|---|---|
+| Per-constraint evidence policy | ACCEPT. Shipped in v0.16.0. |
+| Retirement of `constraint.validation` | ACCEPT. Warn starting in v0.17.0 and remove in v1.0.0. |
+| Typed comparisons on criterion examples | NEEDS-DESIGN. Section 6 describes the proposal. |
 
-Decided: 2026-11-29 for the evidence policy.
+Decided: 2026-11-29 for the evidence policy and 2026-12-11 for validation retirement.
 Source: design review of `constraint.validation` before the schema lock
 
 ## 1. Request
@@ -310,11 +314,11 @@ The maintainer accepts the evidence policy in section 6. Ship the fields with or
 
 Exercise one constraint through omission, a waiver with its reason, and required evidence. An undated gated criterion appears as a missing approval in all three states. A missing run appears as a gap only when evidence is required. Each edit preserves the ordinary coverage verdict and exit code. For a required constraint with no citing criterion, the report lists one missing item with `kind: citation` and omits its `ac_id`.
 
-The typed comparison remains open, including the two successful outcomes in section 6. Section 7.1 records the separate recommendation on retiring `validation`.
+The typed comparison remains open, including the two successful outcomes in section 6.
 
-### 7.1 Recommendation: retire `constraint.validation`
+### 7.1 Retirement of `constraint.validation`
 
-This is a recommendation for the maintainer's decision. It does not change the status above.
+On 2026-12-11 the maintainer approved deprecation in v0.17.0 and removal in v1.0.0. From v0.17.0 through the last pre-1.0 release, Specter will accept existing declarations and warn authors how to migrate.
 
 **The deciding question.** What can a reader reliably learn from `constraint.validation` that the constraint and its linked criteria do not already say? The object can preserve source details, but a reader cannot consistently interpret them without the original context. Running `specter reverse` on small synthetic Go, TypeScript, and Python sources shows why.
 
@@ -332,7 +336,7 @@ Authors can lose detail the object holds alone. Python `Field(min_length=8)` pro
 
 **Effect on existing specs.** Following SSRB-105, retire the object in two steps.
 
-1. **Deprecation release, to be selected by the maintainer: accept and warn.**
+1. **v0.17.0 begins the warning period.**
    - The parser still accepts the object and returns a warning for each affected constraint. The parser performs no I/O, so the CLI displays the warning, once per affected constraint. The warning gives the spec ID, the constraint ID, the field, the rule, the value, and the migration action, and says the object leaves the schema at v1.0.0.
    - An otherwise valid spec still exits 0. `specter parse --json` keeps the legacy object in its output and emits valid JSON.
    - The schema description and the reference call the object deprecated and stop claiming that `spec-check` evaluates it. The `spec-check` assumption that validation rules enable deterministic checking is removed.
@@ -342,8 +346,6 @@ Authors can lose detail the object holds alone. Python `Field(min_length=8)` pro
 - **Authored specs.** The author moves anything the object adds into the description, or into a criterion's example if a checker should read it. The warning shows the object's content, so nothing is lost silently. No automatic conversion is proposed, because `field` has no defined target.
 - **Generated specs.** A draft generated before the change becomes an authored spec once committed and follows the same path. Where its object leaves strictness or units ambiguous, such as `min: "17"`, the author consults the original source before rewriting the description. A draft generated after the change carries no object.
 - **Code and tests.** The change reaches the writer in `internal/reverse/reverse.go`, the enum check in `internal/schema/validate.go`, the parse hint in `internal/parser/humanize.go`, and the Go model. No parser fixture or reverse test asserts the emitted object today. New tests cover the warning, the description wording, and the removal message.
-
-**What the maintainer decides.** Whether to accept the retirement, and which release carries the warning. Accepting it does not decide the evidence policy or the typed comparison.
 
 ## 8. Reconsideration triggers
 
