@@ -16,6 +16,8 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 - `specter coverage` and `specter sync` show how many critical Tier 1 criteria have linked tests and how many have a recorded pass. Both commands warn when a spec or manifest lowers the effective Tier 1 threshold below 100%. ([Tier 1 evidence](https://github.com/Hanalyx/specter/commit/3895ca3))
 
+- In VS Code, the Coverage sidebar, Insights, and Explorer tooltip show the CLI's critical Tier 1 counts and threshold warnings. CodeLens shows each measured Tier 1 criterion's recorded outcome, including when it has no recorded result. ([editor coverage](https://github.com/Hanalyx/specter/commit/8538da4))
+
 - Run `specter coverage` or `specter sync` for one spec or acceptance criterion. For example, `specter coverage spec-coverage:AC-83 --json` shows the linked tests, recorded results, and applicable coverage verdict. `specter explain` now lists each cited constraint and any attributed source locations. ([source links](https://github.com/Hanalyx/specter/commit/0b64cfd), [coverage](https://github.com/Hanalyx/specter/commit/6eed31c))
 
 - Run `specter sync spec-coverage:AC-83 --run` to execute linked Go subtests. The report identifies which selected tests and wider tests actually ran. A skip, failure, missing target or incomplete run prevents a fresh pass. ([scoped sync](https://github.com/Hanalyx/specter/commit/48cb671))
