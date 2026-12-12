@@ -978,7 +978,9 @@ spec:
         spec or AC, and a distinct Run Linked Tests action for an explicit fresh
         scoped sync. A Coverage sidebar row selects its own target. From the
         command palette or spec editor, the user explicitly chooses a spec or AC
-        from its owning folder. Pass the exact selector as one CLI argument,
+        from its owning folder. If the spec is new or workspace coverage stopped
+        before measurement, the picker MUST allow an explicit selector and require
+        the user to choose the owning folder when ambiguous. Pass the exact selector as one CLI argument,
         use that folder's CLI and manifest directory, and retain the workspace's
         chosen policy. Present the target, command, folder, actual exit code and
         CLI report, including nonzero results. If the CLI cannot supply a scoped
@@ -4014,11 +4016,13 @@ spec:
         roots: "Folders A and B both contain a parcel spec with AC-02. Select B's parcel row and then B's AC-02 row. Repeat using the picker with B's spec open."
         verbs: [explain, check, coverage, sync]
         responses: "Valid selected reports at zero and nonzero exit, an older CLI that rejects the selector or returns a workspace document, and invalid JSON."
+        unavailable_measurement: "A new spec or a refusal leaves the picker without the desired target. Enter parcel:AC-02 explicitly; with no unambiguous owner, choose folder B."
       expected_output:
         selectors: "B's CLI receives parcel or parcel:AC-02 as a single selector in B's manifest directory. Each invocation requests JSON with the owning workspace policy."
         report: "For supported responses show folder B, the verb, exact selector, exit code and complete report. A nonzero verdict retains its diagnostic or refusal details."
         failed_invocation: "Incompatible responses and invalid JSON are identified as failures; no workspace fallback or successful selected verdict."
         cancellation: "Cancelling the target or action picker starts no CLI invocation."
+        explicit_selector: "The CLI in B evaluates the entered selector even without a measured row. Cancelling manual entry or the folder choice starts no invocation. A stale tree item still cannot be used."
         tests_run: 0
       references_constraints: [C-44]
       priority: high
