@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "13.2.0"
+  version: "14.0.0"
   status: draft
   tier: 2
 
@@ -3941,13 +3941,13 @@ spec:
         register the same command with an empty list and read it again.
       inputs:
         source: "vscode-extension/src/client.ts at build time; derive command names from the invocations."
-        current_invocations: [parse, check, coverage]
-        bypass: "Add a fourth queued call. Store [explain, --json, parcel] in a local array, run it and send stdout to the parse reader. Omit explain from the table."
-        explicit_flag: "Repeat the fourth call with --json=true."
+        current_invocations: [parse, check, coverage, explain, sync]
+        bypass: "Add an extra queued call. Store [unregistered, --json, parcel] in a local array, run it and send stdout to the parse reader. Omit unregistered from the table."
+        explicit_flag: "Repeat the extra call with --json=true."
         typed_constant: "In check(), pass const command: JsonCommand = 'check' to runJson."
         await_control: "On the same client source, await the registered check result inside the queue. Request check, coverage and check together."
         check_fixture: "Supply a nonzero exit with an error diagnostic carrying spec_id and constraint_id."
-        explain_fixture: "Supply a parcel document with spec_id and criteria but no errors key."
+        unregistered_fixture: "Supply a parcel document with spec_id and criteria but no errors key."
         incomplete_table: "Remove the coverage entry while retaining coverage in the command-name union."
         runtime_document: {label: sample}
         runtime_command: probe
@@ -3955,7 +3955,7 @@ spec:
         invoked_commands_equal_registered_keys: true
         reader_command_matches_invocation: true
         typed_constant_accepted: true
-        local_array_bypass: "The registration check rejects both spellings at the extra flag site. The wrong reader adds errors: [] to the explain document."
+        local_array_bypass: "The registration check rejects both spellings at the extra flag site. The wrong reader adds errors: [] to the unregistered command's document."
         await_control: "The registration check accepts the queued await form. Both forms issue check, coverage, check in order, with one active process per workspace. Their arguments, working directory and returned documents agree."
         build_with_incomplete_table: "TypeScript rejects the table and names the missing coverage entry."
         unregistered: {returned_document: false, error: "Unregistered JSON command: probe"}
@@ -4064,11 +4064,11 @@ spec:
       relationship: requires
 
   changelog:
-    - version: "13.2.0"
+    - version: "14.0.0"
       date: "2026-12-11"
       author: "specter-team"
-      type: minor
-      description: "Add criterion-specific sidebar links and scoped CLI actions from the spec editor and Coverage sidebar, including an explicit trusted test run."
+      type: major
+      description: "Add criterion-specific sidebar links and scoped CLI actions, including explicit trusted test runs. AC-117 now checks all five registered JSON verbs and uses a separate unregistered command for its negative control. The changed fixture inputs and outputs are classified as breaking."
     - version: "13.1.0"
       date: "2026-12-11"
       author: "specter-team"
