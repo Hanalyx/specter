@@ -230,6 +230,14 @@ Omit `coverage_threshold` to inherit the configured tier threshold. Set
 `coverage_threshold: 0` to permit zero percent coverage for that spec.
 An explicit zero survives `specter init --refresh`.
 
+In threshold mode, suppose a Tier 1 spec has two critical criteria with linked
+tests. The recorded result for AC-01 is `passed` and the result for AC-02 is
+`failed`. At the default threshold of 100%, the spec fails. A per-spec
+`coverage_threshold: 50` lets it pass with one of two criteria covered. The
+same applies when the spec inherits `settings.coverage.tier1: 50`. To inspect
+the failing criterion, run `specter coverage <spec-id>:AC-02 --json` and read
+its linked tests and recorded results.
+
 ## Rule 7: know what `approval_gate` does and when
 
 `approval_gate: true` marks an AC as needing a human sign-off recorded in
