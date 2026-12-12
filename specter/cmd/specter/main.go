@@ -1717,15 +1717,18 @@ func refuseSyncDiscovery(jsonOutput bool, err error) error {
 }
 
 func syncCmd() *cobra.Command {
-	var jsonOutput bool
+	var jsonOutput, runTests bool
 	var testsGlob string
 	var onlyPhase string
 	var strict bool
 	var strictnessFlag string
 	cmd := &cobra.Command{
-		Use:   "sync",
+		Use:   "sync [<spec-id>[:<ac-id>]]",
 		Short: "Run full validation pipeline (parse + resolve + check + coverage)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 || runTests {
+				return runSelectedSync(cmd.Context(), args, selectedSyncOptions{json: jsonOutput, run: runTests, strict: strict, tests: testsGlob, only: onlyPhase, level: strictnessFlag})
+			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
 			if onlyPhase != "" && !validSyncPhases[onlyPhase] {
 				fmt.Fprintf(os.Stderr, "error: --only must be one of: parse, resolve, check, coverage\n")
@@ -1883,6 +1886,7 @@ func syncCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&runTests, "run", false, "Run selected Go subtests and report fresh execution evidence")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
 	cmd.Flags().StringVar(&testsGlob, "tests", "", "Glob pattern for test files")
 	cmd.Flags().StringVar(&onlyPhase, "only", "", "Run only this phase (parse|resolve|check|coverage); prerequisites run without halting")

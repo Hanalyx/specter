@@ -9,12 +9,13 @@ import (
 )
 
 type runnerRecord struct {
-	name, body  string
-	goName      bool
-	uncertain   bool
-	unsupported bool
-	start, end  int
-	children    []*runnerRecord
+	name, body            string
+	goName                bool
+	unknownGoRegistration bool
+	uncertain             bool
+	unsupported           bool
+	start, end            int
+	children              []*runnerRecord
 }
 
 func (r *runnerRecord) verdict(spec, ac string) reachVerdict {

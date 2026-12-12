@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.2.3"
+  version: "3.3.0"
   status: approved
   tier: 2
 
@@ -145,6 +145,33 @@ spec:
         Sync MUST apply the same strict promotion as standalone check. With --strict
         or settings.strict true, a domain conflict becomes a check error. A normal
         four-phase sync then stops at check and exits 1 before coverage.
+      type: technical
+      enforcement: error
+
+    - id: C-16
+      description: >-
+        A positional spec ID or spec-id:AC-id selects the full parse, resolve, check
+        and coverage pipeline. Use the scoped check definition and scoped coverage
+        evidence and policy for this target. Both formats identify the literal scope,
+        unique definition and references, phase statuses and reasons, verdict, and
+        test_execution.tests_run. Stop at a blocking phase. Without --run, label
+        recorded evidence and execute zero tests. Reject --only for a scoped full
+        validation, and --run without a selector. Preserve ordinary workspace sync.
+      type: technical
+      enforcement: error
+
+    - id: C-17
+      description: >-
+        With --run, select statically identifiable literal Go subtests from linked
+        source annotations for every selected criterion. Run exact names in the
+        corresponding workspace packages with caching disabled. Report each observed
+        test start, its package, name and terminal outcome, distinguish target from
+        wider executions including parents, and give the clean Git revision when
+        known. Fresh verification requires every expected test to start and pass and
+        every runner invocation to finish successfully. Missing or unsupported links,
+        zero matches, skips, failures, and interrupted or ambiguous executions cannot
+        pass. Mark incomplete observations explicitly. Use only fresh evidence in
+        this mode and leave the persisted results file unchanged in both modes.
       type: technical
       enforcement: error
 
@@ -586,7 +613,59 @@ spec:
       references_constraints: [C-14, C-15]
       priority: high
 
+    - id: AC-31
+      description: Report focused validation with recorded evidence and no execution.
+      inputs:
+        selector: parcel:AC-01 has a linked passing result and a sibling with no result.
+        cases: [selected criterion, selected spec, missing target, missing dependency]
+      expected_output:
+        report: Text and JSON name the same scope, objective or criterion, file, id line, references, phase outcomes and evidence source.
+        blocked: A missing dependency stops resolve and leaves check and coverage unrun.
+        execution: Zero tests run, regardless of recorded results.
+      references_constraints: [C-16]
+      priority: high
+
+    - id: AC-32
+      description: Run only linked literal Go subtests and expose wider parent execution.
+      inputs:
+        selection: spec-coverage:AC-83 links to a passing Go subtest; a sibling belongs to AC-84.
+        cases: [one criterion, whole spec, run from subdirectory]
+      expected_output:
+        fresh: Every selected subtest has an observed start and pass from a cache-disabled runner.
+        report: Both formats list exact observed names and outcomes, including parent tests, and the execution count.
+        sibling: The AC-84 subtest is absent from the AC-83 execution.
+      references_constraints: [C-16, C-17]
+      priority: high
+
+    - id: AC-33
+      description: Refuse fresh verification on failed or incomplete selections despite a recorded pass.
+      inputs:
+        cases: [failing subtest, runner exits before terminal evidence, missing link, unsupported runner, zero matching tests]
+        recorded: Previously passing selected and unrelated ACs.
+      expected_output:
+        verdict: Nonzero exit and blocking reason in text and JSON; no fresh pass.
+        interruption: Observed counts and uncertain outcomes are identified.
+        prior_results: The stored artifact retains its original bytes.
+      references_constraints: [C-16, C-17]
+      priority: critical
+
+    - id: AC-34
+      description: Reject incompatible operands and preserve unscoped validation.
+      inputs:
+        cases: [run without selector, partial phase with selector, malformed selector, unscoped sync]
+      expected_output:
+        invalid: Nonzero exit before test execution for the first three inputs.
+        compatibility: Unscoped sync retains its phase and exit contracts.
+      references_constraints: [C-16]
+      priority: high
+
   changelog:
+    - version: "3.3.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Specify scoped validation and opt-in fresh Go subtest evidence."
+
     - version: "3.2.3"
       date: "2026-12-03"
       author: "specter-team"
