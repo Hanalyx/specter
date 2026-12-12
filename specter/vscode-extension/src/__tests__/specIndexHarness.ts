@@ -411,6 +411,12 @@ export class CliStandIn {
    */
   readonly overlaps: string[] = [];
 
+  private readonly selectedScripts = new Map<string, Answer>();
+
+  selectedReturns(cwd: string, verb: string, selector: string, stdout: string, exitCode: number): void {
+    this.selectedScripts.set(JSON.stringify([cwd, verb, selector]), { kind: 'exit', stdout, stderr: '', exitCode });
+  }
+
   private readonly coverageScripts = new Map<string, Answer>();
   private readonly parseScripts = new Map<string, Answer>();
   private readonly diffScripts = new Map<string, Answer>();
@@ -764,6 +770,12 @@ export class CliStandIn {
     const [command] = request.args;
     const json = request.args.includes('--json');
 
+    if (json) {
+      for (const arg of request.args.slice(1)) {
+        const answer = this.selectedScripts.get(JSON.stringify([request.cwd, command, arg]));
+        if (answer) return answer;
+      }
+    }
     if (command === 'coverage' && json) {
       request.command = 'coverage';
       return this.coverageScripts.get(request.cwd) ?? unrecognized('no coverage report is scripted for this directory');
@@ -1428,6 +1440,9 @@ export class HostStandIn {
    */
   readonly notifications: NotificationRecord[] = [];
   readonly outputLines: string[] = [];
+  readonly outputs = new Map<string, string[]>();
+  trusted = true;
+  readonly pickChoices: Array<(items: Array<{ label: string; description?: string; detail?: string }>) => unknown> = [];
   /** Every status bar item created, in order. Tests read `text`. */
   readonly statusBarItems: StatusBarRecord[] = [];
   readonly fileDecorations: Array<{ provideFileDecoration(uri: Uri): { tooltip: string } | undefined }> = [];
@@ -1818,11 +1833,18 @@ export class HostStandIn {
         get visibleTextEditors() {
           return host.visibleEditors;
         },
-        createOutputChannel: () => ({
-          appendLine: (line: string) => void host.outputLines.push(line),
-          show: () => undefined,
-          dispose: () => undefined,
-        }),
+        createOutputChannel: (name: string) => {
+          const lines: string[] = [];
+          host.outputs.set(name, lines);
+          return {
+            appendLine: (line: string) => { lines.push(line); host.outputLines.push(line); },
+            clear: () => { lines.length = 0; },
+            show: () => undefined,
+            dispose: () => undefined,
+          };
+        },
+        showQuickPick: async (items: Array<{ label: string; description?: string; detail?: string }>) =>
+          host.pickChoices.shift()?.(items),
         showInformationMessage: message('information'),
         showWarningMessage: message('warning'),
         showErrorMessage: message('error'),
@@ -1882,6 +1904,7 @@ export class HostStandIn {
       },
 
       workspace: {
+        get isTrusted() { return host.trusted; },
         get workspaceFolders() {
           return host.folders.length > 0 ? host.folders : undefined;
         },
