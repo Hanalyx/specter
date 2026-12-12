@@ -66,13 +66,14 @@ func observeEvidence(t *testing.T, dir, selector, mode string, exit int, text ..
 func TestScopedCoverageRecords(t *testing.T) {
 	t.Run("spec-coverage/AC-105/selected evidence from a nested directory", func(t *testing.T) {
 		dir := evidenceFixture(t)
+		writeRawFile(t, dir, "test/parcel_test.go", "package test\n// @spec parcel\n// @ac AC-01\nfunc TestFirst() {}\n\n// @ac AC-01\nfunc TestSecond() {}\n")
 		writeRawFile(t, dir, ".specter-results.json", `{"results":[{"spec_id":"parcel","ac_id":"AC-01","status":"failed","stream":"unit","tested_revision":"deadbeef"},{"spec_id":"parcel","ac_id":"AC-01","status":"errored","stream":"integration"},{"spec_id":"parcel","ac_id":"AC-02","status":"passed"}]}`)
 		doc := observeEvidence(t, filepath.Join(dir, "nested"), "parcel:AC-01", "threshold", 1, "handles it correctly", "Defined in s.spec.yaml:12 · cites C-01", "test/parcel_test.go:3", "failed", "errored", "deadbeef", "revision unknown", ".specter-results.json", "FAIL")
 		if doc.Policy.Status != "fail" || doc.Policy.Strictness != "threshold" || doc.Target == nil || doc.Target.Source.Line != 12 || len(doc.Criteria) != 1 {
 			t.Fatalf("wrong selected report: %+v", doc)
 		}
 		row := doc.Criteria[0]
-		if row.AC != "AC-01" || row.Source.File != "s.spec.yaml" || row.Source.Line != 12 || len(row.Links) != 1 || row.Links[0].Path != "test/parcel_test.go" || row.Links[0].Line != 3 || len(row.Runs) != 2 {
+		if row.AC != "AC-01" || row.Source.File != "s.spec.yaml" || row.Source.Line != 12 || len(row.Links) != 2 || row.Links[1].Line != 6 || row.Links[0].Path != "test/parcel_test.go" || row.Links[0].Line != 3 || len(row.Runs) != 2 {
 			t.Fatalf("wrong row %+v", row)
 		}
 		seen := map[string]bool{}
