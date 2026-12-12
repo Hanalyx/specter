@@ -65,7 +65,7 @@ func CountNonPassed(results *ResultsFile) int {
 	}
 	nonPassed := make(map[string]bool)
 	for _, r := range results.Results {
-		if entryStatus(r) == "passed" {
+		if r.StatusOf() == "passed" {
 			continue
 		}
 		nonPassed[r.SpecID+"/"+r.ACID] = true
