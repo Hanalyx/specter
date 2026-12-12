@@ -1430,6 +1430,7 @@ export class HostStandIn {
   readonly outputLines: string[] = [];
   /** Every status bar item created, in order. Tests read `text`. */
   readonly statusBarItems: StatusBarRecord[] = [];
+  readonly fileDecorations: Array<{ provideFileDecoration(uri: Uri): { tooltip: string } | undefined }> = [];
   /** Every tree view created or tree data provider registered, in order. */
   readonly treeViews: TreeViewRecord[] = [];
   /** Every decoration type created, in order. */
@@ -1857,7 +1858,10 @@ export class HostStandIn {
           host.decorationTypes.push(type);
           return type;
         },
-        registerFileDecorationProvider: () => disposable(),
+        registerFileDecorationProvider: (provider: typeof host.fileDecorations[number]) => {
+          host.fileDecorations.push(provider);
+          return disposable();
+        },
         createTerminal: () => ({ show: () => undefined, sendText: () => undefined, dispose: () => undefined }),
         createWebviewPanel: (viewType: string, title: string) => {
           const panel = {
