@@ -639,9 +639,9 @@ A shape is required rather than left to the implementation because asserting onl
         and never reaches the threshold gate at all. This is the precedence
         lesson already recorded for the streams gate.
 
-        Text compatibility is asserted against a baseline pinned in the
-        repository, not by comparing two builds by hand. A manual comparison
-        binds nothing once the person who ran it moves on.
+        The pinned text baselines include the C-55 evidence line for each
+        measured Tier 1 spec. They preserve the existing report, diagnostics,
+        and exit code for each scenario, including refusals before measurement.
       inputs:
         manifest_failure: "a specter.yaml the manifest loader rejects"
         invalid_strictness: "--strictness bogus"
@@ -669,7 +669,7 @@ A shape is required rather than left to the implementation because asserting onl
         text_output_byte_identical_to_a_pinned_baseline: true
         render_owner_functions: 1
         command_encodes_directly_at_zero_sites: true
-      references_constraints: ["C-10"]
+      references_constraints: ["C-10", "C-55"]
       priority: critical
 
     - id: AC-11
