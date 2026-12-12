@@ -4,7 +4,6 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -69,15 +68,10 @@ func (r *scopedCoverage) refuse(kind coverage.StopKind, message string) (*scoped
 // Read only the workspace artifact, including when invoked from a subdirectory.
 // An unreadable, empty or malformed artifact cannot certify a result.
 func readSelectedResults(workspace string) (*coverage.ResultsFile, error) {
-	f, err := os.Open(filepath.Join(workspace, ".specter-results.json"))
+	data, err := readBoundedRegularFile(filepath.Join(workspace, ".specter-results.json"), coverage.MaxResultsFileBytes)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, coverage.MaxResultsFileBytes+1))
 	if err != nil {
 		return nil, err
 	}
@@ -286,6 +280,12 @@ func buildScopedCoverage(input resolver.SpecInput, t checker.Target, workspace s
 			row.Missing = append(row.Missing, "recorded_result")
 		}
 		r.Criteria = append(r.Criteria, row)
+	}
+	if res.Mode.ZeroTolerance && len(annotations) == 0 {
+		for i := range r.Criteria {
+			r.Criteria[i].PolicyStatus = "not_measured"
+		}
+		return r.refuse(coverage.StopUnmetPrecondition, "zero-tolerance strictness requires at least one annotated test file")
 	}
 	if res.MissingResults {
 		return r.refuse(coverage.StopUnmetPrecondition, res.MissingResultsHint(true, m.HasAnnotationPolicy()))

@@ -434,11 +434,17 @@ func ExtractAnnotationsChecked(fileContent, filePath string) ([]AnnotationMatch,
 // tests in the same file may independently link to the same requirement.
 func ExtractEvidenceAnnotations(content, path string) ([]AnnotationMatch, *UnclosedRawString) {
 	var links []AnnotationMatch
-	_, open := scanAnnotations(content, path, func(spec, ac string, line int) {
+	matches, open := scanAnnotations(content, path, func(spec, ac string, line int) {
 		links = append(links, AnnotationMatch{File: path, SpecID: spec, ACIDs: []string{ac}, Lines: map[string]int{ac: line}})
 	})
 	if open != nil {
 		return nil, open
+	}
+	// A spec-only marker still contributes to workspace annotation discovery.
+	for _, match := range matches {
+		if len(match.ACIDs) == 0 {
+			links = append(links, match)
+		}
 	}
 	return links, nil
 }
