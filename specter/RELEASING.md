@@ -54,11 +54,21 @@ Open the Output panel from the View menu and pick Specter in its dropdown, or ru
 
 A person reproduces the change in a live VS Code window and confirms it matches intent. A test report or an agent's statement does not satisfy this step. This step did not exist during the v0.8.x releases, which is why the gate exists.
 
+Before publication, commit a sign-off under
+`docs/release-testing/vscode-X.Y.Z.md`. Record the verifier, date, VS Code
+version, candidate commit SHA, VSIX filename and SHA-256. List the workspaces,
+checks and observed results from steps 2 through 6. Take the checksum from the
+package you installed. Run `sha256sum <vsix-file>` on Linux or
+`shasum -a 256 <vsix-file>` on macOS.
+
 ### 8. Only then run `vsce publish`
 
 For non-trivial changes (schema shifts, new UI surfaces, binary-download code, new CLI flags), publish as `--pre-release` first. Keep it on the pre-release channel long enough for issues to surface before you promote it to stable.
 
-Stable-only publishes are reserved for small, low-risk patches.
+Stable-only publishes are reserved for small, low-risk patches. Match the
+package checksum to the sign-off before publishing. A rebuild needs its own
+verification. Run the publish command from `specter/vscode-extension/` using
+the recorded VSIX path.
 
 ```bash
 # Non-trivial: prefer pre-release first

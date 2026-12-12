@@ -1,4 +1,4 @@
-.PHONY: build test test-race lint fmt fmt-check vulncheck check clean dogfood dogfood-strict release-gate prerelease install-hooks version-sync publish-vscode release-check doc-style doc-style-changed doc-style-grades
+.PHONY: build test test-race lint fmt fmt-check vulncheck check clean dogfood dogfood-strict release-gate prerelease install-hooks version-sync release-check doc-style doc-style-changed doc-style-grades
 
 BINARY := bin/specter
 VERSION := $(shell cat VERSION 2>/dev/null || echo "dev")
@@ -83,17 +83,6 @@ version-sync:
 	@VER=$$(cat VERSION); \
 	node -e "const fs=require('fs'),p='vscode-extension/package.json',j=JSON.parse(fs.readFileSync(p));j.specterCli=j.specterCli||{};j.specterCli.default='$$VER';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');" && \
 	echo "Synced CLI default $$VER -> vscode-extension/package.json specterCli.default (the extension's own version is independent)"
-
-# Publish VS Code extension to Marketplace
-# Usage: VSCE_PAT=... make publish-vscode  (token from the environment only)
-publish-vscode:
-	@if [ -z "$$VSCE_PAT" ]; then \
-		echo "Set VSCE_PAT in the environment. The token is never passed on the command line."; \
-		exit 1; \
-	fi
-	$(MAKE) version-sync
-	cd vscode-extension && npm run build
-	cd vscode-extension && npx vsce publish
 
 clean:
 	rm -rf bin/ specter-linux-* specter-darwin-* specter-windows-*
@@ -198,10 +187,11 @@ release-check: prerelease
 	echo ""; \
 	echo "  5. Check the Output channel for unexplained red entries."; \
 	echo ""; \
-	echo "  6. Sign off."; \
+	echo "  6. Record your live sign-off, candidate SHA and VSIX SHA-256"; \
+	echo "     under docs/release-testing/ before publishing."; \
 	echo ""; \
 	echo "  7. Publish:"; \
-	echo "       npx vsce publish --packagePath $$VSIX"; \
+	echo "       Follow RELEASING.md step 8 for the verified package and channel."; \
 	echo "     For non-trivial changes, publish as --pre-release first."; \
 	echo ""; \
 	echo "Every step is mandatory. See RELEASING.md for the full gate."; \
