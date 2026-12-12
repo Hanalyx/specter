@@ -1960,7 +1960,6 @@ function renderInsightsHTML(input: RenderInsightsInput): string {
   const status = computeInsightsStatus({
     parseErrorCount: parseErrors.length,
     uncoveredCardCount: cards.length,
-    evidenceCount: input.evidence.length,
     refusalCount: input.refusedFolders.length,
     entryCount,
     specCandidatesCount,
