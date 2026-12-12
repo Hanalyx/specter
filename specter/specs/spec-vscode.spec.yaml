@@ -3945,7 +3945,8 @@ spec:
       inputs:
         folder_a: {spec_id: parcel, threshold: 100, threshold_source: default, weak_threshold: false, critical_total: 2, critical_linked: 2, critical_passed: 0}
         folder_b: {spec_id: parcel, threshold: 50, threshold_source: spec.coverage_threshold, weak_threshold: true, critical_total: 2, critical_linked: 2, critical_passed: 1}
-        a_criteria: [{ac_id: AC-01, status: covered, result_status: failed}, {ac_id: AC-02, status: covered, result_status: null}]
+        a_criteria: [{ac_id: AC-01, status: covered, result_status: null}, {ac_id: AC-02, status: covered, result_status: null}]
+        b_criteria: [{ac_id: AC-01, status: covered, result_status: passed}, {ac_id: AC-02, status: uncovered, result_status: failed}]
         legacy: "Measured entries without tier1_evidence."
         stopped: "A refusal for folder A with stop_reason and empty entries."
         lower_tier: "A measured Tier 2 spec without a Tier 1 evidence row."
@@ -3953,7 +3954,7 @@ spec:
         a_spec: "Linked critical ACs 2/2, recorded passes 0/2, with no weak-threshold warning."
         b_spec: "Linked critical ACs 2/2, recorded passes 1/2; warning names spec.coverage_threshold, 50% and the recommended 100%."
         status: "Coverage threshold status is identified as such. The two reports together have 4/4 linked critical ACs and 1/4 recorded passes."
-        code_lenses: "Folder A's covered AC-01 shows a recorded failure and its covered AC-02 shows no recorded result. A missing criterion row provides no result to display."
+        code_lenses: "Folder A's covered criteria show no recorded result. Folder B shows a recorded pass for covered AC-01 and a recorded failure for uncovered AC-02. A missing criterion row provides no result to display."
         unavailable: "A legacy or stopped report leaves no recorded counts or weak-threshold warning for its folder. The other folder keeps its evidence. The refusal remains visible."
         lower_tier: "No Tier 1 evidence is shown for the Tier 2 spec."
       references_constraints: [C-33, C-41, C-42]
