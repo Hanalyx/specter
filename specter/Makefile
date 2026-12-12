@@ -169,8 +169,8 @@ release-check: prerelease
 	echo ""; \
 	echo "Before running 'vsce publish', the human operator MUST:"; \
 	echo ""; \
-	echo "  1. Install locally:"; \
-	echo "       code --install-extension $$VSIX --force"; \
+	echo "  1. Select the channel and install the candidate (RELEASING.md step 2)."; \
+	echo "     The package above is for stable. Package with --pre-release for that channel."; \
 	echo ""; \
 	echo "  2. Reload VS Code and open a KNOWN-WORKING workspace"; \
 	echo "     (the specter/ repo itself)."; \

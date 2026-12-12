@@ -16,8 +16,27 @@ Every job in `ci.yml` passes in GitHub Actions. Required, and not sufficient on 
 
 ### 2. Install the packaged VSIX locally
 
+Run `make release-check` from `specter/`, then enter `vscode-extension/`.
+Choose the channel before installing the candidate. For a pre-release,
+package the extension with the pre-release marker:
+
 ```bash
-code --install-extension specter-vscode-X.Y.Z.vsix --force
+version=$(node -p "require('./package.json').version")
+VSIX="specter-vscode-${version}-pre.vsix"
+npx vsce package --pre-release --out "$VSIX"
+```
+
+For a stable candidate, use the stable package from `make release-check`:
+
+```bash
+version=$(node -p "require('./package.json').version")
+VSIX="specter-vscode-${version}.vsix"
+```
+
+Install the chosen package:
+
+```bash
+code --install-extension "$VSIX" --force
 ```
 
 A green test run is not the same as VS Code loading the package. The v0.6.5 VSIX shipped a stale `out/` directory, fixed in v0.6.6 (commit 0c28155); see GOTCHAS #1 and #2.
@@ -67,15 +86,15 @@ For non-trivial changes (schema shifts, new UI surfaces, binary-download code, n
 
 Stable-only publishes are reserved for small, low-risk patches. Match the
 package checksum to the sign-off before publishing. A rebuild needs its own
-verification. Run the publish command from `specter/vscode-extension/` using
+verification, including the stable package after a pre-release. Run the publish command from `specter/vscode-extension/` using
 the recorded VSIX path.
 
 ```bash
 # Non-trivial: prefer pre-release first
-npx vsce publish --packagePath specter-vscode-X.Y.Z.vsix --pre-release
+npx vsce publish --packagePath "$VSIX" --pre-release
 
 # Small low-risk patch (after pre-release has baked, or for trivial fixes)
-npx vsce publish --packagePath specter-vscode-X.Y.Z.vsix
+npx vsce publish --packagePath "$VSIX"
 ```
 
 ---
