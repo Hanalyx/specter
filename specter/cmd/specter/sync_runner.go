@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Hanalyx/specter/internal/checker"
@@ -138,7 +139,7 @@ func (pkg activeGoPackage) testOwners() (map[string][]string, error) {
 // Validate every source file before launching the first test. Build-tagged
 // alternatives can declare the same test name in different files.
 func runSelectedGo(ctx context.Context, workspace, specID string, plan []selectedGoTest, execution *selectedExecution) (*coverage.ResultsFile, error) {
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
@@ -245,6 +246,7 @@ func runOneGoTest(ctx context.Context, pkg activeGoPackage, name string, executi
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, "go", "test", "-mod=readonly", "-json", "-count=1", "-timeout=2m", "-run", strings.Join(parts, "/"), ".")
 	cmd.Dir = pkg.Dir
+	configureGoCancellation(cmd)
 	cmd.WaitDelay = 2 * time.Second
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
