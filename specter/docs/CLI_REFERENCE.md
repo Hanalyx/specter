@@ -748,18 +748,35 @@ Run pre-flight project health checks before the full pipeline. Reports `PASS`, `
 **Synopsis:**
 
 ```
-specter doctor [--fix] [--dry-run] [--yes]
+specter doctor [--json] [--diff <baseline.json>]
+specter doctor --fix [--dry-run] [--yes]
 ```
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
+| `--json` | Emit health checks and findings in a versioned JSON report. |
+| `--diff <baseline.json>` | Compare current findings with a saved `doctor --json` report. |
 | `--fix` | Apply known-safe schema-drift rewrites in place. Currently beta-gated. |
 | `--dry-run` | With `--fix`, print what would change without writing files. Skips the beta prompt. |
 | `--yes`, `-y` | Skip the `--fix` beta confirmation prompt for non-interactive use. |
 
 If the prompt receives no bytes before EOF, as with `specter doctor --fix </dev/null`, the command exits 1 and leaves all files unchanged. Use `--yes` to apply repairs in CI.
+
+Save the initial report before editing specs, then run the comparison:
+
+```sh
+specter doctor --json > before.json
+specter doctor --diff before.json
+```
+
+Text lists new and fixed findings and counts unchanged ones. Add `--json`
+to get all three lists. Parse findings match by workspace-relative file,
+rule, field path and message. Moving a finding to another line preserves the
+match. The drift summary adds no extra finding. Both modes exit 1 if any
+current health check fails, even when all findings are unchanged. Use
+`--fix` in a separate invocation.
 
 **Checks performed:**
 
