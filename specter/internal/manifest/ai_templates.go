@@ -46,13 +46,13 @@ func AITargetPath(tool string) (string, error) {
 func AIInstructionBody() string {
 	return `# Specter project: read before writing code
 
-Specs in ` + "`specs/*.spec.yaml`" + ` are the Single Source of Truth. Code is
+Specs are the Single Source of Truth. Code is
 derived from specs. When they disagree, the spec wins.
 
 ## Before you edit code
 
-1. Identify the spec that governs the file you are about to change
-   (filename pattern: ` + "`specs/spec-<area>.spec.yaml`" + `).
+1. Find the governing spec by its ` + "`id` under `settings.specs_dir`" + `.
+   The usual path is ` + "`specs/<spec-id>.spec.yaml`" + `.
 2. Run ` + "`specter explain <spec-id>`" + ` to list its ACs and their coverage.
 3. Read each AC in the spec file, including its ` + "`inputs`" + `,
    ` + "`expected_output`" + ` and ` + "`error_cases`" + ` fields. Your tests assert those.
@@ -122,7 +122,7 @@ threshold, and ` + "`permissive: true`" + ` turns that failure into a warning.
 Run ` + "`specter diff`" + ` on each spec file that existed at the start commit:
 
 ` + "```sh" + `
-specter diff specs/spec-<area>.spec.yaml@<start-commit> specs/spec-<area>.spec.yaml --exit-code
+specter diff specs/<spec-id>.spec.yaml@<start-commit> specs/<spec-id>.spec.yaml --exit-code
 ` + "```" + `
 
 Exit 10 means a breaking change: an AC or constraint was removed, or an AC's
@@ -154,12 +154,12 @@ comments and the pair in its runner output, or ` + "`coverage --strict`" + ` fai
 func aiCopilotBody() string {
 	return `# Specter project: read before writing code
 
-Specs in ` + "`specs/*.spec.yaml`" + ` are the Single Source of Truth. Code is
+Specs are the Single Source of Truth. Code is
 derived from specs. The spec wins when they disagree.
 
 ## Before you edit code
 
-1. Identify the matching spec (` + "`specs/spec-<area>.spec.yaml`" + `).
+1. Find the governing spec by its ` + "`id` under `settings.specs_dir`" + `. The usual path is ` + "`specs/<spec-id>.spec.yaml`" + `.
 2. Run ` + "`specter explain <spec-id>`" + ` to list its ACs.
 3. Read each AC's ` + "`inputs`" + `, ` + "`expected_output`" + ` and ` + "`error_cases`" + ` in the spec file.
 4. Run ` + "`specter check --concrete`" + `. An AC it names states nothing to assert. Propose a spec fix first.
@@ -190,7 +190,7 @@ test fails unless the block sets ` + "`permissive: true`" + `.
 ## Before declaring done
 
 For each spec that existed at the start commit, run
-` + "`specter diff specs/<file>@<start-commit> specs/<file> --exit-code`" + `.
+` + "`specter diff specs/<spec-id>.spec.yaml@<start-commit> specs/<spec-id>.spec.yaml --exit-code`" + `.
 Exit 10 means an AC or constraint was removed or an AC's contract changed. Stop
 and ask for review. Exit 0 does not cover reworded text, ` + "`enforcement`" + ` or
 ` + "`tier`" + `, so read every line it prints.
