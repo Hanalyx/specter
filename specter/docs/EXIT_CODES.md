@@ -97,9 +97,12 @@ Code 1 is the unclassified failure. At least six unrelated conditions produce it
 | Cobra usage error | `main`, where `rootCmd.Execute()` returns | unknown command, unknown flag, wrong argument count |
 | No specs discovered | the four `noSpecsMessage()` call sites | an empty workspace |
 | A spec failed to parse | `parseCmd`, `checkCmd`, `coverageCmd` | invalid YAML, schema violation |
-| A dependency error | `resolveCmd`, `checkCmd` | dangling `depends_on` reference |
+| A dependency error | `resolveCmd`, `checkCmd` | dangling `depends_on` reference, including `resolve --json` |
 | A gate failed | `checkExitVerdict`, `coverageExitGates`, `syncCmd` | check errors, coverage below threshold |
 | A configuration error | the four `warnManifestRejected()` call sites; the `--strictness` check in `coverageCmd` and in `syncCmd` | rejected manifest, invalid `--strictness` value |
+| Missing recorded results | `doctor` | Threshold mode requires a results file before doctor can report coverage. |
+| Strict check warning | `sync --strict` | A spec declares a different tier from its domain and strict mode promotes the warning to an error. |
+| Repair confirmation failed | `doctor --fix` | Stdin ends before the confirmation prompt receives input. |
 
 A caller reading only the integer cannot tell "the gate failed" from "the gate
 never ran". Until code 1 is re-carved, a driver has to read stderr. Cobra usage
