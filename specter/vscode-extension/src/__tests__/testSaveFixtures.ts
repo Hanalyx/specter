@@ -191,13 +191,23 @@ function paymentsFolder(files: Record<string, string>, report: EntryFixture[]): 
 /** a.test.ts annotates both criteria. `payments` is at 100 percent and passes. */
 export const ANNOTATED: HoverWorkspace = paymentsFolder(
   { 'a.test.ts': PAYMENTS_BOTH },
-  [paymentsEntry(['AC-01', 'AC-02'], ['a.test.ts'])],
+  [{
+    ...paymentsEntry(['AC-01', 'AC-02'], ['a.test.ts']),
+    criteria: ['AC-01', 'AC-02'].map(ac_id => ({
+      ac_id, status: 'covered', result_status: null, files: ['a.test.ts'],
+    })),
+  }],
 );
 
 /** a.test.ts holds no annotation. `payments` is at 0 percent with no test file. */
 export const UNANNOTATED: HoverWorkspace = paymentsFolder(
   { 'a.test.ts': PLAIN },
-  [paymentsEntry([], [])],
+  [{
+    ...paymentsEntry([], []),
+    criteria: ['AC-01', 'AC-02'].map(ac_id => ({
+      ac_id, status: 'no_test', result_status: null, files: [],
+    })),
+  }],
 );
 
 // ---------------------------------------------------------------------------

@@ -2234,6 +2234,12 @@ export interface EntryFixture {
   /** Relative to the CLI's directory, as the CLI writes it. Omit for an entry with no file. */
   specFile?: string;
   testFiles?: string[];
+  criteria?: Array<{
+    ac_id: string;
+    status: 'covered' | 'uncovered' | 'no_test';
+    result_status: string | null;
+    files: string[];
+  }>;
   /**
    * The criteria no test file annotates. Omit it when every uncovered
    * criterion is one of them, which is the tier 2 and tier 3 case. A tier 1
@@ -2263,6 +2269,7 @@ export function coverageEntry(e: EntryFixture): Record<string, unknown> {
     test_files: e.testFiles ?? [],
   };
   if (e.specFile !== undefined) entry.spec_file = e.specFile;
+  if (e.criteria !== undefined) entry.criteria = e.criteria;
   return entry;
 }
 
