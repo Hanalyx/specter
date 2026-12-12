@@ -310,3 +310,31 @@ func TestRefreshKeepsEmptyCustomList(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-90
+func TestInitRefreshCanonicalManifestBytes(t *testing.T) {
+	t.Run("spec-manifest/AC-90/only the default registration changes", func(t *testing.T) {
+		// Use the four-space layout written by init. Include user settings
+		// and a second domain on opposite sides of the edited registration.
+		const prefix = `schema_version: 1
+system:
+    name: refresh-ws
+settings:
+    coverage:
+        tier2: 0 # custom threshold
+domains:
+    default:
+        specs:
+            - `
+		const suffix = `
+    custom:
+        specs: []
+`
+		dir, _, _ := refreshOnce(t, prefix+"gone"+suffix)
+		got := readManifest(t, dir)
+		want := prefix + "pay" + suffix
+		if got != want {
+			t.Fatalf("refreshed manifest changed outside the default spec ID:\nwant:\n%s\ngot:\n%s", want, got)
+		}
+	})
+}
