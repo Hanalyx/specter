@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "4.2.0"
+  version: "4.3.0"
   status: approved
   tier: 2
 
@@ -447,6 +447,22 @@ A shape is required rather than left to the implementation because asserting onl
         backtick gave 100 percent, exit 0 and an empty stderr, the same as the file with the
         backtick closed. Named gap: this clause binds coverage only. Other commands that read
         the same annotations have no criterion for the warning here.
+      type: technical
+      enforcement: error
+
+    - id: C-54
+      description: >-
+        coverage accepts the same optional spec-id or spec-id:AC-id as check. A selected report
+        names the exact selector, definition and ordered citations using check's source coordinates.
+        List the selected criteria, each with its own definition, test annotation paths and lines,
+        recorded outcomes and streams, evidence source and tested revision when recorded. Identify
+        absent links, absent outcomes and unknown revision explicitly. A source annotation is a link;
+        only a recorded result supplies a test outcome. Never infer a revision from the checkout.
+        Resolve the ordinary coverage policy for only the selected criteria. Preserve its severity
+        and exit codes and distinguish missing required evidence from a measured policy failure.
+        A missing artifact still permits inspection of known links. Refuse unknown or ambiguous
+        selectors and invalid evidence explicitly. Coverage reads existing evidence and runs zero
+        tests. Text and JSON report the same facts. Without a selector preserve workspace behavior.
       type: technical
       enforcement: error
 
@@ -2054,7 +2070,50 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-11]
       priority: high
 
+    - id: AC-105
+      description: A selected criterion groups its own definition, citations, links and recorded outcomes, independently of other criteria.
+      inputs:
+        target: parcel:AC-01 with one annotated Go test
+        records: a failed unit result with a tested revision and an errored integration result without one; a sibling has passed
+      expected_output:
+        identification: literal scope and selected definition, workspace-relative path, ID line and citations
+        evidence: both selected results, sources, streams and available revision; unknown revision for the other
+        strict_threshold: fail for AC-01, no sibling evidence, zero tests executed
+        formats: the text and JSON agree, including from a subdirectory
+      references_constraints: [C-54]
+      priority: high
+
+    - id: AC-106
+      description: Selecting a spec shows each criterion and distinguishes annotation credit, an absent recording, and a measured failure.
+      inputs:
+        fixture: two tier 2 criteria, only the first linked; no results file, then an empty artifact
+        modes: [annotation, threshold]
+      expected_output:
+        annotation: first criterion covered by annotation and its recorded result remains missing
+        missing_required_artifact: threshold is not measured, exits nonzero, and the known links remain visible
+        present_empty_artifact: measured threshold failure with no recorded result
+        spec_view: every selected criterion carries its own definition and cited constraint IDs in declaration order
+      references_constraints: [C-54]
+      priority: high
+
+    - id: AC-107
+      description: Scoped refusals and verdicts identify their target and cannot grant a passing test on unrelated evidence.
+      inputs:
+        controls: [missing target, malformed selector, ambiguous criterion, failed sibling in zero-tolerance mode, no operand]
+      expected_output:
+        refusals: scoped text and JSON explain why measurement stopped; no invented definition, zero tests executed
+        isolation: a passing target retains its own gate verdict even when an unrelated recorded test failed
+        workspace: no-operand output and verdict retain the existing contract
+      references_constraints: [C-54]
+      priority: high
+
   changelog:
+    - version: "4.3.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Add C-54 and AC-105 through AC-107 for scoped coverage evidence and policy verdicts."
+
     - version: "4.2.0"
       date: "2026-12-04"
       author: "specter-team"
