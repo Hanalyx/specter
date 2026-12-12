@@ -3,6 +3,9 @@
 import { execFile } from 'child_process';
 import type { ChildProcess, ExecFileException } from 'child_process';
 import * as path from 'path';
+import { decodeScopedReport } from './scopedReport';
+import type { ScopedAction, ScopedReport } from './scopedReport';
+export type { ScopedAction, ScopedReport } from './scopedReport';
 
 import type { SpecterParseError, SpecterCheckDiagnostic, CoverageReport, Tier1Evidence } from './types';
 
@@ -136,6 +139,19 @@ export class SpecterClient {
       // Threshold mode can stop without that report, so request annotation mode explicitly.
       const doc = await this.runJson('coverage', ['--strictness', 'annotation'], signal);
       return snakeToCamelCoverage(doc) as CoverageReport;
+    });
+  }
+
+  /** Run a selected action exactly once on this folder's existing invocation queue. */
+  scopedReport(action: ScopedAction, selector: string): Promise<ScopedReport> {
+    return this.enqueue(async signal => {
+      if (!['explain', 'check', 'coverage', 'sync', 'syncRun'].includes(action) || typeof selector !== 'string' || !selector.trim()) {
+        throw new Error('A scoped report requires an action and a nonempty selector.');
+      }
+      const command = action === 'syncRun' ? 'sync' : action;
+      const args = [command, '--json', ...(action === 'syncRun' ? ['--run'] : []), '--', selector];
+      const { stdout, stderr, code } = await this.runAllowingNonZero(args, signal);
+      return decodeScopedReport(action, selector, stdout, stderr, code);
     });
   }
 
