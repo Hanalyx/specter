@@ -47,7 +47,7 @@ func (report explainScope) print() {
 	fmt.Printf("Test execution %d tests run by this command\n\n", report.TestExecution.TestsRun)
 }
 
-func (report explainScope) refuse(jsonOutput bool, count int, message string, details ...string) error {
+func (report explainScope) refuseExplainLookup(jsonOutput bool, count int, message string, details ...string) error {
 	refusal := coverageRefusal(false, coverage.StopUnknownScope, checkReportText(message), count, details...)
 	if !jsonOutput {
 		report.print()
