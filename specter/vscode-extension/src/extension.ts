@@ -60,7 +60,7 @@ import { buildConstraintHover, resolveDefinitionTarget } from './navigation';
 import { buildInsightCards, computeInsightsStatus, formatSpecContextForAI, shouldShowWalkthrough } from './insights';
 import { detectDrift, buildDriftHover } from './drift';
 import { SpecterClient } from './client';
-import type { DiffVerdict } from './client';
+import type { DiffVerdict, ScopedAction } from './client';
 import { SpecIndexStore, PeerEvidence } from './specIndex';
 import { detectShellConfig, isPathAlreadyPresent, formatAppendBlock, shouldPromptAddPath } from './shellPath';
 import * as crypto from 'crypto';
@@ -1418,7 +1418,123 @@ async function refreshAfterTestSaves(
 // Command registration
 // ---------------------------------------------------------------------------
 
+interface SelectedTarget {
+  folderKey: string;
+  client: SpecterClient;
+  specID: string;
+  file?: string;
+  acID?: string;
+}
+
+const selectedActions: ReadonlyArray<{ label: string; action: ScopedAction }> = [
+  { label: 'Explain', action: 'explain' },
+  { label: 'Check', action: 'check' },
+  { label: 'Coverage', action: 'coverage' },
+  { label: 'Sync', action: 'sync' },
+  { label: 'Run Linked Tests', action: 'syncRun' },
+];
+
+function selectorFor(target: SelectedTarget): string {
+  return target.acID ? `${target.specID}:${target.acID}` : target.specID;
+}
+
+// Match by both declaration and folder. The same file can be measured by two
+// clients when adjacent workspace folders share a manifest.
+function targetsForEntry(folderKey: string, client: SpecterClient, entry: SpecCoverageEntry): SelectedTarget[] {
+  const spec = { folderKey, client, specID: entry.specID, file: entry.specFile };
+  const declared = specIndexes.get(folderKey).specs[entry.specID];
+  const ids = new Set([
+    ...(entry.coveredACs ?? []), ...(entry.uncoveredACs ?? []),
+    ...(declared?.file === entry.specFile ? (declared?.acs ?? []).map(ac => ac.id) : []),
+  ]);
+  return [spec, ...Array.from(ids, acID => ({ ...spec, acID }))];
+}
+
+function currentTarget(target: SelectedTarget): boolean {
+  if (clients.get(target.folderKey) !== target.client) return false;
+  const report = coverageReports.get(target.folderKey);
+  if (!report || report.stopReason) return false;
+  const entry = report.entries.find(e => e.specID === target.specID && e.specFile === target.file);
+  return !!entry && targetsForEntry(target.folderKey, target.client, entry).some(t => t.acID === target.acID);
+}
+
+function registerSelectedCommands(ctx: vscode.ExtensionContext): void {
+  let channel: vscode.OutputChannel | undefined;
+  let latest = 0;
+
+  const run = async (action: ScopedAction, target?: SelectedTarget) => {
+    if (!channel) {
+      channel = vscode.window.createOutputChannel('Specter Scoped Reports');
+      ctx.subscriptions.push(channel);
+    }
+    const out = channel;
+    const request = ++latest;
+    out.clear();
+    out.show(true);
+    if (!target || !currentTarget(target)) {
+      out.appendLine('Selection unavailable. Choose a current spec or criterion.');
+      return;
+    }
+    const selector = selectorFor(target);
+    out.appendLine(`Folder ${JSON.stringify(target.folderKey)}`);
+    out.appendLine(`specter ${action === 'syncRun' ? 'sync' : action} ${JSON.stringify(selector)}${action === 'syncRun' ? ' --run' : ''} --json`);
+    if (action === 'syncRun' && !vscode.workspace.isTrusted) {
+      out.appendLine('Run Linked Tests requires a trusted workspace.');
+      return;
+    }
+    try {
+      const result = await target.client.scopedReport(action, selector);
+      if (request !== latest) return;
+      if (!currentTarget(target)) {
+        out.appendLine('Selection unavailable. The folder or target changed during the request.');
+        return;
+      }
+      out.appendLine(`${result.exitCode === 0 ? 'Completed' : 'Failed'} (exit code ${result.exitCode})`);
+      out.appendLine(JSON.stringify(result.document, null, 2));
+    } catch (error) {
+      if (request === latest) out.appendLine(`Request failed: ${JSON.stringify(error instanceof Error ? error.message : String(error))}`);
+    }
+  };
+  const selected = (action: ScopedAction, row: TreeElement) => run(action, treeProvider?.targetFor(row));
+  ctx.subscriptions.push(
+    vscode.commands.registerCommand('specter.explainSelected', row => selected('explain', row)),
+    vscode.commands.registerCommand('specter.checkSelected', row => selected('check', row)),
+    vscode.commands.registerCommand('specter.coverageSelected', row => selected('coverage', row)),
+    vscode.commands.registerCommand('specter.syncSelected', row => selected('sync', row)),
+    vscode.commands.registerCommand('specter.runLinkedTests', row => selected('syncRun', row)),
+    vscode.commands.registerCommand('specter.inspectTarget', async (resource?: vscode.Uri) => {
+      const uri = resource ?? vscode.window.activeTextEditor?.document.uri;
+      const file = uri && isSpecFilePath(uri.fsPath) ? uri.fsPath : undefined;
+      const owner = file && uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined;
+      const items = [];
+      for (const [key, client] of clients) {
+        if (owner && key !== createClientKey(owner.uri.fsPath)) continue;
+        const report = coverageReports.get(key);
+        if (!report || report.stopReason) continue;
+        for (const entry of report.entries) {
+          if (file && entry.specFile !== file) continue;
+          for (const target of targetsForEntry(key, client, entry)) {
+            items.push({ label: selectorFor(target), description: key, detail: entry.specFile, target });
+          }
+        }
+      }
+      if (!items.length) {
+        vscode.window.showInformationMessage('No measured spec or criterion is available for this selection.');
+        return;
+      }
+      const item = await vscode.window.showQuickPick(items, {
+        title: 'Select a spec or criterion', matchOnDescription: true, matchOnDetail: true,
+      });
+      if (!item) return;
+      const actions = selectedActions.filter(a => a.action !== 'syncRun' || vscode.workspace.isTrusted);
+      const choice = await vscode.window.showQuickPick(actions, { title: `Action for ${item.label}` });
+      if (choice) await run(choice.action, item.target);
+    }),
+  );
+}
+
 function registerCommands(ctx: vscode.ExtensionContext): void {
+  registerSelectedCommands(ctx);
   // AC-13: Insights panel
   ctx.subscriptions.push(
     vscode.commands.registerCommand('specter.openInsights', () => {
@@ -2135,6 +2251,9 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
   // findElementForFile() can answer O(1) lookups by absolute path.
   private rootCache: TreeElement[] = [];
   private parentMap = new WeakMap<object, TreeElement>();
+  private readonly targets = new WeakMap<TreeElement, SelectedTarget>();
+
+  targetFor(row: TreeElement): SelectedTarget | undefined { return this.targets.get(row); }
   private fileIndex = new Map<string, TreeElement>();
 
   refresh(): void { this._onDidChange.fire(undefined); }
@@ -2164,6 +2283,7 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
         const item = new vscode.TreeItem(el.id, vscode.TreeItemCollapsibleState.Collapsed);
         item.iconPath = new vscode.ThemeIcon(icon);
         item.description = el.icon;
+        item.contextValue = 'specterCriterion';
         return item;
       }
       case 'testFile': {
@@ -2250,6 +2370,11 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           return group;
         }
         const specEl: TreeElement = { kind: 'spec', specID: n.specID, file: n.file, evidenceDetail: n.evidenceDetail, children: [] };
+        const client = n.folderKey && clients.get(n.folderKey);
+        const target = client && n.folderKey
+          ? { folderKey: n.folderKey, client, specID: n.specID, file: n.file || undefined }
+          : undefined;
+        if (target) this.targets.set(specEl, target);
         specEl.children = n.children.map(ac => {
           const acEl: TreeElement = {
             kind: 'ac', id: ac.id, icon: ac.icon,
@@ -2261,6 +2386,7 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           };
           for (const child of acEl.children) this.parentMap.set(child as object, acEl);
           this.parentMap.set(acEl as object, specEl);
+          if (target) this.targets.set(acEl, { ...target, acID: ac.id });
           return acEl;
         });
         if (n.file) this.indexFile(n.file, specEl);

@@ -108,6 +108,31 @@
       {
         "command": "specter.addCliToShellPath",
         "title": "Specter: Add CLI to Shell PATH"
+      },
+      {
+        "command": "specter.explainSelected",
+        "title": "Specter: Explain Selected Target"
+      },
+      {
+        "command": "specter.checkSelected",
+        "title": "Specter: Check Selected Target"
+      },
+      {
+        "command": "specter.coverageSelected",
+        "title": "Specter: Coverage Selected Target"
+      },
+      {
+        "command": "specter.syncSelected",
+        "title": "Specter: Sync Selected Target"
+      },
+      {
+        "command": "specter.runLinkedTests",
+        "title": "Specter: Run Linked Tests",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "specter.inspectTarget",
+        "title": "Specter: Inspect Spec or Criterion"
       }
     ],
     "views": {
@@ -147,6 +172,60 @@
           "command": "specter.revealInTree",
           "when": "resourceExtname == .yaml || resourceFilename =~ /_test\\.(go|py)$/ || resourceExtname == .ts",
           "group": "specter"
+        },
+        {
+          "command": "specter.inspectTarget",
+          "when": "resourceFilename =~ /\\.spec\\.yaml$/",
+          "group": "specter"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "specter.explainSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@1"
+        },
+        {
+          "command": "specter.checkSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@2"
+        },
+        {
+          "command": "specter.coverageSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@3"
+        },
+        {
+          "command": "specter.syncSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@4"
+        },
+        {
+          "command": "specter.runLinkedTests",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@5"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "specter.explainSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.checkSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.coverageSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.syncSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.runLinkedTests",
+          "when": "false"
         }
       ]
     },
