@@ -1846,6 +1846,37 @@ describe('[spec-vscode/AC-120] [spec-vscode/AC-121] scoped actions from the regi
     expect(w.cli.requests).toHaveLength(before);
   });
 
+  it('inspects a literal selector in the chosen folder after workspace coverage refuses', async () => {
+    const w = await startTwoFolders();
+    w.cli.coverageReturns(B.cwd, refusalDocument());
+    await runSync(w);
+    const selector = '--run';
+    const doc = { scope: selector, target_lookup: 'not_found',
+      stop_reason: { kind: 'unknown_scope', message: 'No matching spec' }, test_execution: { tests_run: 0 } };
+    w.cli.selectedReturns(B.cwd, 'explain', selector, JSON.stringify(doc), 1);
+    w.host.activeTextEditor = undefined;
+    w.host.pickChoices.push(items => items.find(i => i.description === B.open && /enter/i.test(i.label)),
+      items => items.find(i => i.label === 'Explain'));
+    w.host.inputAnswers.push(selector);
+    let before = w.cli.requests.length;
+    await w.host.executeCommand(inspect);
+    const issued = w.cli.requests.slice(before);
+    expect(issued).toHaveLength(1);
+    expect(issued[0].cwd).toBe(B.cwd);
+    expect(issued[0].args).toEqual(['explain', '--json', '--', selector]);
+    expect(channel(w)).toMatch(/exit code 1/i);
+    expect(channel(w)).toContain(JSON.stringify(doc, null, 2));
+
+    w.host.setActiveEditor(sharedFile(B));
+    for (const answer of [undefined, '   ']) {
+      w.host.inputAnswers.push(answer);
+      before = w.cli.requests.length;
+      await w.host.executeCommand(inspect);
+      expect(w.cli.requests).toHaveLength(before);
+    }
+    expect(w.host.inputAnswers).toHaveLength(0);
+  });
+
   it('runs linked tests only for an explicit trusted action, and rejects a removed folder’s row', async () => {
     const w = await startTwoFolders();
     const { ac } = await treeTargets(w);

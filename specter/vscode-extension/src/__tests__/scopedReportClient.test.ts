@@ -69,7 +69,28 @@ describe('[spec-vscode/AC-120] scoped CLI reports', () => {
     ['check', 'unknown flag: --json'],
   ] as const)('rejects unsupported, unscoped or mismatched %s output', async (action, doc) => {
     reply(doc, 1);
-    await expect(call(action)).rejects.toThrow(/scoped|support|scope/i);
+    await expect(call(action)).rejects.toThrow(/exit(?: code)? 1/i);
+    expect(mockExec).toHaveBeenCalledTimes(1);
+  });
+  it('retains a selected report larger than the default Node buffer', async () => {
+    const doc = { ...docs.check, diagnostics: [{ kind: 'detail', message: 'a'.repeat(1024 * 1024 + 100) }] };
+    const stdout = JSON.stringify(doc);
+    mockExec.mockImplementationOnce((_file, _args, opts, cb) => {
+      const tooLarge = Buffer.byteLength(stdout) > (opts.maxBuffer ?? 1024 * 1024);
+      const err = tooLarge ? Object.assign(new Error('stdout maxBuffer exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }) : null;
+      setImmediate(() => cb(err, tooLarge ? '' : stdout, ''));
+      return { exitCode: 0, kill: jest.fn() };
+    });
+    await expect(call('check')).resolves.toEqual({ document: doc, exitCode: 0 });
+    expect(mockExec).toHaveBeenCalledTimes(1);
+  });
+  it('reports the finite capture limit without retrying a linked test', async () => {
+    mockExec.mockImplementationOnce((_file, _args, opts, cb) => {
+      expect(Number.isFinite(opts.maxBuffer)).toBe(true);
+      setImmediate(() => cb(Object.assign(new Error('stdout maxBuffer exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }), '', ''));
+      return { exitCode: null, kill: jest.fn() };
+    });
+    await expect(call('syncRun')).rejects.toThrow(/scoped.*32 MiB/i);
     expect(mockExec).toHaveBeenCalledTimes(1);
   });
   it('rejects a process ended without an exit code despite a partial or complete document', async () => {

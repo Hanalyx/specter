@@ -1442,6 +1442,7 @@ export class HostStandIn {
   readonly outputLines: string[] = [];
   readonly outputs = new Map<string, string[]>();
   trusted = true;
+  readonly inputAnswers: Array<string | undefined> = [];
   readonly pickChoices: Array<(items: Array<{ label: string; description?: string; detail?: string }>) => unknown> = [];
   /** Every status bar item created, in order. Tests read `text`. */
   readonly statusBarItems: StatusBarRecord[] = [];
@@ -1843,6 +1844,7 @@ export class HostStandIn {
             dispose: () => undefined,
           };
         },
+        showInputBox: async () => host.inputAnswers.shift(),
         showQuickPick: async (items: Array<{ label: string; description?: string; detail?: string }>) =>
           host.pickChoices.shift()?.(items),
         showInformationMessage: message('information'),
