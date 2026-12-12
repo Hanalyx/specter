@@ -41,10 +41,10 @@ func readBoundedRegularFile(path string, limit int64) ([]byte, error) {
 		}
 		return nil, err
 	}
-	return readBoundedAnnotationHandle(file)
+	return readBoundedHandle(file, limit)
 }
 
-func readBoundedAnnotationHandle(file annotationInput) ([]byte, error) {
+func readBoundedHandle(file annotationInput, limit int64) ([]byte, error) {
 	defer func() { _ = file.Close() }()
 
 	info, err := file.Stat()

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/Hanalyx/specter/internal/checker"
 	"github.com/Hanalyx/specter/internal/coverage"
 	"github.com/Hanalyx/specter/internal/reverse"
 	"github.com/Hanalyx/specter/internal/schema"
@@ -139,6 +140,6 @@ func readImplementationSource(workspace, path string) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	data, err := readBoundedAnnotationHandle(f)
+	data, err := readBoundedHandle(f, checker.MaxTestFileBytes)
 	return data, err == nil
 }
