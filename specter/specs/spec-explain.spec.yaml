@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "4.3.0"
+  version: "4.4.0"
   status: draft
   tier: 2
 
@@ -169,9 +169,9 @@ spec:
         A selected criterion's implementation location requires a source annotation pairing that spec
         and AC in the implementation file named by generated_from.source_file. Resolve the path inside
         the workspace. Recognize supported Go, TypeScript, JavaScript and Python sources. Exclude
-        test files, including custom-discovered tests and declared test provenance. Report the annotation
-        line and identify its evidence, independently of test results. Without this pair report no known
-        location. An unsupported, unreadable or unsafe provenance path reports unavailable.
+        test files, including custom-discovered tests and declared test provenance. Report each distinct matching annotation
+        line in source order and identify its evidence, independently of test results. Without this pair report no known
+        location. An unsupported, unreadable or unsafe provenance path, or an incomplete Go raw string scan, reports unavailable.
       type: technical
       enforcement: error
 
@@ -550,6 +550,8 @@ spec:
         AC-01: implementation location at the exact source marker line with its supporting annotation
         AC-02: no known implementation location
         tests: listed separately even when a previous run passed
+        repeated_marker: both distinct lines, in order, with any duplicate on one line reported once
+        incomplete_go_scan: unavailable without a location
         unavailable: explicit status without a location
       references_constraints: [C-17]
       priority: high
@@ -563,6 +565,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.4.0"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: minor
+      description: "AC-26 reports each distinct implementation marker line and refuses an incomplete scan."
     - version: "4.3.0"
       date: "2026-12-11"
       author: "specter-team"
