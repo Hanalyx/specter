@@ -4,7 +4,7 @@ import { execFile } from 'child_process';
 import type { ChildProcess, ExecFileException } from 'child_process';
 import * as path from 'path';
 
-import type { SpecterParseError, SpecterCheckDiagnostic, CoverageReport } from './types';
+import type { SpecterParseError, SpecterCheckDiagnostic, CoverageReport, Tier1Evidence } from './types';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -469,12 +469,37 @@ function convertKeys(value: unknown, fieldMap: Record<string, string>): unknown 
   return out;
 }
 
+/** Read only complete CLI evidence rows. Null marks an ambiguous or unusable ID. */
+function readTier1Evidence(value: unknown): Map<string, Tier1Evidence | null> {
+  const bySpec = new Map<string, Tier1Evidence | null>();
+  if (!Array.isArray(value)) return bySpec;
+  for (const row of value) {
+    if (!row || typeof row.spec_id !== 'string') continue;
+    const id: string = row.spec_id;
+    const source: unknown = row.threshold_source;
+    const counts = [row.critical_total, row.critical_linked, row.critical_passed];
+    if (bySpec.has(id) || typeof row.weak_threshold !== 'boolean'
+      || !Number.isInteger(row.threshold) || row.threshold < 0 || row.threshold > 100
+      || (source !== 'default' && source !== 'settings.coverage.tier1' && source !== 'spec.coverage_threshold')
+      || !counts.every(n => Number.isSafeInteger(n) && n >= 0 && n <= row.critical_total)) {
+      bySpec.set(id, null);
+      continue;
+    }
+    bySpec.set(id, {
+      specID: id, threshold: row.threshold, thresholdSource: source, weakThreshold: row.weak_threshold,
+      criticalTotal: row.critical_total, criticalLinked: row.critical_linked, criticalPassed: row.critical_passed,
+    });
+  }
+  return bySpec;
+}
+
 export function snakeToCamelCoverage(value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return convertKeys(value, FIELD_MAP);
   }
   const doc: Record<string, unknown> = {};
-  for (const [key, field] of Object.entries(value)) {
+  const { tier1_evidence, ...fields } = value as Record<string, unknown>;
+  for (const [key, field] of Object.entries(fields)) {
     if (key === 'diagnostic_hints') {
       // Constraint evidence also contains ac_id, with its own wire contract.
       doc.diagnosticHints = convertKeys(field, { spec_id: 'specID', ac_id: 'acID' });
@@ -485,8 +510,20 @@ export function snakeToCamelCoverage(value: unknown): unknown {
     }
   }
   if (Array.isArray(doc.entries)) {
+    // Associate evidence inside this folder's document, before the multi-root merge.
+    const evidence = readTier1Evidence(doc.stopReason ? undefined : tier1_evidence);
+    const seen = new Set<string>();
+    for (const entry of doc.entries) {
+      if (entry && evidence.has(entry.specID)) {
+        if (seen.has(entry.specID)) evidence.delete(entry.specID);
+        seen.add(entry.specID);
+      }
+    }
     for (const entry of doc.entries) {
       if (entry && typeof entry === 'object') {
+        delete entry.tier1Evidence;
+        const row = entry.tier === 1 ? evidence.get(entry.specID) : undefined;
+        if (row) entry.tier1Evidence = row;
         // Older supported CLIs omit criteria. Translate row keys only here:
         // other sections, such as constraint evidence, have their own contract.
         entry.criteria = (entry.criteria ?? []).map((row: Record<string, unknown>) => {

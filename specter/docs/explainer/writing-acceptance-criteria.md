@@ -238,6 +238,13 @@ same applies when the spec inherits `settings.coverage.tier1: 50`. To inspect
 the failing criterion, run `specter coverage <spec-id>:AC-02 --json` and read
 its linked tests and recorded results.
 
+In annotation mode the same two links can produce 100% even if neither
+test has run. Read the Tier 1 evidence counts alongside the percentage.
+If two critical criteria have links and zero have a recorded pass, inspect
+each criterion to see whether its result is missing, failed, skipped or
+errored. A passing result with an unknown tested revision leaves open
+whether the current change passed.
+
 ## Rule 7: know what `approval_gate` does and when
 
 `approval_gate: true` marks an AC as needing a human sign-off recorded in

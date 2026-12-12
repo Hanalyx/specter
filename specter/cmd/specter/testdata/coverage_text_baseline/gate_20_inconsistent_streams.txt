@@ -2,6 +2,7 @@ exit=20
 --- stdout ---
 Spec Coverage Report — 1 specs · 100% avg coverage
   Tier 1: 1/1 passing (100%)
+Tier 1 cov-spec · linked critical ACs 1/1 · recorded passes 1/1
 
 Spec ID                                   Tier   ACs      Covered   Coverage   Status
 ----------------------------------------------------------------------------------

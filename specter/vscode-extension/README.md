@@ -54,7 +54,9 @@ Specter SDD surfaces both problems in the editor, continuously, as you work.
 
 ### Know what's covered without running a report
 
-A CodeLens above each requirement in your spec file tells you whether a test covers it: a check mark when at least one does, a slashed circle when none does. There are two states, not three. An earlier version of this page promised a gray "intentionally excluded" state, and spec-vscode 5.0.0 retracted it: `coverage --json` emits no such classification, so the extension has nothing to render it from. The Coverage sidebar shows the same two states as green and red icons, and the status bar shows the aggregate across all specs.
+A CodeLens above each measured requirement shows its coverage state. When the CLI supplies Tier 1 evidence, the lens also shows the result recorded for that criterion. In annotation mode you can see a covered check mark beside `no recorded result`.
+
+The Coverage sidebar and Insights show how many critical Tier 1 criteria have linked tests and how many have a recorded pass. For example, a spec can meet its 100% threshold with two linked critical criteria and zero recorded passes. If the effective threshold is below 100%, the warning names the setting that supplied it. Hover over the spec in Explorer for the same evidence. These views read the CLI report. Older CLI reports omit this evidence.
 
 ### Catch spec errors as you save
 
@@ -155,7 +157,7 @@ The annotations are plain comments, no build step, no framework, works in any la
 
 | Command | What it does |
 |---|---|
-| `Specter: Open Insights Panel` | Plain-English health cards for all failing specs |
+| `Specter: Open Insights Panel` | Coverage findings and reported Tier 1 evidence |
 | `Specter: Copy Spec Context for AI` | Copy current spec as a structured AI prompt preamble |
 | `Specter: Run Sync` | Re-run the full coverage pipeline manually |
 | `Specter: Run Reverse Compiler` | Generate draft specs from your source code |

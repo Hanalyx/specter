@@ -20,6 +20,7 @@
 import {
   addSpec,
   coverageDocument,
+  coverageEntry,
   parseDocument,
   parseErrorDocument,
   refusalDocument,
@@ -28,6 +29,7 @@ import {
   testFileText,
   MANIFEST_TEXT,
   SERVICE_CONSUMER,
+  Uri,
 } from './specIndexHarness';
 import type { CliStandIn, SpecFixture, World } from './specIndexHarness';
 
@@ -1593,5 +1595,137 @@ describe('[spec-vscode/AC-97] an index changes only by publishing a complete bui
     await Promise.all([save, removed, added]);
     await w.settle();
     expect(await insights(w, sharedTest(A))).toEqual(BOTH);
+  });
+});
+
+// @spec spec-vscode
+// @ac AC-118
+describe('[spec-vscode/AC-118] Tier 1 CodeLens reads each recorded outcome', () => {
+  it('shows a missing result on a covered criterion and updates after a new measurement', async () => {
+    const spec = smallSpec('test-simple', { 'AC-01': 'Create an order', 'AC-02': 'Reject a duplicate' }, 1);
+    const report = (advisory: boolean, status: string | null) => {
+      const covered = status === 'failed' ? ['AC-02'] : ['AC-01', 'AC-02'];
+      const uncovered = status === 'failed' ? ['AC-01'] : [];
+      const fixture = { specId: spec.id, tier: 1, covered, uncovered, specFile: SIMPLE_RELATIVE };
+      return {
+        ...coverageDocument([fixture]),
+        entries: [{
+          ...coverageEntry(fixture),
+          criteria: ['AC-01', 'AC-02'].map(ac => ({
+            ac_id: ac, status: covered.includes(ac) ? 'covered' : 'uncovered',
+            result_status: ac === 'AC-01' ? status : 'passed', files: ['orders_test.go'],
+          })),
+        }],
+        ...(advisory ? { tier1_evidence: [{
+          spec_id: spec.id, threshold: 100, threshold_source: 'default', weak_threshold: false,
+          critical_total: 2, critical_linked: 2, critical_passed: status === 'passed' ? 2 : 1,
+        }] } : {}),
+      };
+    };
+    const w = await activateIn([ROOT], setup => {
+      setup.files.write(MANIFEST, MANIFEST_TEXT);
+      addSpec(setup, SIMPLE_FILE, spec);
+      setup.cli.coverageReturns(ROOT, report(true, null));
+    });
+    async function title(ac: string): Promise<string | undefined> {
+      const line = w.host.locate(SIMPLE_FILE, 'id: ' + ac).line;
+      return (await w.host.codeLenses(SIMPLE_FILE)).find(lens => lens.line === line)?.title;
+    }
+
+    const requests = w.cli.requestsFor('coverage', { cwd: ROOT }).length;
+    expect(await title('AC-01')).toContain('no recorded result');
+    expect(await title('AC-02')).toContain('recorded: passed');
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(requests);
+
+    w.cli.coverageReturns(ROOT, report(true, 'failed'));
+    await runSync(w);
+    expect(await title('AC-01')).toContain('recorded: failed');
+
+    w.cli.coverageReturns(ROOT, report(false, 'passed'));
+    await runSync(w);
+    expect(await title('AC-01')).not.toContain('recorded');
+  });
+});
+
+// @ac AC-118
+describe('[spec-vscode/AC-118] Tier 1 evidence in the editor', () => {
+  const folderA = { cwd: '/A&one', open: '/A&one/service' };
+  const report = (passed: number, weak: boolean) => {
+    const doc = coverageDocument([{ ...sharedEntry(), covered: ['AC-01', 'AC-02'], uncovered: [] }]);
+    (doc.entries as Array<Record<string, unknown>>)[0].threshold = weak ? 50 : 100;
+    return { ...doc, tier1_evidence: [{
+      spec_id: 'shared', critical_total: 2, critical_linked: 2, critical_passed: passed,
+      threshold: weak ? 50 : 100, threshold_source: weak ? 'spec.coverage_threshold' : 'default',
+      weak_threshold: weak,
+    }] };
+  };
+
+  async function startReports() {
+    return activateIn([folderA.open, B.open], w => {
+      arrangeFolder(w, folderA, [sharedSpec('Folder A')], report(0, false));
+      arrangeFolder(w, B, [sharedSpec('Folder B')], report(1, true));
+    });
+  }
+
+  it('shows distinct links and recorded passes even when both thresholds pass', async () => {
+    const w = await startReports();
+    const rows = await w.host.treeRows('specterCoverage');
+    const a = rows.find(row => row.resourcePath === sharedFile(folderA))!;
+    const b = rows.find(row => row.resourcePath === sharedFile(B))!;
+    const linked = /linked critical ACs 2\/2/i;
+    const weak = /spec\.coverage_threshold.*50%.*100%/;
+    expect(a.description).toMatch(linked);
+    expect(a.description).toMatch(/recorded passes 0\/2/i);
+    expect(a.description).not.toMatch(weak);
+    expect(b.description).toMatch(linked);
+    expect(b.description).toMatch(/recorded passes 1\/2/i);
+    expect(b.description).toMatch(weak);
+    const decorate = (file: string) => w.host.fileDecorations[0].provideFileDecoration(Uri.file(file))?.tooltip;
+    expect(decorate(sharedFile(folderA))).toMatch(/recorded passes 0\/2/i);
+    expect(decorate(sharedFile(B))).toMatch(weak);
+    const status = w.host.statusBarItems[0];
+    expect(status.text).toContain('2 specs');
+    expect(status.text).toMatch(/threshold/i);
+    expect(status.text + ' ' + status.tooltip).toMatch(/linked critical ACs 4\/4.*recorded passes 1\/4/i);
+
+    await w.host.executeCommand('specter.openInsights');
+    const html = w.host.panels[0].webview.html;
+    expect(html).toMatch(/<h1>[^<]*threshold/i);
+    expect(html).toContain('/A&amp;one/service');
+    expect(html).not.toContain('/A&one/service');
+    expect(html).toMatch(/linked critical ACs 2\/2.*recorded passes 0\/2/i);
+    expect(html).toMatch(/linked critical ACs 2\/2.*recorded passes 1\/2/i);
+    expect(html).toMatch(weak);
+  });
+
+  it('drops unavailable counts for one folder and retains the other folder’s report', async () => {
+    const w = await startReports();
+    await w.host.executeCommand('specter.openInsights');
+    const panel = w.host.panels[0];
+    expect(panel.webview.html).toMatch(/recorded passes 0\/2/i);
+    const legacy = coverageDocument([{ ...sharedEntry(), covered: ['AC-01','AC-02'], uncovered: [] }]);
+    w.cli.coverageReturns(folderA.cwd, legacy);
+    await runSync(w);
+    const status = w.host.statusBarItems[0];
+    expect(status.text + ' ' + status.tooltip).toMatch(/1 of 2 Tier 1 specs/i);
+    for (const replacement of [legacy, refusalDocument()]) {
+      w.cli.coverageReturns(folderA.cwd, replacement);
+      await runSync(w);
+      const rows = await w.host.treeRows('specterCoverage');
+      const other = rows.find(row => row.resourcePath === sharedFile(B));
+      expect(other?.description).toMatch(/recorded passes 1\/2/i);
+      const html = panel.webview.html;
+      expect(html).not.toMatch(/recorded passes 0\/2/i);
+      expect(html).toMatch(/recorded passes 1\/2/i);
+    }
+    expect(status.text).toContain('error');
+    expect(panel.webview.html).toMatch(/refus|did not run/i);
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    expect(panel.webview.html).not.toMatch(/recorded passes/i);
+    const lastHTML = panel.webview.html;
+    panel.dispose();
+    w.cli.coverageReturns(folderA.cwd, report(2, false));
+    await runSync(w);
+    expect(panel.webview.html).toBe(lastHTML);
   });
 });

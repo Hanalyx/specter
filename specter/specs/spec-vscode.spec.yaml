@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "13.0.1"
+  version: "13.1.0"
   status: draft
   tier: 2
 
@@ -941,6 +941,24 @@ spec:
         check covers the snake_case wire keys, lowercase coverage statuses, nullable
         result_status and the array of annotation paths. Readers MUST accept null for a missing
         result and an empty files array.
+      type: technical
+      enforcement: error
+
+    - id: C-42
+      description: >-
+        When a measured coverage report includes spec-coverage C-55 tier1_evidence,
+        the extension MUST associate each row with its Tier 1 spec in the reporting
+        workspace folder. The Coverage sidebar, Insights and Explorer decoration
+        tooltip MUST distinguish linked critical ACs from recorded passes, even when
+        the spec meets its coverage threshold. For weak_threshold they MUST name
+        the effective setting, its value and the recommended 100%. The status bar
+        MUST distinguish coverage threshold status from the available recorded evidence.
+        For a measured Tier 1 criterion with both a spec evidence row and a criterion
+        row, its CodeLens MUST identify the criterion's coverage state and recorded
+        result from the same report, including when the result is absent. These
+        presentations use the CLI's measurements and existing gate decisions. An
+        older document without evidence, a lower tier, and a stopped measurement
+        supply no Tier 1 counts or warnings.
       type: technical
       enforcement: error
 
@@ -3916,6 +3934,32 @@ spec:
       references_constraints: [C-31]
       priority: high
 
+    - id: AC-118
+      description: >-
+        Display the CLI's Tier 1 critical evidence for two folders that each declare
+        a spec named parcel. Both meet their coverage thresholds. The sidebar,
+        Insights and Explorer keep the reports distinct; the status bar summarizes
+        the available counts. Refresh a folder using an older CLI document and
+        then a refusal to verify that its previous evidence is cleared. A CodeLens
+        reads the matching criterion row without invoking the CLI again.
+      inputs:
+        folder_a: {spec_id: parcel, threshold: 100, threshold_source: default, weak_threshold: false, critical_total: 2, critical_linked: 2, critical_passed: 0}
+        folder_b: {spec_id: parcel, threshold: 50, threshold_source: spec.coverage_threshold, weak_threshold: true, critical_total: 2, critical_linked: 2, critical_passed: 1}
+        a_criteria: [{ac_id: AC-01, status: covered, result_status: null}, {ac_id: AC-02, status: covered, result_status: null}]
+        b_criteria: [{ac_id: AC-01, status: covered, result_status: passed}, {ac_id: AC-02, status: uncovered, result_status: failed}]
+        legacy: "Measured entries without tier1_evidence."
+        stopped: "A refusal for folder A with stop_reason and empty entries."
+        lower_tier: "A measured Tier 2 spec without a Tier 1 evidence row."
+      expected_output:
+        a_spec: "Linked critical ACs 2/2, recorded passes 0/2, with no weak-threshold warning."
+        b_spec: "Linked critical ACs 2/2, recorded passes 1/2; warning names spec.coverage_threshold, 50% and the recommended 100%."
+        status: "Coverage threshold status is identified as such. The two reports together have 4/4 linked critical ACs and 1/4 recorded passes."
+        code_lenses: "Folder A's covered criteria show no recorded result. Folder B shows a recorded pass for covered AC-01 and a recorded failure for uncovered AC-02. A missing criterion row provides no result to display."
+        unavailable: "A legacy or stopped report leaves no recorded counts or weak-threshold warning for its folder. The other folder keeps its evidence. The refusal remains visible."
+        lower_tier: "No Tier 1 evidence is shown for the Tier 2 spec."
+      references_constraints: [C-33, C-41, C-42]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -3937,6 +3981,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "13.1.0"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: minor
+      description: "Add C-42 and AC-118 for folder-owned Tier 1 evidence in the coverage views and recorded criterion results in CodeLens."
     - version: "13.0.1"
       date: "2026-12-03"
       author: "specter-team"

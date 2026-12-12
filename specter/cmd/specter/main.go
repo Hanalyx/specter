@@ -1607,6 +1607,7 @@ func coverageCmd() *cobra.Command {
 				// C-16: summary header ABOVE the table, reflects the full
 				// report even when --failing filters the rendered rows.
 				fmt.Print(coverage.BuildSummaryHeader(report))
+				printTier1Evidence(os.Stdout, report.Tier1Evidence)
 				fmt.Println()
 
 				// C-15 / C-17: sort worst-first; optionally filter to sub-100%.
@@ -1843,14 +1844,22 @@ func syncCmd() *cobra.Command {
 				_ = routeGate(code)
 			}
 
+			var tier1Evidence []coverage.Tier1Evidence
+			if result.CoverageReport != nil {
+				tier1Evidence = result.CoverageReport.Tier1Evidence
+			}
 			if jsonOutput {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
-				_ = enc.Encode(map[string]interface{}{
+				document := map[string]interface{}{
 					"passed":     result.Passed,
 					"phases":     result.Phases,
 					"stopped_at": result.StoppedAt,
-				})
+				}
+				if len(tier1Evidence) > 0 {
+					document["tier1_evidence"] = tier1Evidence
+				}
+				_ = enc.Encode(document)
 				if !result.Passed {
 					gateExit()
 					return errSilent
@@ -1876,6 +1885,7 @@ func syncCmd() *cobra.Command {
 			}
 			fmt.Println()
 
+			printTier1Evidence(os.Stdout, tier1Evidence)
 			for _, w := range result.DepCoverageWarnings {
 				fmt.Printf("  warn [dependency_coverage] %s\n", w.Message)
 				fmt.Printf("       run: specter explain %s:%s\n", w.DependsOn, w.UncoveredACs[0])

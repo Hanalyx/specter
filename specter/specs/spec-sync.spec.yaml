@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.3.0"
+  version: "3.4.0"
   status: approved
   tier: 2
 
@@ -172,6 +172,16 @@ spec:
         zero matches, skips, failures, and interrupted or ambiguous executions cannot
         pass. Mark incomplete observations explicitly. Use only fresh evidence in
         this mode and leave the persisted results file unchanged in both modes.
+      type: technical
+      enforcement: error
+
+    - id: C-18
+      description: >-
+        When the coverage phase measures Tier 1 criteria, workspace and selected sync MUST
+        expose the same Tier 1 evidence counts and effective threshold advisory as coverage
+        C-55. JSON uses the same top-level tier1_evidence rows, and text reports the same
+        numerator and denominator for links and recorded passes. A phase that never measures
+        coverage cannot emit these rows. The advisory changes no phase verdict or exit code.
       type: technical
       enforcement: error
 
@@ -659,7 +669,24 @@ spec:
       references_constraints: [C-16]
       priority: high
 
+    - id: AC-35
+      description: Workspace and selected sync surface the Tier 1 evidence split and effective threshold without changing their verdicts.
+      inputs:
+        commands: [sync, "sync purchase:AC-02"]
+        cases: [weak spec and manifest overrides, critical failures in mixed streams, annotation mode without recorded results, default threshold, lower-tier control]
+      expected_output:
+        evidence: same top-level tier1_evidence JSON rows and text counts as coverage for the same measured scope
+        exits: passing thresholds stay successful and zero-tolerance violations retain their failure code
+        stopped: no evidence rows when sync stops before coverage
+      references_constraints: [C-18]
+      priority: high
+
   changelog:
+    - version: "3.4.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Expose the Tier 1 coverage advisory in workspace and selected sync reports."
     - version: "3.3.0"
       date: "2026-12-11"
       author: specter-team

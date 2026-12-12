@@ -2,6 +2,7 @@
 
 import type {
   ACDecoration,
+  Tier1Evidence,
   AnnotationEvidence,
   CoverageVerdict,
   SpecCoverageEntry,
@@ -488,7 +489,7 @@ export function hasAnyRefusal(merged: MergedCoverageReport | null | undefined): 
 export type StatusBarPresentation =
   | { kind: 'hidden' }
   | { kind: 'error'; message: string }
-  | { kind: 'measured'; text: string; colorToken?: string };
+  | { kind: 'measured'; text: string; tooltip?: string; colorToken?: string };
 
 export function statusBarPresentation(
   merged: MergedCoverageReport | null | undefined,
@@ -511,15 +512,28 @@ export function statusBarPresentation(
     : Math.round(entries.reduce((s, e) => s + e.coveragePct, 0) / entries.length);
   const failing = entries.filter(e => !e.passesThreshold).length;
 
-  const result = formatStatusBar({
+  const { text, colorToken } = formatStatusBar({
     totalSpecs: entries.length,
     coveragePct: totalPct,
     failing,
     hasT1OrT2Failure,
   });
-  return typeof result === 'string'
-    ? { kind: 'measured', text: result }
-    : { kind: 'measured', text: result.text, colorToken: result.colorToken };
+  const rows = entries.flatMap(entry => entry.tier1Evidence ? [entry.tier1Evidence] : []);
+  if (!rows.length) return { kind: 'measured', text, colorToken };
+
+  const sums = rows.reduce((sum, row) => ({
+    linked: sum.linked + row.criticalLinked,
+    passed: sum.passed + row.criticalPassed,
+    total: sum.total + row.criticalTotal,
+  }), { linked: 0, passed: 0, total: 0 });
+  const tier1Count = entries.filter(entry => entry.tier === 1).length;
+  const scope = rows.length < tier1Count ? ` (${rows.length} of ${tier1Count} Tier 1 specs reporting)` : '';
+  return {
+    kind: 'measured',
+    text: `Specter: ${entries.length} specs · ${totalPct}% coverage · ${failing} below threshold · T1 recorded passes ${sums.passed}/${sums.total}`,
+    tooltip: `Tier 1 · ${criticalCounts(sums.linked, sums.passed, sums.total)}${scope}`,
+    colorToken,
+  };
 }
 
 /**
@@ -648,10 +662,23 @@ export function buildCoverageTreeRoot(
       kind: 'spec',
       specID: n.specID,
       file: n.file,
+      evidenceDetail: n.evidenceDetail,
       children: n.children,
     });
   }
   return roots;
+}
+
+/** The two independent counts the CLI measured for critical criteria. */
+function criticalCounts(linked: number, passed: number, total: number): string {
+  return `linked critical ACs ${linked}/${total} · recorded passes ${passed}/${total}`;
+}
+
+export function formatTier1Evidence(row: Tier1Evidence): string {
+  const counts = criticalCounts(row.criticalLinked, row.criticalPassed, row.criticalTotal);
+  return row.weakThreshold
+    ? `${counts} · Warning: ${row.thresholdSource} sets the threshold to ${row.threshold}%, below the recommended 100%.`
+    : counts;
 }
 
 /**
@@ -688,6 +715,7 @@ export function buildTreeNodes(report: CoverageReport): SpecTreeNode[] {
     return {
       specID: entry.specID,
       file: entry.specFile ?? '',
+      evidenceDetail: entry.tier1Evidence && formatTier1Evidence(entry.tier1Evidence),
       children: acNodes,
     };
   });
@@ -720,8 +748,8 @@ export interface StatusBarResult {
  *   - With `hasT1OrT2Failure` (true or false) → returns a StatusBarResult
  *     object with an optional `colorToken` for the warning background.
  */
-export function formatStatusBar(opts: StatusBarBase): string;
 export function formatStatusBar(opts: StatusBarBase & { hasT1OrT2Failure: boolean }): StatusBarResult;
+export function formatStatusBar(opts: StatusBarBase): string;
 export function formatStatusBar(opts: StatusBarOptions): string | StatusBarResult {
   const text = `Specter: ${opts.totalSpecs} specs · ${opts.coveragePct}% · ${opts.failing} failing`;
 
@@ -860,5 +888,6 @@ export function buildFileDecoration(entry: SpecCoverageEntry): FileDecoration {
   }
 
   const tooltip = `${entry.specID} · ${entry.coveragePct}% coverage (threshold ${entry.threshold}%)`;
-  return { badge, color, tooltip };
+  const row = entry.tier1Evidence;
+  return { badge, color, tooltip: row ? `${tooltip} · ${formatTier1Evidence(row)}` : tooltip };
 }

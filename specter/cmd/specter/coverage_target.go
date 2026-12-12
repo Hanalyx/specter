@@ -4,6 +4,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -52,9 +53,10 @@ type scopedCoverage struct {
 	Execution struct {
 		TestsRun int `json:"tests_run"`
 	} `json:"test_execution"`
-	Stop        *coverage.StopReason          `json:"stop_reason,omitempty"`
-	Constraints []coverage.ConstraintEvidence `json:"constraints,omitzero"`
-	failing     bool
+	Tier1Evidence []coverage.Tier1Evidence      `json:"tier1_evidence,omitempty"`
+	Stop          *coverage.StopReason          `json:"stop_reason,omitempty"`
+	Constraints   []coverage.ConstraintEvidence `json:"constraints,omitzero"`
+	failing       bool
 }
 
 func newScopedCoverage(scope string) *scopedCoverage {
@@ -290,6 +292,7 @@ func buildScopedCoverage(input resolver.SpecInput, t checker.Target, workspace s
 	if res.MissingResults {
 		return r.refuse(coverage.StopUnmetPrecondition, res.MissingResultsHint(true, m.HasAnnotationPolicy()))
 	}
+	r.Tier1Evidence = res.Report.Tier1Evidence
 	if len(res.Report.Entries) > 0 {
 		r.Policy.Threshold = &res.Report.Entries[0].Threshold
 	}
@@ -302,6 +305,16 @@ func buildScopedCoverage(input resolver.SpecInput, t checker.Target, workspace s
 		r.Policy.Reasons = append(r.Policy.Reasons, v.Phase)
 	}
 	return r, code
+}
+
+func printTier1Evidence(w io.Writer, rows []coverage.Tier1Evidence) {
+	for _, row := range rows {
+		fmt.Fprintf(w, "Tier 1 %s · linked critical ACs %d/%d · recorded passes %d/%d\n",
+			checkReportText(row.SpecID), row.CriticalLinked, row.CriticalTotal, row.CriticalPassed, row.CriticalTotal)
+		if row.WeakThreshold {
+			fmt.Fprintf(w, "  Warning: %s sets the threshold to %d%%, below the recommended 100%%.\n", row.ThresholdSource, row.Threshold)
+		}
+	}
 }
 
 func (r *scopedCoverage) print() {
@@ -320,6 +333,7 @@ func (r *scopedCoverage) print() {
 	for _, reason := range r.Policy.Reasons {
 		fmt.Println(checkReportText(reason))
 	}
+	printTier1Evidence(os.Stdout, r.Tier1Evidence)
 	specID, _, acSelected := strings.Cut(r.Scope, ":")
 	for _, row := range r.Criteria {
 		if r.failing && row.PolicyStatus == "covered" {

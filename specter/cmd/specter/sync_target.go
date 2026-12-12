@@ -41,6 +41,8 @@ type selectedSyncReport struct {
 	Recorded    []syncRecorded            `json:"recorded_results,omitempty"`
 	Diagnostics []checker.CheckDiagnostic `json:"diagnostics,omitempty"`
 	Execution   selectedExecution         `json:"test_execution"`
+
+	Tier1Evidence []coverage.Tier1Evidence `json:"tier1_evidence,omitempty"`
 }
 
 func runSelectedSync(ctx context.Context, args []string, opts selectedSyncOptions) (int, error) {
@@ -203,6 +205,7 @@ func (r *selectedSyncReport) checkEvidence(ctx context.Context, input resolver.S
 	}
 	projection, code := buildScopedCoverage(input, target, workspace, m, level, annotations, evidence, r.Source)
 	r.Policy = &projection.Policy
+	r.Tier1Evidence = projection.Tier1Evidence
 	if !opts.run {
 		for _, row := range projection.Criteria {
 			for _, run := range row.Runs {
@@ -242,6 +245,7 @@ func (r *selectedSyncReport) print() {
 		}
 		fmt.Println()
 	}
+	printTier1Evidence(os.Stdout, r.Tier1Evidence)
 	for _, expected := range r.Execution.Expected {
 		fmt.Printf("Expected %s %s · %s\n", checkReportText(expected.ACID), checkReportText(expected.Name), checkReportText(expected.File))
 	}

@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "4.3.0"
+  version: "4.4.0"
   status: approved
   tier: 2
 
@@ -466,6 +466,21 @@ A shape is required rather than left to the implementation because asserting onl
       type: technical
       enforcement: error
 
+    - id: C-55
+      description: >-
+        A measured coverage report MUST show the linked and recorded evidence for each
+        Tier 1 spec in the selected scope. Count distinct critical AC IDs. Count the IDs
+        with a matching source annotation and the IDs with an effective recorded pass
+        independently. Resolve multiple outcomes for one ID by the existing worst-status
+        rule. Apply the existing precedence for coverage_threshold, settings.coverage.tier1
+        and the 100 percent default, including explicit zero. Warn when the effective
+        threshold is below 100 and name the setting, its value and the recommended 100.
+        Report the two counts even at 100 and even when the critical set is empty.
+        Text and JSON MUST describe the same evidence. This advisory changes no threshold,
+        approval or policy verdict, exit code or test execution count.
+      type: technical
+      enforcement: error
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -624,9 +639,9 @@ A shape is required rather than left to the implementation because asserting onl
         and never reaches the threshold gate at all. This is the precedence
         lesson already recorded for the streams gate.
 
-        Text compatibility is asserted against a baseline pinned in the
-        repository, not by comparing two builds by hand. A manual comparison
-        binds nothing once the person who ran it moves on.
+        The pinned text baselines include the C-55 evidence line for each
+        measured Tier 1 spec. They preserve the existing report, diagnostics,
+        and exit code for each scenario, including refusals before measurement.
       inputs:
         manifest_failure: "a specter.yaml the manifest loader rejects"
         invalid_strictness: "--strictness bogus"
@@ -654,7 +669,7 @@ A shape is required rather than left to the implementation because asserting onl
         text_output_byte_identical_to_a_pinned_baseline: true
         render_owner_functions: 1
         command_encodes_directly_at_zero_sites: true
-      references_constraints: ["C-10"]
+      references_constraints: ["C-10", "C-55"]
       priority: critical
 
     - id: AC-11
@@ -2107,7 +2122,39 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-54]
       priority: high
 
+    - id: AC-108
+      description: Measured Tier 1 reports separate the number of linked critical criteria from the number with a recorded passing outcome.
+      inputs:
+        commands: [coverage, "coverage purchase:AC-02"]
+        cases: [mixed streams with pass and failure or error, duplicate test links, a passed AC without a link, a linked AC without results, absent or empty results in annotation mode]
+        controls: [a noncritical Tier 1 AC, Tier 2 and Tier 3 specs]
+      expected_output:
+        json: tier1_evidence rows contain spec_id, threshold, threshold_source, weak_threshold, critical_total, critical_linked, critical_passed
+        count: each selected critical ID counts once in each applicable column
+        text: linked critical ACs X/Y and recorded passes X/Y
+        no_measurement: no tier1_evidence field
+        other_tiers: no Tier 1 evidence row
+      references_constraints: [C-55]
+      priority: high
+
+    - id: AC-109
+      description: The advisory identifies the effective threshold and keeps the existing policy verdict.
+      inputs:
+        thresholds: [default 100, manifest 50, explicit manifest 100, spec zero overriding manifest 50, spec 100 overriding manifest 50]
+        strictness: [threshold, zero-tolerance, annotation, declared annotation policy]
+      expected_output:
+        source: one of default, settings.coverage.tier1 or spec.coverage_threshold
+        weak: only an effective value below 100 warns, even for a selection with no critical criteria
+        policy: a configured percentage can still pass with a failed critical AC, and a zero-tolerance failure keeps its original exit code
+      references_constraints: [C-55]
+      priority: high
+
   changelog:
+    - version: "4.4.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Report linked and passing critical criteria separately and warn about a weak Tier 1 threshold."
     - version: "4.3.0"
       date: "2026-12-11"
       author: specter-team

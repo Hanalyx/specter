@@ -1419,7 +1419,7 @@ export class HostStandIn {
   /** Every string handed to vscode.env.clipboard.writeText, in order. */
   readonly clipboard: string[] = [];
   /** Every webview panel created, in order. Tests read `webview.html`. */
-  readonly panels: Array<{ viewType: string; title: string; webview: { html: string } }> = [];
+  readonly panels: Array<{ viewType: string; title: string; dispose(): void; webview: { html: string } }> = [];
   readonly messages = { information: [] as string[], warning: [] as string[], error: [] as string[] };
   /**
    * Every showInformationMessage, showWarningMessage and showErrorMessage
@@ -1430,6 +1430,7 @@ export class HostStandIn {
   readonly outputLines: string[] = [];
   /** Every status bar item created, in order. Tests read `text`. */
   readonly statusBarItems: StatusBarRecord[] = [];
+  readonly fileDecorations: Array<{ provideFileDecoration(uri: Uri): { tooltip: string } | undefined }> = [];
   /** Every tree view created or tree data provider registered, in order. */
   readonly treeViews: TreeViewRecord[] = [];
   /** Every decoration type created, in order. */
@@ -1857,15 +1858,20 @@ export class HostStandIn {
           host.decorationTypes.push(type);
           return type;
         },
-        registerFileDecorationProvider: () => disposable(),
+        registerFileDecorationProvider: (provider: typeof host.fileDecorations[number]) => {
+          host.fileDecorations.push(provider);
+          return disposable();
+        },
         createTerminal: () => ({ show: () => undefined, sendText: () => undefined, dispose: () => undefined }),
         createWebviewPanel: (viewType: string, title: string) => {
+          const closed = new EventEmitter<void>();
           const panel = {
             viewType,
             title,
             webview: { html: '', onDidReceiveMessage: quietEvent() },
             reveal: () => undefined,
-            dispose: () => undefined,
+            onDidDispose: closed.event,
+            dispose: () => { closed.fire(); closed.dispose(); },
           };
           host.panels.push(panel);
           return panel;
