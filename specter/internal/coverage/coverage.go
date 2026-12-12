@@ -89,8 +89,9 @@ type StopReason struct {
 }
 
 type CoverageReport struct {
-	Entries []SpecCoverageEntry `json:"entries"`
-	Summary CoverageSummary     `json:"summary"`
+	Entries       []SpecCoverageEntry `json:"entries"`
+	Summary       CoverageSummary     `json:"summary"`
+	Tier1Evidence []Tier1Evidence     `json:"tier1_evidence,omitempty"`
 	// StopReason is present only when the run stopped before measuring, C-10.
 	//
 	// Entries and Summary stay required and are emitted as an empty list and a
@@ -717,7 +718,7 @@ func buildCoverageReportCore(specs []schema.SpecAST, annotations []AnnotationMat
 		// CoverageThresholdSet is only populated by the parser. Specs built in
 		// process (tests, the reverse compiler) leave it false, so the
 		// greater-than-zero test still honors an override set by hand.
-		if spec.CoverageThresholdSet || spec.CoverageThreshold > 0 {
+		if hasThresholdOverride(spec) {
 			threshold = spec.CoverageThreshold
 		}
 
