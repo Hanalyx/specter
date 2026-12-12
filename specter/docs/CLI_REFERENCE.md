@@ -292,6 +292,20 @@ The selected JSON document includes `scope`, `target`, `criteria`,
 A refusal includes `stop_reason`. Without an operand the command emits the
 workspace matrix.
 
+For a measured Tier 1 spec, `coverage` and `sync` also show how many selected
+critical criteria have a linked test and how many have a recorded pass. For
+example, annotation mode can report 100% when two critical criteria have
+linked tests and neither has a result. The evidence counts are then 2/2
+linked and 0/2 passed. If recorded outcomes disagree across streams, the
+worst outcome determines whether the criterion counts as passed.
+
+In JSON, each `tier1_evidence` row identifies the spec, the effective
+threshold and its source, and both counts. A threshold below 100% triggers a
+warning that names the setting. To see which revision a recorded result
+names, inspect the `tested_revision` on its `recorded_results` entry. To run a
+supported linked Go test now, use
+`specter sync <spec-id>:<ac-id> --run`.
+
 **Annotation format:**
 
 Specter reads annotations from two places.
