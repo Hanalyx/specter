@@ -129,6 +129,7 @@ export function normalizeReportPaths(
   report: CoverageReport,
   folderRoot: string,
   ops: PathOps,
+  folderKey?: string,
 ): CoverageReport {
   const abs = (p: string): string =>
     p && !ops.isAbsolute(p) ? ops.resolve(folderRoot, p) : p;
@@ -137,8 +138,10 @@ export function normalizeReportPaths(
     ...report,
     entries: (report.entries ?? []).map(e => ({
       ...e,
+      folderKey,
       specFile: e.specFile ? abs(e.specFile) : e.specFile,
       testFiles: e.testFiles ? e.testFiles.map(abs) : e.testFiles,
+      criteria: (e.criteria ?? []).map(row => ({ ...row, files: (row.files ?? []).map(abs) })),
     })),
     parseErrors: report.parseErrors
       ? report.parseErrors.map(pe => ({ ...pe, file: abs(pe.file) }))
@@ -163,7 +166,7 @@ export class CoverageReportStore {
 
   /** Normalize against the owning folder root (AC-33), then store (AC-54). */
   set(key: string, report: CoverageReport, folderRoot: string): void {
-    this.reports.set(key, normalizeReportPaths(report, folderRoot, this.ops));
+    this.reports.set(key, normalizeReportPaths(report, folderRoot, this.ops, key));
   }
 
   get(key: string): CoverageReport | undefined {
@@ -660,10 +663,7 @@ export function buildCoverageTreeRoot(
   for (const n of buildTreeNodes(report)) {
     roots.push({
       kind: 'spec',
-      specID: n.specID,
-      file: n.file,
-      evidenceDetail: n.evidenceDetail,
-      children: n.children,
+      ...n,
     });
   }
   return roots;
@@ -694,13 +694,14 @@ export function buildTreeNodes(report: CoverageReport): SpecTreeNode[] {
     const acNodes: ACNode[] = [];
     const covered = entry.coveredACs ?? [];
     const uncovered = entry.uncoveredACs ?? [];
-    const testFiles = entry.testFiles ?? [];
+    const filesByCriterion = new Map((entry.criteria ?? []).map(row => [row.acID, row.files]));
+    const childrenFor = (id: string) => [...new Set(filesByCriterion.get(id))].map(path => ({ path }));
 
     for (const id of covered) {
       acNodes.push({
         id,
         icon: 'covered',
-        children: testFiles.map(p => ({ path: p })),
+        children: childrenFor(id),
       });
     }
 
@@ -708,13 +709,15 @@ export function buildTreeNodes(report: CoverageReport): SpecTreeNode[] {
       acNodes.push({
         id,
         icon: 'uncovered',
-        children: [],
+        children: childrenFor(id),
       });
     }
 
     return {
       specID: entry.specID,
       file: entry.specFile ?? '',
+      folderKey: entry.folderKey,
+      legacyTestFiles: entry.criteria?.length ? undefined : entry.testFiles,
       evidenceDetail: entry.tier1Evidence && formatTier1Evidence(entry.tier1Evidence),
       children: acNodes,
     };

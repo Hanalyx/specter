@@ -2234,6 +2234,7 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
       this.fileIndex = new Map<string, TreeElement>();
 
       const roots = buildCoverageTreeRoot(coverageReports.merged());
+      const legacyFileOwners = new Map<string, TreeElement | null>();
       const built: TreeElement[] = roots.map(n => {
         if (n.kind === 'message') {
           return { kind: 'message' as const, label: n.label, detail: n.detail, iconId: n.iconId };
@@ -2263,8 +2264,16 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           return acEl;
         });
         if (n.file) this.indexFile(n.file, specEl);
+        for (const file of new Set(n.legacyTestFiles)) {
+          legacyFileOwners.set(file, legacyFileOwners.has(file) ? null : specEl);
+        }
         return specEl;
       });
+      // Older reports name files at spec level. Reveal a unique owner when
+      // there is no attributed leaf or spec/diagnostic for the file itself.
+      for (const [file, owner] of legacyFileOwners) {
+        if (owner && !this.fileIndex.has(file)) this.indexFile(file, owner);
+      }
       this.rootCache = built;
       return built;
     }

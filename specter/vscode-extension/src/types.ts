@@ -68,6 +68,7 @@ export interface Tier1Evidence {
 }
 
 export interface SpecCoverageEntry {
+  folderKey?: string;
   tier1Evidence?: Tier1Evidence;
   criteria: CoverageCriterion[];
   specID: string;
@@ -408,6 +409,8 @@ export interface ACNode {
 }
 
 export interface SpecTreeNode {
+  folderKey?: string;
+  legacyTestFiles?: string[];
   evidenceDetail?: string;
   specID: string;
   file: string;
@@ -431,6 +434,8 @@ export interface TreeMessageNode {
  * real spec nodes or a message node without the caller unpacking by index.
  */
 export interface SpecTreeRootSpec {
+  folderKey?: string;
+  legacyTestFiles?: string[];
   evidenceDetail?: string;
   kind: 'spec';
   specID: string;
