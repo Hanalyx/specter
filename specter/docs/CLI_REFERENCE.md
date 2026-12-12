@@ -889,6 +889,13 @@ specter explain <spec-id>[:<ac-id>] [--json]
 | `<spec-id>` | The spec ID to explain. Lists each criterion, its status and its annotating test files. |
 | `<spec-id>:<ac-id>` | Show one criterion and its annotating files, or an annotation example when it has none. |
 
+For a single criterion, the report shows its description, definition file and
+line, and the constraints it cites. A source location requires a matching
+`@spec` and `@ac` in the implementation file named by
+`generated_from.source_file`. The report lists each matching location. A
+criterion without that evidence has no implementation link. The test
+execution count is zero.
+
 The card and detail use the same coverage verdict. An annotated criterion with a failed result reads `UNCOVERED` in threshold mode and keeps its test paths. A declared annotation policy labels a criterion without a test `NO TEST`. If required results are missing, every criterion reads `NO RESULTS`, its known paths remain visible, and a successful explanation exits 0. Run `specter ingest`, or select structural coverage in the manifest when there is no declared annotation block.
 
 **Example:**
