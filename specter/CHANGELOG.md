@@ -14,7 +14,7 @@ Unreleased changes accumulate under `## Unreleased`. Every user-visible change a
 
 ### Added
 
-- Run `specter explain`, `coverage`, or `sync` for one spec or acceptance criterion. For example, `specter coverage spec-coverage:AC-83 --json` shows the linked tests, recorded results, and applicable coverage verdict. Explain lists each cited constraint and any attributed source locations. ([source links](https://github.com/Hanalyx/specter/commit/0b64cfd), [coverage](https://github.com/Hanalyx/specter/commit/6eed31c))
+- Run `specter coverage` or `specter sync` for one spec or acceptance criterion. For example, `specter coverage spec-coverage:AC-83 --json` shows the linked tests, recorded results, and applicable coverage verdict. `specter explain` now lists each cited constraint and any attributed source locations. ([source links](https://github.com/Hanalyx/specter/commit/0b64cfd), [coverage](https://github.com/Hanalyx/specter/commit/6eed31c))
 
 - Run `specter sync spec-coverage:AC-83 --run` to execute linked Go subtests. The report identifies which selected tests and wider tests actually ran. A skip, failure, missing target or incomplete run prevents a fresh pass. ([scoped sync](https://github.com/Hanalyx/specter/commit/48cb671))
 

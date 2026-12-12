@@ -86,7 +86,8 @@ For non-trivial changes (schema shifts, new UI surfaces, binary-download code, n
 
 Stable-only publishes are reserved for small, low-risk patches. Match the
 package checksum to the sign-off before publishing. A rebuild needs its own
-verification, including the stable package after a pre-release. Run the publish command from `specter/vscode-extension/` using
+verification. For stable after a published pre-release, first choose an unused
+extension version for that target, then package and verify the stable VSIX. Run the publish command from `specter/vscode-extension/` using
 the recorded VSIX path.
 
 ```bash
