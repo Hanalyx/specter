@@ -3180,7 +3180,7 @@ func explainCmd() *cobra.Command {
 			report := explainScope{Scope: scope}
 			if err != nil {
 				report.Lookup = "invalid"
-				return report.refuse(jsonOutput, 0, err.Error())
+				return report.refuseExplainLookup(jsonOutput, 0, err.Error())
 			}
 			specID, acID := target.SpecID, target.ACID
 
@@ -3197,7 +3197,10 @@ func explainCmd() *cobra.Command {
 			}
 			report.Target, report.Lookup, _ = locateTarget(inputs, *target, root)
 			if report.Target == nil {
-				message := fmt.Sprintf("target %q not found", scope)
+				message := fmt.Sprintf("spec %q not found", specID)
+				if targetSpec != nil {
+					message = fmt.Sprintf("%s not found in spec %q", acID, specID)
+				}
 				if report.Lookup == "ambiguous" {
 					message = fmt.Sprintf("target %q is ambiguous", scope)
 				}
@@ -3217,7 +3220,7 @@ func explainCmd() *cobra.Command {
 						details = append(details, "  available specs: "+strings.Join(ids, " "))
 					}
 				}
-				return report.refuse(jsonOutput, len(specFiles), message, details...)
+				return report.refuseExplainLookup(jsonOutput, len(specFiles), message, details...)
 			}
 
 			// Discover test files and build coverage
