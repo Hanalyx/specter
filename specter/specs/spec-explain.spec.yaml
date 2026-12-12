@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "4.2.0"
+  version: "4.3.0"
   status: draft
   tier: 2
 
@@ -151,6 +151,27 @@ spec:
         are ASCII under the schema pattern, so the third cannot split a character today. All three
         should call one shared function that counts characters, so a later caller cannot repeat
         the byte cut. Go's fmt pads by code points too, so the columns stay aligned.
+      type: technical
+      enforcement: error
+
+    - id: C-16
+      description: >-
+        Spec and criterion lookups MUST report their literal scope, lookup status and zero tests executed.
+        For a unique target, show the spec objective or criterion description and its workspace-relative
+        YAML ID key location. A selected criterion lists its cited constraint IDs in declaration order.
+        Preserve the spec card, criterion detail and evidence rows. Missing or ambiguous lookups MUST
+        omit the unconfirmed target. Text and JSON report the same facts.
+      type: technical
+      enforcement: error
+
+    - id: C-17
+      description: >-
+        A selected criterion's implementation location requires a source annotation pairing that spec
+        and AC in the implementation file named by generated_from.source_file. Resolve the path inside
+        the workspace. Recognize supported Go, TypeScript, JavaScript and Python sources. Exclude
+        test files, including custom-discovered tests and declared test provenance. Report the annotation
+        line and identify its evidence, independently of test results. Without this pair report no known
+        location. An unsupported, unreadable or unsafe provenance path reports unavailable.
       type: technical
       enforcement: error
 
@@ -504,6 +525,35 @@ spec:
       references_constraints: [C-11]
       priority: high
 
+    - id: AC-25
+      description: A scoped explanation identifies a unique definition, its citations and the actual invocation in both formats.
+      inputs:
+        targets: [parcel, "parcel:AC-01", "parcel:AC-02", missing, ambiguous]
+        criteria: [AC-01 cites C-02 then C-01, AC-02 cites none]
+        commands: [explain, explain --json]
+      expected_output:
+        target: literal scope, objective or AC description, relative filename and one-based ID key line
+        references_constraints: in declaration order for a selected AC, including an empty array
+        test_execution: {tests_run: 0}
+        unsuccessful: missing or ambiguous lookup, exit 1, no target definition
+        existing_output: spec card and criterion evidence rows retained
+      references_constraints: [C-16]
+      priority: high
+
+    - id: AC-26
+      description: Only a matching source annotation in the declared implementation file links an AC to code.
+      inputs:
+        source_file: src/parcel.go
+        annotations: source contains parcel and AC-01, tests contain AC-01 and AC-02
+        controls: [unavailable file, test path used as source, unrelated spec ownership, markers in a string]
+      expected_output:
+        AC-01: implementation location at the exact source marker line with its supporting annotation
+        AC-02: no known implementation location
+        tests: listed separately even when a previous run passed
+        unavailable: explicit status without a location
+      references_constraints: [C-17]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
       version_range: ">=3.0.0 <5.0.0"
@@ -513,6 +563,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.3.0"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: minor
+      description: "Show the selected definition, citations, and AC-specific source evidence in explanations."
     - version: "4.2.0"
       date: "2026-12-11"
       author: specter-team

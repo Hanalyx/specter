@@ -37,6 +37,10 @@ func readBoundedAnnotationInput(path string) ([]byte, error) {
 		}
 		return nil, err
 	}
+	return readBoundedAnnotationHandle(file)
+}
+
+func readBoundedAnnotationHandle(file annotationInput) ([]byte, error) {
 	defer func() { _ = file.Close() }()
 
 	info, err := file.Stat()

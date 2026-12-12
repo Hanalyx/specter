@@ -1128,6 +1128,8 @@ func earlyCheckResult(strict bool, diags ...checker.CheckDiagnostic) *checker.Ch
 // coverageGateInputs carries what the verdict needs from a run that measured.
 // Nil means the run refused, so there is nothing to compute a verdict from.
 type coverageGateInputs struct {
+	selected       *scopedCoverage
+	selectedCode   int
 	specs          []schema.SpecAST
 	results        *coverage.ResultsFile
 	m              *manifest.Manifest
@@ -1158,11 +1160,18 @@ type coverageGateInputs struct {
 func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.CoverageReport,
 	gates *coverageGateInputs, renderText func(), refusal ...error) error {
 
+	var violations []coverage.GateViolation
+	var code int
+	if gates != nil && gates.selected == nil && !gates.hasParseErrors {
+		violations, code = decideCoverageGates(report, gates.specs, gates.results, gates.m, gates.strictness)
+	}
 	if jsonOutput {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		var document any = report
-		if report.SpecCandidatesCount < 0 {
+		if gates != nil && gates.selected != nil {
+			document = gates.selected
+		} else if report.SpecCandidatesCount < 0 {
 			document = struct {
 				*coverage.CoverageReport
 				UnknownCount *int `json:"spec_candidates_count,omitempty"`
@@ -1186,6 +1195,15 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 		}
 		return errSilent
 	}
+	if gates.selected != nil {
+		if !jsonOutput {
+			gates.selected.print()
+		}
+		if gates.selectedCode == exitDiscovery {
+			return errDiscovery
+		}
+		return coverageExitGates(nil, gates.selectedCode)
+	}
 	if !jsonOutput {
 		if !gates.hasParseErrors && renderText != nil {
 			renderText()
@@ -1197,7 +1215,7 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 	if gates.hasParseErrors {
 		return errSilent
 	}
-	return coverageExitGates(report, gates.specs, gates.results, gates.m, gates.strictness)
+	return coverageExitGates(violations, code)
 }
 
 // refuseCoverage renders one of the states that stop a run before it measures.
@@ -1247,8 +1265,8 @@ func coverageRefusal(showConstraints bool, kind coverage.StopKind, msg string, c
 // under --json, so a CI consumer reading JSON got a green build on a workspace
 // `coverage` fails. The JSON copy even carried a comment
 // saying it mirrored the text checks, which was true when it was written.
-func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
-	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) error {
+func decideCoverageGates(report *coverage.CoverageReport, specs []schema.SpecAST,
+	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) ([]coverage.GateViolation, int) {
 
 	annotationDeclared := m != nil && m.Settings.Annotation != nil
 	zeroTolerance := effectiveStrictness == "zero-tolerance"
@@ -1279,7 +1297,10 @@ func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 	// C-40(e): every violation is named before the process leaves, so one run
 	// tells the operator everything that failed. A violation with no Stderr
 	// decides the code without printing, which is the tier threshold.
-	violations, code := coverage.GateVerdict(in)
+	return coverage.GateVerdict(in)
+}
+
+func coverageExitGates(violations []coverage.GateViolation, code int) error {
 	printGateViolations(violations)
 	return exitOnGateCode(code)
 }
@@ -1340,9 +1361,12 @@ func coverageCmd() *cobra.Command {
 	var strictnessFlag string
 	var quiet bool
 	cmd := &cobra.Command{
-		Use:   "coverage",
+		Use:   "coverage [<spec-id>[:<ac-id>]]",
 		Short: "Generate spec-to-test traceability matrix",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 0 {
+				return runSelectedCoverage(args, selectedCoverageOptions{json: jsonOutput, tests: testsGlob, domain: scope, strict: strict, strictness: strictnessFlag, constraints: showConstraints, failing: failingOnly})
+			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
 			// AC-25: --scope without --strict is an operator mistake.
 			// Fail-fast rather than silently degrading to annotation counting.
@@ -3148,28 +3172,19 @@ func explainCmd() *cobra.Command {
 				fmt.Print(out)
 				return nil
 			}
-			// Default: spec-id[:AC-NN] form. Exactly one arg required.
-			if len(args) != 1 {
-				return fmt.Errorf("explain %s takes no second argument", args[0])
+			scope := strings.Join(args, " ")
+			target, err := parseTarget(args)
+			report := explainScope{Scope: scope}
+			if err != nil {
+				report.Lookup = "invalid"
+				return report.refuse(jsonOutput, 0, err.Error())
 			}
-			arg := args[0]
-			specID := arg
-			acID := ""
-			if idx := strings.Index(arg, ":"); idx >= 0 {
-				specID = arg[:idx]
-				acID = arg[idx+1:]
-			}
+			specID, acID := target.SpecID, target.ACID
 
-			// C-31: surface a rejected manifest. The reference surfaces
-			// above (`explain annotation`, `explain schema`) never read the
-			// manifest, so the warning belongs on this branch alone.
-			m, _ := warnManifestRejected()
-
-			// Load all specs
-			specFiles := discoverSpecs()
-			_, specs, _ := parseAllSpecs(specFiles)
-
-			// Find the requested spec
+			m, root := warnManifestRejected()
+			discovery := discoveryConfig{manifest: m, root: root, testRoot: root}
+			specFiles := discoverSpecs(discovery)
+			inputs, specs, _ := parseAllSpecs(specFiles)
 			var targetSpec *schema.SpecAST
 			for i := range specs {
 				if specs[i].ID == specID {
@@ -3177,30 +3192,47 @@ func explainCmd() *cobra.Command {
 					break
 				}
 			}
-			if targetSpec == nil {
-				details := []string{fmt.Sprintf("  searched %d spec files", len(specFiles))}
-				if len(specs) > 0 {
-					ids := make([]string, 0, len(specs))
-					for _, spec := range specs {
-						ids = append(ids, spec.ID)
-					}
-					details = append(details, "  available specs: "+strings.Join(ids, " "))
+			report.Target, report.Lookup, _ = locateTarget(inputs, *target, root)
+			if report.Target == nil {
+				message := fmt.Sprintf("target %q not found", scope)
+				if report.Lookup == "ambiguous" {
+					message = fmt.Sprintf("target %q is ambiguous", scope)
 				}
-				return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("spec %q not found", specID), details...)
+				details := []string{fmt.Sprintf("  searched %d spec files", len(specFiles))}
+				if report.Lookup == "not_found" {
+					if targetSpec != nil {
+						ids := make([]string, 0, len(targetSpec.AcceptanceCriteria))
+						for _, ac := range targetSpec.AcceptanceCriteria {
+							ids = append(ids, ac.ID)
+						}
+						details = append(details, "  available ACs: "+strings.Join(ids, " "))
+					} else if len(specs) > 0 {
+						ids := make([]string, 0, len(specs))
+						for _, spec := range specs {
+							ids = append(ids, spec.ID)
+						}
+						details = append(details, "  available specs: "+strings.Join(ids, " "))
+					}
+				}
+				return report.refuse(jsonOutput, len(specFiles), message, details...)
 			}
 
 			// Discover test files and build coverage
-			testFiles := selectTestFiles("", discoveryConfig{manifest: m})
+			testFiles := selectTestFiles("", discovery)
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
 				data, ok := readAnnotationFile(f)
 				if !ok {
 					continue
 				}
-				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
+				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), filepath.ToSlash(discovery.testPath(f)))...)
 			}
 
-			resolved := resolveDisplayCoverage(m, []schema.SpecAST{*targetSpec}, allAnnotations)
+			results, resultsErr := readSelectedResults(root)
+			if resultsErr != nil {
+				fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", resultsErr)
+			}
+			resolved := coverage.Resolve(m, "", nil, []schema.SpecAST{*targetSpec}, allAnnotations, m.CoverageThresholds(), results)
 			var rows []coverage.CriterionRow
 			var hint string
 			if resolved.MissingResults {
@@ -3221,24 +3253,20 @@ func explainCmd() *cobra.Command {
 						break
 					}
 				}
-				if selected == nil {
-					ids := make([]string, 0, len(rows))
-					for _, row := range rows {
-						ids = append(ids, row.ACID)
-					}
-					return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("%s not found in spec %q", acID, specID), "  available ACs: "+strings.Join(ids, " "))
-				}
+				report.Implementation = implementationEvidence(root, targetSpec, acID, testFiles, discovery)
 			}
 			if jsonOutput {
 				doc := struct {
+					explainScope
 					SpecID   string                  `json:"spec_id"`
 					Criteria []coverage.CriterionRow `json:"criteria"`
 					Hint     string                  `json:"hint,omitempty"`
-				}{specID, rows, hint}
+				}{report, specID, rows, hint}
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
 				return enc.Encode(doc)
 			}
+			report.print()
 			if selected == nil {
 				return explainListMode(targetSpec, resolved, rows, hint, testFiles)
 			}
@@ -3249,15 +3277,9 @@ func explainCmd() *cobra.Command {
 	return cmd
 }
 
-func explainLookupFailure(jsonOutput bool, count int, message string, details ...string) error {
-	report := coverageRefusal(false, coverage.StopUnknownScope, message, count, details...)
-	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
-}
-
 // explainListMode renders the spec card: tier, coverage %, and per-AC status
 // with the test file(s) covering each AC.
 func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []coverage.CriterionRow, hint string, testFiles []string) error {
-	fmt.Printf("specter explain %s\n\n", spec.ID)
 	if resolved.MissingResults {
 		fmt.Printf("  Tier: %d    Coverage: NO RESULTS\n%s\n\n", spec.Tier, hint)
 	} else {
@@ -3284,7 +3306,6 @@ func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []
 func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterion, row coverage.CriterionRow, hint string, testFiles, langs []string) error {
 	acID := targetAC.ID
 	files := row.Files
-	fmt.Printf("specter explain %s:%s\n\n", spec.ID, acID)
 	fmt.Printf("  Spec:   %s (v%s, tier %d)\n", spec.ID, spec.Version, spec.Tier)
 	fmt.Printf("  %s:  %s\n", acID, targetAC.Description)
 
