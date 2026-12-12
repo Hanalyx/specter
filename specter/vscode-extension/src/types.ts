@@ -56,7 +56,19 @@ export interface CoverageCriterion {
   files: string[];
 }
 
+/** Critical-criterion evidence reported by the CLI for one measured Tier 1 spec. */
+export interface Tier1Evidence {
+  specID: string;
+  threshold: number;
+  thresholdSource: 'default' | 'settings.coverage.tier1' | 'spec.coverage_threshold';
+  weakThreshold: boolean;
+  criticalTotal: number;
+  criticalLinked: number;
+  criticalPassed: number;
+}
+
 export interface SpecCoverageEntry {
+  tier1Evidence?: Tier1Evidence;
   criteria: CoverageCriterion[];
   specID: string;
   tier: number;
@@ -396,6 +408,7 @@ export interface ACNode {
 }
 
 export interface SpecTreeNode {
+  evidenceDetail?: string;
   specID: string;
   file: string;
   children: ACNode[];
@@ -418,6 +431,7 @@ export interface TreeMessageNode {
  * real spec nodes or a message node without the caller unpacking by index.
  */
 export interface SpecTreeRootSpec {
+  evidenceDetail?: string;
   kind: 'spec';
   specID: string;
   file: string;
