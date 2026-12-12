@@ -1684,6 +1684,7 @@ describe('[spec-vscode/AC-118] Tier 1 evidence in the editor', () => {
     expect(decorate(sharedFile(folderA))).toMatch(/recorded passes 0\/2/i);
     expect(decorate(sharedFile(B))).toMatch(weak);
     const status = w.host.statusBarItems[0];
+    expect(status.text).toContain('2 specs');
     expect(status.text).toMatch(/threshold/i);
     expect(status.text + ' ' + status.tooltip).toMatch(/linked critical ACs 4\/4.*recorded passes 1\/4/i);
 
@@ -1699,6 +1700,9 @@ describe('[spec-vscode/AC-118] Tier 1 evidence in the editor', () => {
 
   it('drops unavailable counts for one folder and retains the other folder’s report', async () => {
     const w = await startReports();
+    await w.host.executeCommand('specter.openInsights');
+    const panel = w.host.panels[0];
+    expect(panel.webview.html).toMatch(/recorded passes 0\/2/i);
     const legacy = coverageDocument([{ ...sharedEntry(), covered: ['AC-01','AC-02'], uncovered: [] }]);
     w.cli.coverageReturns(folderA.cwd, legacy);
     await runSync(w);
@@ -1710,12 +1714,18 @@ describe('[spec-vscode/AC-118] Tier 1 evidence in the editor', () => {
       const rows = await w.host.treeRows('specterCoverage');
       const other = rows.find(row => row.resourcePath === sharedFile(B));
       expect(other?.description).toMatch(/recorded passes 1\/2/i);
-      await w.host.executeCommand('specter.openInsights');
-      const html = w.host.panels[w.host.panels.length - 1].webview.html;
+      const html = panel.webview.html;
       expect(html).not.toMatch(/recorded passes 0\/2/i);
       expect(html).toMatch(/recorded passes 1\/2/i);
     }
     expect(status.text).toContain('error');
-    expect(w.host.panels[w.host.panels.length - 1].webview.html).toMatch(/refus|did not run/i);
+    expect(panel.webview.html).toMatch(/refus|did not run/i);
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    expect(panel.webview.html).not.toMatch(/recorded passes/i);
+    const lastHTML = panel.webview.html;
+    panel.dispose();
+    w.cli.coverageReturns(folderA.cwd, report(2, false));
+    await runSync(w);
+    expect(panel.webview.html).toBe(lastHTML);
   });
 });
