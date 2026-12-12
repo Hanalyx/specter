@@ -1128,6 +1128,8 @@ func earlyCheckResult(strict bool, diags ...checker.CheckDiagnostic) *checker.Ch
 // coverageGateInputs carries what the verdict needs from a run that measured.
 // Nil means the run refused, so there is nothing to compute a verdict from.
 type coverageGateInputs struct {
+	selected       *scopedCoverage
+	selectedCode   int
 	specs          []schema.SpecAST
 	results        *coverage.ResultsFile
 	m              *manifest.Manifest
@@ -1158,11 +1160,18 @@ type coverageGateInputs struct {
 func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.CoverageReport,
 	gates *coverageGateInputs, renderText func(), refusal ...error) error {
 
+	var violations []coverage.GateViolation
+	var code int
+	if gates != nil && gates.selected == nil && !gates.hasParseErrors {
+		violations, code = decideCoverageGates(report, gates.specs, gates.results, gates.m, gates.strictness)
+	}
 	if jsonOutput {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		var document any = report
-		if report.SpecCandidatesCount < 0 {
+		if gates != nil && gates.selected != nil {
+			document = gates.selected
+		} else if report.SpecCandidatesCount < 0 {
 			document = struct {
 				*coverage.CoverageReport
 				UnknownCount *int `json:"spec_candidates_count,omitempty"`
@@ -1186,6 +1195,15 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 		}
 		return errSilent
 	}
+	if gates.selected != nil {
+		if !jsonOutput {
+			gates.selected.print()
+		}
+		if gates.selectedCode == exitDiscovery {
+			return errDiscovery
+		}
+		return coverageExitGates(nil, gates.selectedCode)
+	}
 	if !jsonOutput {
 		if !gates.hasParseErrors && renderText != nil {
 			renderText()
@@ -1197,7 +1215,7 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 	if gates.hasParseErrors {
 		return errSilent
 	}
-	return coverageExitGates(report, gates.specs, gates.results, gates.m, gates.strictness)
+	return coverageExitGates(violations, code)
 }
 
 // refuseCoverage renders one of the states that stop a run before it measures.
@@ -1247,8 +1265,8 @@ func coverageRefusal(showConstraints bool, kind coverage.StopKind, msg string, c
 // under --json, so a CI consumer reading JSON got a green build on a workspace
 // `coverage` fails. The JSON copy even carried a comment
 // saying it mirrored the text checks, which was true when it was written.
-func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
-	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) error {
+func decideCoverageGates(report *coverage.CoverageReport, specs []schema.SpecAST,
+	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) ([]coverage.GateViolation, int) {
 
 	annotationDeclared := m != nil && m.Settings.Annotation != nil
 	zeroTolerance := effectiveStrictness == "zero-tolerance"
@@ -1279,7 +1297,10 @@ func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 	// C-40(e): every violation is named before the process leaves, so one run
 	// tells the operator everything that failed. A violation with no Stderr
 	// decides the code without printing, which is the tier threshold.
-	violations, code := coverage.GateVerdict(in)
+	return coverage.GateVerdict(in)
+}
+
+func coverageExitGates(violations []coverage.GateViolation, code int) error {
 	printGateViolations(violations)
 	return exitOnGateCode(code)
 }
@@ -1340,9 +1361,12 @@ func coverageCmd() *cobra.Command {
 	var strictnessFlag string
 	var quiet bool
 	cmd := &cobra.Command{
-		Use:   "coverage",
+		Use:   "coverage [<spec-id>[:<ac-id>]]",
 		Short: "Generate spec-to-test traceability matrix",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 0 {
+				return runSelectedCoverage(args, selectedCoverageOptions{json: jsonOutput, tests: testsGlob, domain: scope, strict: strict, strictness: strictnessFlag, constraints: showConstraints, failing: failingOnly})
+			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
 			// AC-25: --scope without --strict is an operator mistake.
 			// Fail-fast rather than silently degrading to annotation counting.
