@@ -1419,6 +1419,7 @@ async function refreshAfterTestSaves(
 // ---------------------------------------------------------------------------
 
 interface SelectedTarget {
+  manual?: boolean;
   folderKey: string;
   client: SpecterClient;
   specID: string;
@@ -1452,10 +1453,52 @@ function targetsForEntry(folderKey: string, client: SpecterClient, entry: SpecCo
 
 function currentTarget(target: SelectedTarget): boolean {
   if (clients.get(target.folderKey) !== target.client) return false;
+  if (target.manual) return true;
   const report = coverageReports.get(target.folderKey);
   if (!report || report.stopReason) return false;
   const entry = report.entries.find(e => e.specID === target.specID && e.specFile === target.file);
   return !!entry && targetsForEntry(target.folderKey, target.client, entry).some(t => t.acID === target.acID);
+}
+
+type TargetChoice = vscode.QuickPickItem & {
+  description: string;
+  client: SpecterClient;
+  target?: SelectedTarget;
+};
+
+async function pickScopedTarget(resource?: vscode.Uri): Promise<SelectedTarget | undefined> {
+  const uri = resource ?? vscode.window.activeTextEditor?.document.uri;
+  const file = uri && isSpecFilePath(uri.fsPath) ? uri.fsPath : undefined;
+  const owner = file && uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined;
+  const items: TargetChoice[] = [];
+  for (const [key, client] of clients) {
+    if (owner && key !== createClientKey(owner.uri.fsPath)) continue;
+    const report = coverageReports.get(key);
+    for (const entry of report?.stopReason ? [] : report?.entries ?? []) {
+      if (file && entry.specFile !== file) continue;
+      for (const target of targetsForEntry(key, client, entry)) {
+        items.push({ label: selectorFor(target), description: key, detail: entry.specFile, client, target });
+      }
+    }
+    items.push({ label: 'Enter a selector…', description: key, client });
+  }
+  if (!items.length) {
+    vscode.window.showInformationMessage('No Specter workspace is available for this selection.');
+    return;
+  }
+  const choice = items.length === 1 && owner
+    ? items[0]
+    : await vscode.window.showQuickPick(items, {
+      title: 'Select a spec or criterion', matchOnDescription: true, matchOnDetail: true,
+    });
+  if (!choice || choice.target) return choice?.target;
+  const selector = await vscode.window.showInputBox({
+    title: `Enter a selector for ${choice.description}`,
+    placeHolder: 'spec-id or spec-id:AC-01',
+    validateInput: text => text.trim() ? undefined : 'Enter a spec ID or spec:AC selector.',
+  });
+  if (!selector?.trim()) return;
+  return { manual: true, specID: selector, folderKey: choice.description, client: choice.client };
 }
 
 function registerSelectedCommands(ctx: vscode.ExtensionContext): void {
@@ -1471,17 +1514,17 @@ function registerSelectedCommands(ctx: vscode.ExtensionContext): void {
     const request = ++latest;
     out.clear();
     out.show(true);
+    if (action === 'syncRun' && !vscode.workspace.isTrusted) {
+      out.appendLine('Run Linked Tests requires a trusted workspace.');
+      return;
+    }
     if (!target || !currentTarget(target)) {
       out.appendLine('Selection unavailable. Choose a current spec or criterion.');
       return;
     }
     const selector = selectorFor(target);
     out.appendLine(`Folder ${JSON.stringify(target.folderKey)}`);
-    out.appendLine(`specter ${action === 'syncRun' ? 'sync' : action} ${JSON.stringify(selector)}${action === 'syncRun' ? ' --run' : ''} --json`);
-    if (action === 'syncRun' && !vscode.workspace.isTrusted) {
-      out.appendLine('Run Linked Tests requires a trusted workspace.');
-      return;
-    }
+    out.appendLine(`specter ${action === 'syncRun' ? 'sync' : action} --json${action === 'syncRun' ? ' --run' : ''} -- ${JSON.stringify(selector)}`);
     try {
       const result = await target.client.scopedReport(action, selector);
       if (request !== latest) return;
@@ -1503,32 +1546,11 @@ function registerSelectedCommands(ctx: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('specter.syncSelected', row => selected('sync', row)),
     vscode.commands.registerCommand('specter.runLinkedTests', row => selected('syncRun', row)),
     vscode.commands.registerCommand('specter.inspectTarget', async (resource?: vscode.Uri) => {
-      const uri = resource ?? vscode.window.activeTextEditor?.document.uri;
-      const file = uri && isSpecFilePath(uri.fsPath) ? uri.fsPath : undefined;
-      const owner = file && uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined;
-      const items = [];
-      for (const [key, client] of clients) {
-        if (owner && key !== createClientKey(owner.uri.fsPath)) continue;
-        const report = coverageReports.get(key);
-        if (!report || report.stopReason) continue;
-        for (const entry of report.entries) {
-          if (file && entry.specFile !== file) continue;
-          for (const target of targetsForEntry(key, client, entry)) {
-            items.push({ label: selectorFor(target), description: key, detail: entry.specFile, target });
-          }
-        }
-      }
-      if (!items.length) {
-        vscode.window.showInformationMessage('No measured spec or criterion is available for this selection.');
-        return;
-      }
-      const item = await vscode.window.showQuickPick(items, {
-        title: 'Select a spec or criterion', matchOnDescription: true, matchOnDetail: true,
-      });
-      if (!item) return;
+      const target = await pickScopedTarget(resource);
+      if (!target) return;
       const actions = selectedActions.filter(a => a.action !== 'syncRun' || vscode.workspace.isTrusted);
-      const choice = await vscode.window.showQuickPick(actions, { title: `Action for ${item.label}` });
-      if (choice) await run(choice.action, item.target);
+      const choice = await vscode.window.showQuickPick(actions, { title: `Action for ${selectorFor(target)}` });
+      if (choice) await run(choice.action, target);
     }),
   );
 }
