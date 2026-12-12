@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "13.1.0"
+  version: "14.0.0"
   status: draft
   tier: 2
 
@@ -755,10 +755,9 @@ spec:
         list was the spec's whole test file list, so it cited files that test
         other criteria. In packaged-host checks the CLI
         measured a criterion covered while both hovers labeled it uncovered.
-        The coverage report carries test files per spec, not per criterion, so
-        the extension verifies each listed file itself. A report format with
-        files per criterion, if one is specified later, would replace that
-        reading; it is not part of this contract.
+        At the time of this hover contract, coverage exposed test files per
+        spec. The hover verifies each listed peer file itself. The sidebar
+        uses the criterion rows added later under C-41 and C-43.
       type: technical
       enforcement: error
 
@@ -959,6 +958,36 @@ spec:
         presentations use the CLI's measurements and existing gate decisions. An
         older document without evidence, a lower tier, and a stopped measurement
         supply no Tier 1 counts or warnings.
+      type: technical
+      enforcement: error
+
+    - id: C-43
+      description: >-
+        In the Coverage sidebar, a test file leaf under an AC MUST come from
+        that criterion's files in the measured CLI report, including when the
+        policy marks the AC uncovered. Resolve relative paths against the
+        manifest directory that produced the report. A spec-wide file list
+        alone supplies no criterion attribution. Preserve the reported coverage
+        icons when an older CLI omits criterion rows.
+      type: technical
+      enforcement: error
+
+    - id: C-44
+      description: >-
+        The extension MUST offer scoped Explain, Check, Coverage and Sync for a
+        spec or AC, and a distinct Run Linked Tests action for an explicit fresh
+        scoped sync. A Coverage sidebar row selects its own target. From the
+        command palette or spec editor, the user explicitly chooses a spec or AC
+        from its owning folder. If the spec is new or workspace coverage stopped
+        before measurement, the picker MUST allow an explicit selector and require
+        the user to choose the owning folder when ambiguous. Pass the exact selector as one CLI argument,
+        use that folder's CLI and manifest directory, and retain the workspace's
+        chosen policy. Present the target, command, folder, actual exit code and
+        CLI report, including nonzero results. If the CLI cannot supply a scoped
+        report, disclose the failure. A workspace report cannot stand in for it.
+        Only an explicit Run Linked Tests action in a trusted workspace may
+        request test execution. Cancellation, reading a target, checking it,
+        measuring coverage and ordinary scoped Sync must never start tests.
       type: technical
       enforcement: error
 
@@ -3912,13 +3941,13 @@ spec:
         register the same command with an empty list and read it again.
       inputs:
         source: "vscode-extension/src/client.ts at build time; derive command names from the invocations."
-        current_invocations: [parse, check, coverage]
-        bypass: "Add a fourth queued call. Store [explain, --json, parcel] in a local array, run it and send stdout to the parse reader. Omit explain from the table."
-        explicit_flag: "Repeat the fourth call with --json=true."
+        current_invocations: [parse, check, coverage, explain, sync]
+        bypass: "Add an extra queued call. Store [unregistered, --json, parcel] in a local array, run it and send stdout to the parse reader. Omit unregistered from the table."
+        explicit_flag: "Repeat the extra call with --json=true."
         typed_constant: "In check(), pass const command: JsonCommand = 'check' to runJson."
         await_control: "On the same client source, await the registered check result inside the queue. Request check, coverage and check together."
         check_fixture: "Supply a nonzero exit with an error diagnostic carrying spec_id and constraint_id."
-        explain_fixture: "Supply a parcel document with spec_id and criteria but no errors key."
+        unregistered_fixture: "Supply a parcel document with spec_id and criteria but no errors key."
         incomplete_table: "Remove the coverage entry while retaining coverage in the command-name union."
         runtime_document: {label: sample}
         runtime_command: probe
@@ -3926,7 +3955,7 @@ spec:
         invoked_commands_equal_registered_keys: true
         reader_command_matches_invocation: true
         typed_constant_accepted: true
-        local_array_bypass: "The registration check rejects both spellings at the extra flag site. The wrong reader adds errors: [] to the explain document."
+        local_array_bypass: "The registration check rejects both spellings at the extra flag site. The wrong reader adds errors: [] to the unregistered command's document."
         await_control: "The registration check accepts the queued await form. Both forms issue check, coverage, check in order, with one active process per workspace. Their arguments, working directory and returned documents agree."
         build_with_incomplete_table: "TypeScript rejects the table and names the missing coverage entry."
         unregistered: {returned_document: false, error: "Unregistered JSON command: probe"}
@@ -3960,6 +3989,60 @@ spec:
       references_constraints: [C-33, C-41, C-42]
       priority: high
 
+    - id: AC-119
+      description: >-
+        Show the actual files linked to each AC in the Coverage sidebar,
+        independently of the coverage verdict. Click or reveal a file in the
+        folder whose CLI measured it. If a legacy report lists a test for a
+        single spec without attributing it to any AC, reveal that spec.
+      inputs:
+        roots: "Folders A and B both declare parcel. Paths below are manifest-relative."
+        files: [tests/create.ts, tests/refund.ts]
+        criteria: [{ac_id: AC-01, status: covered, result_status: passed, files: [tests/create.ts]}, {ac_id: AC-02, status: uncovered, result_status: failed, files: [tests/refund.ts]}]
+        legacy: "Replace B's measurement with one listing the same covered and uncovered IDs and test_files, with no criteria rows."
+      expected_output:
+        leaves: "Each root's covered AC-01 opens only its create.ts; uncovered AC-02 opens only its refund.ts."
+        reveal: "Revealing A/tests/refund.ts reaches the file under A/parcel/AC-02."
+        legacy: "B retains its covered and uncovered icons. Neither AC claims a file. Revealing B/tests/refund.ts reaches B/parcel."
+      references_constraints: [C-10, C-41, C-43]
+      priority: high
+
+    - id: AC-120
+      description: >-
+        Launch Explain, Check, Coverage and Sync for a spec or criterion from the
+        Coverage sidebar or the explicit target picker in a spec editor. Show
+        the scoped CLI report in the Specter Scoped Reports output channel.
+      inputs:
+        roots: "Folders A and B both contain a parcel spec with AC-02. Select B's parcel row and then B's AC-02 row. Repeat using the picker with B's spec open."
+        verbs: [explain, check, coverage, sync]
+        responses: "Valid selected reports at zero and nonzero exit, an older CLI that rejects the selector or returns a workspace document, and invalid JSON."
+        unavailable_measurement: "A new spec or a refusal leaves the picker without the desired target. Enter parcel:AC-02 explicitly; with no unambiguous owner, choose folder B."
+      expected_output:
+        selectors: "B's CLI receives parcel or parcel:AC-02 as a single selector in B's manifest directory. Each invocation requests JSON with the owning workspace policy."
+        report: "For supported responses show folder B, the verb, exact selector, exit code and complete report. A nonzero verdict retains its diagnostic or refusal details."
+        failed_invocation: "Incompatible responses and invalid JSON are identified as failures; no workspace fallback or successful selected verdict."
+        cancellation: "Cancelling the target or action picker starts no CLI invocation."
+        explicit_selector: "The CLI in B evaluates the entered selector even without a measured row. Cancelling manual entry or the folder choice starts no invocation. A stale tree item still cannot be used."
+        tests_run: 0
+      references_constraints: [C-44]
+      priority: high
+
+    - id: AC-121
+      description: >-
+        Select Run Linked Tests for the spec or AC in a trusted workspace.
+        Preserve the CLI's account of which tests ran, including wider execution,
+        partial runs and failures. Apply the trust check to the command itself.
+      inputs:
+        trusted: "Choose Run Linked Tests for B/parcel:AC-02. The CLI returns a scoped sync report with the runner's execution observations and a failing result."
+        untrusted: "Invoke the same command in an untrusted workspace, including via command ID."
+        passive: "Activate, select a row, request CodeLens, open Insights, and invoke the four actions in AC-120."
+      expected_output:
+        trusted: "One scoped sync with --run targets B/parcel:AC-02. Its actual exit and full report are visible, including any wider execution and failures."
+        untrusted: "Report the trust requirement and launch no runner or CLI for that request."
+        passive: "No implicit --run, test execution or retry using workspace sync."
+      references_constraints: [C-44]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -3981,6 +4064,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "14.0.0"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: major
+      description: "Add criterion-specific sidebar links and scoped CLI actions, including explicit trusted test runs. AC-117 now checks all five registered JSON verbs and uses a separate unregistered command for its negative control. The changed fixture inputs and outputs are classified as breaking."
     - version: "13.1.0"
       date: "2026-12-11"
       author: "specter-team"

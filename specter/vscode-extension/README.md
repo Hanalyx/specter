@@ -91,6 +91,24 @@ The first argument is the spec at a commit, tag or branch. The second is the fil
 
 Go-to-definition works on spec cross-references: jump from a `depends_on` reference to the target spec file, or from a constraint reference to the exact line where that constraint is declared.
 
+### Inspect or test one requirement
+
+Right-click a spec or acceptance criterion in the Coverage sidebar. From a spec editor, open **Specter: Inspect Spec or Criterion** in the Command Palette and choose the spec or AC. In a workspace with several folders, the picker identifies which folder owns each target.
+
+If a new spec has no sidebar row yet, or coverage stopped before measuring it, enter its exact spec ID or `spec-id:AC-id` for the owning folder.
+
+| Action | What you get |
+|---|---|
+| Explain | The definition, cited constraints, and any evidence that links the selected AC to an implementation location. |
+| Check | The structural verdict and diagnostics for the selection. |
+| Coverage | The linked tests, recorded outcomes, tested revisions when known, and gaps under the selected workspace's policy. |
+| Sync | Validation phases for the selection using available evidence. |
+| Run Linked Tests | A fresh scoped Sync in a trusted workspace. For supported Go tests, the report identifies the tests that ran and their outcomes. |
+
+The **Specter Scoped Reports** output channel shows the selector, folder, CLI exit code and full JSON report for a completed invocation. A nonzero exit can carry a diagnostic or a failed test. The four inspection actions execute zero tests. **Run Linked Tests** requests a fresh run.
+
+Expand a criterion in the sidebar to see its own linked test files, including a linked file whose test failed. An older CLI that supplies only a spec-wide file list cannot identify which criterion a file belongs to.
+
 ### See the full picture when something fails
 
 Open the Specter sidebar to browse specs, their requirements, and the test files that cover them in a tree. When something is below threshold, an Insights panel shows a plain-English explanation: what's uncovered, what the requirements actually say, and which constraints are affected.
@@ -159,7 +177,8 @@ The annotations are plain comments, no build step, no framework, works in any la
 |---|---|
 | `Specter: Open Insights Panel` | Coverage findings and reported Tier 1 evidence |
 | `Specter: Copy Spec Context for AI` | Copy current spec as a structured AI prompt preamble |
-| `Specter: Run Sync` | Re-run the full coverage pipeline manually |
+| `Specter: Inspect Spec or Criterion` | Choose one spec or AC and an action for that selection. Requires a CLI with scoped report support. |
+| `Specter: Run Sync` | Refresh workspace coverage and the editor index across folders. |
 | `Specter: Run Reverse Compiler` | Generate draft specs from your source code |
 | `Specter: Add CLI to Shell PATH` | Install a copy of the CLI at `~/.specter/bin/specter` if none is there, and append `~/.specter/bin` to your shell rc file so `specter` works in external terminals. An existing file there is left alone. When you already have a working CLI on PATH, in the supported range or not, the command does nothing, so it never puts a copy ahead of yours. |
 | `Specter: Re-download CLI` | Force a fresh download of the extension's own CLI copy (recovery if it is broken). Your `~/.specter/bin/specter` is not touched. |
