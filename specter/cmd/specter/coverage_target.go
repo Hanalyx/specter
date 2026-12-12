@@ -281,6 +281,12 @@ func buildScopedCoverage(input resolver.SpecInput, t checker.Target, workspace s
 		}
 		r.Criteria = append(r.Criteria, row)
 	}
+	if res.Mode.ZeroTolerance && len(annotations) == 0 {
+		for i := range r.Criteria {
+			r.Criteria[i].PolicyStatus = "not_measured"
+		}
+		return r.refuse(coverage.StopUnmetPrecondition, "zero-tolerance strictness requires at least one annotated test file")
+	}
 	if res.MissingResults {
 		return r.refuse(coverage.StopUnmetPrecondition, res.MissingResultsHint(true, m.HasAnnotationPolicy()))
 	}
