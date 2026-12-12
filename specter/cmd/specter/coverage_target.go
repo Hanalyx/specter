@@ -110,7 +110,7 @@ func loadSelectedCoverage(args []string, opts selectedCoverageOptions) (*scopedC
 	discovery := discoveryConfig{manifest: m, root: root, testRoot: root, walkErr: &walkErr}
 	files := discoverSpecs(discovery)
 	if walkErr != nil {
-		r, _ = r.refuse(coverage.StopUnmetPrecondition, discoveryMessage(walkErr))
+		r.Stop = &coverage.StopReason{Kind: coverage.StopUnmetPrecondition, Message: discoveryMessage(walkErr)}
 		return r, exitDiscovery
 	}
 	inputs, _, bad := parseAllSpecs(files)
@@ -144,22 +144,10 @@ func loadSelectedCoverage(args []string, opts selectedCoverageOptions) (*scopedC
 	if opts.strict && level == "annotation" {
 		return r.refuse(coverage.StopInvalidFlag, "--strict requires threshold or zero-tolerance strictness")
 	}
-	var annotations []coverage.AnnotationMatch
-	testFiles := selectTestFiles(opts.tests, discovery)
-	if walkErr != nil {
-		r, _ = r.refuse(coverage.StopUnmetPrecondition, discoveryMessage(walkErr))
+	annotations, err := readSelectedAnnotations(opts.tests, discovery)
+	if err != nil {
+		r.Stop = &coverage.StopReason{Kind: coverage.StopUnmetPrecondition, Message: discoveryMessage(err)}
 		return r, exitDiscovery
-	}
-	for _, file := range testFiles {
-		data, ok := readAnnotationFile(file)
-		if !ok {
-			continue
-		}
-		matches, open := coverage.ExtractAnnotationsChecked(string(data), filepath.ToSlash(discovery.testPath(file)))
-		if open != nil {
-			fmt.Fprintf(os.Stderr, "warning: %s:%d: unclosed raw string; annotations omitted\n", checkReportText(open.File), open.Line)
-		}
-		annotations = append(annotations, matches...)
 	}
 	results, err := readSelectedResults(root)
 	if err != nil {
@@ -175,6 +163,29 @@ func loadSelectedCoverage(args []string, opts selectedCoverageOptions) (*scopedC
 		}
 	}
 	return r.refuse(coverage.StopUnknownScope, "unknown selection "+r.Scope)
+}
+
+func readSelectedAnnotations(testsGlob string, discovery discoveryConfig) ([]coverage.AnnotationMatch, error) {
+	var walkErr error
+	discovery.testRoot = discovery.root
+	discovery.walkErr = &walkErr
+	files := selectTestFiles(testsGlob, discovery)
+	if walkErr != nil {
+		return nil, walkErr
+	}
+	var annotations []coverage.AnnotationMatch
+	for _, file := range files {
+		data, ok := readAnnotationFile(file)
+		if !ok {
+			continue
+		}
+		matches, open := coverage.ExtractEvidenceAnnotations(string(data), filepath.ToSlash(discovery.testPath(file)))
+		if open != nil {
+			fmt.Fprintf(os.Stderr, "warning: %s:%d: unclosed raw string; annotations omitted\n", checkReportText(open.File), open.Line)
+		}
+		annotations = append(annotations, matches...)
+	}
+	return annotations, nil
 }
 
 // Limit the classification and threshold denominator to the chosen criteria.
@@ -209,9 +220,23 @@ func buildScopedCoverage(input resolver.SpecInput, t checker.Target, workspace s
 	}
 	r := newScopedCoverage(selector)
 	inputs := []resolver.SpecInput{input}
-	r.Target, _, _ = locateTarget(inputs, t, workspace)
+	definition, lookup, err := locateTarget(inputs, t, workspace)
+	if err != nil {
+		return r.refuse(coverage.StopUnknownScope, err.Error())
+	}
+	if lookup != "found" {
+		return r.refuse(coverage.StopUnknownScope, "ambiguous selection "+selector)
+	}
+	r.Target = definition
 	spec := selectCoverageSpec(input.Spec, t)
 	selected := []schema.SpecAST{spec}
+	definitions := make(map[string]*checkDefinition, len(spec.AcceptanceCriteria))
+	for _, ac := range spec.AcceptanceCriteria {
+		if definitions[ac.ID] != nil {
+			return r.refuse(coverage.StopUnknownScope, "ambiguous criterion "+ac.ID+" in "+t.SpecID)
+		}
+		definitions[ac.ID] = criterionDefinition(r.Target.Source.File, ac)
+	}
 	res := coverage.Resolve(m, strictness, nil, selected, annotations, m.CoverageThresholds(), results)
 	r.Policy.Strictness = res.Strictness
 	links := map[string][]coverage.AnnotationLocation{}
@@ -226,16 +251,12 @@ func buildScopedCoverage(input resolver.SpecInput, t checker.Target, workspace s
 	outcomes := map[string][]selectedRun{}
 	var gateResults coverage.ResultsFile
 	if results != nil {
-		valid := map[string]bool{}
-		for _, ac := range spec.AcceptanceCriteria {
-			valid[ac.ID] = true
-		}
 		for _, entry := range results.Results {
-			if entry.SpecID != t.SpecID || !valid[entry.ACID] {
+			if entry.SpecID != t.SpecID || definitions[entry.ACID] == nil {
 				continue
 			}
 			gateResults.Results = append(gateResults.Results, entry)
-			outcome := selectedRun{Status: entry.Status, Stream: entry.StreamOf(), Source: evidenceSource}
+			outcome := selectedRun{Status: entry.StatusOf(), Stream: entry.StreamOf(), Source: evidenceSource}
 			if entry.TestedRevision != "" {
 				outcome.Revision = &entry.TestedRevision
 			}
@@ -243,11 +264,14 @@ func buildScopedCoverage(input resolver.SpecInput, t checker.Target, workspace s
 		}
 	}
 	for _, verdict := range res.Verdicts {
-		def, lookup, _ := locateTarget(inputs, checker.Target{SpecID: t.SpecID, ACID: verdict.ACID}, workspace)
-		if lookup != "found" {
-			return r.refuse(coverage.StopUnknownScope, "ambiguous criterion "+verdict.ACID+" in "+t.SpecID)
+		row := selectedCriterionEvidence{
+			ACID:            verdict.ACID,
+			checkDefinition: definitions[verdict.ACID],
+			PolicyStatus:    verdict.Row(res.Mode, res.MissingResults).Status,
+			LinkedTests:     append([]coverage.AnnotationLocation{}, links[verdict.ACID]...),
+			Runs:            append([]selectedRun{}, outcomes[verdict.ACID]...),
+			Missing:         []string{},
 		}
-		row := selectedCriterionEvidence{ACID: verdict.ACID, checkDefinition: def, PolicyStatus: verdict.Row(res.Mode, res.MissingResults).Status, LinkedTests: append([]coverage.AnnotationLocation{}, links[verdict.ACID]...), Runs: append([]selectedRun{}, outcomes[verdict.ACID]...), Missing: []string{}}
 		slices.SortFunc(row.LinkedTests, func(a, b coverage.AnnotationLocation) int {
 			return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line))
 		})
@@ -310,7 +334,11 @@ func (r *scopedCoverage) print() {
 			fmt.Println("Linked tests none")
 		}
 		for _, link := range row.LinkedTests {
-			fmt.Printf("Linked test %s:%d\n", checkReportText(link.Path), link.Line)
+			path := checkReportText(link.Path)
+			if link.Line > 0 {
+				path += fmt.Sprintf(":%d", link.Line)
+			}
+			fmt.Println("Linked test", path)
 		}
 		if len(row.Runs) == 0 {
 			fmt.Println("Recorded evidence no recorded result")

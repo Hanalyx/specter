@@ -9,6 +9,7 @@ import (
 
 	"github.com/Hanalyx/specter/internal/checker"
 	"github.com/Hanalyx/specter/internal/resolver"
+	"github.com/Hanalyx/specter/internal/schema"
 	"github.com/Hanalyx/specter/internal/textfmt"
 )
 
@@ -84,16 +85,22 @@ func locateTarget(inputs []resolver.SpecInput, target checker.Target, root strin
 			if definition.References != nil {
 				return nil, "ambiguous", nil
 			}
-			references := append([]string{}, ac.ReferencesConstraints...)
-			definition.Description = ac.Description
-			definition.Source.Line = ac.IDLine
-			definition.References = &references
+			definition = criterionDefinition(definition.Source.File, ac)
 		}
 		if definition.References == nil {
 			return nil, "not_found", fmt.Errorf("unknown criterion %q in spec %q", target.ACID, target.SpecID)
 		}
 	}
 	return definition, "found", nil
+}
+
+func criterionDefinition(file string, ac schema.AcceptanceCriterion) *checkDefinition {
+	references := append([]string{}, ac.ReferencesConstraints...)
+	return &checkDefinition{
+		Description: ac.Description,
+		Source:      definitionSource{File: file, Line: ac.IDLine},
+		References:  &references,
+	}
 }
 
 // Keep prose readable and prevent a selector, definition, path or diagnostic
