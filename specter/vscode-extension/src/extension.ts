@@ -273,7 +273,7 @@ function startWorkspaceServices(ctx: vscode.ExtensionContext): void {
     treeDataProvider: treeProvider,
     showCollapseAll: true,
   });
-  ctx.subscriptions.push(specterTreeView);
+  ctx.subscriptions.push(specterTreeView, treeProvider);
 
   // AC-14: Drift decoration type
   // AC-42 (v1.3.0): push to subscriptions so the decoration type is
@@ -1439,6 +1439,7 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
           localResourceRoots: [],
         },
       );
+      ctx.subscriptions.push(panel);
       const render = () => {
         const coverageReport = coverageReports.merged();
         const cards = Array.from(clients.keys()).flatMap(key =>
@@ -1462,7 +1463,10 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
       render();
       const refresh = treeProvider?.onDidChangeTreeData(render);
       const indexUpdate = treeProvider?.onDidUpdateSpecIndex(render);
-      panel.onDidDispose(() => { refresh?.dispose(); indexUpdate?.dispose(); });
+      panel.onDidDispose(() => {
+        refresh?.dispose();
+        indexUpdate?.dispose();
+      });
       // AC-39: parse-failure cards emit {openFile: path} messages when the
       // user clicks the header. Route them to vscode.open with the
       // resolved absolute URI so the file opens at the reported line.
@@ -2121,6 +2125,11 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
   private readonly indexUpdates = new vscode.EventEmitter<void>();
   readonly onDidUpdateSpecIndex = this.indexUpdates.event;
   refreshSpecIndex(): void { this.indexUpdates.fire(); }
+
+  dispose(): void {
+    this._onDidChange.dispose();
+    this.indexUpdates.dispose();
+  }
 
   // Caches rebuilt each time getChildren(undefined) runs. Needed so
   // TreeView.reveal() can walk from a leaf back up to its parent and so
