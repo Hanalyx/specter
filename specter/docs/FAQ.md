@@ -113,7 +113,7 @@ Tiers represent the risk level of a spec and determine how strictly Specter enfo
 Tier affects enforcement throughout the toolchain:
 
 - **`specter check`**: Orphan constraints are errors in Tier 1, warnings in Tier 2, and info in Tier 3.
-- **`specter coverage`**: Tier 1 requires 100% AC coverage by tests. Tier 2 requires 80%. Tier 3 requires 50%.
+- **`specter coverage`** uses default thresholds of 100% for Tier 1, 80% for Tier 2, and 50% for Tier 3. The manifest can set a threshold for each tier. A spec can set its own `coverage_threshold`.
 
 Set the tier in the spec file:
 
@@ -180,9 +180,9 @@ Use `specter sync` as your CI gate. It runs the full pipeline (parse → resolve
 - All spec files parse without schema errors
 - The dependency graph has no cycles or broken references
 - No check-phase errors; warnings fail only under `--strict` or `settings.strict: true`
-- All Tier 1 specs have 100% AC coverage, all Tier 2 specs have 80%, all Tier 3 specs have 50%
+- Each spec meets its effective coverage threshold and passes the checks required by its coverage policy
 
-The exit code is `0` on success and `1` on failure, so it integrates with any CI system that checks exit codes. You can also run individual pipeline stages (`specter parse`, `specter resolve`, `specter check`, `specter coverage`) for more granular control.
+CI should treat any nonzero exit code as a failure. You can also run individual pipeline stages (`specter parse`, `specter resolve`, `specter check`, `specter coverage`) for more granular control.
 
 ---
 
