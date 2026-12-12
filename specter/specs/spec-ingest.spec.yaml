@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.3.0"
+  version: "8.6.0"
   status: approved
   tier: 1
 
@@ -52,7 +52,7 @@ spec:
       enforcement: error
 
     - id: C-02
-      description: "MUST parse go test -json newline-delimited output — each line is a JSON object with at least {Action, Package, Test}. Process every record through the end of the input regardless of line length. Skip a malformed JSON line and continue with the next one. Actions pass/fail/skip map to passed/failed/skipped; actions run/output/pause/cont are non-terminal and ignored for status determination. An event with an empty `Test` field is package-level rather than malformed, and from 1.6.0 it is read rather than discarded. A package whose terminal event arrives with no test event before it produced zero test events, which is the count C-16 records. Discarding these events is why that signal was unavailable: they are the only place a runner says anything about a package that emitted no test at all."
+      description: "MUST parse go test -json newline-delimited output — each line is a JSON object with at least {Action, Package, Test}. Process every record through the end of the input regardless of line length. Skip a malformed JSON line and continue with the next one. Actions pass/fail/skip map to passed/failed/skipped; actions run/output/pause/cont are non-terminal and ignored for status determination, except that a run event with no later terminal event for the same (Package, Test) marks an interrupted test under C-24. An event with an empty `Test` field is package-level rather than malformed, and from 1.6.0 it is read rather than discarded. A package whose terminal event arrives with no test event before it produced zero test events, which is the count C-16 records. Discarding these events is why that signal was unavailable: they are the only place a runner says anything about a package that emitted no test at all."
       type: technical
       enforcement: error
 
@@ -63,7 +63,8 @@ spec:
         names and classnames, including complete canonical ID validation; invalid tokens MUST NOT
         be shortened to valid substrings. Selection is per test: the first valid
         pair in the test name wins; otherwise the first valid pair in the JUnit
-        classname wins; otherwise select body evidence per C-12. A selected name
+        classname wins; otherwise select body evidence per C-12. When none selects a pair,
+        the C-21 duplicate outcome rule may select a pair from a sibling. A selected name
         or classname pair produces exactly one result and suppresses all lower
         priority evidence. Go has no classname fallback and MUST NOT derive a
         spec ID from Package. JUnit body evidence is the testcase's system-out
@@ -81,7 +82,7 @@ spec:
       enforcement: error
 
     - id: C-05
-      description: "The status enum MUST be exactly one of: `passed`, `failed`, `skipped`, `errored`. No other values are valid. `errored` is distinct from `failed`: errored means the test framework itself failed (setup/teardown crash, panic outside an assertion); failed means an assertion failed."
+      description: "The status enum MUST be exactly one of: `passed`, `failed`, `skipped`, `errored`. No other values are valid. `errored` is distinct from `failed`: errored means the test framework itself failed (setup/teardown crash, panic outside an assertion); failed means an assertion failed. A Go test interrupted under C-24 is also errored, because the runner stopped before the test reported an outcome."
       type: business
       enforcement: error
 
@@ -183,16 +184,20 @@ spec:
         files MUST NOT mix. Package-level output supplies no test annotations.
         Clear that test's body after each terminal event; a later occurrence
         of the same key starts fresh. Non-terminal events alone emit no result
-        and do not count as scanned tests. Package zero-test-event counting
+        and do not count as scanned tests, except that C-24 records an
+        interrupted test with the body collected for its key since its last
+        terminal event. Package zero-test-event counting
         remains C-02/C-16 and is independent of annotation extraction.
       type: technical
       enforcement: error
 
     - id: C-19
       description: >-
-        For runner ingestion, scanned counts JUnit testcases or Go test terminal
-        pass/fail/skip events, once each, regardless of pair fan-out. Dropped
+        For runner ingestion, scanned counts JUnit testcases, Go test terminal
+        pass/fail/skip events and C-24 interrupted Go tests, once each,
+        regardless of pair fan-out. Dropped
         counts cases producing zero parser results, once each, in input order;
+        an interrupted test takes its C-24 place at the end of its input file;
         invalid siblings in a selected record do not drop their test. C-09's
         extracted count and C-16's stream extracted count MUST both equal the
         number of distinct (spec_id, ac_id, stream) keys after C-08 merging of
@@ -217,19 +222,31 @@ spec:
         reservation can displace previously selected body evidence. Do not infer
         suffix origin from preceding events. C-18 aggregation and clearing remain
         keyed by raw (Package, Test); equal projected names MUST NOT combine
-        output, even when tests interleave. JUnit uses generic Name regardless
-        of a name's resemblance to Go output. Source and Body IDs remain strict.
+        output, even when tests interleave. JUnit uses generic Name for direct selection. C-21 defines when a failed or
+        errored JUnit testcase can inherit its sibling's pair. Source and Body IDs remain strict.
       type: technical
       enforcement: error
 
     - id: C-21
       description: >-
-        On successful runner ingestion, the CLI MUST warn on stderr for each
+        After ordinary JUnit name, classname and body selection, an otherwise
+        dropped failed or errored testcase MUST retain its negative outcome
+        when its testsuite has a go.version property with a nonblank XML value attribute and
+        a direct sibling testcase has the same nonempty classname and the
+        exact name obtained by removing canonical Go duplicate suffixes from
+        the raw name per spec-annotation C-10. This sibling's raw name must
+        select a whole pair under generic Name. Use its first pair. Keep the
+        original suffixed name in extracted_tests, in traversal order. The
+        sibling may precede or follow the duplicate. Only local suite properties
+        and local siblings count. A matching name in a different suite, class or
+        input file supplies no evidence. A passing or skipped suffixed row
+        cannot supply new evidence this way. Retained rows participate in
+        C-08 and normal counts. The CLI MUST warn on stderr for each
         dropped JUnit testcase whose name has at least one spec-annotation
         GoName pair and no generic Name pair. Evaluate only names of cases
-        actually dropped after C-03/C-12 selection, using the two existing
+        still dropped after the selection rules above, using the two existing
         grammar contexts. Detection MUST be pure internal logic; the CLI owns
-        printing. Do not apply GoName to JUnit result selection. The warning
+        printing. A suffix alone cannot select a JUnit result. The warning
         describes a name pattern, never a claim that Go produced the case.
         Decision for owner review: warn without --verbose and retain the existing exit
         code, so ordinary CI logs expose lost evidence without changing gates.
@@ -343,6 +360,41 @@ spec:
         nothing, the prospective merge fails validation or the output cannot be
         written. Keep the closed stop-kind set. Never report a successful write
         before the normal writer succeeds.
+
+    - id: C-24
+      type: technical
+      enforcement: error
+      description: >-
+        A Go test is interrupted when a run event for its (Package, Test) was seen and no
+        terminal pass, fail or skip event for the same key followed it before the end of
+        its input file. This happens when the runner stops mid-test: the package times out,
+        a goroutine panics outside the test, the test calls os.Exit, or the file is cut
+        short. A key's run event opens it, its terminal event closes it, and a later run
+        event for the same key opens it again. Output, pause and cont events never open a
+        test, so the Unfinished test in AC-23, which has output and no run event, still
+        emits nothing. At the end of each input file, after every terminal event in it,
+        ingest MUST record each interrupted test once, in the order of the run events that
+        opened them, as a test that ended with status errored. Select its pairs from its
+        raw name and its C-18 body through C-03, C-12 and C-20, the same selection the
+        terminal path uses. An interrupted test counts once as scanned under C-19, and as
+        dropped when it selects no pair, so an unannotated interruption adds no evidence.
+        C-08 merges its results with the rest, so a passing sibling cannot heal the errored
+        criterion and an explicit pass, fail or skip of another test keeps its status.
+        Package-level events never create results. A package that fails with no observed
+        test contributes only its C-16 count, and a package that had test events is not
+        counted by C-16. Results carry the invocation's --stream label under C-14. For each
+        interrupted test, annotated or not, ingest MUST write one stderr line, followed by
+        LF, in the form
+        `warn: test <quoted-test> in package <quoted-package> started but did not finish; counted as errored`. Both values use Go double-quoted string escaping as in C-21. Lines
+        follow input-file occurrence order, then run-event order within a file. In default
+        and --verbose modes, print them after the C-09 summary and any C-22 lines and before
+        the C-21 block and any C-10 drop lines. The lines and the errored results do not
+        change the exit code. JUnit input is unaffected. Rationale: ingest emitted results
+        only at terminal events, so an annotated test cut off by a timeout or a background
+        panic left no trace. A passing sibling for the same criterion then left it passed,
+        and coverage --strict exited 0 after a failed runner. spec-coverage C-19 and C-33
+        already treat errored as not passed and rank it worst, so the results format and
+        coverage do not change.
 
   depends_on:
     - spec_id: spec-coverage
@@ -957,7 +1009,7 @@ spec:
       priority: critical
 
     - id: AC-30
-      description: A real gotestsum duplicate export warns while retaining the measured JUnit result.
+      description: A real gotestsum export retains the failed duplicate under its sibling's pair.
       inputs:
         construction: >-
           In a fresh Go module, TestDup calls t.Run("user-create/AC-03", ...)
@@ -974,10 +1026,8 @@ spec:
         ingest_exit: 0
         stdout: "Wrote 1 result entries to results.json\n"
         stderr: |
-          Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.
-          Warning: dropped JUnit testcase "TestDup/user-create/AC-03#01" has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output).
-        results: [{spec_id: user-create, ac_id: AC-03, status: passed, passed: true}]
-        result_bytes: "{\n  \"results\": [\n    {\n      \"spec_id\": \"user-create\",\n      \"ac_id\": \"AC-03\",\n      \"status\": \"passed\",\n      \"passed\": true\n    }\n  ]\n}"
+          Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation.
+        results: [{spec_id: user-create, ac_id: AC-03, status: failed, passed: false}]
       references_constraints: [C-01, C-03, C-04, C-09, C-20, C-21]
       priority: critical
 
@@ -1080,17 +1130,17 @@ spec:
           both with Package p and no body. Each output starts absent.
       expected_output:
         go_only_summary: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
-        mixed_summary: "Scanned 6 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 3 with no runner-visible annotation."
-        mixed_with_extra_drops_summary: "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 5 with no runner-visible annotation."
-        warning_counts: [0, 1, 1]
-        mixed_warning: Exactly AC-30's warning; no Go drop contributes a warning or omitted count.
+        mixed_summary: "Scanned 6 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation."
+        mixed_with_extra_drops_summary: "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 4 with no runner-visible annotation."
+        warning_counts: [0, 0, 0]
+        mixed_warning: No JUnit suffix is dropped in this fixture. Go drops produce no JUnit warnings.
         result_each: [{spec_id: user-create, ac_id: AC-03, status: failed, passed: false}]
         exit_each: 0
       references_constraints: [C-02, C-03, C-08, C-19, C-20, C-21]
       priority: critical
 
     - id: AC-35
-      description: Warnings leave results, streams, merge and strict coverage unchanged.
+      description: A failed JUnit duplicate blocks strict coverage across stream, merge and replacement modes.
       inputs:
         construction: >-
           Use AC-30's two exports. Create fresh JUnit-only, Go-only and combined
@@ -1101,24 +1151,16 @@ spec:
           replacement of that prefilled output. Use a workspace with only approved Tier 1 user-create
           at version 1.0.0, C-01 and AC-03 referencing C-01, one Go test source
           annotated @spec user-create and @ac AC-03, and default threshold
-          strictness. Compare ingest stdout and result bytes against the spec-ingest
-          7.0.0 baselines from the same workspace and output paths. Only the C-21
-          warning lines may differ on ingest stderr. For each artifact, run the
-          same build of coverage --strict --json twice in the same workspace,
-          first with the saved 7.0.0 results and then with the new results.
-          Coverage stdout and stderr must match byte for byte, and the two
-          coverage exit codes must match.
+          strictness. Run coverage --strict --json on each result.
       expected_output:
-        junit_status_and_coverage: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        junit_status_and_coverage: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
         go_combined_and_merged_status_and_coverage: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
         junit_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
         go_stream_counts: {scanned: 3, extracted: 1, zero_test_event_packages: 0}
         combined_stream_counts: {scanned: 6, extracted: 1, zero_test_event_packages: 0}
         merged_stream_counts: {scanned: 6, extracted: 2, zero_test_event_packages: 0}
-        prefilled_junit_output_after_replacement: {status: passed, passed: true, coverage_percentage: 100, coverage_exit: 0}
+        prefilled_junit_output_after_replacement: {status: failed, passed: false, coverage_percentage: 0, coverage_exit: 1}
         merge_orders_and_prefilled_outputs_byte_equal: true
-        baseline_ingest_stdout_and_result_bytes_equal: true
-        same_build_coverage_stdout_stderr_and_exit_equal: true
         no_warning_metadata_in_results_or_streams: true
         merge_warning_count: 0
         ingest_and_merge_exit_each: 0
@@ -1358,7 +1400,195 @@ spec:
         each_stdout_failure: {exit: 1, stderr_names_stdout_write_and_os_error: true, saved_file_matches_control_bytes: true}
       references_constraints: [C-23]
 
+    - id: AC-49
+      description: >-
+        An annotated Go test that the runner cut off records its criterion as errored, even when a
+        sibling for the same criterion passed.
+      inputs:
+        construction: "A fresh Go module example.com/repro (go.mod line go 1.27) in a directory outside any tree that holds a specter.yaml. repro_test.go in package repro puts // @spec demo-spec and // @ac AC-01 on the lines just before func TestCases(t *testing.T). TestCases calls t.Run once per listed subtest, in order, with the listed name and callback body. Run go test -json -count=1 with the listed -timeout from the module root, saving stdout as runner.json and its exit code. Then run specter ingest --go-test runner.json with a fresh output path."
+        cases:
+          timeout: {subtests: [["demo-spec/AC-01/pass", "empty"], ["demo-spec/AC-01/problem", "time.Sleep(time.Second)"]], timeout: 100ms}
+          background_panic: {subtests: [["demo-spec/AC-01/pass", "empty"], ["demo-spec/AC-01/problem", "go func() { panic(\"background boom\") }(); time.Sleep(time.Second)"]], timeout: 2s}
+          os_exit: {subtests: [["demo-spec/AC-01/pass", "empty"], ["demo-spec/AC-01/problem", "os.Exit(1)"]], timeout: 10s}
+          duplicate_os_exit: {subtests: [["demo-spec/AC-01", "empty"], ["demo-spec/AC-01", "os.Exit(1)"]], timeout: 10s}
+          eof_truncation: "Build the all_pass case of AC-51. Keep runner.json lines up to and including the first output event whose Test is TestCases/demo-spec/AC-01/problem, and drop the rest."
+      expected_output:
+        go_exit_codes: {timeout: 1, background_panic: 1, os_exit: 1, duplicate_os_exit: 1, eof_truncation: 0}
+        ingest_exit_code_each: 0
+        results_each: [{spec_id: demo-spec, ac_id: AC-01, status: errored, passed: false}]
+        summary_each: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+        stderr_warning_lines_in_order:
+          default: ["warn: test \"TestCases\" in package \"example.com/repro\" started but did not finish; counted as errored", "warn: test \"TestCases/demo-spec/AC-01/problem\" in package \"example.com/repro\" started but did not finish; counted as errored"]
+          duplicate_os_exit: ["warn: test \"TestCases\" in package \"example.com/repro\" started but did not finish; counted as errored", "warn: test \"TestCases/demo-spec/AC-01#01\" in package \"example.com/repro\" started but did not finish; counted as errored"]
+        warning_lines_follow_summary: true
+      references_constraints: [C-02, C-05, C-08, C-19, C-24]
+      priority: critical
+
+    - id: AC-50
+      description: >-
+        An interruption marks only the criteria its own test selects. Completed siblings, other
+        criteria, other packages and body-annotated tests keep their attribution.
+      inputs:
+        construction: "A fresh Go module example.com/repro (go.mod line go 1.27) in a directory outside any tree that holds a specter.yaml. repro_test.go in package repro puts // @spec demo-spec and // @ac AC-01 on the lines just before func TestCases(t *testing.T). TestCases calls t.Run once per listed subtest, in order, with the listed name and callback body. Run go test -json -count=1 with the listed -timeout from the module root, saving stdout as runner.json and its exit code. Then run specter ingest --go-test runner.json with a fresh output path."
+        cases:
+          different_ac: {subtests: [["demo-spec/AC-01/pass", "empty"], ["demo-spec/AC-02/problem", "time.Sleep(time.Second)"]], timeout: 100ms}
+          parallel_with_skip: {subtests: [["demo-spec/AC-01/fast", "t.Parallel()"], ["demo-spec/AC-02/slow", "t.Parallel(); time.Sleep(time.Second)"], ["demo-spec/AC-03/skip", "t.Skip(\"not today\")"]], timeout: 300ms}
+          body_annotated: {subtests: [["demo-spec/AC-01/pass", "empty"], ["problem", "t.Log(\"// @spec demo-spec\"); t.Log(\"// @ac AC-02\"); time.Sleep(time.Second)"]], timeout: 100ms}
+          two_packages: >-
+            One module example.com/repro with packages a and b. a/a_test.go has TestA with subtests
+            demo-spec/AC-01/pass (empty) and demo-spec/AC-02/problem (time.Sleep(3 * time.Second)).
+            b/b_test.go has TestB with subtest demo-spec/AC-03/pass (empty). Run go test -json -count=1
+            -timeout=1s ./... and ingest the output.
+      expected_output:
+        go_exit_code_each: 1
+        ingest_exit_code_each: 0
+        results:
+          different_ac: [{ac_id: AC-01, status: passed}, {ac_id: AC-02, status: errored}]
+          parallel_with_skip: [{ac_id: AC-01, status: passed}, {ac_id: AC-02, status: errored}, {ac_id: AC-03, status: skipped}]
+          body_annotated: [{ac_id: AC-01, status: passed}, {ac_id: AC-02, status: errored}]
+          two_packages: [{ac_id: AC-01, status: passed}, {ac_id: AC-02, status: errored}, {ac_id: AC-03, status: passed}]
+        results_spec_id_each: demo-spec
+        summaries:
+          different_ac: "Scanned 3 test cases; extracted 2 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+          parallel_with_skip: "Scanned 4 test cases; extracted 3 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+          body_annotated: "Scanned 3 test cases; extracted 2 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+          two_packages: "Scanned 5 test cases; extracted 3 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation."
+        interrupted_tests_named_in_order:
+          different_ac: [TestCases, TestCases/demo-spec/AC-02/problem]
+          parallel_with_skip: [TestCases, TestCases/demo-spec/AC-02/slow]
+          body_annotated: [TestCases, TestCases/problem]
+          two_packages: [TestA, TestA/demo-spec/AC-02/problem]
+        warning_package: {two_packages: example.com/repro/a, others: example.com/repro}
+      references_constraints: [C-08, C-18, C-19, C-24]
+      priority: critical
+
+    - id: AC-51
+      description: >-
+        Completed runs and interruptions without annotations create no errored evidence, so a fix
+        that marks every criterion or every package errored fails here.
+      inputs:
+        construction: "A fresh Go module example.com/repro (go.mod line go 1.27) in a directory outside any tree that holds a specter.yaml. repro_test.go in package repro puts // @spec demo-spec and // @ac AC-01 on the lines just before func TestCases(t *testing.T). TestCases calls t.Run once per listed subtest, in order, with the listed name and callback body. Run go test -json -count=1 with the listed -timeout from the module root, saving stdout as runner.json and its exit code. Then run specter ingest --go-test runner.json with a fresh output path."
+        cases:
+          inline_panic: {subtests: [["demo-spec/AC-01/pass", "empty"], ["demo-spec/AC-01/problem", "panic(\"boom\")"]], timeout: 10s}
+          all_pass: {subtests: [["demo-spec/AC-01/pass", "empty"], ["demo-spec/AC-01/problem", "empty"]], timeout: 10s}
+          unannotated_interruption: {subtests: [["demo-spec/AC-01/pass", "empty"], ["plain", "time.Sleep(time.Second)"]], timeout: 100ms}
+          package_failure_without_test: "Add func TestMain(m *testing.M) { os.Exit(1) }. TestCases has one subtest demo-spec/AC-01/pass (empty). Use timeout 10s and also ingest with --stream unit into a second fresh output."
+      expected_output:
+        go_exit_codes: {inline_panic: 1, all_pass: 0, unannotated_interruption: 1, package_failure_without_test: 1}
+        ingest_exit_code_each: 0
+        results:
+          inline_panic: [{spec_id: demo-spec, ac_id: AC-01, status: failed}]
+          all_pass: [{spec_id: demo-spec, ac_id: AC-01, status: passed}]
+          unannotated_interruption: [{spec_id: demo-spec, ac_id: AC-01, status: passed}]
+          package_failure_without_test: []
+        summaries:
+          inline_panic: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+          all_pass: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation."
+          unannotated_interruption: "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation."
+          package_failure_without_test: "Scanned 0 test cases; extracted 0 (spec_id, ac_id) pairs; dropped 0 with no runner-visible annotation."
+        stderr_is_only_the_summary_line: {inline_panic: true, all_pass: true, package_failure_without_test: true}
+        unannotated_interruption_warning_lines: ["warn: test \"TestCases\" in package \"example.com/repro\" started but did not finish; counted as errored", "warn: test \"TestCases/plain\" in package \"example.com/repro\" started but did not finish; counted as errored"]
+        package_failure_stream_row: {name: unit, scanned: 0, extracted: 0, zero_test_event_packages: 1}
+      references_constraints: [C-04, C-16, C-19, C-24]
+      priority: critical
+
+    - id: AC-52
+      description: >-
+        Errored evidence from an interruption carries the stream label, fails strict coverage, and
+        appears in the JSON report counts.
+      inputs:
+        workspace: "The timeout case of AC-49, plus specs/demo-spec.spec.yaml: an approved Tier 1 spec demo-spec with constraint C-01 and one criterion AC-01 that references it. No specter.yaml."
+        control: "The all_pass case of AC-51 with the same spec file."
+        commands_in_order: ["specter ingest --go-test runner.json --stream unit", "specter coverage --strict", "specter ingest --go-test runner.json --json --output report.json"]
+      expected_output:
+        results: [{spec_id: demo-spec, ac_id: AC-01, status: errored, passed: false, stream: unit}]
+        streams: [{name: unit, scanned: 3, extracted: 1}]
+        coverage_strict_exit_codes: {interrupted: 1, control: 0}
+        json_report_totals: {scanned: 3, extracted: 1, dropped: 1}
+        json_report_input_row: {file: runner.json, kind: go-test, scanned: 3, extracted: 1, dropped: 1, extracted_tests: [TestCases/demo-spec/AC-01/pass, TestCases/demo-spec/AC-01/problem], dropped_tests: [TestCases], zero_test_event_packages: 0}
+        json_run_stderr_equals_text_run_stderr: "true, comparing the --json run with the same command run without --json into another fresh output"
+        ingest_exit_code_each: 0
+      references_constraints: [C-14, C-16, C-19, C-23, C-24]
+      priority: critical
+
+    - id: AC-53
+      description: >-
+        A test that passes and then runs again without finishing is scanned twice and warned once,
+        and its criterion is errored.
+      inputs:
+        file_reopen_json_lines_in_order:
+          - '{"Action":"run","Package":"p","Test":"TestX/demo-spec/AC-01"}'
+          - '{"Action":"pass","Package":"p","Test":"TestX/demo-spec/AC-01"}'
+          - '{"Action":"run","Package":"p","Test":"TestX/demo-spec/AC-01"}'
+        construction: "Write the three lines, each followed by LF, to reopen.json. Run ingest --go-test reopen.json, then ingest --go-test reopen.json --json, each into a fresh output path."
+      expected_output:
+        exit_code_each: 0
+        summary: "Scanned 2 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 0 with no runner-visible annotation."
+        stderr_warning_lines: ["warn: test \"TestX/demo-spec/AC-01\" in package \"p\" started but did not finish; counted as errored"]
+        results: [{spec_id: demo-spec, ac_id: AC-01, status: errored, passed: false}]
+        json_input_row: {file: reopen.json, kind: go-test, scanned: 2, extracted: 1, dropped: 0, extracted_tests: [TestX/demo-spec/AC-01, TestX/demo-spec/AC-01], dropped_tests: []}
+      references_constraints: [C-19, C-24]
+      priority: high
+
+    - id: AC-54
+      description: >-
+        Under --verbose, the interrupted-test warnings follow the summary and any per-input lines and
+        come before the JUnit duplicate-suffix warning and the drop lines.
+      inputs:
+        go_input: "The saved runner.json of AC-51's unannotated_interruption case, which ingest reads as interrupted TestCases and TestCases/plain in package example.com/repro."
+        junit_input: 'dup.xml containing <testsuites><testsuite name="s"><testcase name="z/AC-01#01" classname="c"></testcase></testsuite></testsuites>'
+        runs:
+          go_only: "ingest --verbose --go-test runner.json"
+          mixed: "ingest --verbose --go-test runner.json --junit dup.xml"
+        construction: Use a fresh output path for each run and compare complete stderr.
+      expected_output:
+        exit_code_each: 0
+        go_only_stderr_lines:
+          - "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation."
+          - "warn: test \"TestCases\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "warn: test \"TestCases/plain\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "  dropped: TestCases — no (spec_id, ac_id) pair found in name, classname, or output"
+          - "  dropped: TestCases/plain — no (spec_id, ac_id) pair found in name, classname, or output"
+        mixed_stderr_lines:
+          - "Scanned 4 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 3 with no runner-visible annotation."
+          - "warn: input \"dup.xml\" scanned 1 test cases; extracted 0 results"
+          - "warn: test \"TestCases\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "warn: test \"TestCases/plain\" in package \"example.com/repro\" started but did not finish; counted as errored"
+          - "Warning: dropped JUnit testcase \"z/AC-01#01\" has a Go-style duplicate suffix; ingest the original Go JSON with --go-test (go test -json or gotestsum --jsonfile output)."
+          - "  dropped: z/AC-01#01 — no (spec_id, ac_id) pair found in name, classname, or output"
+          - "  dropped: TestCases — no (spec_id, ac_id) pair found in name, classname, or output"
+          - "  dropped: TestCases/plain — no (spec_id, ac_id) pair found in name, classname, or output"
+      references_constraints: [C-10, C-21, C-22, C-24]
+      priority: high
+
+    - id: AC-55
+      description: Only a failed or errored duplicate with matching Go suite and sibling evidence can inherit a pair.
+      inputs:
+        twin: 'A testcase named TestDup/cart/AC-01 with classname pkg in a testsuite declaring property go.version with value go1.27.3.'
+        duplicate: 'A failed testcase named TestDup/cart/AC-01#01 in the same suite and class. Test both orders, an error child, a canonical suffix chain, and a suffixed path ancestor.'
+        controls: 'Vary one input at a time: missing or blank property, missing twin, different suite, class or file, empty classname, a twin sharing the pair but a different path, noncanonical #001, pass, skip, and explicit generic name, classname or body evidence.'
+      expected_output:
+        failed_or_errored: 'In either order, preserve the raw names, count 2 scanned and 0 dropped, merge to one cart/AC-01 with the negative status and passed false.'
+        controls: 'A missing prerequisite leaves the suffixed row dropped. A passing or skipped duplicate alone cannot supply a result. Explicit ordinary evidence retains its own pair and status.'
+      references_constraints: [C-03, C-08, C-21]
+      priority: critical
+
   changelog:
+    - version: "8.6.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "C-21 retains negative JUnit outcomes backed by a named sibling in a Go-marked suite. AC-30, AC-34, AC-35 and AC-55 cover the exported fixture, strict coverage and attribution boundaries."
+    - version: "8.5.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "Add AC-53 and AC-54 under C-24 with no constraint change. AC-53 covers a test that passes and then runs again without finishing. AC-54 pins the order of the interrupted-test warnings under --verbose, alone and next to a JUnit duplicate-suffix warning."
+    - version: "8.4.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "Add C-24. A Go test that started and never finished is recorded as errored for the criteria it selects, counted once as scanned, and named in a stderr warning. C-02, C-05, C-18 and C-19 refer to it. AC-49 through AC-52 cover real interrupted runs, attribution, controls, streams, strict coverage and the JSON report."
     - version: "8.3.0"
       date: "2026-12-02"
       author: specter-team

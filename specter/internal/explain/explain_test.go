@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // Parity test: internal/explain/annotation_reference.md must match
@@ -117,4 +118,57 @@ func findSchema() (string, error) {
 		}
 		dir = parent
 	}
+}
+
+// schemaRow returns the one schema-reference row for a top-level field.
+func schemaRow(t *testing.T, out, field string) string {
+	t.Helper()
+	prefix := field + " "
+	found := ""
+	count := 0
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			count++
+			found = line
+		}
+	}
+	if count != 1 {
+		t.Fatalf("want exactly one row for %s, got %d in:\n%q", field, count, out)
+	}
+	return found
+}
+
+// @ac AC-23
+func TestRenderSchemaReferenceShortensOnCharacterBoundary(t *testing.T) {
+	t.Run("spec-explain/AC-23/schema reference cuts on a character boundary", func(t *testing.T) {
+		// note: 51 characters, the 37th is the two-byte e-acute.
+		// plain: 41 ASCII x characters.
+		// short: 40 copies of e-acute, 40 characters and 80 bytes.
+		schemaJSON := []byte(`{"type": "object", "properties": {"note": {"type": "string", "description": "Shows the count of declared specs abétail text here"}, "plain": {"type": "string", "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "short": {"type": "string", "description": "éééééééééééééééééééééééééééééééééééééééé"}}}`)
+		out, err := RenderSchemaReference(schemaJSON)
+		if err != nil {
+			t.Fatalf("RenderSchemaReference: %v", err)
+		}
+
+		t.Run("output is valid UTF-8", func(t *testing.T) {
+			if !utf8.ValidString(out) {
+				t.Errorf("output is not valid UTF-8:\n%q", out)
+			}
+		})
+
+		for _, tc := range []struct {
+			field, name, want string
+		}{
+			{"note", "long text cut after the two-byte character", "Shows the count of declared specs abé..."},
+			{"plain", "41 ASCII characters cut to 37 plus dots", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."},
+			{"short", "40 two-byte characters print whole", "éééééééééééééééééééééééééééééééééééééééé"},
+		} {
+			t.Run(tc.field+"/"+tc.name, func(t *testing.T) {
+				row := schemaRow(t, out, tc.field)
+				if !strings.HasSuffix(row, " "+tc.want) {
+					t.Errorf("%s row = %q, want it to end with %q", tc.field, row, tc.want)
+				}
+			})
+		}
+	})
 }

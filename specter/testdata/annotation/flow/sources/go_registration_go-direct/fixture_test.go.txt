@@ -1,7 +1,25 @@
 package fixture
+
 import "testing"
-func TestExample(t *testing.T){done:=make(chan bool);go t.Run("ma-spec/AC-01",func(t *testing.T){
-// @spec ma-spec
-// @ac AC-01
-defer close(done)
-});<-done}
+
+type joinedRunner struct {
+	parent *testing.T
+	done   chan struct{}
+}
+
+func (runner joinedRunner) Run(name string, test func(*testing.T)) {
+	defer close(runner.done)
+	runner.parent.Run(name, test)
+}
+
+func TestExample(t *testing.T) {
+	// Keep the receiver name used by the static registration check.
+	{
+		t := joinedRunner{parent: t, done: make(chan struct{})}
+		go t.Run("ma-spec/AC-01", func(t *testing.T) {
+			// @spec ma-spec
+			// @ac AC-01
+		})
+		<-t.done
+	}
+}

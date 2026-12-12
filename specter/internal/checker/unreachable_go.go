@@ -109,6 +109,7 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 			if owner == nil {
 				// Owned by a non-test decl — route to _unknown.
 				diags = append(diags, CheckDiagnostic{
+					subject:  Target{SpecID: specID, ACID: ac.id},
 					Kind:     "unreachable_annotation_unknown",
 					Severity: "warning",
 					Message:  formatUnknownMessage(path, ac.line, ac.id),
@@ -122,6 +123,7 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 		}
 		if fn == nil || specID == "" {
 			diags = append(diags, CheckDiagnostic{
+				subject:  Target{SpecID: specID, ACID: ac.id},
 				Kind:     "unreachable_annotation_unknown",
 				Severity: "warning",
 				Message:  formatUnknownMessage(path, ac.line, ac.id),
@@ -139,6 +141,7 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 			// reference). We can't statically determine reachability;
 			// emit _unknown rather than a false-positive unreachable.
 			diags = append(diags, CheckDiagnostic{
+				subject:  Target{SpecID: specID, ACID: ac.id},
 				Kind:     "unreachable_annotation_unknown",
 				Severity: "warning",
 				Message:  formatUnknownMessage(path, ac.line, ac.id),
@@ -149,6 +152,7 @@ func scanGoFile(path, content string, strictness string) []CheckDiagnostic {
 				continue
 			}
 			diags = append(diags, CheckDiagnostic{
+				subject:  Target{SpecID: specID, ACID: ac.id},
 				Kind:     "unreachable_annotation",
 				Severity: sev,
 				Message:  formatUnreachableMessage(path, ac.line, ac.id, specID),
@@ -404,6 +408,9 @@ func projectGo(decl *ast.FuncDecl, fs *token.FileSet) *runnerRecord {
 					var cb *ast.FuncLit
 					if len(q.Args) == 2 {
 						cb, _ = q.Args[1].(*ast.FuncLit)
+					}
+					if !lit || cb == nil {
+						r.unknownGoRegistration = true
 					}
 					if !lit || cb == nil || conditional {
 						r.uncertain = true

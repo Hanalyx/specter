@@ -46,6 +46,7 @@ import {
   criterionVerdict,
   measuredEntry,
   formatSyncCompletion,
+  formatTier1Evidence,
   resolveWorkspacePathPure,
   matchFileInIndex,
   CoverageReportStore,
@@ -59,7 +60,7 @@ import { buildConstraintHover, resolveDefinitionTarget } from './navigation';
 import { buildInsightCards, computeInsightsStatus, formatSpecContextForAI, shouldShowWalkthrough } from './insights';
 import { detectDrift, buildDriftHover } from './drift';
 import { SpecterClient } from './client';
-import type { DiffVerdict } from './client';
+import type { DiffVerdict, ScopedAction } from './client';
 import { SpecIndexStore, PeerEvidence } from './specIndex';
 import { detectShellConfig, isPathAlreadyPresent, formatAppendBlock, shouldPromptAddPath } from './shellPath';
 import * as crypto from 'crypto';
@@ -272,7 +273,7 @@ function startWorkspaceServices(ctx: vscode.ExtensionContext): void {
     treeDataProvider: treeProvider,
     showCollapseAll: true,
   });
-  ctx.subscriptions.push(specterTreeView);
+  ctx.subscriptions.push(specterTreeView, treeProvider);
 
   // AC-14: Drift decoration type
   // AC-42 (v1.3.0): push to subscriptions so the decoration type is
@@ -386,6 +387,7 @@ function teardownFolder(folder: vscode.WorkspaceFolder): void {
   // AC-54: a removed folder's report must not linger in the merged view.
   coverageReports.delete(key);
   coverageErrorFolders.delete(key);
+  if (!coverageErrorFolders.size) updateStatusBar(coverageReports.merged());
   treeProvider?.refresh();
 }
 
@@ -743,6 +745,7 @@ async function runCoverageForFolder(
     // C-38: the same build reads the test files the report lists and
     // publishes that peer evidence with the index.
     await specIndexes.rebuild(key, report, client, file => fs.promises.readFile(file, 'utf8'));
+    treeProvider?.refreshSpecIndex();
     return intake;
   } catch (e) {
     // AC-59: the run yielded no parseable document, either because it failed
@@ -853,6 +856,7 @@ function logDriftFailure(filePath: string): (err: unknown) => void {
 
 function setStatusBarError(tooltip: string): void {
   if (!statusBarItem) return;
+  statusBarItem.show();
   statusBarItem.text = '$(error) Specter: error';
   statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
   statusBarItem.tooltip = tooltip;
@@ -866,12 +870,18 @@ function updateStatusBar(report: MergedCoverageReport | null): void {
   // lives in statusBarPresentation, where its outcome is testable; a copy here
   // would be a second rule that can disagree with the tested one.
   const presentation = statusBarPresentation(report);
-  if (presentation.kind === 'hidden') return;
+  if (presentation.kind === 'hidden') {
+    statusBarItem.hide();
+    return;
+  }
+  statusBarItem.show();
   if (presentation.kind === 'error') {
     setStatusBarError(presentation.message);
     return;
   }
   statusBarItem.text = presentation.text;
+  statusBarItem.tooltip = presentation.tooltip;
+  statusBarItem.command = 'specter.openInsights';
   statusBarItem.backgroundColor = presentation.colorToken
     ? new vscode.ThemeColor(presentation.colorToken)
     : undefined;
@@ -1131,6 +1141,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
   // -- File decoration provider (AC-20)
   ctx.subscriptions.push(
     vscode.window.registerFileDecorationProvider({
+      onDidChangeFileDecorations: treeProvider?.onDidChangeTreeData,
       provideFileDecoration(uri) {
         if (!uri.fsPath.endsWith('.spec.yaml')) return;
         const entry = coverageEntryFor(uri);
@@ -1149,6 +1160,7 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
   // -- AC-05: Gutter icons on ACs in spec files via CodeLens
   ctx.subscriptions.push(
     vscode.languages.registerCodeLensProvider(specYamlSelector, {
+      onDidChangeCodeLenses: treeProvider?.onDidChangeTreeData,
       provideCodeLenses(doc) {
         const entry = coverageEntryFor(doc.uri);
         if (!entry) return [];
@@ -1157,6 +1169,9 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           coveredACs: entry.coveredACs ?? [],
           uncoveredACs: entry.uncoveredACs ?? [],
         });
+        const outcomes = new Map(entry.tier1Evidence
+          ? entry.criteria.map(row => [row.acID, row.resultStatus] as const)
+          : []);
 
         const lenses: vscode.CodeLens[] = [];
         for (let i = 0; i < doc.lineCount; i++) {
@@ -1170,7 +1185,10 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
           const icon = dec.kind === 'covered' ? '$(check)'
             : dec.kind === 'uncovered' ? '$(circle-slash)'
             : '$(warning)';
-          const label = dec.endOfLineText ? `${icon} ${dec.endOfLineText}` : `${icon} ${dec.kind}`;
+          let label = `${icon} ${dec.endOfLineText || dec.kind}`;
+          const outcome = outcomes.get(acID);
+          if (outcome === null) label += ' · no recorded result';
+          else if (outcome !== undefined) label += ` · recorded: ${outcome}`;
           lenses.push(new vscode.CodeLens(new vscode.Range(i, 0, i, 0), {
             title: label,
             command: '',
@@ -1400,21 +1418,153 @@ async function refreshAfterTestSaves(
 // Command registration
 // ---------------------------------------------------------------------------
 
+interface SelectedTarget {
+  manual?: boolean;
+  folderKey: string;
+  client: SpecterClient;
+  specID: string;
+  file?: string;
+  acID?: string;
+}
+
+const selectedActions: ReadonlyArray<{ label: string; action: ScopedAction }> = [
+  { label: 'Explain', action: 'explain' },
+  { label: 'Check', action: 'check' },
+  { label: 'Coverage', action: 'coverage' },
+  { label: 'Sync', action: 'sync' },
+  { label: 'Run Linked Tests', action: 'syncRun' },
+];
+
+function selectorFor(target: SelectedTarget): string {
+  return target.acID ? `${target.specID}:${target.acID}` : target.specID;
+}
+
+// Match by both declaration and folder. The same file can be measured by two
+// clients when adjacent workspace folders share a manifest.
+function targetsForEntry(folderKey: string, client: SpecterClient, entry: SpecCoverageEntry): SelectedTarget[] {
+  const spec = { folderKey, client, specID: entry.specID, file: entry.specFile };
+  const declared = specIndexes.get(folderKey).specs[entry.specID];
+  const ids = new Set([
+    ...(entry.coveredACs ?? []), ...(entry.uncoveredACs ?? []),
+    ...(declared?.file === entry.specFile ? (declared?.acs ?? []).map(ac => ac.id) : []),
+  ]);
+  return [spec, ...Array.from(ids, acID => ({ ...spec, acID }))];
+}
+
+function currentTarget(target: SelectedTarget): boolean {
+  if (clients.get(target.folderKey) !== target.client) return false;
+  if (target.manual) return true;
+  const report = coverageReports.get(target.folderKey);
+  if (!report || report.stopReason) return false;
+  const entry = report.entries.find(e => e.specID === target.specID && e.specFile === target.file);
+  return !!entry && targetsForEntry(target.folderKey, target.client, entry).some(t => t.acID === target.acID);
+}
+
+type TargetChoice = vscode.QuickPickItem & {
+  description: string;
+  client: SpecterClient;
+  target?: SelectedTarget;
+};
+
+async function pickScopedTarget(resource?: vscode.Uri): Promise<SelectedTarget | undefined> {
+  const uri = resource ?? vscode.window.activeTextEditor?.document.uri;
+  const file = uri && isSpecFilePath(uri.fsPath) ? uri.fsPath : undefined;
+  const owner = file && uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined;
+  const items: TargetChoice[] = [];
+  for (const [key, client] of clients) {
+    if (owner && key !== createClientKey(owner.uri.fsPath)) continue;
+    const report = coverageReports.get(key);
+    for (const entry of report?.stopReason ? [] : report?.entries ?? []) {
+      if (file && entry.specFile !== file) continue;
+      for (const target of targetsForEntry(key, client, entry)) {
+        items.push({ label: selectorFor(target), description: key, detail: entry.specFile, client, target });
+      }
+    }
+    items.push({ label: 'Enter a selector…', description: key, client });
+  }
+  if (!items.length) {
+    vscode.window.showInformationMessage('No Specter workspace is available for this selection.');
+    return;
+  }
+  const choice = items.length === 1 && owner
+    ? items[0]
+    : await vscode.window.showQuickPick(items, {
+      title: 'Select a spec or criterion', matchOnDescription: true, matchOnDetail: true,
+    });
+  if (!choice || choice.target) return choice?.target;
+  const selector = await vscode.window.showInputBox({
+    title: `Enter a selector for ${choice.description}`,
+    placeHolder: 'spec-id or spec-id:AC-01',
+    validateInput: text => text.trim() ? undefined : 'Enter a spec ID or spec:AC selector.',
+  });
+  if (!selector?.trim()) return;
+  return { manual: true, specID: selector, folderKey: choice.description, client: choice.client };
+}
+
+function registerSelectedCommands(ctx: vscode.ExtensionContext): void {
+  let channel: vscode.OutputChannel | undefined;
+  let latest = 0;
+
+  const run = async (action: ScopedAction, target?: SelectedTarget) => {
+    if (!channel) {
+      channel = vscode.window.createOutputChannel('Specter Scoped Reports');
+      ctx.subscriptions.push(channel);
+    }
+    const out = channel;
+    const request = ++latest;
+    out.clear();
+    out.show(true);
+    if (action === 'syncRun' && !vscode.workspace.isTrusted) {
+      out.appendLine('Run Linked Tests requires a trusted workspace.');
+      return;
+    }
+    if (!target || !currentTarget(target)) {
+      out.appendLine('Selection unavailable. Choose a current spec or criterion.');
+      return;
+    }
+    const selector = selectorFor(target);
+    out.appendLine(`Folder ${JSON.stringify(target.folderKey)}`);
+    out.appendLine(`specter ${action === 'syncRun' ? 'sync' : action} --json${action === 'syncRun' ? ' --run' : ''} -- ${JSON.stringify(selector)}`);
+    try {
+      const result = await target.client.scopedReport(action, selector);
+      if (request !== latest) return;
+      if (!currentTarget(target)) {
+        out.appendLine('Selection unavailable. The folder or target changed during the request.');
+        return;
+      }
+      out.appendLine(`${result.exitCode === 0 ? 'Completed' : 'Failed'} (exit code ${result.exitCode})`);
+      out.appendLine(JSON.stringify(result.document, null, 2));
+    } catch (error) {
+      if (request === latest) out.appendLine(`Request failed: ${JSON.stringify(error instanceof Error ? error.message : String(error))}`);
+    }
+  };
+  const selected = (action: ScopedAction, row: TreeElement) => run(action, treeProvider?.targetFor(row));
+  ctx.subscriptions.push(
+    vscode.commands.registerCommand('specter.explainSelected', row => selected('explain', row)),
+    vscode.commands.registerCommand('specter.checkSelected', row => selected('check', row)),
+    vscode.commands.registerCommand('specter.coverageSelected', row => selected('coverage', row)),
+    vscode.commands.registerCommand('specter.syncSelected', row => selected('sync', row)),
+    vscode.commands.registerCommand('specter.runLinkedTests', row => selected('syncRun', row)),
+    vscode.commands.registerCommand('specter.inspectTarget', async (resource?: vscode.Uri) => {
+      const target = await pickScopedTarget(resource);
+      if (!target) return;
+      const actions = selectedActions.filter(a => a.action !== 'syncRun' || vscode.workspace.isTrusted);
+      const choice = await vscode.window.showQuickPick(actions, { title: `Action for ${selectorFor(target)}` });
+      if (choice) await run(choice.action, target);
+    }),
+  );
+}
+
 function registerCommands(ctx: vscode.ExtensionContext): void {
+  registerSelectedCommands(ctx);
   // AC-13: Insights panel
   ctx.subscriptions.push(
     vscode.commands.registerCommand('specter.openInsights', () => {
       // AC-54: aggregate view across all folders' reports.
-      const coverageReport = coverageReports.merged();
-      if (!coverageReport) {
+      if (!coverageReports.merged()) {
         vscode.window.showInformationMessage('Specter coverage not yet loaded.');
         return;
       }
-      // v0.9.0: Insights now renders parse failures AND coverage cards in
-      // one view. Previously it short-circuited on parse errors or — worse
-      // — silently claimed "all specs passing" when entries was empty.
-      const entries = coverageReport.entries ?? [];
-      const parseErrors = coverageReport.parseErrors ?? [];
       const panel = vscode.window.createWebviewPanel(
         'specterInsights',
         'Specter Insights',
@@ -1427,21 +1577,33 @@ function registerCommands(ctx: vscode.ExtensionContext): void {
           localResourceRoots: [],
         },
       );
-      // Generate a per-render nonce for the inline <script>. The CSP in
-      // renderInsightsHTML refuses any script that doesn't carry this nonce,
-      // so a future regression that misses an escapeHtml call cannot execute.
-      const nonce = require('crypto').randomBytes(16).toString('hex');
-      // C-37: each card's content comes from the folder whose measurement
-      // produced its entry, so the cards are built folder by folder.
-      const cards = Array.from(clients.keys()).flatMap(key =>
-        buildInsightCards(coverageReports.get(key)?.entries ?? [], specIndexes.get(key)),
-      );
-      panel.webview.html = renderInsightsHTML({
-        cards,
-        parseErrors,
-        specCandidatesCount: coverageReport.specCandidatesCount ?? 0,
-        entryCount: entries.length,
-        nonce,
+      ctx.subscriptions.push(panel);
+      const render = () => {
+        const coverageReport = coverageReports.merged();
+        const cards = Array.from(clients.keys()).flatMap(key =>
+          buildInsightCards(coverageReports.get(key)?.entries ?? [], specIndexes.get(key)),
+        );
+        const evidence = Array.from(clients.keys()).flatMap(folder =>
+          (coverageReports.get(folder)?.entries ?? []).flatMap(entry => entry.tier1Evidence
+            ? [{ folder, specID: entry.specID, detail: formatTier1Evidence(entry.tier1Evidence) }]
+            : []),
+        );
+        panel.webview.html = renderInsightsHTML({
+          evidence,
+          refusedFolders: Object.keys(coverageReport?.folderStopReasons ?? {}),
+          cards,
+          parseErrors: coverageReport?.parseErrors ?? [],
+          specCandidatesCount: coverageReport?.specCandidatesCount ?? 0,
+          entryCount: coverageReport?.entries.length ?? 0,
+          nonce: crypto.randomBytes(16).toString('hex'),
+        });
+      };
+      render();
+      const refresh = treeProvider?.onDidChangeTreeData(render);
+      const indexUpdate = treeProvider?.onDidUpdateSpecIndex(render);
+      panel.onDidDispose(() => {
+        refresh?.dispose();
+        indexUpdate?.dispose();
       });
       // AC-39: parse-failure cards emit {openFile: path} messages when the
       // user clicks the header. Route them to vscode.open with the
@@ -1918,6 +2080,8 @@ function toVscodeDiagnostic(d: ReturnType<typeof buildDiagnostics>[0]): vscode.D
 }
 
 interface RenderInsightsInput {
+  evidence: Array<{ folder: string; specID: string; detail: string }>;
+  refusedFolders: string[];
   cards: ReturnType<typeof buildInsightCards>;
   parseErrors: Array<{ file: string; line?: number; message: string; type?: string; path?: string }>;
   specCandidatesCount: number;
@@ -1934,6 +2098,7 @@ function renderInsightsHTML(input: RenderInsightsInput): string {
   const status = computeInsightsStatus({
     parseErrorCount: parseErrors.length,
     uncoveredCardCount: cards.length,
+    refusalCount: input.refusedFolders.length,
     entryCount,
     specCandidatesCount,
   });
@@ -1975,6 +2140,17 @@ function renderInsightsHTML(input: RenderInsightsInput): string {
       </section>
     `;
   }
+
+  const evidenceSection = input.evidence.length
+    ? `<section><h2>Tier 1 critical evidence</h2><ul>${input.evidence.map(row =>
+      `<li><strong>${escapeHtml(row.specID)}</strong> (${escapeHtml(row.folder)}) · ${escapeHtml(row.detail)}</li>`,
+    ).join('')}</ul></section>`
+    : '';
+  const refusedSection = input.refusedFolders.length
+    ? `<section><h2>Coverage did not run</h2><ul>${input.refusedFolders.map(folder =>
+      `<li>${escapeHtml(folder)}</li>`,
+    ).join('')}</ul></section>`
+    : '';
 
   // Normal uncovered-AC cards (may be empty).
   const cardHTML = cards.map(card => {
@@ -2022,6 +2198,8 @@ function renderInsightsHTML(input: RenderInsightsInput): string {
 </head>
 <body>
 ${header}
+${refusedSection}
+${evidenceSection}
 ${parseErrorHTML}
 ${coverageSection}
 <script nonce="${nonce}">
@@ -2055,7 +2233,7 @@ function escapeAttr(s: string): string {
 // AC-11: Tree view provider
 // ---------------------------------------------------------------------------
 
-type TreeElement = { kind: 'spec'; specID: string; file: string; children: TreeElement[] }
+type TreeElement = { kind: 'spec'; specID: string; file: string; evidenceDetail?: string; children: TreeElement[] }
   | { kind: 'ac'; id: string; icon: 'covered' | 'uncovered'; children: TreeElement[] }
   | { kind: 'testFile'; path: string }
   | { kind: 'message'; label: string; detail?: string; iconId?: string }
@@ -2079,17 +2257,28 @@ function resolveWorkspacePath(p: string): string {
 }
 
 class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
-  private _onDidChange = new vscode.EventEmitter<void>();
+  private _onDidChange = new vscode.EventEmitter<undefined>();
   readonly onDidChangeTreeData = this._onDidChange.event;
+  private readonly indexUpdates = new vscode.EventEmitter<void>();
+  readonly onDidUpdateSpecIndex = this.indexUpdates.event;
+  refreshSpecIndex(): void { this.indexUpdates.fire(); }
+
+  dispose(): void {
+    this._onDidChange.dispose();
+    this.indexUpdates.dispose();
+  }
 
   // Caches rebuilt each time getChildren(undefined) runs. Needed so
   // TreeView.reveal() can walk from a leaf back up to its parent and so
   // findElementForFile() can answer O(1) lookups by absolute path.
   private rootCache: TreeElement[] = [];
   private parentMap = new WeakMap<object, TreeElement>();
+  private readonly targets = new WeakMap<TreeElement, SelectedTarget>();
+
+  targetFor(row: TreeElement): SelectedTarget | undefined { return this.targets.get(row); }
   private fileIndex = new Map<string, TreeElement>();
 
-  refresh(): void { this._onDidChange.fire(); }
+  refresh(): void { this._onDidChange.fire(undefined); }
 
   getTreeItem(el: TreeElement): vscode.TreeItem {
     switch (el.kind) {
@@ -2105,6 +2294,10 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           item.command = { command: 'vscode.open', title: 'Open Spec', arguments: [uri] };
           item.tooltip = el.file;
         }
+        if (el.evidenceDetail) {
+          item.description = el.evidenceDetail;
+          item.tooltip = [el.file, el.evidenceDetail].filter(Boolean).join('\n');
+        }
         return item;
       }
       case 'ac': {
@@ -2112,6 +2305,7 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
         const item = new vscode.TreeItem(el.id, vscode.TreeItemCollapsibleState.Collapsed);
         item.iconPath = new vscode.ThemeIcon(icon);
         item.description = el.icon;
+        item.contextValue = 'specterCriterion';
         return item;
       }
       case 'testFile': {
@@ -2182,6 +2376,7 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
       this.fileIndex = new Map<string, TreeElement>();
 
       const roots = buildCoverageTreeRoot(coverageReports.merged());
+      const legacyFileOwners = new Map<string, TreeElement | null>();
       const built: TreeElement[] = roots.map(n => {
         if (n.kind === 'message') {
           return { kind: 'message' as const, label: n.label, detail: n.detail, iconId: n.iconId };
@@ -2196,7 +2391,12 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           });
           return group;
         }
-        const specEl: TreeElement = { kind: 'spec', specID: n.specID, file: n.file, children: [] };
+        const specEl: TreeElement = { kind: 'spec', specID: n.specID, file: n.file, evidenceDetail: n.evidenceDetail, children: [] };
+        const client = n.folderKey && clients.get(n.folderKey);
+        const target = client && n.folderKey
+          ? { folderKey: n.folderKey, client, specID: n.specID, file: n.file || undefined }
+          : undefined;
+        if (target) this.targets.set(specEl, target);
         specEl.children = n.children.map(ac => {
           const acEl: TreeElement = {
             kind: 'ac', id: ac.id, icon: ac.icon,
@@ -2208,11 +2408,20 @@ class SpecterTreeProvider implements vscode.TreeDataProvider<TreeElement> {
           };
           for (const child of acEl.children) this.parentMap.set(child as object, acEl);
           this.parentMap.set(acEl as object, specEl);
+          if (target) this.targets.set(acEl, { ...target, acID: ac.id });
           return acEl;
         });
         if (n.file) this.indexFile(n.file, specEl);
+        for (const file of new Set(n.legacyTestFiles)) {
+          legacyFileOwners.set(file, legacyFileOwners.has(file) ? null : specEl);
+        }
         return specEl;
       });
+      // Older reports name files at spec level. Reveal a unique owner when
+      // there is no attributed leaf or spec/diagnostic for the file itself.
+      for (const [file, owner] of legacyFileOwners) {
+        if (owner && !this.fileIndex.has(file)) this.indexFile(file, owner);
+      }
       this.rootCache = built;
       return built;
     }

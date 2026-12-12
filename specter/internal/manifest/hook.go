@@ -71,6 +71,14 @@ func ShouldBlockPush(diff PushDiffSummary) bool {
 // reads git's pre-push stdin format (one line per ref) and exits non-zero
 // when ShouldBlockPush returns true.
 //
+// When `specter` is not on the PATH the hook runs with, the hook fails
+// closed (C-22): it exits 1, writes nothing to stdout, and tells the user on
+// stderr how to fix the PATH and how to skip the check on purpose. Every
+// non-comment line quotes its expansions; the only one is "$@". A failed
+// check exits 1 at once, so user lines after the fenced region cannot mask
+// a blocked push. The check gets -- before "$@", so a remote named like a
+// flag, such as --help, reaches it as an operand and is still checked.
+//
 // `git push --no-verify` skips this hook entirely — that's git's behavior,
 // not Specter's. Documented in the hook script comments for AC-29.
 func PrePushHookScript() string {
@@ -81,14 +89,21 @@ func PrePushHookScript() string {
 # payloads count. Bypass with: git push --no-verify
 #
 # Reads git's standard pre-push stdin format and delegates to
-# 'specter pre-push-check' for the diff analysis.
+# 'specter pre-push-check' for the diff analysis. When specter is not on the
+# PATH that git uses, the hook blocks the push rather than letting it pass
+# unchecked.
 
 if ! command -v specter >/dev/null 2>&1; then
-  echo "specter pre-push hook: 'specter' binary not found on PATH; skipping check" >&2
-  exit 0
+  echo "specter pre-push hook: 'specter' was not found on PATH; push blocked." >&2
+  echo "  Install Specter, or add the directory that holds it to the PATH that git uses, then push again." >&2
+  echo "  To skip this check on purpose, run: git push --no-verify" >&2
+  exit 1
 fi
 
-specter pre-push-check "$@"
+# Stop here when the check blocks, so lines after the fenced region cannot
+# turn a blocked push into exit 0. The -- keeps a remote name that starts
+# with - from being read as a flag.
+specter pre-push-check -- "$@" || exit 1
 `
 	markers := ShellMarkers("v1")
 	var b strings.Builder

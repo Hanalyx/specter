@@ -7,10 +7,11 @@ import (
 	"github.com/Hanalyx/specter/internal/schema"
 )
 
-// ModePolicy provides the manifest's declared-block and strictness precedence.
+// ModePolicy provides the manifest declarations used to resolve and describe coverage.
 type ModePolicy interface {
 	GoverningStrictness() string
 	HasAnnotationPolicy() bool
+	DeclaresTier1Threshold() bool
 }
 
 type Resolution struct {
@@ -46,6 +47,14 @@ func Resolve(policy ModePolicy, override string, scopedSpecs map[string]bool, sp
 		MissingResults: mode.Strict && results == nil,
 	}
 	if !resolved.MissingResults {
+		// The builder emits one entry per input spec and one criterion row per
+		// declared AC, both in input order. Describe the measured rows only.
+		manifestTier1 := policy != nil && policy.DeclaresTier1Threshold()
+		for i, spec := range specs {
+			if spec.Tier == 1 {
+				report.Tier1Evidence = append(report.Tier1Evidence, describeTier1Evidence(spec, report.Entries[i], manifestTier1))
+			}
+		}
 		resolved.Report = report
 	}
 	return resolved

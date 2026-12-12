@@ -2,6 +2,7 @@
 
 import type {
   ACDecoration,
+  Tier1Evidence,
   AnnotationEvidence,
   CoverageVerdict,
   SpecCoverageEntry,
@@ -128,6 +129,7 @@ export function normalizeReportPaths(
   report: CoverageReport,
   folderRoot: string,
   ops: PathOps,
+  folderKey?: string,
 ): CoverageReport {
   const abs = (p: string): string =>
     p && !ops.isAbsolute(p) ? ops.resolve(folderRoot, p) : p;
@@ -136,8 +138,10 @@ export function normalizeReportPaths(
     ...report,
     entries: (report.entries ?? []).map(e => ({
       ...e,
+      folderKey,
       specFile: e.specFile ? abs(e.specFile) : e.specFile,
       testFiles: e.testFiles ? e.testFiles.map(abs) : e.testFiles,
+      criteria: (e.criteria ?? []).map(row => ({ ...row, files: (row.files ?? []).map(abs) })),
     })),
     parseErrors: report.parseErrors
       ? report.parseErrors.map(pe => ({ ...pe, file: abs(pe.file) }))
@@ -162,7 +166,7 @@ export class CoverageReportStore {
 
   /** Normalize against the owning folder root (AC-33), then store (AC-54). */
   set(key: string, report: CoverageReport, folderRoot: string): void {
-    this.reports.set(key, normalizeReportPaths(report, folderRoot, this.ops));
+    this.reports.set(key, normalizeReportPaths(report, folderRoot, this.ops, key));
   }
 
   get(key: string): CoverageReport | undefined {
@@ -488,7 +492,7 @@ export function hasAnyRefusal(merged: MergedCoverageReport | null | undefined): 
 export type StatusBarPresentation =
   | { kind: 'hidden' }
   | { kind: 'error'; message: string }
-  | { kind: 'measured'; text: string; colorToken?: string };
+  | { kind: 'measured'; text: string; tooltip?: string; colorToken?: string };
 
 export function statusBarPresentation(
   merged: MergedCoverageReport | null | undefined,
@@ -511,15 +515,28 @@ export function statusBarPresentation(
     : Math.round(entries.reduce((s, e) => s + e.coveragePct, 0) / entries.length);
   const failing = entries.filter(e => !e.passesThreshold).length;
 
-  const result = formatStatusBar({
+  const { text, colorToken } = formatStatusBar({
     totalSpecs: entries.length,
     coveragePct: totalPct,
     failing,
     hasT1OrT2Failure,
   });
-  return typeof result === 'string'
-    ? { kind: 'measured', text: result }
-    : { kind: 'measured', text: result.text, colorToken: result.colorToken };
+  const rows = entries.flatMap(entry => entry.tier1Evidence ? [entry.tier1Evidence] : []);
+  if (!rows.length) return { kind: 'measured', text, colorToken };
+
+  const sums = rows.reduce((sum, row) => ({
+    linked: sum.linked + row.criticalLinked,
+    passed: sum.passed + row.criticalPassed,
+    total: sum.total + row.criticalTotal,
+  }), { linked: 0, passed: 0, total: 0 });
+  const tier1Count = entries.filter(entry => entry.tier === 1).length;
+  const scope = rows.length < tier1Count ? ` (${rows.length} of ${tier1Count} Tier 1 specs reporting)` : '';
+  return {
+    kind: 'measured',
+    text: `Specter: ${entries.length} specs · ${totalPct}% coverage · ${failing} below threshold · T1 recorded passes ${sums.passed}/${sums.total}`,
+    tooltip: `Tier 1 · ${criticalCounts(sums.linked, sums.passed, sums.total)}${scope}`,
+    colorToken,
+  };
 }
 
 /**
@@ -646,12 +663,22 @@ export function buildCoverageTreeRoot(
   for (const n of buildTreeNodes(report)) {
     roots.push({
       kind: 'spec',
-      specID: n.specID,
-      file: n.file,
-      children: n.children,
+      ...n,
     });
   }
   return roots;
+}
+
+/** The two independent counts the CLI measured for critical criteria. */
+function criticalCounts(linked: number, passed: number, total: number): string {
+  return `linked critical ACs ${linked}/${total} · recorded passes ${passed}/${total}`;
+}
+
+export function formatTier1Evidence(row: Tier1Evidence): string {
+  const counts = criticalCounts(row.criticalLinked, row.criticalPassed, row.criticalTotal);
+  return row.weakThreshold
+    ? `${counts} · Warning: ${row.thresholdSource} sets the threshold to ${row.threshold}%, below the recommended 100%.`
+    : counts;
 }
 
 /**
@@ -667,13 +694,14 @@ export function buildTreeNodes(report: CoverageReport): SpecTreeNode[] {
     const acNodes: ACNode[] = [];
     const covered = entry.coveredACs ?? [];
     const uncovered = entry.uncoveredACs ?? [];
-    const testFiles = entry.testFiles ?? [];
+    const filesByCriterion = new Map((entry.criteria ?? []).map(row => [row.acID, row.files]));
+    const childrenFor = (id: string) => [...new Set(filesByCriterion.get(id))].map(path => ({ path }));
 
     for (const id of covered) {
       acNodes.push({
         id,
         icon: 'covered',
-        children: testFiles.map(p => ({ path: p })),
+        children: childrenFor(id),
       });
     }
 
@@ -681,13 +709,16 @@ export function buildTreeNodes(report: CoverageReport): SpecTreeNode[] {
       acNodes.push({
         id,
         icon: 'uncovered',
-        children: [],
+        children: childrenFor(id),
       });
     }
 
     return {
       specID: entry.specID,
       file: entry.specFile ?? '',
+      folderKey: entry.folderKey,
+      legacyTestFiles: entry.criteria?.length ? undefined : entry.testFiles,
+      evidenceDetail: entry.tier1Evidence && formatTier1Evidence(entry.tier1Evidence),
       children: acNodes,
     };
   });
@@ -720,8 +751,8 @@ export interface StatusBarResult {
  *   - With `hasT1OrT2Failure` (true or false) → returns a StatusBarResult
  *     object with an optional `colorToken` for the warning background.
  */
-export function formatStatusBar(opts: StatusBarBase): string;
 export function formatStatusBar(opts: StatusBarBase & { hasT1OrT2Failure: boolean }): StatusBarResult;
+export function formatStatusBar(opts: StatusBarBase): string;
 export function formatStatusBar(opts: StatusBarOptions): string | StatusBarResult {
   const text = `Specter: ${opts.totalSpecs} specs · ${opts.coveragePct}% · ${opts.failing} failing`;
 
@@ -860,5 +891,6 @@ export function buildFileDecoration(entry: SpecCoverageEntry): FileDecoration {
   }
 
   const tooltip = `${entry.specID} · ${entry.coveragePct}% coverage (threshold ${entry.threshold}%)`;
-  return { badge, color, tooltip };
+  const row = entry.tier1Evidence;
+  return { badge, color, tooltip: row ? `${tooltip} · ${formatTier1Evidence(row)}` : tooltip };
 }

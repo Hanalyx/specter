@@ -169,8 +169,27 @@ Run structural type-checking rules across the spec dependency graph. Detects sem
 **Synopsis:**
 
 ```
-specter check [--json] [--tier <n>] [--strict] [--test] [--concrete]
+specter check [<spec-id>[:<ac-id>]] [--json] [--tier <n>] [--strict] [--test] [--concrete]
 ```
+
+Select a spec or one criterion, such as `specter check spec-coverage:AC-83`.
+When a criterion has a unique definition, the report shows its description, its location,
+and the constraint IDs it cites. The structural verdict tells you whether the
+checker found errors for that target. A spec selector includes all its criteria.
+An AC selector includes findings for that criterion and applicable spec-wide
+settings. A dependency error can prevent the structural check from running.
+
+The test count is always zero for this command. The optional
+`--test` flag scans source annotations. To verify the implemented behavior,
+run the linked test with its test runner.
+
+In JSON, `scope` holds the selector. For a known, unambiguous target,
+`target.source` gives the file and line. A criterion's
+`target.references_constraints` lists its cited IDs. Read
+`structural_check.status` for the verdict (`pass`, `fail`, or `not_run`) and
+`test_execution.tests_run` for the execution count. A check that stops before
+it can evaluate the target reports `not_run` and exits nonzero. Omit the
+selector to check the whole workspace.
 
 **Options:**
 
@@ -230,7 +249,7 @@ Generate a spec-to-test traceability matrix. Scans test files for `@spec` and `@
 **Synopsis:**
 
 ```
-specter coverage [--json] [--constraints] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
+specter coverage [<spec-id>[:<ac-id>]] [--json] [--constraints] [--failing] [--strict] [--scope <domain>] [--tests <glob>] [--strictness <level>] [--quiet]
 ```
 
 **Options:**
@@ -245,6 +264,47 @@ specter coverage [--json] [--constraints] [--failing] [--strict] [--scope <domai
 | `--strictness <level>` | manifest setting | Override `settings.strictness`. Values: `annotation`, `threshold`, `zero-tolerance`. `threshold` and `zero-tolerance` route through the same strict path as `--strict`: `.specter-results.json` is required (the error names the active mode and offers both remedies) and non-passed annotated ACs demote across all tiers. Because the manifest default is `threshold`, plain `specter coverage` behaves strictly unless `settings.strictness: annotation` is set. `annotation` keeps structural annotation counting. `--strict` enables the same strict path and is equivalent to `--strictness threshold` under the default manifest strictness; it does not override a manifest-set level (a `zero-tolerance` manifest keeps its zero-tolerance gates under `--strict`, and `--strict` with `strictness: annotation` is an error). |
 | `--tests <glob>` | auto-discover | Glob pattern for test files. Default discovers `*.test.ts`, `*.test.js`, `*.test.py`, `*_test.go`, `*_test.py`. |
 | `--quiet` | none | Suppress per-AC source-only hints under `--strict`. JSON output still includes `diagnostic_hints`. |
+
+**Inspect one requirement**
+
+```bash
+specter coverage spec-coverage:AC-83
+specter coverage spec-coverage --json
+```
+
+A selector limits the coverage policy to the named criterion or every
+criterion in the named spec. The report shows each criterion's definition,
+cited constraints, and linked test locations. For each matching result in
+`.specter-results.json`, it shows the recorded outcome, stream, evidence
+source, and the entry's optional `tested_revision`. An absent revision reads
+as unknown. The command reads existing evidence and executes zero tests.
+
+Under annotation policy, a source link can count toward coverage while the
+recorded result is still missing. Under threshold policy, a missing artifact
+produces `NOT MEASURED` and leaves source links visible. A valid artifact
+with no matching result produces a measured verdict under the selected
+policy. An unknown or ambiguous selector exits nonzero and identifies the
+selection error.
+
+The selected JSON document includes `scope`, `target`, `criteria`,
+`policy`, and `test_execution.tests_run`. Each criterion groups its definition,
+`linked_tests`, `recorded_results`, `policy_status`, and `missing` evidence.
+A refusal includes `stop_reason`. Without an operand the command emits the
+workspace matrix.
+
+For a measured Tier 1 spec, `coverage` and `sync` also show how many selected
+critical criteria have a linked test and how many have a recorded pass. For
+example, annotation mode can report 100% when two critical criteria have
+linked tests and neither has a result. The evidence counts are then 2/2
+linked and 0/2 passed. If recorded outcomes disagree across streams, the
+worst outcome determines whether the criterion counts as passed.
+
+In JSON, each `tier1_evidence` row identifies the spec, the effective
+threshold and its source, and both counts. A threshold below 100% triggers a
+warning that names the setting. To see which revision a recorded result
+names, inspect the `tested_revision` on its `recorded_results` entry. To run a
+supported linked Go test now, use
+`specter sync <spec-id>:<ac-id> --run`.
 
 **Annotation format:**
 
@@ -487,13 +547,36 @@ Run the full validation pipeline: parse → resolve → check → coverage. Exit
 **Synopsis:**
 
 ```
-specter sync [--json] [--tests <glob>] [--only <phase>] [--strict] [--strictness <level>]
+specter sync [<spec-id>[:<ac-id>]] [--run] [--json] [--tests <glob>] [--only <phase>] [--strict] [--strictness <level>]
 ```
+
+`specter sync spec-coverage:AC-83` follows the selected requirement through
+parse, resolve, check and coverage. Each phase reports its status. The report
+shows the requirement, its source location and its citations. Coverage identifies
+the recorded results used. The test count is zero for this invocation.
+
+Add `--run` to obtain fresh Go evidence. Specter selects literal named
+subtests in active `_test.go` files whose source annotations and runner names
+link to the selected criterion. For a whole spec, each criterion needs a
+supported link. Each selected subtest runs through `go test -json -count=1`
+in its package. The package's normal startup, test parent and any selected
+descendants can also run. The report labels observed test names and outcomes
+as target or wider, gives the count of observed starts, and identifies an
+incomplete event stream. The tested Git revision is available when the
+worktree stays at the same clean revision, including ignored files. Go build
+flags, an active Go workspace or a local module replacement leave the revision
+unknown.
+
+A missing link, unsupported runner or registration, absent test event, skip,
+failure or interrupted runner prevents fresh verification. The fresh run
+uses in-memory results. Both modes preserve `.specter-results.json`.
+Scoped validation runs all four phases and stops at a blocker.
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
+| `--run` | With a spec or AC selector, run its linked Go subtests. |
 | `--json` | Output the pipeline result as JSON. |
 | `--tests <glob>` | Glob pattern for test files. |
 | `--only <phase>` | Run only one phase: `parse`, `resolve`, `check`, or `coverage`. Prerequisites run without halting on failure. |
@@ -603,7 +686,17 @@ specter init --ai <tool>
 
 **Behavior (v0.9.0+):**
 
-`specter init` scans the workspace's `specs/` directory and populates the manifest's default domain based on what it finds.
+`specter init` scans the workspace's `specs/` directory and populates the manifest's default domain based on what it finds. It registers only specs under the directory that the new manifest names in `settings.specs_dir`. Every later command reads specs from that directory, so the manifest and discovery count the same specs.
+
+A `.spec.yaml` file elsewhere under the current directory is not registered or parsed. This includes a sibling directory whose name starts with the same letters, such as `specs-old/`. For each such file, init writes one line to stderr, sorted by the bytes of the path:
+
+```text
+warn: "pay.spec.yaml" is outside specs/ and was not registered; move it into specs/ to include it
+```
+
+The path is a quoted Go string, so a newline or an escape sequence in a file name prints as `\n` or `\x1b` and stays on one line.
+
+Move the file into `specs/` and run `specter init --refresh` to register it. Init never moves or copies a file, and these warnings do not change the exit code. The search skips the same directories as spec discovery: the default `settings.exclude` list, `testdata`, and `tests/fixtures`.
 
 - **Greenfield workspace (no spec files):** emits a manifest with an empty `domains.default` entry whose description invites you to add spec IDs as you author them.
 - **Workspace with parseable specs:** reads each one, extracts its `spec.id`, and populates `domains.default.specs: [...]`.
@@ -650,6 +743,14 @@ the parse errors are resolved.
 
 `specter init --refresh` is the non-destructive counterpart to `--force`. It reads the existing `specter.yaml`, rescans `settings.specs_dir` (or default `specs/`), and updates **only** `domains.default.specs` with the current on-disk spec set. Every other field is preserved: `settings`, `registry`, system metadata, and any custom domains declared under `domains.<name>` (anything that isn't `default`).
 
+Refresh edits the file as written and replaces only the value of `domains.default.specs`. A declared key keeps its value, even a zero such as `settings.coverage.tier2: 0`. A key the file does not declare is not added, so a default such as `settings.strictness: threshold` is never written back. Comments and key order outside that list are kept. Refresh writes with the four-space indentation that `init` uses, so a file with other indentation is reindented. It keeps one space before each trailing comment, and a trailing comment after a one-line `specs: [...]` list is dropped.
+
+Refresh refuses a file where `domains`, `domains.default` or `domains.default.specs` carries a YAML anchor or is an alias, because editing a shared node would also change every domain that aliases it. Anchors elsewhere in the file are fine. The refusal applies with or without `--dry-run`: refresh exits 1, writes nothing to stdout, leaves `specter.yaml` unchanged, and writes one line to stderr. For example:
+
+```text
+error: specter.yaml uses a YAML anchor or alias at domains.default; refresh cannot edit it safely, so edit domains.default.specs by hand
+```
+
 Specs claimed by a custom domain (listed under a non-default `domains.<name>.specs`) stay in that domain and are **not** migrated into `default`. A spec belongs to exactly one domain.
 
 Specs that were previously listed in `domains.default.specs` but are no longer discoverable on disk (deleted, renamed, or now failing to parse) are removed from the list. The summary line reports the change counts.
@@ -678,6 +779,20 @@ Run `specter init --refresh` (without --dry-run) to apply.
 
 **Flag conflict:** `--refresh` and `--force` are mutually exclusive. `--force` rewrites the entire manifest; `--refresh` is surgical. Combining them exits non-zero with a clear error.
 
+**Pre-push hook (`--install-hook`):**
+
+The hook runs `specter pre-push-check -- "$@"` and exits 1 when the check blocks the push. The `--` makes git's remote name and URL reach the check as arguments, so a push to a remote named like a flag, such as `--help`, is still checked. Lines you keep after the `# specter:end` marker run only when the check passes.
+
+When `specter` is not on the PATH that git uses, the hook blocks the push. It exits 1, writes nothing to stdout, and writes these lines to stderr:
+
+```text
+specter pre-push hook: 'specter' was not found on PATH; push blocked.
+  Install Specter, or add the directory that holds it to the PATH that git uses, then push again.
+  To skip this check on purpose, run: git push --no-verify
+```
+
+This often happens with version managers and GUI git clients, whose PATH can differ from your shell's. Run `specter init --install-hook` again to update an installed hook. It replaces only the region between the `# specter:begin v1` and `# specter:end` markers and keeps your own lines outside it.
+
 **Example (template):**
 
 ```
@@ -697,18 +812,35 @@ Run pre-flight project health checks before the full pipeline. Reports `PASS`, `
 **Synopsis:**
 
 ```
-specter doctor [--fix] [--dry-run] [--yes]
+specter doctor [--json] [--diff <baseline.json>]
+specter doctor --fix [--dry-run] [--yes]
 ```
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
+| `--json` | Emit health checks and findings in a versioned JSON report. |
+| `--diff <baseline.json>` | Compare current findings with a saved `doctor --json` report. |
 | `--fix` | Apply known-safe schema-drift rewrites in place. Currently beta-gated. |
 | `--dry-run` | With `--fix`, print what would change without writing files. Skips the beta prompt. |
 | `--yes`, `-y` | Skip the `--fix` beta confirmation prompt for non-interactive use. |
 
 If the prompt receives no bytes before EOF, as with `specter doctor --fix </dev/null`, the command exits 1 and leaves all files unchanged. Use `--yes` to apply repairs in CI.
+
+Save the initial report before editing specs, then run the comparison:
+
+```sh
+specter doctor --json > before.json
+specter doctor --diff before.json
+```
+
+Text lists new and fixed findings and counts unchanged ones. Add `--json`
+to get all three lists. Parse findings match by workspace-relative file,
+rule, field path and message. Moving a finding to another line preserves the
+match. The drift summary adds no extra finding. Both modes exit 1 if any
+current health check fails, even when all findings are unchanged. Use
+`--fix` in a separate invocation.
 
 **Checks performed:**
 
@@ -797,6 +929,13 @@ specter explain <spec-id>[:<ac-id>] [--json]
 |----------|-------------|
 | `<spec-id>` | The spec ID to explain. Lists each criterion, its status and its annotating test files. |
 | `<spec-id>:<ac-id>` | Show one criterion and its annotating files, or an annotation example when it has none. |
+
+For a single criterion, the report shows its description, definition file and
+line, and the constraints it cites. A source location requires a matching
+`@spec` and `@ac` in the implementation file named by
+`generated_from.source_file`. The report lists each matching location. A
+criterion without that evidence has no implementation link. The test
+execution count is zero.
 
 The card and detail use the same coverage verdict. An annotated criterion with a failed result reads `UNCOVERED` in threshold mode and keeps its test paths. A declared annotation policy labels a criterion without a test `NO TEST`. If required results are missing, every criterion reads `NO RESULTS`, its known paths remain visible, and a successful explanation exits 0. Run `specter ingest`, or select structural coverage in the manifest when there is no declared annotation block.
 
@@ -1191,6 +1330,22 @@ warn: input "unit.jsonl" scanned 2 test cases; extracted 0 results
 
 A count of zero means the file supplied no test cases. A positive count means
 ingest found test cases but extracted no criterion pairs from them.
+
+A Go test is interrupted when the runner reports that it started but never
+reports pass, fail or skip before the end of its input file. This happens when
+the package times out, a goroutine panics outside the test, the test calls
+`os.Exit`, or the file is cut short. Ingest records each interrupted test as
+`errored` for the criteria its name and output select, so a passing sibling
+for the same criterion cannot leave that criterion passed. An interrupted test
+counts once as scanned, and as dropped when it selects no pair. For each one,
+ingest writes a warning after the summary and any per-input warnings:
+
+```text
+warn: test "TestCases/demo-spec/AC-01/problem" in package "example.com/repro" started but did not finish; counted as errored
+```
+
+The warnings and the errored results do not change the exit code. JUnit input
+is unaffected.
 
 If tests use annotations only in source comments, ingest needs the runner to emit them in its output. See the explainer's Conventions A (test title) and B (runtime `t.Log`) for migrating.
 

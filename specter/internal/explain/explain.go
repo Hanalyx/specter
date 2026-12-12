@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/Hanalyx/specter/internal/textfmt"
 )
 
 //go:embed annotation_reference.md
@@ -55,10 +57,7 @@ func RenderSchemaReference(schemaJSON []byte) (string, error) {
 		if f.Required {
 			req = "yes"
 		}
-		desc := f.Description
-		if len(desc) > 40 {
-			desc = desc[:37] + "..."
-		}
+		desc := textfmt.Truncate(f.Description, 40, "...")
 		fmt.Fprintf(&b, "%-60s  %-10s  %-8s  %s\n", f.Path, f.Type, req, desc)
 	}
 	fmt.Fprintln(&b)

@@ -20,6 +20,7 @@
 import {
   addSpec,
   coverageDocument,
+  coverageEntry,
   parseDocument,
   parseErrorDocument,
   refusalDocument,
@@ -28,6 +29,7 @@ import {
   testFileText,
   MANIFEST_TEXT,
   SERVICE_CONSUMER,
+  Uri,
 } from './specIndexHarness';
 import type { CliStandIn, SpecFixture, World } from './specIndexHarness';
 
@@ -1593,5 +1595,309 @@ describe('[spec-vscode/AC-97] an index changes only by publishing a complete bui
     await Promise.all([save, removed, added]);
     await w.settle();
     expect(await insights(w, sharedTest(A))).toEqual(BOTH);
+  });
+});
+
+// @spec spec-vscode
+// @ac AC-118
+describe('[spec-vscode/AC-118] Tier 1 CodeLens reads each recorded outcome', () => {
+  it('shows a missing result on a covered criterion and updates after a new measurement', async () => {
+    const spec = smallSpec('test-simple', { 'AC-01': 'Create an order', 'AC-02': 'Reject a duplicate' }, 1);
+    const report = (advisory: boolean, status: string | null) => {
+      const covered = status === 'failed' ? ['AC-02'] : ['AC-01', 'AC-02'];
+      const uncovered = status === 'failed' ? ['AC-01'] : [];
+      const fixture = { specId: spec.id, tier: 1, covered, uncovered, specFile: SIMPLE_RELATIVE };
+      return {
+        ...coverageDocument([fixture]),
+        entries: [{
+          ...coverageEntry(fixture),
+          criteria: ['AC-01', 'AC-02'].map(ac => ({
+            ac_id: ac, status: covered.includes(ac) ? 'covered' : 'uncovered',
+            result_status: ac === 'AC-01' ? status : 'passed', files: ['orders_test.go'],
+          })),
+        }],
+        ...(advisory ? { tier1_evidence: [{
+          spec_id: spec.id, threshold: 100, threshold_source: 'default', weak_threshold: false,
+          critical_total: 2, critical_linked: 2, critical_passed: status === 'passed' ? 2 : 1,
+        }] } : {}),
+      };
+    };
+    const w = await activateIn([ROOT], setup => {
+      setup.files.write(MANIFEST, MANIFEST_TEXT);
+      addSpec(setup, SIMPLE_FILE, spec);
+      setup.cli.coverageReturns(ROOT, report(true, null));
+    });
+    async function title(ac: string): Promise<string | undefined> {
+      const line = w.host.locate(SIMPLE_FILE, 'id: ' + ac).line;
+      return (await w.host.codeLenses(SIMPLE_FILE)).find(lens => lens.line === line)?.title;
+    }
+
+    const requests = w.cli.requestsFor('coverage', { cwd: ROOT }).length;
+    expect(await title('AC-01')).toContain('no recorded result');
+    expect(await title('AC-02')).toContain('recorded: passed');
+    expect(w.cli.requestsFor('coverage', { cwd: ROOT })).toHaveLength(requests);
+
+    w.cli.coverageReturns(ROOT, report(true, 'failed'));
+    await runSync(w);
+    expect(await title('AC-01')).toContain('recorded: failed');
+
+    w.cli.coverageReturns(ROOT, report(false, 'passed'));
+    await runSync(w);
+    expect(await title('AC-01')).not.toContain('recorded');
+  });
+});
+
+// @ac AC-118
+describe('[spec-vscode/AC-118] Tier 1 evidence in the editor', () => {
+  const folderA = { cwd: '/A&one', open: '/A&one/service' };
+  const report = (passed: number, weak: boolean) => {
+    const doc = coverageDocument([{ ...sharedEntry(), covered: ['AC-01', 'AC-02'], uncovered: [] }]);
+    (doc.entries as Array<Record<string, unknown>>)[0].threshold = weak ? 50 : 100;
+    return { ...doc, tier1_evidence: [{
+      spec_id: 'shared', critical_total: 2, critical_linked: 2, critical_passed: passed,
+      threshold: weak ? 50 : 100, threshold_source: weak ? 'spec.coverage_threshold' : 'default',
+      weak_threshold: weak,
+    }] };
+  };
+
+  async function startReports() {
+    return activateIn([folderA.open, B.open], w => {
+      arrangeFolder(w, folderA, [sharedSpec('Folder A')], report(0, false));
+      arrangeFolder(w, B, [sharedSpec('Folder B')], report(1, true));
+    });
+  }
+
+  it('shows distinct links and recorded passes even when both thresholds pass', async () => {
+    const w = await startReports();
+    const rows = await w.host.treeRows('specterCoverage');
+    const a = rows.find(row => row.resourcePath === sharedFile(folderA))!;
+    const b = rows.find(row => row.resourcePath === sharedFile(B))!;
+    const linked = /linked critical ACs 2\/2/i;
+    const weak = /spec\.coverage_threshold.*50%.*100%/;
+    expect(a.description).toMatch(linked);
+    expect(a.description).toMatch(/recorded passes 0\/2/i);
+    expect(a.description).not.toMatch(weak);
+    expect(b.description).toMatch(linked);
+    expect(b.description).toMatch(/recorded passes 1\/2/i);
+    expect(b.description).toMatch(weak);
+    const decorate = (file: string) => w.host.fileDecorations[0].provideFileDecoration(Uri.file(file))?.tooltip;
+    expect(decorate(sharedFile(folderA))).toMatch(/recorded passes 0\/2/i);
+    expect(decorate(sharedFile(B))).toMatch(weak);
+    const status = w.host.statusBarItems[0];
+    expect(status.text).toContain('2 specs');
+    expect(status.text).toMatch(/threshold/i);
+    expect(status.text + ' ' + status.tooltip).toMatch(/linked critical ACs 4\/4.*recorded passes 1\/4/i);
+
+    await w.host.executeCommand('specter.openInsights');
+    const html = w.host.panels[0].webview.html;
+    expect(html).toMatch(/<h1>[^<]*threshold/i);
+    expect(html).toContain('/A&amp;one/service');
+    expect(html).not.toContain('/A&one/service');
+    expect(html).toMatch(/linked critical ACs 2\/2.*recorded passes 0\/2/i);
+    expect(html).toMatch(/linked critical ACs 2\/2.*recorded passes 1\/2/i);
+    expect(html).toMatch(weak);
+  });
+
+  it('drops unavailable counts for one folder and retains the other folder’s report', async () => {
+    const w = await startReports();
+    await w.host.executeCommand('specter.openInsights');
+    const panel = w.host.panels[0];
+    expect(panel.webview.html).toMatch(/recorded passes 0\/2/i);
+    const legacy = coverageDocument([{ ...sharedEntry(), covered: ['AC-01','AC-02'], uncovered: [] }]);
+    w.cli.coverageReturns(folderA.cwd, legacy);
+    await runSync(w);
+    const status = w.host.statusBarItems[0];
+    expect(status.text + ' ' + status.tooltip).toMatch(/1 of 2 Tier 1 specs/i);
+    for (const replacement of [legacy, refusalDocument()]) {
+      w.cli.coverageReturns(folderA.cwd, replacement);
+      await runSync(w);
+      const rows = await w.host.treeRows('specterCoverage');
+      const other = rows.find(row => row.resourcePath === sharedFile(B));
+      expect(other?.description).toMatch(/recorded passes 1\/2/i);
+      const html = panel.webview.html;
+      expect(html).not.toMatch(/recorded passes 0\/2/i);
+      expect(html).toMatch(/recorded passes 1\/2/i);
+    }
+    expect(status.text).toContain('error');
+    expect(panel.webview.html).toMatch(/refus|did not run/i);
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    expect(panel.webview.html).not.toMatch(/recorded passes/i);
+    const lastHTML = panel.webview.html;
+    panel.dispose();
+    w.cli.coverageReturns(folderA.cwd, report(2, false));
+    await runSync(w);
+    expect(panel.webview.html).toBe(lastHTML);
+  });
+});
+
+// @ac AC-119
+describe('[spec-vscode/AC-119] each criterion links its own reported files', () => {
+  it('keeps failed links, resolves paths per manifest and reveals a legacy file at its spec', async () => {
+    const files = ['tests/create.ts', 'tests/refund.ts'];
+    const fixture = { ...sharedEntry(), testFiles: files, noTest: [] };
+    const report = coverageDocument([fixture]);
+    (report.entries as Array<Record<string, unknown>>)[0].criteria = [
+      { ac_id: 'AC-01', status: 'covered', result_status: 'passed', files: [files[0]] },
+      { ac_id: 'AC-02', status: 'uncovered', result_status: 'failed', files: [files[1]] },
+    ];
+    const w = await activateIn([A.open, B.open], world => {
+      for (const folder of [A, B]) arrangeFolder(world, folder, [sharedSpec('Parcel')], report);
+    });
+    const provider = w.host.treeView('specterCoverage').provider;
+    const leaves = async () => (await w.host.treeRows('specterCoverage'))
+      .filter(row => row.trail.length === 3).map(row => [row.trail[1], row.resourcePath]);
+    const paths = (folder: typeof A) => [
+      ['AC-01', folder.cwd + '/' + files[0]], ['AC-02', folder.cwd + '/' + files[1]],
+    ];
+    expect(await leaves()).toEqual([...paths(A), ...paths(B)]);
+    const itemFor = async (file: string) => provider.getTreeItem(provider.findElementForFile(file));
+    const refund = paths(A)[1][1];
+    expect((await itemFor(refund)).command.arguments[0].fsPath).toBe(refund);
+
+    w.cli.coverageReturns(B.cwd, coverageDocument([fixture]));
+    await runSync(w);
+    expect(await leaves()).toEqual(paths(A));
+    expect((await itemFor(paths(B)[1][1])).command.arguments[0].fsPath).toBe(sharedFile(B));
+    const ids = (await w.host.treeRows('specterCoverage')).filter(row => row.trail.length === 2);
+    expect(ids.map(row => [row.label, row.description])).toEqual([
+      ['AC-01', 'covered'], ['AC-02', 'uncovered'], ['AC-01', 'covered'], ['AC-02', 'uncovered'],
+    ]);
+  });
+});
+
+// @ac AC-120
+// @ac AC-121
+describe('[spec-vscode/AC-120] [spec-vscode/AC-121] scoped actions from the registered editor', () => {
+  const command = {
+    explain: 'specter.explainSelected', check: 'specter.checkSelected',
+    coverage: 'specter.coverageSelected', sync: 'specter.syncSelected', syncRun: 'specter.runLinkedTests',
+  } as const;
+  const verbs = ['explain', 'check', 'coverage', 'sync'] as const;
+  const inspect = 'specter.inspectTarget';
+  const scope = 'shared:AC-02';
+  const channel = (w: Loaded) => w.host.outputs.get('Specter Scoped Reports')?.join('\n') ?? '';
+  function document(verb: typeof verbs[number], selector: string) {
+    const common = { scope: selector, target: { description: 'Shared target' }, test_execution: { tests_run: 0 } };
+    switch (verb) {
+      case 'explain': return { ...common, target_lookup: 'found', spec_id: 'shared', criteria: [] };
+      case 'check': return { ...common, structural_check: { status: 'pass', target_lookup: 'found', dependency_resolution: 'resolved' }, diagnostics: [], summary: {} };
+      case 'coverage': return { ...common, policy: { status: 'pass' }, criteria: [] };
+      case 'sync': return { ...common, target_lookup: 'found', phases: [], passed: false, evidence_source: 'artifact',
+        test_execution: { tests_run: 0, runner_invocations: 0, tests: [], observations_complete: true } };
+    }
+  }
+  async function treeTargets(w: Loaded) {
+    const p = w.host.treeView('specterCoverage').provider;
+    const spec = (await p.getChildren()).find((n: { file: string }) => n.file === sharedFile(B));
+    return { spec, ac: (await p.getChildren(spec)).find((n: { id: string }) => n.id === 'AC-02') };
+  }
+
+  it('opens the complete selected spec and criterion reports from folder B, including a nonzero verdict', async () => {
+    const w = await startTwoFolders();
+    const targets = await treeTargets(w);
+    const pkg = require('../../package.json');
+    for (const [target, selector] of [[targets.spec, 'shared'], [targets.ac, scope]]) {
+      for (const verb of verbs) {
+        const doc = { ...document(verb, selector), future_field: 'retained' };
+        const code = verb === 'sync' ? 1 : 0;
+        w.cli.selectedReturns(B.cwd, verb, selector, JSON.stringify(doc), code);
+        const before = w.cli.requests.length;
+        await w.host.executeCommand(command[verb], target);
+        const issued = w.cli.requests.slice(before);
+        expect(issued).toHaveLength(1);
+        expect(issued[0].cwd).toBe(B.cwd);
+        expect(issued[0].args).toEqual(expect.arrayContaining([verb, selector, '--json']));
+        expect(issued[0].args).not.toContain('--run');
+        expect(channel(w)).toContain(B.open);
+        expect(channel(w)).toContain(selector);
+        expect(channel(w)).toMatch(new RegExp('exit (code )?' + code, 'i'));
+        expect(channel(w)).toContain(JSON.stringify(doc, null, 2));
+        expect(pkg.contributes.menus['view/item/context'].some((m: {command: string}) => m.command === command[verb])).toBe(true);
+      }
+    }
+    w.cli.selectedReturns(B.cwd, 'coverage', scope, '{"entries":[]}', 0);
+    await w.host.executeCommand(command.coverage, targets.ac);
+    expect(channel(w)).toMatch(/fail|incompatible|error/i);
+    expect(channel(w)).not.toContain('future_field');
+  });
+
+  it('offers the spec and each AC in the active file and makes duplicate global choices distinct', async () => {
+    const w = await startTwoFolders();
+    w.host.setActiveEditor(sharedFile(B));
+    const doc = document('explain', scope);
+    w.cli.selectedReturns(B.cwd, 'explain', scope, JSON.stringify(doc), 0);
+    w.host.pickChoices.push(items => {
+      expect(items.map(i => i.label)).toEqual(expect.arrayContaining(['shared', 'shared:AC-01', scope]));
+      expect(items.filter(i => i.label === scope)).toHaveLength(1);
+      return items.find(i => i.label === scope);
+    }, items => items.find(i => i.label === 'Explain'));
+    await w.host.executeCommand(inspect);
+    expect(channel(w)).toContain(JSON.stringify(doc, null, 2));
+    w.host.activeTextEditor = undefined;
+    const before = w.cli.requests.length;
+    w.host.pickChoices.push(items => {
+      const matches = items.filter(i => i.label === scope);
+      expect(matches).toHaveLength(2);
+      expect(matches.map(i => i.description)).toEqual(expect.arrayContaining([A.open, B.open]));
+      return undefined;
+    });
+    await w.host.executeCommand(inspect);
+    expect(w.host.pickChoices).toHaveLength(0);
+    expect(w.cli.requests).toHaveLength(before);
+  });
+
+  it('inspects a literal selector in the chosen folder after workspace coverage refuses', async () => {
+    const w = await startTwoFolders();
+    w.cli.coverageReturns(B.cwd, refusalDocument());
+    await runSync(w);
+    const selector = '--run';
+    const doc = { scope: selector, target_lookup: 'not_found',
+      stop_reason: { kind: 'unknown_scope', message: 'No matching spec' }, test_execution: { tests_run: 0 } };
+    w.cli.selectedReturns(B.cwd, 'explain', selector, JSON.stringify(doc), 1);
+    w.host.activeTextEditor = undefined;
+    w.host.pickChoices.push(items => items.find(i => i.description === B.open && /enter/i.test(i.label)),
+      items => items.find(i => i.label === 'Explain'));
+    w.host.inputAnswers.push(selector);
+    let before = w.cli.requests.length;
+    await w.host.executeCommand(inspect);
+    const issued = w.cli.requests.slice(before);
+    expect(issued).toHaveLength(1);
+    expect(issued[0].cwd).toBe(B.cwd);
+    expect(issued[0].args).toEqual(['explain', '--json', '--', selector]);
+    expect(channel(w)).toMatch(/exit code 1/i);
+    expect(channel(w)).toContain(JSON.stringify(doc, null, 2));
+
+    w.host.setActiveEditor(sharedFile(B));
+    for (const answer of [undefined, '   ']) {
+      w.host.inputAnswers.push(answer);
+      before = w.cli.requests.length;
+      await w.host.executeCommand(inspect);
+      expect(w.cli.requests).toHaveLength(before);
+    }
+    expect(w.host.inputAnswers).toHaveLength(0);
+  });
+
+  it('runs linked tests only for an explicit trusted action, and rejects a removed folder’s row', async () => {
+    const w = await startTwoFolders();
+    const { ac } = await treeTargets(w);
+    expect(w.cli.requests.some(r => r.args.includes('--run'))).toBe(false);
+    const doc = { ...document('sync', scope), evidence_source: 'fresh',
+      test_execution: { tests_run: 2, runner_invocations: 1, tests: [], observations_complete: false } };
+    w.cli.selectedReturns(B.cwd, 'sync', scope, JSON.stringify(doc), 1);
+    await w.host.executeCommand(command.syncRun, ac);
+    expect(w.cli.requests.filter(r => r.args.includes('--run')).map(r => r.cwd)).toEqual([B.cwd]);
+    expect(channel(w)).toContain(JSON.stringify(doc, null, 2));
+
+    w.host.trusted = false;
+    const before = w.cli.requests.length;
+    await w.host.executeCommand(command.syncRun, ac);
+    expect(w.cli.requests).toHaveLength(before);
+    expect(channel(w)).toMatch(/trust/i);
+    expect(channel(w)).not.toContain('runner_invocations');
+    await w.host.changeWorkspaceFolders({ remove: [B.open] });
+    const afterRemoval = w.cli.requests.length;
+    await w.host.executeCommand(command.coverage, ac);
+    expect(w.cli.requests).toHaveLength(afterRemoval);
+    expect(channel(w)).toMatch(/unavailable|stale|no longer/i);
   });
 });

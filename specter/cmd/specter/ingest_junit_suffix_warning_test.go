@@ -35,25 +35,26 @@ func suffixArtifactChecks(t *testing.T, ac string) {
 			data := suffixRead(t, filepath.Join(fixture, name))
 			suffixWrite(t, dir, name, data)
 		}
-		warning := suffixWarning("TestDup/user-create/AC-03#01")
+		single := "Scanned 3 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 1 with no runner-visible annotation.\n"
+		combined := "Scanned 6 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 2 with no runner-visible annotation.\n"
+		merged := "Merged 2 file(s) into 1 result entries across 1 stream(s).\n"
 		cases := []struct {
-			label   string
-			args    []string
-			warn    bool
-			prefill string
+			label, golden, stderr string
+			args                  []string
+			prefill               string
 		}{
-			{"junit", []string{"--junit", "junit.xml"}, true, ""},
-			{"go-test", []string{"--go-test", "go.json"}, false, ""},
-			{"junit-stream", []string{"--junit", "junit.xml", "--stream", "unit"}, true, ""},
-			{"go-test-stream", []string{"--go-test", "go.json", "--stream", "unit"}, false, ""},
-			{"combined-unlabeled", []string{"--junit", "junit.xml", "--go-test", "go.json"}, true, ""},
-			{"combined", []string{"--junit", "junit.xml", "--go-test", "go.json", "--stream", "unit"}, true, ""},
-			{"verbose", []string{"--junit", "junit.xml", "--verbose"}, true, ""},
-			{"merge-junit", []string{"--merge", "junit-stream.json", "--merge", "go-test-stream.json"}, false, ""},
-			{"merge-go-test", []string{"--merge", "go-test-stream.json", "--merge", "junit-stream.json"}, false, ""},
-			{"merge-prefilled-junit", []string{"--merge", "junit-stream.json", "--merge", "go-test-stream.json"}, false, `{"results":[{"spec_id":"other","ac_id":"AC-01","status":"passed","passed":true}]}`},
-			{"merge-prefilled-go-test", []string{"--merge", "go-test-stream.json", "--merge", "junit-stream.json"}, false, `{"results":[{"spec_id":"other","ac_id":"AC-01","status":"passed","passed":true}]}`},
-			{"accumulated", []string{"--junit", "junit.xml"}, true, `{"results":[{"spec_id":"user-create","ac_id":"AC-03","status":"failed","passed":false}]}`},
+			{"junit", "go-test", single, []string{"--junit", "junit.xml"}, ""},
+			{"go-test", "go-test", single, []string{"--go-test", "go.json"}, ""},
+			{"junit-stream", "go-test-stream", single, []string{"--junit", "junit.xml", "--stream", "unit"}, ""},
+			{"go-test-stream", "go-test-stream", single, []string{"--go-test", "go.json", "--stream", "unit"}, ""},
+			{"combined-unlabeled", "combined-unlabeled", combined, []string{"--junit", "junit.xml", "--go-test", "go.json"}, ""},
+			{"combined", "combined", combined, []string{"--junit", "junit.xml", "--go-test", "go.json", "--stream", "unit"}, ""},
+			{"verbose", "go-test", single + "  dropped: TestDup — no (spec_id, ac_id) pair found in name, classname, or output\n", []string{"--junit", "junit.xml", "--verbose"}, ""},
+			{"merge-junit", "merge-junit", merged, []string{"--merge", "junit-stream.json", "--merge", "go-test-stream.json"}, ""},
+			{"merge-go-test", "merge-go-test", merged, []string{"--merge", "go-test-stream.json", "--merge", "junit-stream.json"}, ""},
+			{"merge-prefilled-junit", "merge-prefilled-junit", merged, []string{"--merge", "junit-stream.json", "--merge", "go-test-stream.json"}, `{"results":[{"spec_id":"other","ac_id":"AC-01","status":"passed","passed":true}]}`},
+			{"merge-prefilled-go-test", "merge-prefilled-go-test", merged, []string{"--merge", "go-test-stream.json", "--merge", "junit-stream.json"}, `{"results":[{"spec_id":"other","ac_id":"AC-01","status":"passed","passed":true}]}`},
+			{"accumulated", "go-test", single, []string{"--junit", "junit.xml"}, `{"results":[{"spec_id":"user-create","ac_id":"AC-03","status":"failed","passed":false}]}`},
 		}
 		for _, tc := range cases {
 			t.Run(tc.label, func(t *testing.T) {
@@ -65,36 +66,30 @@ func suffixArtifactChecks(t *testing.T, ac string) {
 				out, stderr, code := runCLISplit(t, dir, args...)
 				suffixEqual(t, "exit", fmt.Sprint(code)+"\n", suffixRead(t, filepath.Join(fixture, tc.label+".exit")))
 				suffixEqual(t, "stdout", out, suffixRead(t, filepath.Join(fixture, tc.label+".stdout")))
-				expected := suffixRead(t, filepath.Join(fixture, tc.label+".stderr"))
-				if tc.warn {
-					i := strings.Index(expected, "\n") + 1
-					expected = expected[:i] + warning + expected[i:]
-				}
-				suffixEqual(t, "stderr", stderr, expected)
+				suffixEqual(t, "stderr", stderr, tc.stderr)
 				data := suffixRead(t, filepath.Join(dir, tc.label+".json"))
-				passed := tc.label == "junit" || tc.label == "junit-stream" || tc.label == "accumulated" || tc.label == "verbose"
-				checkSuffixArtifact(t, dir, filepath.Join(fixture, tc.label+".json"), data, passed)
+				checkSuffixArtifact(t, dir, filepath.Join(fixture, tc.golden+".json"), data)
 			})
 		}
-		// Default output receives the same JUnit bytes, replacing a failed prior row.
+		// Reingesting JUnit keeps the failure at the default output path.
 		suffixWrite(t, dir, ".specter-results.json", `{"results":[{"spec_id":"user-create","ac_id":"AC-03","status":"failed","passed":false}]}`)
 		out, se, code := runCLISplit(t, dir, "ingest", "--junit", "junit.xml")
 		suffixEqual(t, "default exit", fmt.Sprint(code), "0")
 		suffixEqual(t, "default stdout", out, "Wrote 1 result entries to .specter-results.json\n")
-		suffixEqual(t, "default stderr", se, suffixRead(t, filepath.Join(fixture, "junit.stderr"))+warning)
-		checkSuffixArtifact(t, dir, filepath.Join(fixture, "junit.json"), suffixRead(t, filepath.Join(dir, ".specter-results.json")), true)
+		suffixEqual(t, "default stderr", se, single)
+		checkSuffixArtifact(t, dir, filepath.Join(fixture, "go-test.json"), suffixRead(t, filepath.Join(dir, ".specter-results.json")))
 		extra := suffixRead(t, filepath.Join(dir, "go.json")) + "{\"Action\":\"fail\",\"Package\":\"p\",\"Test\":\"a/AC-01#001\"}\n{\"Action\":\"fail\",\"Package\":\"p\",\"Test\":\"test_x[AC-01#01]\"}\n"
 		suffixWrite(t, dir, "extra.json", extra)
 		_, se, code = runCLISplit(t, dir, "ingest", "--junit", "junit.xml", "--go-test", "extra.json", "--output", "extra-results.json")
 		suffixEqual(t, "extra exit", fmt.Sprint(code), "0")
-		suffixEqual(t, "extra stderr", se, "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 5 with no runner-visible annotation.\n"+warning)
-		checkSuffixArtifact(t, dir, filepath.Join(fixture, "go-test.json"), suffixRead(t, filepath.Join(dir, "extra-results.json")), false)
+		suffixEqual(t, "extra stderr", se, "Scanned 8 test cases; extracted 1 (spec_id, ac_id) pairs; dropped 4 with no runner-visible annotation.\n")
+		checkSuffixArtifact(t, dir, filepath.Join(fixture, "go-test.json"), suffixRead(t, filepath.Join(dir, "extra-results.json")))
 	})
 }
 
 // The frozen result bytes pin the runner status. Exercise both artifacts with
 // the current coverage binary so new coverage fields do not invalidate ingest.
-func checkSuffixArtifact(t *testing.T, dir, baselinePath, actual string, passed bool) {
+func checkSuffixArtifact(t *testing.T, dir, baselinePath, actual string) {
 	t.Helper()
 	baseline := suffixRead(t, baselinePath)
 	suffixEqual(t, "result bytes", actual, baseline)
@@ -119,10 +114,7 @@ func checkSuffixArtifact(t *testing.T, dir, baselinePath, actual string, passed 
 	if err := json.Unmarshal([]byte(out), &report); err != nil {
 		t.Fatal(err)
 	}
-	pct, code := 0.0, 1
-	if passed {
-		pct, code = 100, 0
-	}
+	const pct, code = 0.0, 1
 	if len(report.Entries) != 1 || report.Entries[0].SpecID != "user-create" || report.Entries[0].CoveragePct == nil {
 		t.Fatalf("expected a coverage percentage for user-create, got %s", out)
 	}
@@ -293,4 +285,24 @@ func suffixCapChecks(t *testing.T, ac string) {
 			}
 		})
 	}
+}
+
+// @spec spec-ingest
+// @ac AC-55
+func TestJUnitDuplicateCannotBorrowFromAnotherInput(t *testing.T) {
+	t.Run("spec-ingest/AC-55/input file boundary", func(t *testing.T) {
+		dir := t.TempDir()
+		const suite = `<testsuite><properties><property name="go.version" value="go1.27.3"/></properties>`
+		suffixWrite(t, dir, "one.xml", suite+`<testcase name="T/cart/AC-01" classname="pkg"/></testsuite>`)
+		suffixWrite(t, dir, "two.xml", suite+`<testcase name="T/cart/AC-01#01" classname="pkg"><failure/></testcase></testsuite>`)
+		_, stderr, code := runCLISplit(t, dir, "ingest", "--junit", "one.xml", "--junit", "two.xml")
+		if code != 0 || !strings.Contains(stderr, suffixWarning("T/cart/AC-01#01")) {
+			t.Fatalf("ingest exit %d, stderr %s", code, stderr)
+		}
+		var doc struct{ Results []struct{ Status string } }
+		err := json.Unmarshal([]byte(suffixRead(t, filepath.Join(dir, ".specter-results.json"))), &doc)
+		if err != nil || len(doc.Results) != 1 || doc.Results[0].Status != "passed" {
+			t.Fatalf("unexpected results: %+v, err %v", doc, err)
+		}
+	})
 }

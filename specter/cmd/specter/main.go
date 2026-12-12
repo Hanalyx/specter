@@ -18,6 +18,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -33,9 +34,9 @@ import (
 	"github.com/Hanalyx/specter/internal/reverse"
 	"github.com/Hanalyx/specter/internal/schema"
 	specsync "github.com/Hanalyx/specter/internal/sync"
+	"github.com/Hanalyx/specter/internal/textfmt"
 	"github.com/fsnotify/fsnotify"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 )
 
 var version = "dev"
@@ -329,6 +330,7 @@ func pluralize(word string, n int) string {
 type discoveryConfig struct {
 	manifest *manifest.Manifest
 	root     string
+	testRoot string // nonempty when scoped test discovery follows the manifest
 	walkErr  *error
 }
 
@@ -344,12 +346,23 @@ func discoverSpecs(config ...discoveryConfig) []string {
 	settings := discoverySettings(config)
 	// Without specter.yaml, doctor walks from the working directory (spec-doctor C-10).
 	root := "."
+	workspace := "."
 	if settings.root != "" {
-		root = settings.manifest.SpecsDir()
+		// Keep the usual relative paths at the workspace root. From below it,
+		// use the loaded manifest's directory for I/O and glob matching.
+		cwd, err := os.Getwd()
+		if err != nil {
+			return discoveryMatches(nil, err, settings.walkErr)
+		}
+		if settings.root != cwd {
+			workspace = settings.root
+		}
+		root = filepath.Join(workspace, settings.manifest.SpecsDir())
 	}
 	patterns := settings.manifest.ExcludePatterns()
-	skip := func(path, name string) bool {
-		return manifestExcludesDir(patterns, path, name) ||
+	skip := func(path, _ string) bool {
+		path, _ = filepath.Rel(workspace, path) // both come from the same walk
+		return manifestExcludesDir(patterns, filepath.ToSlash(path), filepath.Base(path)) ||
 			strings.HasPrefix(path, filepath.Join("tests", "fixtures")) ||
 			strings.HasPrefix(path, "testdata")
 	}
@@ -365,14 +378,61 @@ func discoverSpecs(config ...discoveryConfig) []string {
 	return discoveryMatches(files, err, settings.walkErr)
 }
 
+// specFilesOutside lists the spec files under the current directory that lie
+// outside specsDir, for init's warning (spec-manifest C-45). It is default
+// spec discovery run from the current directory, so it skips what that walk
+// skips: the default settings.exclude list, testdata, and tests/fixtures. It
+// reads no file contents and does not follow symlinked directories. Paths are
+// relative, use `/` separators, and are sorted by their raw bytes. A sibling
+// such as specs-old/ is outside specs/.
+func specFilesOutside(specsDir string) []string {
+	inside := filepath.ToSlash(filepath.Clean(specsDir))
+	if inside == "." {
+		return nil
+	}
+	var out []string
+	for _, f := range discoverSpecs(discoveryConfig{manifest: manifest.Defaults()}) {
+		path := filepath.ToSlash(filepath.Clean(f))
+		if path == inside || strings.HasPrefix(path, inside+"/") {
+			continue
+		}
+		out = append(out, path)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Test patterns, exclusions, and diagnostics use paths relative to the walk root.
+// The paths returned by the walk remain usable for reading the matched files.
+func (d discoveryConfig) testPath(path string) string {
+	if d.testRoot == "" {
+		return path
+	}
+	relative, _ := filepath.Rel(d.testRoot, path) // both come from the same walk
+	return relative
+}
+
 func discoverTestFiles(glob string, config ...discoveryConfig) []string {
 	settings := discoverySettings(config)
 	patterns := settings.manifest.ExcludePatterns()
 	selection := testSelection{pattern: glob, excluded: func(path, name string) bool {
 		return manifestExcludesDir(patterns, filepath.ToSlash(path), name)
 	}}
-	files, err := walkMatchingFiles(".", selection.skipDir, selection.excluded, func(path string, isDir bool) bool {
-		return !isDir && selection.matches(path)
+	root := settings.testRoot
+	if root == "" {
+		root = "."
+	}
+	workspaceDir := func(predicate func(string, string) bool) func(string, string) bool {
+		if settings.testRoot == "" {
+			return predicate
+		}
+		return func(path, _ string) bool {
+			relative := settings.testPath(path)
+			return predicate(relative, filepath.Base(relative))
+		}
+	}
+	files, err := walkMatchingFiles(root, workspaceDir(selection.skipDir), workspaceDir(selection.excluded), func(path string, isDir bool) bool {
+		return !isDir && selection.matches(settings.testPath(path))
 	})
 	if glob != "" {
 		slices.Sort(files)
@@ -474,11 +534,12 @@ func parseCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// C-31: surface a rejected manifest before the run reports
 			// anything computed against defaults.
-			warnManifestRejected()
+			m, workspace := warnManifestRejected()
 
 			files := args
-			if len(files) == 0 || files[0] == "" {
-				files = discoverSpecs()
+			discover := len(files) == 0 || files[0] == ""
+			if discover {
+				files = discoverSpecs(discoveryConfig{manifest: m, root: workspace})
 			}
 			if len(files) == 0 {
 				fmt.Print(noSpecsMessage())
@@ -488,6 +549,9 @@ func parseCmd() *cobra.Command {
 			hasErrors := false
 			for _, file := range files {
 				data, err := os.ReadFile(file)
+				if discover && filepath.IsAbs(file) {
+					file, _ = filepath.Rel(workspace, file) // display discovered paths from the manifest
+				}
 				if err != nil {
 					fmt.Fprintf(os.Stderr, "FAIL %s: %v\n", file, err)
 					hasErrors = true
@@ -539,9 +603,9 @@ func resolveCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// C-31: surface a rejected manifest before the graph is built
 			// against defaults.
-			warnManifestRejected()
+			m, root := warnManifestRejected()
 
-			files := discoverSpecs()
+			files := discoverSpecs(discoveryConfig{manifest: m, root: root})
 			if len(files) == 0 {
 				fmt.Print(noSpecsMessage())
 				return errSilent
@@ -553,7 +617,16 @@ func resolveCmd() *cobra.Command {
 				return errSilent
 			}
 
-			graph := resolver.ResolveSpecs(inputs)
+			var specsDir string
+			if root != "" {
+				specsDir = filepath.Join(root, m.SpecsDir())
+				if cwd, err := os.Getwd(); err == nil {
+					if rel, err := filepath.Rel(cwd, specsDir); err == nil {
+						specsDir = rel
+					}
+				}
+			}
+			graph := resolver.ResolveSpecsInDir(inputs, specsDir)
 			var nodeIDs []string
 			if dotOutput || mermaidOutput {
 				nodeIDs = slices.Sorted(maps.Keys(graph.Nodes))
@@ -749,17 +822,31 @@ func checkCmd() *cobra.Command {
 	var testAnnotations bool
 	var concrete bool
 	cmd := &cobra.Command{
-		Use:   "check",
+		Use:   "check [<spec-id>[:<ac-id>]]",
 		Short: "Run type-checking rules across the spec graph",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			report := newScopedCheckReport(args)
+			refuse := func(kind string, err error) error {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return renderCheckResult(earlyCheckResult(strict, checker.CheckDiagnostic{
+					Kind: kind, Severity: "error", Message: err.Error(),
+				}), false, 0, jsonOutput, report)
+			}
+			target, err := parseTarget(args)
+			if err != nil {
+				return refuse("unknown_scope", err)
+			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
+			if target != nil && mErr != nil {
+				return refuse("manifest_error", mErr)
+			}
 			var walkErr error
 			discovery := discoveryConfig{manifest: m, root: manifestRoot, walkErr: &walkErr}
 			files := discoverSpecs(discovery)
 			if walkErr != nil {
-				return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+				return refuseCheckDiscovery(jsonOutput, strict, walkErr, report)
 			}
-			inputs, _, hasErrors := parseAllSpecs(files)
+			inputs, specs, hasErrors := parseAllSpecs(files)
 			if hasErrors {
 				// AC-46: parseAllSpecs already named every violation on
 				// stderr. The document says the run stopped, and why.
@@ -767,9 +854,16 @@ func checkCmd() *cobra.Command {
 					Kind:     "parse_error",
 					Severity: "error",
 					Message:  "one or more specs failed to parse; the schema violations are on stderr",
-				}), false, 0, jsonOutput)
+				}), false, 0, jsonOutput, report)
 			}
 
+			if target != nil {
+				report.Target, report.Structural.Lookup, err = locateTarget(inputs, *target, manifestRoot)
+				if err != nil {
+					return refuse("unknown_scope", err)
+				}
+				inputs = checkTargetInputs(inputs, *target)
+			}
 			graph := resolver.ResolveSpecs(inputs)
 			resolverErrors := 0
 			for _, d := range graph.Diagnostics {
@@ -780,7 +874,13 @@ func checkCmd() *cobra.Command {
 					fmt.Fprintf(os.Stderr, "warn [%s] %s\n", d.Kind, d.Message)
 				}
 			}
+			if report != nil {
+				report.Structural.Resolution = "resolved"
+			}
 			if resolverErrors > 0 {
+				if report != nil {
+					report.Structural.Resolution = "failed"
+				}
 				fmt.Fprintf(os.Stderr, "\n%d resolver error(s) — fix dependency issues before running check\n", resolverErrors)
 				// AC-46: the resolver's own diagnostics carry the document
 				// rather than a synthesized summary of them. A consumer that
@@ -796,21 +896,14 @@ func checkCmd() *cobra.Command {
 						Message:  d.Message,
 					})
 				}
-				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput)
+				return renderCheckResult(earlyCheckResult(strict, rd...), false, 0, jsonOutput, report)
 			}
 
 			if mErr != nil {
 				// The stderr line stays: text mode's output is unchanged by
 				// AC-46, which is about what stdout carries.
-				fmt.Fprintln(os.Stderr, "error:", mErr)
-				return renderCheckResult(earlyCheckResult(strict, checker.CheckDiagnostic{
-					Kind:     "manifest_error",
-					Severity: "error",
-					Message:  mErr.Error(),
-				}), false, 0, jsonOutput)
+				return refuse("manifest_error", mErr)
 			}
-
-			_, specs, _ := parseAllSpecs(files)
 
 			// Tier conflict warnings (spec-manifest C-14, qualified because
 			// spec-check C-14 elsewhere is a different constraint) and the
@@ -848,9 +941,12 @@ func checkCmd() *cobra.Command {
 			// --strict` exited 0. They join `extra` and the checker owns both
 			// the upgrade and the summary.
 			if testAnnotations {
+				if target != nil {
+					discovery.testRoot = manifestRoot
+				}
 				testFiles := selectTestFiles("", discovery)
 				if walkErr != nil {
-					return refuseCheckDiscovery(jsonOutput, strict, walkErr)
+					return refuseCheckDiscovery(jsonOutput, strict, walkErr, report)
 				}
 				contents := make(map[string]string, len(testFiles))
 				for _, path := range testFiles {
@@ -858,9 +954,9 @@ func checkCmd() *cobra.Command {
 					if !ok {
 						continue
 					}
-					contents[path] = string(data)
+					contents[discovery.testPath(path)] = string(data)
 				}
-				extra = append(extra, checker.CheckTestAnnotations(contents, specs)...)
+				extra = append(extra, checker.CheckTestAnnotationsFor(contents, specs, target)...)
 
 				// spec-check C-10: under `check --test`, also run the
 				// unreachable_annotation scan. A source-comment @ac
@@ -885,6 +981,7 @@ func checkCmd() *cobra.Command {
 			}
 
 			opts := &checker.CheckOptions{
+				Target:           target,
 				ExtraDiagnostics: extra,
 				Strict:           strict || m.Settings.Strict,
 				WarnOnDraft:      m.Settings.WarnOnDraft,
@@ -900,7 +997,11 @@ func checkCmd() *cobra.Command {
 			// AC-46: the ordinary path ends at the same renderer the three
 			// early returns use. One render site, so a state added later
 			// cannot quietly acquire an empty stdout.
-			return renderCheckResult(checker.CheckSpecs(graph, opts), true, len(graph.Nodes), jsonOutput)
+			if report != nil {
+				report.Structural.AnnotationScan = testAnnotations
+				report.Structural.Concrete = concrete
+			}
+			return renderCheckResult(checker.CheckSpecs(graph, opts), true, len(graph.Nodes), jsonOutput, report)
 		},
 	}
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
@@ -931,25 +1032,49 @@ func checkCmd() *cobra.Command {
 // human-readable reason and a second account of it would change output that
 // existing callers parse. --json writes the document either way, which is the
 // point: missing JSON diagnostics is stdout being empty in exactly those states.
-func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool) error {
+func renderCheckResult(result *checker.CheckResult, reached bool, nodeCount int, jsonOutput bool, report *scopedCheckReport) error {
+	verdict := checkExitVerdict(result)
+	if report != nil {
+		result.Scope = &report.scope
+		if reached {
+			report.Structural.Status = "pass"
+			if verdict != nil {
+				report.Structural.Status = "fail"
+			}
+			count := len(result.Diagnostics)
+			report.Structural.Findings = &count
+		}
+	}
 	if jsonOutput {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(result)
-		return checkExitVerdict(result)
+		_ = enc.Encode(struct {
+			*checker.CheckResult
+			*scopedCheckReport
+		}{result, report})
+		return verdict
+	}
+	if report != nil {
+		report.print()
 	}
 	if !reached {
-		return checkExitVerdict(result)
+		return verdict
 	}
 	if len(result.Diagnostics) == 0 {
-		fmt.Printf("All %d specs passed structural checks.\n", nodeCount)
-		return nil
+		if report == nil {
+			fmt.Printf("All %d specs passed structural checks.\n", nodeCount)
+		}
+		return verdict
 	}
 	for _, d := range result.Diagnostics {
-		fmt.Println(formatCheckDiagnostic(d))
+		line := formatCheckDiagnostic(d)
+		if report != nil {
+			line = checkReportText(line)
+		}
+		fmt.Println(line)
 	}
 	fmt.Printf("\n%d error(s), %d warning(s), %d info\n", result.Summary.Errors, result.Summary.Warnings, result.Summary.Info)
-	return checkExitVerdict(result)
+	return verdict
 }
 
 func formatCheckDiagnostic(d checker.CheckDiagnostic) string {
@@ -974,11 +1099,11 @@ func discoveryMessage(err error) string {
 	return fmt.Sprintf("discovery failed: %v", err)
 }
 
-func refuseCheckDiscovery(jsonOutput, strict bool, err error) error {
+func refuseCheckDiscovery(jsonOutput, strict bool, err error, report *scopedCheckReport) error {
 	msg := discoveryMessage(err)
 	fmt.Fprintln(os.Stderr, "error:", msg)
 	result := earlyCheckResult(strict, checker.CheckDiagnostic{Kind: "discovery_error", Severity: "error", Message: msg})
-	_ = renderCheckResult(result, false, 0, jsonOutput)
+	_ = renderCheckResult(result, false, 0, jsonOutput, report)
 	return errDiscovery
 }
 
@@ -1003,6 +1128,8 @@ func earlyCheckResult(strict bool, diags ...checker.CheckDiagnostic) *checker.Ch
 // coverageGateInputs carries what the verdict needs from a run that measured.
 // Nil means the run refused, so there is nothing to compute a verdict from.
 type coverageGateInputs struct {
+	selected       *scopedCoverage
+	selectedCode   int
 	specs          []schema.SpecAST
 	results        *coverage.ResultsFile
 	m              *manifest.Manifest
@@ -1033,11 +1160,18 @@ type coverageGateInputs struct {
 func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.CoverageReport,
 	gates *coverageGateInputs, renderText func(), refusal ...error) error {
 
+	var violations []coverage.GateViolation
+	var code int
+	if gates != nil && gates.selected == nil && !gates.hasParseErrors {
+		violations, code = decideCoverageGates(report, gates.specs, gates.results, gates.m, gates.strictness)
+	}
 	if jsonOutput {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		var document any = report
-		if report.SpecCandidatesCount < 0 {
+		if gates != nil && gates.selected != nil {
+			document = gates.selected
+		} else if report.SpecCandidatesCount < 0 {
 			document = struct {
 				*coverage.CoverageReport
 				UnknownCount *int `json:"spec_candidates_count,omitempty"`
@@ -1061,6 +1195,15 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 		}
 		return errSilent
 	}
+	if gates.selected != nil {
+		if !jsonOutput {
+			gates.selected.print()
+		}
+		if gates.selectedCode == exitDiscovery {
+			return errDiscovery
+		}
+		return coverageExitGates(nil, gates.selectedCode)
+	}
 	if !jsonOutput {
 		if !gates.hasParseErrors && renderText != nil {
 			renderText()
@@ -1072,7 +1215,7 @@ func renderCoverageResult(w io.Writer, jsonOutput bool, report *coverage.Coverag
 	if gates.hasParseErrors {
 		return errSilent
 	}
-	return coverageExitGates(report, gates.specs, gates.results, gates.m, gates.strictness)
+	return coverageExitGates(violations, code)
 }
 
 // refuseCoverage renders one of the states that stop a run before it measures.
@@ -1122,8 +1265,8 @@ func coverageRefusal(showConstraints bool, kind coverage.StopKind, msg string, c
 // under --json, so a CI consumer reading JSON got a green build on a workspace
 // `coverage` fails. The JSON copy even carried a comment
 // saying it mirrored the text checks, which was true when it was written.
-func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
-	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) error {
+func decideCoverageGates(report *coverage.CoverageReport, specs []schema.SpecAST,
+	results *coverage.ResultsFile, m *manifest.Manifest, effectiveStrictness string) ([]coverage.GateViolation, int) {
 
 	annotationDeclared := m != nil && m.Settings.Annotation != nil
 	zeroTolerance := effectiveStrictness == "zero-tolerance"
@@ -1154,7 +1297,10 @@ func coverageExitGates(report *coverage.CoverageReport, specs []schema.SpecAST,
 	// C-40(e): every violation is named before the process leaves, so one run
 	// tells the operator everything that failed. A violation with no Stderr
 	// decides the code without printing, which is the tier threshold.
-	violations, code := coverage.GateVerdict(in)
+	return coverage.GateVerdict(in)
+}
+
+func coverageExitGates(violations []coverage.GateViolation, code int) error {
 	printGateViolations(violations)
 	return exitOnGateCode(code)
 }
@@ -1215,9 +1361,12 @@ func coverageCmd() *cobra.Command {
 	var strictnessFlag string
 	var quiet bool
 	cmd := &cobra.Command{
-		Use:   "coverage",
+		Use:   "coverage [<spec-id>[:<ac-id>]]",
 		Short: "Generate spec-to-test traceability matrix",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 0 {
+				return runSelectedCoverage(args, selectedCoverageOptions{json: jsonOutput, tests: testsGlob, domain: scope, strict: strict, strictness: strictnessFlag, constraints: showConstraints, failing: failingOnly})
+			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
 			// AC-25: --scope without --strict is an operator mistake.
 			// Fail-fast rather than silently degrading to annotation counting.
@@ -1458,6 +1607,7 @@ func coverageCmd() *cobra.Command {
 				// C-16: summary header ABOVE the table, reflects the full
 				// report even when --failing filters the rendered rows.
 				fmt.Print(coverage.BuildSummaryHeader(report))
+				printTier1Evidence(os.Stdout, report.Tier1Evidence)
 				fmt.Println()
 
 				// C-15 / C-17: sort worst-first; optionally filter to sub-100%.
@@ -1568,15 +1718,24 @@ func refuseSyncDiscovery(jsonOutput bool, err error) error {
 }
 
 func syncCmd() *cobra.Command {
-	var jsonOutput bool
+	var jsonOutput, runTests bool
 	var testsGlob string
 	var onlyPhase string
 	var strict bool
 	var strictnessFlag string
 	cmd := &cobra.Command{
-		Use:   "sync",
+		Use:   "sync [<spec-id>[:<ac-id>]]",
 		Short: "Run full validation pipeline (parse + resolve + check + coverage)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// Both forms route a rendered gate verdict through the same exit mapping.
+			routeGate := func(code int) error { return exitOnGateCode(code) }
+			if len(args) > 0 || runTests {
+				code, err := runSelectedSync(cmd.Context(), args, selectedSyncOptions{json: jsonOutput, run: runTests, strict: strict, tests: testsGlob, only: onlyPhase, level: strictnessFlag})
+				if err != nil {
+					return err
+				}
+				return routeGate(code)
+			}
 			m, manifestRoot, mErr := loadManifestWithNotices()
 			if onlyPhase != "" && !validSyncPhases[onlyPhase] {
 				fmt.Fprintf(os.Stderr, "error: --only must be one of: parse, resolve, check, coverage\n")
@@ -1682,17 +1841,25 @@ func syncCmd() *cobra.Command {
 				// Code 1 stays with errSilent at the call site, exactly as
 				// before, so the threshold path is unchanged. Every other code
 				// is routed by the one helper both commands share.
-				_ = exitOnGateCode(code)
+				_ = routeGate(code)
 			}
 
+			var tier1Evidence []coverage.Tier1Evidence
+			if result.CoverageReport != nil {
+				tier1Evidence = result.CoverageReport.Tier1Evidence
+			}
 			if jsonOutput {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
-				_ = enc.Encode(map[string]interface{}{
+				document := map[string]interface{}{
 					"passed":     result.Passed,
 					"phases":     result.Phases,
 					"stopped_at": result.StoppedAt,
-				})
+				}
+				if len(tier1Evidence) > 0 {
+					document["tier1_evidence"] = tier1Evidence
+				}
+				_ = enc.Encode(document)
 				if !result.Passed {
 					gateExit()
 					return errSilent
@@ -1718,6 +1885,7 @@ func syncCmd() *cobra.Command {
 			}
 			fmt.Println()
 
+			printTier1Evidence(os.Stdout, tier1Evidence)
 			for _, w := range result.DepCoverageWarnings {
 				fmt.Printf("  warn [dependency_coverage] %s\n", w.Message)
 				fmt.Printf("       run: specter explain %s:%s\n", w.DependsOn, w.UncoveredACs[0])
@@ -1734,6 +1902,7 @@ func syncCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&runTests, "run", false, "Run selected Go subtests and report fresh execution evidence")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
 	cmd.Flags().StringVar(&testsGlob, "tests", "", "Glob pattern for test files")
 	cmd.Flags().StringVar(&onlyPhase, "only", "", "Run only this phase (parse|resolve|check|coverage); prerequisites run without halting")
@@ -2049,13 +2218,13 @@ func loadManifest() (*manifest.Manifest, string, error) {
 //
 // The commands that already fail on a rejected manifest (`check`, `coverage`,
 // `sync`, `init --refresh`) keep their non-zero exit and do not call this.
-func warnManifestRejected() *manifest.Manifest {
-	m, _, err := loadManifest()
+func warnManifestRejected() (*manifest.Manifest, string) {
+	m, root, err := loadManifest()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "warn:", err)
 		fmt.Fprintln(os.Stderr, "      the manifest was ignored; default settings are in effect")
 	}
-	return m
+	return m, root
 }
 
 // Load once at command entry so early exits see the same notices as a full run.
@@ -2097,7 +2266,7 @@ func initCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Initialize a specter.yaml project manifest",
-		Long:  "Scaffold a specter.yaml file from existing .spec.yaml files in the current directory. Groups all specs into a default domain with sensible settings.\n\nWith --template, creates a draft .spec.yaml file instead of specter.yaml.\n\nWith --refresh, updates only domains.default.specs in an existing manifest; preserves every other field.\n\nWith --install-hook, writes a git pre-push hook that blocks pushes lacking @spec/@ac annotation deltas.\n\nWith --ai <tool>, writes an AI assistant instruction file for the given tool (claude, codex, cursor, copilot, gemini).",
+		Long:  "Scaffold a specter.yaml file and register the .spec.yaml files under settings.specs_dir (specs/ by default) in a default domain with sensible settings. A .spec.yaml file elsewhere under the current directory is not registered; init names it in a warning on stderr.\n\nWith --template, creates a draft .spec.yaml file instead of specter.yaml.\n\nWith --refresh, updates only domains.default.specs in an existing manifest; preserves every other field.\n\nWith --install-hook, writes a git pre-push hook that blocks pushes lacking @spec/@ac annotation deltas.\n\nWith --ai <tool>, writes an AI assistant instruction file for the given tool (claude, codex, cursor, copilot, gemini).",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// --install-hook and --ai are different write targets; combining
 			// them silently would skip the second flag (early return). Reject
@@ -2143,7 +2312,16 @@ func initCmd() *cobra.Command {
 				name = filepath.Base(dir)
 			}
 
-			specFiles := discoverSpecs()
+			// C-45: register only specs under the specs directory that the
+			// written manifest names, which is where every later command
+			// looks. Spec files elsewhere are named on stderr, not parsed.
+			planned, perr := manifest.ParseManifest(manifest.ScaffoldManifest(name, "", nil))
+			if perr != nil {
+				fmt.Fprintf(os.Stderr, "error scaffolding specter.yaml: %v\n", perr)
+				return errSilent
+			}
+			specFiles := discoverSpecs(discoveryConfig{manifest: planned, root: "."})
+			outside := specFilesOutside(planned.SpecsDir())
 			var specIDs []string
 			var initParseErrors []coverage.ParseErrorEntry
 			for _, file := range specFiles {
@@ -2184,6 +2362,12 @@ func initCmd() *cobra.Command {
 					fmt.Printf("Created %s/ for your .spec.yaml files\n", specsDir)
 				}
 			}
+			// The path comes from the repository, so it is Go-quoted: a newline
+			// cannot forge a second line and an escape cannot reach the terminal.
+			outsideDir := filepath.ToSlash(filepath.Clean(planned.SpecsDir()))
+			for _, path := range outside {
+				fmt.Fprintf(os.Stderr, "warn: %s is outside %s/ and was not registered; move it into %s/ to include it\n", strconv.Quote(path), outsideDir, outsideDir)
+			}
 
 			unparsedFiles := len(specFiles) - len(specIDs)
 			if unparsedFiles > 0 {
@@ -2191,8 +2375,7 @@ func initCmd() *cobra.Command {
 				fmt.Printf("Warning: %d spec file(s) were discovered but could not be parsed:\n", unparsedFiles)
 				patterns := coverage.SummarizeParseErrors(initParseErrors)
 				if len(patterns) > 0 {
-					top := patterns[0]
-					if len(top.Files) == unparsedFiles && unparsedFiles > 1 {
+					if top := coverage.SharedParseErrorPattern(patterns, unparsedFiles); top != nil {
 						pathPart := ""
 						if top.Path != "" {
 							pathPart = fmt.Sprintf(" at %q", top.Path)
@@ -2257,15 +2440,27 @@ func runInitInstallHook() error {
 		fmt.Fprintln(os.Stderr, "error: .git is not a directory (looks like a git worktree); install the hook from the primary working tree.")
 		return errSilent
 	}
-	if err := os.MkdirAll(hookDir, 0755); err != nil {
-		fmt.Fprintf(os.Stderr, "error creating %s: %v\n", hookDir, err)
+	gitDir, err := os.OpenRoot(".git")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error opening .git: %v\n", err)
 		return errSilent
 	}
-
+	defer func() { _ = gitDir.Close() }()
+	if err := verifyHookDirectory(gitDir, info); err != nil {
+		fmt.Fprintf(os.Stderr, "error opening .git: %v\n", err)
+		return errSilent
+	}
+	hooks, err := openHooksDirectory(gitDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error opening %s: %v\n", hookDir, err)
+		return errSilent
+	}
+	defer func() { _ = hooks.Close() }()
 	hookPath := filepath.Join(hookDir, "pre-push")
-	existing := ""
-	if data, err := os.ReadFile(hookPath); err == nil {
-		existing = string(data)
+	existing, err := readInstalledHook(hooks)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error reading %s: %v\n", hookPath, err)
+		return errSilent
 	}
 
 	// PrePushHookScript() returns the full fenced template (shebang + markers
@@ -2286,14 +2481,8 @@ func runInitInstallHook() error {
 		body = "#!/bin/sh\n" + body
 	}
 
-	if err := os.WriteFile(hookPath, []byte(body), 0755); err != nil {
+	if err := replaceInstalledHook(hooks, body); err != nil {
 		fmt.Fprintf(os.Stderr, "error writing %s: %v\n", hookPath, err)
-		return errSilent
-	}
-	// WriteFile preserves the requested mode on creation but not on overwrite
-	// of an existing file — chmod explicitly to ensure executable.
-	if err := os.Chmod(hookPath, 0755); err != nil {
-		fmt.Fprintf(os.Stderr, "error chmod %s: %v\n", hookPath, err)
 		return errSilent
 	}
 
@@ -2421,6 +2610,13 @@ func runInitRefresh(dryRun bool) error {
 		}
 	}
 
+	// C-17: refuse, in both modes, before proposing or writing anything when
+	// the default domain is shared through a YAML anchor or alias.
+	if path, _ := manifest.SharedDefaultPath(data); path != "" {
+		fmt.Fprintf(os.Stderr, "error: specter.yaml uses a YAML anchor or alias at %s; refresh cannot edit it safely, so edit domains.default.specs by hand\n", path)
+		return errSilent
+	}
+
 	updated, diff := manifest.RefreshManifestDomains(existing, specIDs)
 
 	if dryRun {
@@ -2442,17 +2638,15 @@ func runInitRefresh(dryRun bool) error {
 		return nil
 	}
 
-	// Serialize and write.
-	out, err := yaml.Marshal(updated)
+	// C-17: rewrite only domains.default.specs in the file as written, so
+	// every other key keeps its declared value and no parse-time default
+	// is added.
+	out, err := manifest.RewriteDefaultSpecs(data, updated.Domains["default"].Specs)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error marshaling updated manifest: %v\n", err)
+		fmt.Fprintf(os.Stderr, "error updating specter.yaml: %v\n", err)
 		return errSilent
 	}
-	var sb strings.Builder
-	sb.WriteString("# Specter Project Manifest\n")
-	sb.WriteString("# See: https://github.com/Hanalyx/specter\n\n")
-	sb.Write(out)
-	if werr := os.WriteFile("specter.yaml", []byte(sb.String()), 0644); werr != nil {
+	if werr := os.WriteFile("specter.yaml", out, 0644); werr != nil {
 		fmt.Fprintf(os.Stderr, "error writing specter.yaml: %v\n", werr)
 		return errSilent
 	}
@@ -2529,21 +2723,47 @@ func runInitTemplate(templateType string, force bool) error {
 //
 // @spec spec-doctor
 func doctorCmd() *cobra.Command {
-	var fix, dryRun, yes bool
+	var fix, dryRun, yes, jsonOutput bool
+	var baselinePath string
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Run pre-flight project health checks",
 		Long:  "Checks project readiness before running the full sync pipeline. Reports PASS/WARN/FAIL for each check so developers know exactly what needs attention.\n\nWith --fix, applies known-safe schema-drift rewrites to spec files (initial table: strip trust_level removed in v0.6.5). Add --dry-run to preview without writing.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			anyFail := false
+			diff := cmd.Flags().Changed("diff")
+			structured := jsonOutput || diff
+			if structured && (fix || dryRun || yes) {
+				return fmt.Errorf("doctor --json and --diff are read-only and cannot be combined with repair flags")
+			}
+			var baseline []doctorFinding
+			if diff {
+				var err error
+				baseline, err = readDoctorBaseline(baselinePath)
+				if err != nil {
+					return fmt.Errorf("read doctor baseline: %w", err)
+				}
+			}
+			report := doctorReport{Format: doctorReportFormat, Findings: []doctorFinding{}}
+			var output io.Writer = cmd.OutOrStdout()
+			if structured {
+				output = io.Discard
+			}
 
 			// Helper: print an aligned check result line.
 			printCheck := func(name, status, msg string) {
-				fmt.Printf("  %-12s [%s]  %s\n", name, status, msg)
+				if structured {
+					report.Checks = append(report.Checks, doctorCheck{name, status, msg})
+					// Parse and per-spec coverage errors each have individual findings.
+					if status != "PASS" && !(status == "FAIL" && (name == "parse" || name == "coverage")) {
+						report.Findings = append(report.Findings, doctorFinding{Rule: name, Message: msg})
+					}
+				}
+				fmt.Fprintf(output, "  %-12s [%s]  %s\n", name, status, msg)
 			}
 
-			fmt.Println("specter doctor")
-			fmt.Println()
+			fmt.Fprintln(output, "specter doctor")
+			fmt.Fprintln(output)
 
 			// C-08: run ALL checks regardless of failures
 
@@ -2556,7 +2776,7 @@ func doctorCmd() *cobra.Command {
 			// thing twice. The remaining checks run against defaults, which
 			// loadManifest already returns on a rejection.
 			manifestPath, _ := findManifest()
-			m, _, mErr := loadManifest()
+			m, root, mErr := loadManifest()
 			switch {
 			case manifestPath == "":
 				printCheck("manifest", "WARN", "No specter.yaml found — run `specter init` to scaffold one (optional)")
@@ -2580,6 +2800,8 @@ func doctorCmd() *cobra.Command {
 			parseOK := true
 			parseErrors := 0
 			var allParseErrs []coverage.ParseErrorEntry
+			var specs []schema.SpecAST
+			filesByID := make(map[string]string)
 			for _, f := range specFiles {
 				data, err := os.ReadFile(f)
 				if err != nil {
@@ -2589,15 +2811,23 @@ func doctorCmd() *cobra.Command {
 					continue
 				}
 				result := parser.ParseSpec(string(data))
-				if !result.OK {
+				if result.OK {
+					specs = append(specs, *result.Value)
+					filesByID[result.Value.ID] = doctorFile(f, root)
+				} else {
 					parseOK = false
 					parseErrors++
 					for _, pe := range result.Errors {
-						fmt.Printf("    %s: %s\n", f, pe.Message)
+						fmt.Fprintf(output, "    %s: %s\n", f, pe.Message)
 						allParseErrs = append(allParseErrs, coverage.ParseErrorEntry{
 							File: f, Path: pe.Path, Type: pe.Type, Message: pe.Message, Line: pe.Line, Column: pe.Column,
 						})
 					}
+				}
+			}
+			if structured {
+				for _, e := range allParseErrs {
+					report.Findings = append(report.Findings, doctorFinding{File: doctorFile(e.File, root), Rule: e.Type, Path: e.Path, Message: e.Message, Line: e.Line})
 				}
 			}
 			if !parseOK {
@@ -2608,26 +2838,24 @@ func doctorCmd() *cobra.Command {
 				// discovered spec, that's schema drift, not N bugs.
 				patterns := coverage.SummarizeParseErrors(allParseErrs)
 				if len(patterns) > 0 && len(specFiles) > 0 {
-					top := patterns[0]
-					affected := len(top.Files)
-					fmt.Println()
-					fmt.Println("  Pattern analysis:")
-					if affected == len(specFiles) && len(specFiles) > 1 {
+					fmt.Fprintln(output)
+					fmt.Fprintln(output, "  Pattern analysis:")
+					if top := coverage.SharedParseErrorPattern(patterns, len(specFiles)); top != nil {
 						pathPart := ""
 						if top.Path != "" {
 							pathPart = fmt.Sprintf(" at %q", top.Path)
 						}
-						fmt.Printf("    Every %d discovered spec hit the same failure: [%s]%s.\n", len(specFiles), top.Type, pathPart)
-						fmt.Println("    This pattern is the signature of schema version drift —")
-						fmt.Println("    your specs may have been written against an older Specter")
-						fmt.Println("    schema. Check the spec-parse changelog and migrate each file.")
+						fmt.Fprintf(output, "    Every %d discovered spec hit the same failure: [%s]%s.\n", len(specFiles), top.Type, pathPart)
+						fmt.Fprintln(output, "    This pattern is the signature of schema version drift —")
+						fmt.Fprintln(output, "    your specs may have been written against an older Specter")
+						fmt.Fprintln(output, "    schema. Check the spec-parse changelog and migrate each file.")
 					} else {
 						for _, p := range patterns {
 							pathPart := ""
 							if p.Path != "" {
 								pathPart = fmt.Sprintf(" at %q", p.Path)
 							}
-							fmt.Printf("    [%s]%s — %d occurrence(s) across %d file(s)\n", p.Type, pathPart, p.Count, len(p.Files))
+							fmt.Fprintf(output, "    [%s]%s — %d occurrence(s) across %d file(s)\n", p.Type, pathPart, p.Count, len(p.Files))
 							if len(patterns) > 3 {
 								break
 							}
@@ -2665,8 +2893,7 @@ func doctorCmd() *cobra.Command {
 			// the manifest loaded by check 1, which is Defaults() on a
 			// rejection, and the FAIL verdict there carries the exit code.
 			if len(specFiles) > 0 {
-				_, specs, hasParseErrors := parseAllSpecs(specFiles)
-				if hasParseErrors {
+				if !parseOK {
 					printCheck("coverage", "WARN", "Skipping coverage check — specs have parse errors")
 				} else {
 					var allAnnotations []coverage.AnnotationMatch
@@ -2679,21 +2906,24 @@ func doctorCmd() *cobra.Command {
 					}
 					resolved := resolveDisplayCoverage(m, specs, allAnnotations)
 					if resolved.MissingResults {
-						printCheck("coverage", "FAIL", resolved.MissingResultsHint(false, m.Settings.Annotation != nil))
+						hint := resolved.MissingResultsHint(false, m.Settings.Annotation != nil)
+						printCheck("coverage", "FAIL", hint)
+						report.Findings = append(report.Findings, doctorFinding{Rule: "coverage", Message: hint})
 						anyFail = true
 					} else {
-						report := resolved.Report
-						covered, total := coverageCounts(report)
-						if report.Summary.Failing > 0 {
-							printCheck("coverage", "FAIL", fmt.Sprintf("%d spec(s) below tier coverage threshold (%d/%d ACs covered)", report.Summary.Failing, covered, total))
-							for _, e := range report.Entries {
+						covReport := resolved.Report
+						covered, total := coverageCounts(covReport)
+						if covReport.Summary.Failing > 0 {
+							printCheck("coverage", "FAIL", fmt.Sprintf("%d spec(s) below tier coverage threshold (%d/%d ACs covered)", covReport.Summary.Failing, covered, total))
+							for _, e := range covReport.Entries {
 								if !e.PassesThreshold {
-									fmt.Printf("    %s: %s coverage (T%d requires %d%%)\n", e.SpecID, coverage.FormatCoveragePct(e.CoveragePct), e.Tier, e.Threshold)
+									report.Findings = append(report.Findings, doctorFinding{Rule: "coverage.threshold", File: filesByID[e.SpecID], Path: e.SpecID, Message: "Coverage is below the required threshold"})
+									fmt.Fprintf(output, "    %s: %s coverage (T%d requires %d%%)\n", e.SpecID, coverage.FormatCoveragePct(e.CoveragePct), e.Tier, e.Threshold)
 								}
 							}
 							anyFail = true
 						} else {
-							printCheck("coverage", "PASS", fmt.Sprintf("All %d spec(s) meet coverage thresholds (%d/%d ACs covered)", len(report.Entries), covered, total))
+							printCheck("coverage", "PASS", fmt.Sprintf("All %d spec(s) meet coverage thresholds (%d/%d ACs covered)", len(covReport.Entries), covered, total))
 						}
 					}
 				}
@@ -2701,7 +2931,7 @@ func doctorCmd() *cobra.Command {
 				printCheck("coverage", "WARN", "No specs to check coverage for")
 			}
 
-			fmt.Println()
+			fmt.Fprintln(output)
 
 			// spec-doctor C-11/12/13 (v0.12 / GH-via-feat-doctor-fix):
 			// after the diagnostic checks complete, if --fix is on, apply
@@ -2722,7 +2952,7 @@ func doctorCmd() *cobra.Command {
 						return errSilent
 					}
 					if !proceed {
-						fmt.Println("Aborted. No files modified.")
+						fmt.Fprintln(output, "Aborted. No files modified.")
 						return nil
 					}
 				}
@@ -2735,15 +2965,22 @@ func doctorCmd() *cobra.Command {
 				return nil
 			}
 
+			if structured {
+				if err := renderDoctorReport(cmd.OutOrStdout(), report, baseline, jsonOutput); err != nil {
+					return err
+				}
+			}
 			// C-06: exit 0 if all PASS/WARN, exit 1 if any FAIL
 			if anyFail {
-				fmt.Println("Result: FAIL — fix the issues above before running `specter sync`")
+				fmt.Fprintln(output, "Result: FAIL — fix the issues above before running `specter sync`")
 				return errSilent
 			}
-			fmt.Println("Result: OK — project is ready for `specter sync`")
+			fmt.Fprintln(output, "Result: OK — project is ready for `specter sync`")
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Write a versioned diagnostic report or baseline comparison as JSON")
+	cmd.Flags().StringVar(&baselinePath, "diff", "", "Compare current findings with a saved doctor --json report")
 	cmd.Flags().BoolVar(&fix, "fix", false, "Apply known-safe schema-drift rewrites to spec files in place (BETA — see --yes to bypass interactive confirmation)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "With --fix, print what would change without writing to disk (skips BETA prompt)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the --fix BETA confirmation prompt (for non-interactive use)")
@@ -3000,28 +3237,19 @@ func explainCmd() *cobra.Command {
 				fmt.Print(out)
 				return nil
 			}
-			// Default: spec-id[:AC-NN] form. Exactly one arg required.
-			if len(args) != 1 {
-				return fmt.Errorf("explain %s takes no second argument", args[0])
+			scope := strings.Join(args, " ")
+			target, err := parseTarget(args)
+			report := explainScope{Scope: scope}
+			if err != nil {
+				report.Lookup = "invalid"
+				return report.refuseExplainLookup(jsonOutput, 0, err.Error())
 			}
-			arg := args[0]
-			specID := arg
-			acID := ""
-			if idx := strings.Index(arg, ":"); idx >= 0 {
-				specID = arg[:idx]
-				acID = arg[idx+1:]
-			}
+			specID, acID := target.SpecID, target.ACID
 
-			// C-31: surface a rejected manifest. The reference surfaces
-			// above (`explain annotation`, `explain schema`) never read the
-			// manifest, so the warning belongs on this branch alone.
-			m := warnManifestRejected()
-
-			// Load all specs
-			specFiles := discoverSpecs()
-			_, specs, _ := parseAllSpecs(specFiles)
-
-			// Find the requested spec
+			m, root := warnManifestRejected()
+			discovery := discoveryConfig{manifest: m, root: root, testRoot: root}
+			specFiles := discoverSpecs(discovery)
+			inputs, specs, _ := parseAllSpecs(specFiles)
 			var targetSpec *schema.SpecAST
 			for i := range specs {
 				if specs[i].ID == specID {
@@ -3029,30 +3257,50 @@ func explainCmd() *cobra.Command {
 					break
 				}
 			}
-			if targetSpec == nil {
-				details := []string{fmt.Sprintf("  searched %d spec files", len(specFiles))}
-				if len(specs) > 0 {
-					ids := make([]string, 0, len(specs))
-					for _, spec := range specs {
-						ids = append(ids, spec.ID)
-					}
-					details = append(details, "  available specs: "+strings.Join(ids, " "))
+			report.Target, report.Lookup, _ = locateTarget(inputs, *target, root)
+			if report.Target == nil {
+				message := fmt.Sprintf("spec %q not found", specID)
+				if targetSpec != nil {
+					message = fmt.Sprintf("%s not found in spec %q", acID, specID)
 				}
-				return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("spec %q not found", specID), details...)
+				if report.Lookup == "ambiguous" {
+					message = fmt.Sprintf("target %q is ambiguous", scope)
+				}
+				details := []string{fmt.Sprintf("  searched %d spec files", len(specFiles))}
+				if report.Lookup == "not_found" {
+					if targetSpec != nil {
+						ids := make([]string, 0, len(targetSpec.AcceptanceCriteria))
+						for _, ac := range targetSpec.AcceptanceCriteria {
+							ids = append(ids, ac.ID)
+						}
+						details = append(details, "  available ACs: "+strings.Join(ids, " "))
+					} else if len(specs) > 0 {
+						ids := make([]string, 0, len(specs))
+						for _, spec := range specs {
+							ids = append(ids, spec.ID)
+						}
+						details = append(details, "  available specs: "+strings.Join(ids, " "))
+					}
+				}
+				return report.refuseExplainLookup(jsonOutput, len(specFiles), message, details...)
 			}
 
 			// Discover test files and build coverage
-			testFiles := selectTestFiles("", discoveryConfig{manifest: m})
+			testFiles := selectTestFiles("", discovery)
 			var allAnnotations []coverage.AnnotationMatch
 			for _, f := range testFiles {
 				data, ok := readAnnotationFile(f)
 				if !ok {
 					continue
 				}
-				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), f)...)
+				allAnnotations = append(allAnnotations, coverage.ExtractAnnotations(string(data), filepath.ToSlash(discovery.testPath(f)))...)
 			}
 
-			resolved := resolveDisplayCoverage(m, []schema.SpecAST{*targetSpec}, allAnnotations)
+			results, resultsErr := readSelectedResults(root)
+			if resultsErr != nil {
+				fmt.Fprintf(os.Stderr, "warn: could not parse .specter-results.json: %v\n", resultsErr)
+			}
+			resolved := coverage.Resolve(m, "", nil, []schema.SpecAST{*targetSpec}, allAnnotations, m.CoverageThresholds(), results)
 			var rows []coverage.CriterionRow
 			var hint string
 			if resolved.MissingResults {
@@ -3073,24 +3321,20 @@ func explainCmd() *cobra.Command {
 						break
 					}
 				}
-				if selected == nil {
-					ids := make([]string, 0, len(rows))
-					for _, row := range rows {
-						ids = append(ids, row.ACID)
-					}
-					return explainLookupFailure(jsonOutput, len(specFiles), fmt.Sprintf("%s not found in spec %q", acID, specID), "  available ACs: "+strings.Join(ids, " "))
-				}
+				report.Implementation = implementationEvidence(root, targetSpec, acID, testFiles, discovery)
 			}
 			if jsonOutput {
 				doc := struct {
+					explainScope
 					SpecID   string                  `json:"spec_id"`
 					Criteria []coverage.CriterionRow `json:"criteria"`
 					Hint     string                  `json:"hint,omitempty"`
-				}{specID, rows, hint}
+				}{report, specID, rows, hint}
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
 				return enc.Encode(doc)
 			}
+			report.print()
 			if selected == nil {
 				return explainListMode(targetSpec, resolved, rows, hint, testFiles)
 			}
@@ -3101,15 +3345,9 @@ func explainCmd() *cobra.Command {
 	return cmd
 }
 
-func explainLookupFailure(jsonOutput bool, count int, message string, details ...string) error {
-	report := coverageRefusal(false, coverage.StopUnknownScope, message, count, details...)
-	return renderCoverageResult(os.Stdout, jsonOutput, report, nil, nil)
-}
-
 // explainListMode renders the spec card: tier, coverage %, and per-AC status
 // with the test file(s) covering each AC.
 func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []coverage.CriterionRow, hint string, testFiles []string) error {
-	fmt.Printf("specter explain %s\n\n", spec.ID)
 	if resolved.MissingResults {
 		fmt.Printf("  Tier: %d    Coverage: NO RESULTS\n%s\n\n", spec.Tier, hint)
 	} else {
@@ -3123,10 +3361,7 @@ func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []
 		row := rows[i]
 		status := explainStatus(row.Status)
 		files := strings.Join(row.Files, ", ")
-		desc := ac.Description
-		if len(desc) > maxDescLen {
-			desc = desc[:maxDescLen-3] + "..."
-		}
+		desc := textfmt.Truncate(ac.Description, maxDescLen, "...")
 		fmt.Printf("  %-8s %-8s  %-40s  %s\n", status, ac.ID, desc, files)
 	}
 
@@ -3139,7 +3374,6 @@ func explainListMode(spec *schema.SpecAST, resolved coverage.Resolution, rows []
 func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterion, row coverage.CriterionRow, hint string, testFiles, langs []string) error {
 	acID := targetAC.ID
 	files := row.Files
-	fmt.Printf("specter explain %s:%s\n\n", spec.ID, acID)
 	fmt.Printf("  Spec:   %s (v%s, tier %d)\n", spec.ID, spec.Version, spec.Tier)
 	fmt.Printf("  %s:  %s\n", acID, targetAC.Description)
 

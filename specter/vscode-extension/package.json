@@ -108,6 +108,31 @@
       {
         "command": "specter.addCliToShellPath",
         "title": "Specter: Add CLI to Shell PATH"
+      },
+      {
+        "command": "specter.explainSelected",
+        "title": "Specter: Explain Selected Target"
+      },
+      {
+        "command": "specter.checkSelected",
+        "title": "Specter: Check Selected Target"
+      },
+      {
+        "command": "specter.coverageSelected",
+        "title": "Specter: Coverage Selected Target"
+      },
+      {
+        "command": "specter.syncSelected",
+        "title": "Specter: Sync Selected Target"
+      },
+      {
+        "command": "specter.runLinkedTests",
+        "title": "Specter: Run Linked Tests",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "specter.inspectTarget",
+        "title": "Specter: Inspect Spec or Criterion"
       }
     ],
     "views": {
@@ -147,6 +172,60 @@
           "command": "specter.revealInTree",
           "when": "resourceExtname == .yaml || resourceFilename =~ /_test\\.(go|py)$/ || resourceExtname == .ts",
           "group": "specter"
+        },
+        {
+          "command": "specter.inspectTarget",
+          "when": "resourceFilename =~ /\\.spec\\.yaml$/",
+          "group": "specter"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "specter.explainSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@1"
+        },
+        {
+          "command": "specter.checkSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@2"
+        },
+        {
+          "command": "specter.coverageSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@3"
+        },
+        {
+          "command": "specter.syncSelected",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@4"
+        },
+        {
+          "command": "specter.runLinkedTests",
+          "when": "view == specterCoverage && (viewItem == spec || viewItem == specterCriterion)",
+          "group": "specter@5"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "specter.explainSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.checkSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.coverageSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.syncSelected",
+          "when": "false"
+        },
+        {
+          "command": "specter.runLinkedTests",
+          "when": "false"
         }
       ]
     },
@@ -205,11 +284,11 @@
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
-    "@vscode/vsce": "^3.9.1",
+    "@vscode/vsce": "4.1.1",
     "eslint": "^8.57.0",
     "jest": "^29.5.0",
     "jest-junit": "^17.0.0",
-    "ts-jest": "^29.1.0",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.0.0"
   }
 }

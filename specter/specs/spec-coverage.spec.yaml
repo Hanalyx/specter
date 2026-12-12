@@ -1,6 +1,6 @@
 spec:
   id: spec-coverage
-  version: "4.2.0"
+  version: "4.4.0"
   status: approved
   tier: 2
 
@@ -450,6 +450,37 @@ A shape is required rather than left to the implementation because asserting onl
       type: technical
       enforcement: error
 
+    - id: C-54
+      description: >-
+        coverage accepts the same optional spec-id or spec-id:AC-id as check. A selected report
+        names the exact selector, definition and ordered citations using check's source coordinates.
+        List the selected criteria, each with its own definition, test annotation paths and lines,
+        recorded outcomes and streams, evidence source and tested revision when recorded. Identify
+        absent links, absent outcomes and unknown revision explicitly. A source annotation is a link;
+        only a recorded result supplies a test outcome. Never infer a revision from the checkout.
+        Resolve the ordinary coverage policy for only the selected criteria. Preserve its severity
+        and exit codes and distinguish missing required evidence from a measured policy failure.
+        A missing artifact still permits inspection of known links. Refuse unknown or ambiguous
+        selectors and invalid evidence explicitly. Coverage reads existing evidence and runs zero
+        tests. Text and JSON report the same facts. Without a selector preserve workspace behavior.
+      type: technical
+      enforcement: error
+
+    - id: C-55
+      description: >-
+        A measured coverage report MUST show the linked and recorded evidence for each
+        Tier 1 spec in the selected scope. Count distinct critical AC IDs. Count the IDs
+        with a matching source annotation and the IDs with an effective recorded pass
+        independently. Resolve multiple outcomes for one ID by the existing worst-status
+        rule. Apply the existing precedence for coverage_threshold, settings.coverage.tier1
+        and the 100 percent default, including explicit zero. Warn when the effective
+        threshold is below 100 and name the setting, its value and the recommended 100.
+        Report the two counts even at 100 and even when the critical set is empty.
+        Text and JSON MUST describe the same evidence. This advisory changes no threshold,
+        approval or policy verdict, exit code or test execution count.
+      type: technical
+      enforcement: error
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -608,9 +639,9 @@ A shape is required rather than left to the implementation because asserting onl
         and never reaches the threshold gate at all. This is the precedence
         lesson already recorded for the streams gate.
 
-        Text compatibility is asserted against a baseline pinned in the
-        repository, not by comparing two builds by hand. A manual comparison
-        binds nothing once the person who ran it moves on.
+        The pinned text baselines include the C-55 evidence line for each
+        measured Tier 1 spec. They preserve the existing report, diagnostics,
+        and exit code for each scenario, including refusals before measurement.
       inputs:
         manifest_failure: "a specter.yaml the manifest loader rejects"
         invalid_strictness: "--strictness bogus"
@@ -638,7 +669,7 @@ A shape is required rather than left to the implementation because asserting onl
         text_output_byte_identical_to_a_pinned_baseline: true
         render_owner_functions: 1
         command_encodes_directly_at_zero_sites: true
-      references_constraints: ["C-10"]
+      references_constraints: ["C-10", "C-55"]
       priority: critical
 
     - id: AC-11
@@ -2054,7 +2085,82 @@ A shape is required rather than left to the implementation because asserting onl
       references_constraints: [C-11]
       priority: high
 
+    - id: AC-105
+      description: A selected criterion groups its own definition, citations, links and recorded outcomes, independently of other criteria.
+      inputs:
+        target: parcel:AC-01 with one annotated Go test
+        records: a failed unit result with a tested revision and an errored integration result without one; a sibling has passed
+      expected_output:
+        identification: literal scope and selected definition, workspace-relative path, ID line and citations
+        evidence: both selected results, sources, streams and available revision; unknown revision for the other
+        strict_threshold: fail for AC-01, no sibling evidence, zero tests executed
+        formats: the text and JSON agree, including from a subdirectory
+      references_constraints: [C-54]
+      priority: high
+
+    - id: AC-106
+      description: Selecting a spec shows each criterion and distinguishes annotation credit, an absent recording, and a measured failure.
+      inputs:
+        fixture: two tier 2 criteria, only the first linked; no results file, then an empty artifact
+        modes: [annotation, threshold]
+      expected_output:
+        annotation: first criterion covered by annotation and its recorded result remains missing
+        missing_required_artifact: threshold is not measured, exits nonzero, and the known links remain visible
+        present_empty_artifact: measured threshold failure with no recorded result
+        spec_view: every selected criterion carries its own definition and cited constraint IDs in declaration order
+      references_constraints: [C-54]
+      priority: high
+
+    - id: AC-107
+      description: Scoped refusals and verdicts identify their target and cannot grant a passing test on unrelated evidence.
+      inputs:
+        controls: [missing target, malformed selector, ambiguous criterion, failed sibling in zero-tolerance mode, no operand]
+      expected_output:
+        refusals: scoped text and JSON explain why measurement stopped; no invented definition, zero tests executed
+        isolation: a passing target retains its own gate verdict even when an unrelated recorded test failed
+        workspace: no-operand output and verdict retain the existing contract
+      references_constraints: [C-54]
+      priority: high
+
+    - id: AC-108
+      description: Measured Tier 1 reports separate the number of linked critical criteria from the number with a recorded passing outcome.
+      inputs:
+        commands: [coverage, "coverage purchase:AC-02"]
+        cases: [mixed streams with pass and failure or error, duplicate test links, a passed AC without a link, a linked AC without results, absent or empty results in annotation mode]
+        controls: [a noncritical Tier 1 AC, Tier 2 and Tier 3 specs]
+      expected_output:
+        json: tier1_evidence rows contain spec_id, threshold, threshold_source, weak_threshold, critical_total, critical_linked, critical_passed
+        count: each selected critical ID counts once in each applicable column
+        text: linked critical ACs X/Y and recorded passes X/Y
+        no_measurement: no tier1_evidence field
+        other_tiers: no Tier 1 evidence row
+      references_constraints: [C-55]
+      priority: high
+
+    - id: AC-109
+      description: The advisory identifies the effective threshold and keeps the existing policy verdict.
+      inputs:
+        thresholds: [default 100, manifest 50, explicit manifest 100, spec zero overriding manifest 50, spec 100 overriding manifest 50]
+        strictness: [threshold, zero-tolerance, annotation, declared annotation policy]
+      expected_output:
+        source: one of default, settings.coverage.tier1 or spec.coverage_threshold
+        weak: only an effective value below 100 warns, even for a selection with no critical criteria
+        policy: a configured percentage can still pass with a failed critical AC, and a zero-tolerance failure keeps its original exit code
+      references_constraints: [C-55]
+      priority: high
+
   changelog:
+    - version: "4.4.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Report linked and passing critical criteria separately and warn about a weak Tier 1 threshold."
+    - version: "4.3.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Add C-54 and AC-105 through AC-107 for scoped coverage evidence and policy verdicts."
+
     - version: "4.2.0"
       date: "2026-12-04"
       author: "specter-team"

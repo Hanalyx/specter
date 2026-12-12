@@ -3,8 +3,11 @@
 import { execFile } from 'child_process';
 import type { ChildProcess, ExecFileException } from 'child_process';
 import * as path from 'path';
+import { decodeScopedReport } from './scopedReport';
+import type { ScopedAction, ScopedReport } from './scopedReport';
+export type { ScopedAction, ScopedReport } from './scopedReport';
 
-import type { SpecterParseError, SpecterCheckDiagnostic, CoverageReport } from './types';
+import type { SpecterParseError, SpecterCheckDiagnostic, CoverageReport, Tier1Evidence } from './types';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -51,6 +54,8 @@ const BREAKING_EXIT_CODE = 10;
  * the extension host's memory.
  */
 const STDERR_REASON_LIMIT = 4096;
+// A scoped document may contain a full results artifact plus its source links.
+const SCOPED_BUFFER_BYTES = 32 * 1024 * 1024;
 
 /** The JSON document from check, after key conversion. */
 export interface CheckResult {
@@ -139,10 +144,36 @@ export class SpecterClient {
     });
   }
 
-  private async runJson(command: JsonCommand, args: readonly string[], signal: AbortSignal): Promise<unknown> {
+  /** Run a selected action exactly once on this folder's existing invocation queue. */
+  scopedReport(action: ScopedAction, selector: string): Promise<ScopedReport> {
+    return this.enqueue(async signal => {
+      if (!['explain', 'check', 'coverage', 'sync', 'syncRun'].includes(action) || typeof selector !== 'string' || !selector.trim()) {
+        throw new Error('A scoped report requires an action and a nonempty selector.');
+      }
+      const command = action === 'syncRun' ? 'sync' : action;
+      const args = [...(action === 'syncRun' ? ['--run'] : []), '--', selector];
+      return await this.runJson(command, args, signal, { action, selector }) as ScopedReport;
+    });
+  }
+
+  private async runJson(
+    command: JsonCommand, args: readonly string[], signal: AbortSignal,
+    scoped?: { action: ScopedAction; selector: string },
+  ): Promise<unknown> {
     const flag = '--json';
-    const { stdout } = await this.runAllowingNonZero([command, flag, ...args], signal);
-    return jsonDocumentFrom(command, stdout, `${command} ${flag}`);
+    const { stdout, stderr, code } = await this.runAllowingNonZero(
+      [command, flag, ...args], signal, scoped ? SCOPED_BUFFER_BYTES : undefined,
+    );
+    if (scoped && code === null) throw new Error(`specter ${command} ended without an exit code.`);
+    let doc: unknown;
+    try {
+      doc = jsonDocumentFrom(command, stdout, `${command} ${flag}`, !!scoped);
+    } catch (err) {
+      if (!scoped) throw err;
+      const reason = oneLine(stderr.slice(0, 500));
+      throw new Error(`specter ${command} (exit ${code}) did not return scoped JSON. Check that the installed CLI supports scoped ${command}.${reason ? ' ' + reason : ''}`);
+    }
+    return scoped && code !== null ? decodeScopedReport(scoped.action, scoped.selector, doc, code) : doc;
   }
 
   /**
@@ -233,6 +264,7 @@ export class SpecterClient {
   private runAllowingNonZero(
     args: string[],
     signal: AbortSignal,
+    maxBuffer?: number,
   ): Promise<{ stdout: string; stderr: string; code: number | null }> {
     return new Promise((resolve, reject) => {
       if (signal.aborted) {
@@ -240,7 +272,11 @@ export class SpecterClient {
         return;
       }
       const cwd = path.dirname(this.opts.manifestPath);
-      const proc = execFile(this.opts.binaryPath, args, { cwd }, (err, stdout, stderr) => {
+      const proc = execFile(this.opts.binaryPath, args, { cwd, ...(maxBuffer === undefined ? {} : { maxBuffer }) }, (err, stdout, stderr) => {
+        if (maxBuffer !== undefined && err?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+          reject(new Error(`The scoped report exceeded the ${maxBuffer / (1024 * 1024)} MiB output limit. Request a single criterion to reduce the report size.`));
+          return;
+        }
         // err.code may be a number (process exit code) or a string (ENOENT
         // etc.). Only reject on "failed to spawn" — for a real exit we
         // still want the output.
@@ -259,7 +295,7 @@ export class SpecterClient {
   }
 }
 
-type JsonCommand = 'parse' | 'check' | 'coverage';
+type JsonCommand = 'parse' | 'check' | 'coverage' | 'explain' | 'sync';
 
 /**
  * C-40: the verdict of a finished `diff --exit-code` process. Exit 10 is
@@ -344,6 +380,8 @@ function oneLine(text: string): string {
  * likely to arrive with a field missing (C-31).
  */
 const ARRAY_FIELDS: Record<JsonCommand, readonly string[]> = {
+  explain: ['criteria'],
+  sync: ['phases'],
   parse: ['errors'],
   check: ['diagnostics'],
   coverage: [
@@ -375,16 +413,16 @@ const ARRAY_FIELDS: Record<JsonCommand, readonly string[]> = {
  * level: `value` on the parse document is null on a failed parse and is not
  * an array field, so normalizing it would fabricate a spec.
  */
-function jsonDocumentFrom(command: JsonCommand, stdout: string, invocation: string = command): unknown {
+function jsonDocumentFrom(command: JsonCommand, stdout: string, invocation: string = command, preserveWire = false): unknown {
   if (!Object.prototype.hasOwnProperty.call(ARRAY_FIELDS, command)) {
     throw new Error(`Unregistered JSON command: ${command}`);
   }
-  const start = stdout.indexOf('{');
+  const start = preserveWire ? 0 : stdout.indexOf('{');
   if (start < 0) {
     throw new Error(`specter ${invocation} did not emit a JSON document.\n${stdout}`);
   }
   const doc: unknown = JSON.parse(stdout.slice(start));
-  if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
+  if (preserveWire || doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
     return doc;
   }
   const out = doc as Record<string, unknown>;
@@ -469,12 +507,37 @@ function convertKeys(value: unknown, fieldMap: Record<string, string>): unknown 
   return out;
 }
 
+/** Read only complete CLI evidence rows. Null marks an ambiguous or unusable ID. */
+function readTier1Evidence(value: unknown): Map<string, Tier1Evidence | null> {
+  const bySpec = new Map<string, Tier1Evidence | null>();
+  if (!Array.isArray(value)) return bySpec;
+  for (const row of value) {
+    if (!row || typeof row.spec_id !== 'string') continue;
+    const id: string = row.spec_id;
+    const source: unknown = row.threshold_source;
+    const counts = [row.critical_total, row.critical_linked, row.critical_passed];
+    if (bySpec.has(id) || typeof row.weak_threshold !== 'boolean'
+      || !Number.isInteger(row.threshold) || row.threshold < 0 || row.threshold > 100
+      || (source !== 'default' && source !== 'settings.coverage.tier1' && source !== 'spec.coverage_threshold')
+      || !counts.every(n => Number.isSafeInteger(n) && n >= 0 && n <= row.critical_total)) {
+      bySpec.set(id, null);
+      continue;
+    }
+    bySpec.set(id, {
+      specID: id, threshold: row.threshold, thresholdSource: source, weakThreshold: row.weak_threshold,
+      criticalTotal: row.critical_total, criticalLinked: row.critical_linked, criticalPassed: row.critical_passed,
+    });
+  }
+  return bySpec;
+}
+
 export function snakeToCamelCoverage(value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return convertKeys(value, FIELD_MAP);
   }
   const doc: Record<string, unknown> = {};
-  for (const [key, field] of Object.entries(value)) {
+  const { tier1_evidence, ...fields } = value as Record<string, unknown>;
+  for (const [key, field] of Object.entries(fields)) {
     if (key === 'diagnostic_hints') {
       // Constraint evidence also contains ac_id, with its own wire contract.
       doc.diagnosticHints = convertKeys(field, { spec_id: 'specID', ac_id: 'acID' });
@@ -485,8 +548,20 @@ export function snakeToCamelCoverage(value: unknown): unknown {
     }
   }
   if (Array.isArray(doc.entries)) {
+    // Associate evidence inside this folder's document, before the multi-root merge.
+    const evidence = readTier1Evidence(doc.stopReason ? undefined : tier1_evidence);
+    const seen = new Set<string>();
+    for (const entry of doc.entries) {
+      if (entry && evidence.has(entry.specID)) {
+        if (seen.has(entry.specID)) evidence.delete(entry.specID);
+        seen.add(entry.specID);
+      }
+    }
     for (const entry of doc.entries) {
       if (entry && typeof entry === 'object') {
+        delete entry.tier1Evidence;
+        const row = entry.tier === 1 ? evidence.get(entry.specID) : undefined;
+        if (row) entry.tier1Evidence = row;
         // Older supported CLIs omit criteria. Translate row keys only here:
         // other sections, such as constraint evidence, have their own contract.
         entry.criteria = (entry.criteria ?? []).map((row: Record<string, unknown>) => {
