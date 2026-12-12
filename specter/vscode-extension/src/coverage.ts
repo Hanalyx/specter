@@ -512,14 +512,12 @@ export function statusBarPresentation(
     : Math.round(entries.reduce((s, e) => s + e.coveragePct, 0) / entries.length);
   const failing = entries.filter(e => !e.passesThreshold).length;
 
-  const result = formatStatusBar({
+  const { text, colorToken } = formatStatusBar({
     totalSpecs: entries.length,
     coveragePct: totalPct,
     failing,
     hasT1OrT2Failure,
   });
-  const text = typeof result === 'string' ? result : result.text;
-  const colorToken = typeof result === 'string' ? undefined : result.colorToken;
   const rows = entries.flatMap(entry => entry.tier1Evidence ? [entry.tier1Evidence] : []);
   if (!rows.length) return { kind: 'measured', text, colorToken };
 
@@ -750,8 +748,8 @@ export interface StatusBarResult {
  *   - With `hasT1OrT2Failure` (true or false) → returns a StatusBarResult
  *     object with an optional `colorToken` for the warning background.
  */
-export function formatStatusBar(opts: StatusBarBase): string;
 export function formatStatusBar(opts: StatusBarBase & { hasT1OrT2Failure: boolean }): StatusBarResult;
+export function formatStatusBar(opts: StatusBarBase): string;
 export function formatStatusBar(opts: StatusBarOptions): string | StatusBarResult {
   const text = `Specter: ${opts.totalSpecs} specs · ${opts.coveragePct}% · ${opts.failing} failing`;
 
