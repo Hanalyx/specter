@@ -54,6 +54,8 @@ const BREAKING_EXIT_CODE = 10;
  * the extension host's memory.
  */
 const STDERR_REASON_LIMIT = 4096;
+// A scoped document may contain a full results artifact plus its source links.
+const SCOPED_BUFFER_BYTES = 32 * 1024 * 1024;
 
 /** The JSON document from check, after key conversion. */
 export interface CheckResult {
@@ -149,16 +151,29 @@ export class SpecterClient {
         throw new Error('A scoped report requires an action and a nonempty selector.');
       }
       const command = action === 'syncRun' ? 'sync' : action;
-      const args = [command, '--json', ...(action === 'syncRun' ? ['--run'] : []), '--', selector];
-      const { stdout, stderr, code } = await this.runAllowingNonZero(args, signal);
-      return decodeScopedReport(action, selector, stdout, stderr, code);
+      const args = [...(action === 'syncRun' ? ['--run'] : []), '--', selector];
+      return await this.runJson(command, args, signal, { action, selector }) as ScopedReport;
     });
   }
 
-  private async runJson(command: JsonCommand, args: readonly string[], signal: AbortSignal): Promise<unknown> {
+  private async runJson(
+    command: JsonCommand, args: readonly string[], signal: AbortSignal,
+    scoped?: { action: ScopedAction; selector: string },
+  ): Promise<unknown> {
     const flag = '--json';
-    const { stdout } = await this.runAllowingNonZero([command, flag, ...args], signal);
-    return jsonDocumentFrom(command, stdout, `${command} ${flag}`);
+    const { stdout, stderr, code } = await this.runAllowingNonZero(
+      [command, flag, ...args], signal, scoped ? SCOPED_BUFFER_BYTES : undefined,
+    );
+    if (scoped && code === null) throw new Error(`specter ${command} ended without an exit code.`);
+    let doc: unknown;
+    try {
+      doc = jsonDocumentFrom(command, stdout, `${command} ${flag}`, !!scoped);
+    } catch (err) {
+      if (!scoped) throw err;
+      const reason = oneLine(stderr.slice(0, 500));
+      throw new Error(`specter ${command} (exit ${code}) did not return scoped JSON. Check that the installed CLI supports scoped ${command}.${reason ? ' ' + reason : ''}`);
+    }
+    return scoped && code !== null ? decodeScopedReport(scoped.action, scoped.selector, doc, code) : doc;
   }
 
   /**
@@ -249,6 +264,7 @@ export class SpecterClient {
   private runAllowingNonZero(
     args: string[],
     signal: AbortSignal,
+    maxBuffer?: number,
   ): Promise<{ stdout: string; stderr: string; code: number | null }> {
     return new Promise((resolve, reject) => {
       if (signal.aborted) {
@@ -256,7 +272,11 @@ export class SpecterClient {
         return;
       }
       const cwd = path.dirname(this.opts.manifestPath);
-      const proc = execFile(this.opts.binaryPath, args, { cwd }, (err, stdout, stderr) => {
+      const proc = execFile(this.opts.binaryPath, args, { cwd, ...(maxBuffer === undefined ? {} : { maxBuffer }) }, (err, stdout, stderr) => {
+        if (maxBuffer !== undefined && err?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+          reject(new Error(`The scoped report exceeded the ${maxBuffer / (1024 * 1024)} MiB output limit. Request a single criterion to reduce the report size.`));
+          return;
+        }
         // err.code may be a number (process exit code) or a string (ENOENT
         // etc.). Only reject on "failed to spawn" — for a real exit we
         // still want the output.
@@ -275,7 +295,7 @@ export class SpecterClient {
   }
 }
 
-type JsonCommand = 'parse' | 'check' | 'coverage';
+type JsonCommand = 'parse' | 'check' | 'coverage' | 'explain' | 'sync';
 
 /**
  * C-40: the verdict of a finished `diff --exit-code` process. Exit 10 is
@@ -360,6 +380,8 @@ function oneLine(text: string): string {
  * likely to arrive with a field missing (C-31).
  */
 const ARRAY_FIELDS: Record<JsonCommand, readonly string[]> = {
+  explain: ['criteria'],
+  sync: ['phases'],
   parse: ['errors'],
   check: ['diagnostics'],
   coverage: [
@@ -391,16 +413,16 @@ const ARRAY_FIELDS: Record<JsonCommand, readonly string[]> = {
  * level: `value` on the parse document is null on a failed parse and is not
  * an array field, so normalizing it would fabricate a spec.
  */
-function jsonDocumentFrom(command: JsonCommand, stdout: string, invocation: string = command): unknown {
+function jsonDocumentFrom(command: JsonCommand, stdout: string, invocation: string = command, preserveWire = false): unknown {
   if (!Object.prototype.hasOwnProperty.call(ARRAY_FIELDS, command)) {
     throw new Error(`Unregistered JSON command: ${command}`);
   }
-  const start = stdout.indexOf('{');
+  const start = preserveWire ? 0 : stdout.indexOf('{');
   if (start < 0) {
     throw new Error(`specter ${invocation} did not emit a JSON document.\n${stdout}`);
   }
   const doc: unknown = JSON.parse(stdout.slice(start));
-  if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
+  if (preserveWire || doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
     return doc;
   }
   const out = doc as Record<string, unknown>;

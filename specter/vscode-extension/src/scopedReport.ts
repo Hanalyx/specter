@@ -43,20 +43,10 @@ function selectedDocument(doc: unknown, action: ScopedAction, selector: string):
 }
 
 /** A parseable nonzero report retains the CLI's own exit code and details. */
-export function decodeScopedReport(
-  action: ScopedAction, selector: string, stdout: string, stderr: string, code: number | null,
-): ScopedReport {
+export function decodeScopedReport(action: ScopedAction, selector: string, doc: unknown, code: number): ScopedReport {
   const command = action === 'syncRun' ? 'sync' : action;
-  if (code === null) throw new Error(`specter ${command} ended without an exit code.`);
-  let doc: unknown;
-  try {
-    doc = JSON.parse(stdout);
-  } catch {
-    const reason = stderr.trim().slice(0, 500);
-    throw new Error(`specter ${command} did not return scoped JSON. Check that the installed CLI supports scoped ${command}.${reason ? ' ' + reason : ''}`);
-  }
   if (!selectedDocument(doc, action, selector)) {
-    throw new Error(`specter ${command} did not return a scoped ${command} report matching "${selector}". Check that the installed CLI supports this action.`);
+    throw new Error(`specter ${command} (exit ${code}) did not return a scoped ${command} report matching "${selector}". Check that the installed CLI supports this action.`);
   }
   return { document: doc, exitCode: code };
 }
