@@ -239,7 +239,7 @@ facts. These are proposed outputs for `specter check doubling:AC-01`.
 
 ```text
 doubling:AC-01  C-02  violated
-expected_output.y  expected integer <= 20 inclusive  observed 22
+expected_output.y  expected integer <= 20 inclusive  observed integer 22
 ```
 
 ```json
@@ -250,7 +250,7 @@ expected_output.y  expected integer <= 20 inclusive  observed 22
   "status": "violated",
   "target": {"source": "expected_output", "key": "y"},
   "expected": {"type": "integer", "maximum": 20},
-  "observed": {"present": true, "value": 22}
+  "observed": {"present": true, "type": "integer", "value": 22}
 }
 ```
 
@@ -263,7 +263,7 @@ example checks supply zero runtime test evidence.
 |---|---|---|
 | Applicable example at 20 or 20.0 | `satisfied` | Keep the boundary case. |
 | Applicable example at 22 | `violated`, error | Reconcile the example and the inclusive bound. |
-| Present value `"20"`, 20.5, or `null` | `unevaluable`, error, with the observed JSON value and expected type | Supply an integer or revise the bound's target. |
+| Present value `"20"`, 20.5, or `null` | `unevaluable`, error, with the observed value, its type, and the expected type | Supply an integer or revise the bound's target. |
 | Key missing, including `yy` in place of `y` | `unevaluable`, error, with `observed: {"present": false}` | Fix the example or the target key. |
 | Citing AC omits its outcome and C-02 declares `applies_to: success` | `unevaluable`, error naming the missing `outcome` and required selector | Declare success or rejection. |
 | Rejection cites success-only C-02 | `inapplicable`, showing `applies_to: success` and `outcome: rejection` | Keep the citation. Rules for rejections still run. |
