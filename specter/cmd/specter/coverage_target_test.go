@@ -138,5 +138,20 @@ func TestScopedCoverageLookupAndIsolation(t *testing.T) {
 		if amb.Target != nil || amb.Stop == nil {
 			t.Errorf("ambiguous selection %+v", amb)
 		}
+		// Zero percent is a legitimate threshold, and cannot bypass the
+		// zero-tolerance requirement to have an annotated test file at all.
+		body := strings.Replace(bareCriterionSpec("parcel", 2), "  tier: 2", "  tier: 2\n  coverage_threshold: 0", 1)
+		writeRawFile(t, dir, "s.spec.yaml", body)
+		writeRawFile(t, dir, "test/parcel_test.go", "package test\n")
+		writeRawFile(t, dir, ".specter-results.json", `{"results":[]}`)
+		none := observeEvidence(t, dir, "parcel:AC-01", "zero-tolerance", 1, "NOT MEASURED", "at least one annotated test")
+		if none.Stop == nil || none.Policy.Status != "not_measured" {
+			t.Errorf("empty workspace: %+v", none)
+		}
+		writeRawFile(t, dir, "test/other_test.go", "package test\n// @spec other\n// @ac AC-01\n")
+		control := observeEvidence(t, dir, "parcel:AC-01", "zero-tolerance", 0, "PASS")
+		if control.Policy.Status != "pass" || len(control.Criteria) != 1 || control.Criteria[0].Status != "uncovered" {
+			t.Errorf("annotated workspace: %+v", control)
+		}
 	})
 }
