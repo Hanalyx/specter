@@ -1,0 +1,102 @@
+"""No network, installed publisher or credentials needed."""
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+import marketplace as mp
+
+
+class Marketplace(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "specter-vscode-0.16.1.vsix"
+        self.package()
+        self.old = [{"version": "0.16.0", "properties": []}]
+        self.new = [{"version": "0.16.1", "properties": []}] + self.old
+        self.review = self.record()
+        for name in ["approval_text", "listing", "upload", "download_digest", "sleep"]:
+            mock = patch.object(mp, name)
+            setattr(self, name, mock.start())
+            self.addCleanup(mock.stop)
+        self.approval_text.return_value = self.review
+        self.listing.return_value = self.old
+        self.download_digest.return_value = mp.digest(self.path)
+
+    def package(self, publisher="Hanalyx", version="0.16.1", pre=False):
+        props = '<Property Id="Microsoft.VisualStudio.Code.PreRelease" Value="true"/>' if pre else ''
+        with zipfile.ZipFile(self.path, "w") as z:
+            z.writestr("extension.vsixmanifest", f"""<PackageManifest><Metadata>
+            <Identity Publisher="{publisher}" Id="specter-vscode" Version="{version}"/>
+            <Properties>{props}</Properties></Metadata></PackageManifest>""")
+            z.writestr("extension/package.json", json.dumps(
+                dict(publisher=publisher, name="specter-vscode", version=version)))
+
+    def record(self):
+        return f"""## Stable sign-off
+
+| Verifier | Release owner |
+| Candidate | {'a'*40} |
+| Package | {self.path.name} |
+| SHA-256 | {mp.digest(self.path)} |
+"""
+
+    def run_helper(self, mode):
+        mp.run(mode, self.path, "0.16.1")
+
+    def test_channel(self):
+        for v in ["0.16.1", "0.17.0"]:
+            self.assertEqual(mp.channel(v, self.old), "stable")
+        self.assertEqual(mp.channel("1.0.0", self.old), "pre-release")
+        self.assertEqual(mp.channel("1.0.1", [{"version":"1.0.0"}]), "stable")
+        for v in ["0.16.0", "0.15.9", "1.0", "1.2.3-rc1"]:
+            with self.assertRaises(ValueError):
+                mp.channel(v, self.old)
+
+    def test_approval(self):
+        self.run_helper("check")
+        for record in ["", self.review.replace("Stable", "Pre-release"),
+                       self.review.replace(mp.digest(self.path), "0"*64),
+                       self.review + self.review, self.review.replace("Release owner", "")]:
+            self.approval_text.return_value = record
+            with self.assertRaises(ValueError):
+                self.run_helper("publish")
+        for kwargs in [dict(publisher="Other"), dict(version="0.16.2"), dict(pre=True)]:
+            self.package(**kwargs)
+            self.approval_text.return_value = self.record()
+            with self.assertRaises(ValueError):
+                self.run_helper("publish")
+        self.package()
+        self.approval_text.return_value = self.record()
+        self.approval_text.side_effect = ValueError("unreleased CLI")
+        with self.assertRaises(ValueError):
+            self.run_helper("publish")
+        self.approval_text.side_effect = None
+        self.upload.assert_not_called()
+        self.listing.side_effect = [self.old, self.new]
+        self.download_digest.return_value = mp.digest(self.path)
+        self.upload.side_effect = lambda p, c: self.assertEqual(
+            (p.read_bytes(), c), (self.path.read_bytes(), "stable"))
+        self.run_helper("publish")
+        self.upload.assert_called_once()
+        self.listing.side_effect = None
+        self.listing.return_value = self.new
+        with self.assertRaises(ValueError):
+            self.run_helper("publish")
+        self.upload.assert_called_once()
+
+    def test_verification(self):
+        self.listing.side_effect = [self.old, self.new]
+        self.run_helper("verify")
+        self.listing.side_effect = None
+        self.listing.return_value = self.new
+        self.download_digest.return_value = "0"*64
+        with self.assertRaises(ValueError):
+            self.run_helper("verify")
+        self.new[0]["properties"] = [{"key": mp.PRE, "value": "true"}]
+        with self.assertRaises(ValueError):
+            self.run_helper("verify")
+        self.upload.assert_not_called()
