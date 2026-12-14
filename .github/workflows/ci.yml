@@ -78,8 +78,7 @@ jobs:
 
       # Release gate (specs/spec-release-gate.spec.yaml): the field check,
       # check --concrete --strict, go test -json and jest, ingest, then
-      # coverage --strict on the evidence this run wrote. The gate runs jest
-      # itself, so this job only installs the extension's dependencies.
+      # coverage --strict on the evidence this run wrote. The gate runs Jest.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
@@ -89,6 +88,12 @@ jobs:
       - name: VS Code extension, install
         working-directory: specter/vscode-extension
         run: npm ci
+
+      - name: VS Code extension, lint and package
+        working-directory: specter/vscode-extension
+        run: |
+          npm run lint -- --max-warnings=0
+          npm run package -- --pre-release --out "$RUNNER_TEMP/specter-check.vsix"
 
       - name: Release gate callers
         run: go run ./cmd/release-gate check-callers --repo-root ..
