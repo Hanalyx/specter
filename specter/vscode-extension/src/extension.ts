@@ -2491,7 +2491,7 @@ async function scanForDrift(doc: vscode.TextDocument): Promise<void> {
   const currentHash = hashContent(currentContent);
 
   // Baseline: spec at HEAD (committed version)
-  let baselineHash = currentHash; // default: no drift
+  let baselineHash: string;
   try {
     const { execFile }: typeof import('child_process') = require('child_process');
     const baseContent: string = await new Promise((resolve, reject) => {

@@ -3,7 +3,6 @@
 // Tests for extension activation logic and multi-root workspace isolation.
 
 import { shouldActivate, resolveManifestPath, createClientKey, isSpecFilePath } from '../activation';
-import * as path from 'path';
 
 // ---------------------------------------------------------------------------
 // AC-01: Extension activates only in workspaces with specter.yaml or *.spec.yaml

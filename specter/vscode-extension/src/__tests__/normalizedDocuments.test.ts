@@ -1342,7 +1342,6 @@ const COORDINATES = ['streamIndex', 'resultIndex'];
 const REQUIRED_FIELDS = ['kind', 'stream', 'message'];
 
 function branchesOf(element: ts.Type): Branch[] | undefined {
-  const { checker } = typesWorld();
   if (!element.isUnion()) {
     return undefined;
   }
