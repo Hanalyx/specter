@@ -170,7 +170,7 @@ release-check: prerelease
 	echo "Before running 'vsce publish', the human operator MUST:"; \
 	echo ""; \
 	echo "  1. Select the channel and install the candidate (RELEASING.md step 2)."; \
-	echo "     The package above is for stable. Package with --pre-release for that channel."; \
+	echo "     Use the stable VSIX above for minor and patch releases."; \
 	echo ""; \
 	echo "  2. Reload VS Code and open a KNOWN-WORKING workspace"; \
 	echo "     (the specter/ repo itself)."; \
@@ -192,7 +192,7 @@ release-check: prerelease
 	echo ""; \
 	echo "  7. Publish:"; \
 	echo "       Follow RELEASING.md step 8 for the verified package and channel."; \
-	echo "     For non-trivial changes, publish as --pre-release first."; \
+	echo "     Only major releases start with --pre-release."; \
 	echo ""; \
 	echo "Every step is mandatory. See RELEASING.md for the full gate."; \
 	echo "============================================================"

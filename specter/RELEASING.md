@@ -16,21 +16,32 @@ Every job in `ci.yml` passes in GitHub Actions. Required, and not sufficient on 
 
 ### 2. Install the packaged VSIX locally
 
-Run `make release-check` from `specter/`, then enter `vscode-extension/`.
-Choose the channel before installing the candidate. For a pre-release,
-package the extension with the pre-release marker:
+Choose the VS Code Marketplace channel by the extension version change.
+
+| Version change | Example | First publication |
+|---|---|---|
+| Patch | 0.16.0 to 0.16.1 | Stable |
+| Minor | 0.16.1 to 0.17.0 | Stable |
+| Major | 0.17.0 to 1.0.0 | Pre-release |
+
+Every channel requires the full release checks and live sign-off for the
+exact VSIX. Run `make release-check` from `specter/`, then enter
+`vscode-extension/`.
+
+For minor and patch releases, use the stable VSIX from `make release-check`.
+
+```bash
+version=$(node -p "require('./package.json').version")
+VSIX="specter-vscode-${version}.vsix"
+```
+
+Only major releases start on the pre-release channel. Package that candidate
+with the pre-release marker.
 
 ```bash
 version=$(node -p "require('./package.json').version")
 VSIX="specter-vscode-${version}-pre.vsix"
 npx vsce package --pre-release --out "$VSIX"
-```
-
-For a stable candidate, use the stable package from `make release-check`:
-
-```bash
-version=$(node -p "require('./package.json').version")
-VSIX="specter-vscode-${version}.vsix"
 ```
 
 Install the chosen package:
@@ -82,21 +93,25 @@ package you installed. Run `sha256sum <vsix-file>` on Linux or
 
 ### 8. Only then run `vsce publish`
 
-For non-trivial changes (schema shifts, new UI surfaces, binary-download code, new CLI flags), publish as `--pre-release` first. Keep it on the pre-release channel long enough for issues to surface before you promote it to stable.
+Match the package checksum to the sign-off before publishing. A rebuild or
+channel change requires a new live review. From `specter/vscode-extension/`,
+run only the command for the verified package.
 
-Stable-only publishes are reserved for small, low-risk patches. Match the
-package checksum to the sign-off before publishing. A rebuild needs its own
-verification. For stable after a published pre-release, first choose an unused
-extension version for that target, then package and verify the stable VSIX. Run the publish command from `specter/vscode-extension/` using
-the recorded VSIX path.
+Publish minor and patch releases directly to stable, even when they include
+new commands or editor features.
 
 ```bash
-# Non-trivial: prefer pre-release first
-npx vsce publish --packagePath "$VSIX" --pre-release
-
-# Small low-risk patch (after pre-release has baked, or for trivial fixes)
 npx vsce publish --packagePath "$VSIX"
 ```
+
+For a major release, publish the pre-release first.
+
+```bash
+npx vsce publish --packagePath "$VSIX" --pre-release
+```
+
+After evaluating the major pre-release, choose a higher unused extension
+version for stable. Package the stable VSIX and repeat the verification steps.
 
 ---
 
