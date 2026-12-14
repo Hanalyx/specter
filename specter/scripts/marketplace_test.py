@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 import marketplace as mp
 
+publish_command = mp.upload
+
 
 class Marketplace(unittest.TestCase):
     def setUp(self):
@@ -18,7 +20,8 @@ class Marketplace(unittest.TestCase):
         self.old = [{"version": "0.16.0", "properties": []}]
         self.new = [{"version": "0.16.1", "properties": []}] + self.old
         self.review = self.record()
-        for name in ["approval_text", "listing", "upload", "download_digest", "sleep"]:
+        for name in ["approval_text", "listing", "upload", "download_digest", "sleep",
+                     "release_commit", "check_source"]:
             mock = patch.object(mp, name)
             setattr(self, name, mock.start())
             self.addCleanup(mock.stop)
@@ -55,6 +58,13 @@ class Marketplace(unittest.TestCase):
         for v in ["0.16.0", "0.15.9", "1.0", "1.2.3-rc1"]:
             with self.assertRaises(ValueError):
                 mp.channel(v, self.old)
+        with patch.object(mp.subprocess, "run") as runner:
+            for kind, flags in [("stable", []), ("pre-release", ["--pre-release"])]:
+                publish_command(self.path, kind)
+                runner.assert_called_once_with(
+                    [mp.VSCE, "publish", "--packagePath", self.path, *flags],
+                    cwd=mp.EXT, check=True)
+                runner.reset_mock()
 
     def test_approval(self):
         self.run_helper("check")
@@ -71,16 +81,26 @@ class Marketplace(unittest.TestCase):
                 self.run_helper("publish")
         self.package()
         self.approval_text.return_value = self.record()
-        self.approval_text.side_effect = ValueError("unreleased CLI")
+        self.release_commit.side_effect = ValueError("unreleased CLI")
         with self.assertRaises(ValueError):
             self.run_helper("publish")
-        self.approval_text.side_effect = None
+        self.release_commit.side_effect = None
+        self.check_source.side_effect = ValueError("different source tree")
+        with self.assertRaises(ValueError):
+            self.run_helper("publish")
+        self.check_source.side_effect = None
         self.upload.assert_not_called()
         self.listing.side_effect = [self.old, self.new]
         self.download_digest.return_value = mp.digest(self.path)
         self.upload.side_effect = lambda p, c: self.assertEqual(
             (p.read_bytes(), c), (self.path.read_bytes(), "stable"))
         self.run_helper("publish")
+        self.upload.assert_called_once()
+        self.listing.side_effect = [self.old, self.new]
+        self.download_digest.return_value = "0"*64
+        self.upload.reset_mock()
+        with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+            self.run_helper("publish")
         self.upload.assert_called_once()
         self.listing.side_effect = None
         self.listing.return_value = self.new
