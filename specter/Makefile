@@ -167,7 +167,7 @@ release-check: prerelease
 	echo "  VSIX built: $$VSIX"; \
 	echo "============================================================"; \
 	echo ""; \
-	echo "Before running 'vsce publish', the human operator MUST:"; \
+	echo "Before Marketplace publication, the human operator MUST:"; \
 	echo ""; \
 	echo "  1. Select the channel and install the candidate (RELEASING.md step 2)."; \
 	echo "     Use the stable VSIX above for minor and patch releases."; \
@@ -191,8 +191,8 @@ release-check: prerelease
 	echo "     under docs/release-testing/ before publishing."; \
 	echo ""; \
 	echo "  7. Publish:"; \
-	echo "       Follow RELEASING.md step 8 for the verified package and channel."; \
-	echo "     Only major releases start with --pre-release."; \
+	echo "       Merge the sign-off to main, then follow RELEASING.md step 8."; \
+	echo "     The Marketplace helper selects the channel and verifies the download."; \
 	echo ""; \
 	echo "Every step is mandatory. See RELEASING.md for the full gate."; \
 	echo "============================================================"

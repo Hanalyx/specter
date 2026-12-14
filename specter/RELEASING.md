@@ -24,33 +24,32 @@ Choose the VS Code Marketplace channel by the extension version change.
 | Minor | 0.16.1 to 0.17.0 | Stable |
 | Major | 0.17.0 to 1.0.0 | Pre-release |
 
-Every channel requires the full release checks and live sign-off for the
-exact VSIX. Run `make release-check` from `specter/`, then enter
-`vscode-extension/`.
+Run `make release-check` from `specter/` for every channel. For a stable
+release, you can review the VSIX it produced. Keep that file unchanged.
 
-For minor and patch releases, use the stable VSIX from `make release-check`.
+After the CLI release is public, the Marketplace helper can prepare a new
+candidate from the released extension source. Use a clean checkout with
+the release tag and its history available locally. Install Python 3.10 or
+newer, Node 26 and the GitHub CLI. Run these commands from `specter/`.
 
 ```bash
-version=$(node -p "require('./package.json').version")
-VSIX="specter-vscode-${version}.vsix"
+npm ci --prefix vscode-extension
+python3 scripts/marketplace.py prepare
 ```
 
-Only major releases start on the pre-release channel. Package that candidate
-with the pre-release marker.
+The helper uses the project's pinned VSCE, compares the extension version
+with the latest Marketplace version and selects the channel. It writes a
+VSIX under `dist/` and prints a sign-off table. It refuses to overwrite a
+candidate. If you already have a reviewed VSIX, skip preparation and keep
+the original file.
+
+Set `VSIX` to the exact file you will review. For example, for a stable
+0.16.1 package built by the helper, run the following commands.
 
 ```bash
-version=$(node -p "require('./package.json').version")
-VSIX="specter-vscode-${version}-pre.vsix"
-npx vsce package --pre-release --out "$VSIX"
-```
-
-Install the chosen package:
-
-```bash
+VSIX="$PWD/dist/specter-vscode-0.16.1.vsix"
 code --install-extension "$VSIX" --force
 ```
-
-A green test run is not the same as VS Code loading the package. The v0.6.5 VSIX shipped a stale `out/` directory, fixed in v0.6.6 (commit 0c28155); see GOTCHAS #1 and #2.
 
 ### 3. Reload, then open a known-working test workspace
 
@@ -91,27 +90,39 @@ checks and observed results from steps 2 through 6. Take the checksum from the
 package you installed. Run `sha256sum <vsix-file>` on Linux or
 `shasum -a 256 <vsix-file>` on macOS.
 
-### 8. Only then run `vsce publish`
+Use the heading `## Stable sign-off` or `## Pre-release sign-off` and the
+table from `prepare`. Include one row each for `Verifier`, `Candidate`
+(full commit SHA), `Package` (filename) and `SHA-256`. Record the date,
+VS Code version and observations alongside the table. Merge the record to
+`main` before publishing. A rebuild or channel change needs a new live review.
 
-Match the package checksum to the sign-off before publishing. A rebuild or
-channel change requires a new live review. From `specter/vscode-extension/`,
-run only the command for the verified package.
+### 8. Publish and verify the approved package
 
-Publish minor and patch releases directly to stable, even when they include
-new commands or editor features.
-
-```bash
-npx vsce publish --packagePath "$VSIX"
-```
-
-For a major release, publish the pre-release first.
+The release owner runs the helper locally from `specter/` using the same
+`VSIX` path. Sign in once with the pinned VSCE as the Hanalyx publisher.
+Keep publisher credentials out of the repository and command arguments.
 
 ```bash
-npx vsce publish --packagePath "$VSIX" --pre-release
+# Optional read-only check
+python3 scripts/marketplace.py check "$VSIX"
+
+# Owner only. Repeats the checks, publishes once and verifies the download.
+python3 scripts/marketplace.py publish "$VSIX"
 ```
 
-After evaluating the major pre-release, choose a higher unused extension
-version for stable. Package the stable VSIX and repeat the verification steps.
+The helper reads the review from GitHub's `main`, checks the candidate's
+extension tree against the published CLI tag and checks the VSIX identity,
+version, channel and checksum. It uploads a private copy of those exact
+bytes. Only major releases use the pre-release flag. A stable version
+following a published major pre-release needs a higher unused version.
+
+If the listing is delayed or the upload result is uncertain, rerun only
+verification. It waits for the listing and compares the downloaded package
+with the signed-off SHA-256. A mismatch requires investigation.
+
+```bash
+python3 scripts/marketplace.py verify "$VSIX"
+```
 
 ---
 
@@ -159,12 +170,12 @@ The ruleset history records who disabled and re-enabled it, and when. Do not mov
 
 ## The helper
 
-`make release-check` automates the first half of the gate. It runs `make prerelease`: `make check`, the race-detector tests, govulncheck, dogfood, the cross-compile, and the extension's typecheck, lint, tests, and VSIX package. Then it prints a checklist of steps 2 to 8, numbered 1 to 7. It does **not** run `vsce publish` under any circumstance. That stays manual so you cannot skip the verification.
+`make release-check` automates the first half of the gate. It runs `make prerelease`: `make check`, the race-detector tests, govulncheck, dogfood, the cross-compile, and the extension's typecheck, lint, tests, and VSIX package. Then it prints a checklist of steps 2 to 8, numbered 1 to 7. It does **not** run `vsce publish` under any circumstance. The owner starts publication separately after live verification.
 
 ```bash
 make release-check
 # ... prints the checklist, then exits. You then perform gate steps 2 to 7 by hand
-#     before running vsce publish.
+#     before starting the Marketplace helper in publish mode.
 ```
 
 ---

@@ -1,6 +1,6 @@
 spec:
   id: spec-release-gate
-  version: "1.0.2"
+  version: "1.1.0"
   status: draft
   tier: 1
   context:
@@ -30,6 +30,7 @@ spec:
       in an accepted form that cannot silently skip it or ignore its failure.
     scope:
       includes:
+        - "Owner-operated VS Code Marketplace publication of the reviewed VSIX"
         - "The structural field check over the project specs"
         - "Fresh runner evidence, ingest and strict coverage, with one final verdict"
         - "The coverage report the gate prints"
@@ -73,6 +74,15 @@ spec:
       enforcement: error
     - id: C-09
       description: "The gate MUST take the project root and the candidate binary path as inputs, defaulting to the Specter project and the binary `make build` writes. It MUST read the manifest, specs, test sources, runner reports and results file only under the project root, and write reports and the results file only there. The structural guard MUST take the repository root as an input and read workflow files only under it. Toolchain reads, such as the Go standard library and module cache, the Node install and installed `node_modules`, are outside this boundary. Integration tests MUST supply fixture roots and MUST NOT run the gate on the real project, because the real gate runs `go test ./...` and would run those tests again."
+      type: technical
+      enforcement: error
+    - id: C-10
+      description: >
+        The Marketplace helper MUST reserve pre-release for a major increase over the latest
+        published version. It MUST publish only on an explicit owner command, using the exact
+        bytes identified by the channel-specific live review on main for a released CLI.
+        It MUST refuse a used version and verify the listing and download after publication.
+        Retrying verification MUST never publish.
       type: technical
       enforcement: error
   acceptance_criteria:
@@ -335,7 +345,44 @@ spec:
         mutation_cases: 9
       references_constraints: ["C-07"]
       priority: critical
+    - id: AC-24
+      description: Marketplace channel selection follows the version increase and refuses reuse.
+      inputs:
+        latest: "0.16.0"
+        requested: ["0.16.0", "0.16.1", "0.17.0", "1.0.0"]
+      expected_output:
+        decisions: ["refuse", "stable", "stable", "pre-release"]
+      references_constraints: ["C-10"]
+      priority: critical
+    - id: AC-25
+      description: Only a matching, signed-off candidate can reach the publisher.
+      inputs:
+        channel: stable
+        version: "0.16.1"
+        refusals: [wrong_digest, wrong_channel, missing_review, wrong_publisher, wrong_version, unreleased_cli]
+      expected_output:
+        refused_publish_calls: 0
+        check_publish_calls: 0
+        approved_publish_calls: 1
+      references_constraints: ["C-10"]
+      priority: critical
+    - id: AC-26
+      description: Publication verification checks the listed channel and downloaded bytes without another upload.
+      inputs:
+        listings: [pending, stable]
+        downloads: [matching, modified]
+      expected_output:
+        matching_result: verified
+        modified_result: failure
+        verification_publish_calls: 0
+      references_constraints: ["C-10"]
+      priority: critical
   changelog:
+    - version: "1.1.0"
+      date: "2026-12-14"
+      type: minor
+      author: specter-team
+      description: "Specify channel selection, approval and verification for Marketplace publication."
     - version: "1.0.2"
       date: "2026-11-30"
       author: "specter-team"
