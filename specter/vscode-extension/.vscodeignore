@@ -4,6 +4,7 @@ node_modules/
 out/**/*.map
 **/__tests__/
 jest.config.js
+eslint.config.cjs
 tsconfig.json
 .gitignore
 *.vsix

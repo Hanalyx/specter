@@ -1030,9 +1030,13 @@ function registerProviders(ctx: vscode.ExtensionContext): void {
       provideCodeActions(doc, range, context) {
         const actions: vscode.CodeAction[] = [];
         for (const diag of context.diagnostics) {
-          if ((diag as any).__specterQuickFix) {
+          const diagnostic = diag as vscode.Diagnostic & {
+            __specterQuickFix?: boolean;
+            __specterBestGuessSpecID?: string;
+          };
+          if (diagnostic.__specterQuickFix) {
             const fix = buildQuickFix({
-              specID: (diag as any).__specterBestGuessSpecID ?? '',
+              specID: diagnostic.__specterBestGuessSpecID ?? '',
               functionLine: range.start.line,
             });
             const action = new vscode.CodeAction(
@@ -2487,14 +2491,14 @@ async function scanForDrift(doc: vscode.TextDocument): Promise<void> {
   const currentHash = hashContent(currentContent);
 
   // Baseline: spec at HEAD (committed version)
-  let baselineHash = currentHash; // default: no drift
+  let baselineHash: string;
   try {
-    const { execFile } = require('child_process');
+    const { execFile }: typeof import('child_process') = require('child_process');
     const baseContent: string = await new Promise((resolve, reject) => {
       execFile('git', ['show', `HEAD:${path.relative(
         vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '.', specFile,
       )}`], { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath },
-      (err: any, stdout: string) => err ? reject(err) : resolve(stdout));
+      (err, stdout) => err ? reject(err) : resolve(stdout));
     });
     baselineHash = hashContent(baseContent);
   } catch {

@@ -841,7 +841,8 @@ def print_grades(files):
 def main():
     argv = sys.argv[1:]
     if "--version" in argv:
-        h = hashlib.sha256(open(__file__, "rb").read()).hexdigest()
+        with open(__file__, "rb") as source:
+            h = hashlib.sha256(source.read()).hexdigest()
         print(f"doc-style check version {VERSION}  sha256 {h}")
         # The published hash verifies the file AS FETCHED. Adoption then tells you to set
         # READING_GATE and possibly add an exemption, which changes the file, so a correctly
