@@ -1,72 +1,78 @@
 # Changelog
 
-All notable changes to Specter (CLI + VS Code extension) documented here. The project is pre-1.0; breaking changes go in MINOR releases per semver conventions for 0.x.
+This changelog covers the Specter CLI and VS Code extension. Add user-visible changes under `## [Unreleased]`. At release, rename that section to `## [X.Y.Z] - YYYY-MM-DD` and open a new Unreleased section.
 
-Unreleased changes accumulate under `## Unreleased`. Every user-visible change adds its entry in the same pull request. At release the heading becomes `## vX.Y.Z - YYYY-MM-DD` and a fresh empty `## Unreleased` opens above it.
+<!-- insert new changelog below this comment -->
 
----
+## [Unreleased]
 
-## Unreleased
+## [0.16.1] - 2026-12-14
 
----
+The CLI and VS Code extension both move to v0.16.1. You can now follow one acceptance criterion from its definition to its linked tests and run supported Go tests directly.
 
-## v0.16.1 - Unreleased
+### Action required
+
+- The extension defaults to CLI 0.16.1 and looks for versions from 0.16.1 up to, but excluding, 0.17.0. Action: update any older CLI pin or custom binary path for scoped commands. (spec-vscode AC-82 and AC-83) ([scoped actions](https://github.com/Hanalyx/specter/pull/205))
+
+- The pre-push hook blocks pushes when Git cannot find `specter` and checks remotes whose names start with a dash. Action: rerun `specter init --install-hook` and check Git's PATH. (spec-manifest C-22, AC-94 and AC-96) ([#194](https://github.com/Hanalyx/specter/pull/194))
+
+- `specter init` registers only specs under `settings.specs_dir` and warns about files outside it. Action: move any specs you want to register into that directory. (spec-manifest C-45, AC-92 through AC-95) ([#194](https://github.com/Hanalyx/specter/pull/194))
+
+- Source builds require Go 1.27.5 or newer. Action: update older build environments. ([#198](https://github.com/Hanalyx/specter/pull/198))
 
 ### Added
 
-- In VS Code, right-click a spec or AC in the Coverage sidebar to explain it, check its structure, inspect recorded test evidence, or run scoped sync. Choose **Run Linked Tests** to execute supported Go tests for that selection in a trusted workspace. The report includes the CLI exit code and JSON. ([scoped actions](https://github.com/Hanalyx/specter/commit/4e6e0b3))
+- `specter explain spec-coverage:AC-83` shows the criterion's definition, cited constraints and any source locations linked by implementation annotations. (spec-explain AC-25 and AC-26) ([#200](https://github.com/Hanalyx/specter/pull/200))
 
-- `specter coverage` and `specter sync` show how many critical Tier 1 criteria have linked tests and how many have a recorded pass. Both commands warn when a spec or manifest lowers the effective Tier 1 threshold below 100%. ([Tier 1 evidence](https://github.com/Hanalyx/specter/commit/3895ca3))
+- `specter check` accepts a spec or criterion ID and reports the structural verdict, cited constraints and number of tests run. (spec-check C-26, AC-88 through AC-92) ([#199](https://github.com/Hanalyx/specter/pull/199))
 
-- In VS Code, the Coverage sidebar, Insights, and Explorer tooltip show the CLI's critical Tier 1 counts and threshold warnings. CodeLens shows each measured Tier 1 criterion's recorded outcome, including when it has no recorded result. ([editor coverage](https://github.com/Hanalyx/specter/commit/8538da4))
+- `specter coverage` and `specter sync` accept a spec or criterion ID and show linked tests, recorded outcomes and the applicable verdict. (spec-coverage AC-105 through AC-107, spec-sync AC-31) ([#200](https://github.com/Hanalyx/specter/pull/200))
 
-- Run `specter coverage` or `specter sync` for one spec or acceptance criterion. For example, `specter coverage spec-coverage:AC-83 --json` shows the linked tests, recorded results, and applicable coverage verdict. `specter explain` now lists each cited constraint and any attributed source locations. ([source links](https://github.com/Hanalyx/specter/commit/0b64cfd), [coverage](https://github.com/Hanalyx/specter/commit/6eed31c))
+- `specter sync spec-coverage:AC-83 --run` runs linked Go tests and reports any wider execution. Skipped, failed, missing or incomplete runs cannot earn a fresh pass. (spec-sync AC-32 through AC-34) ([#200](https://github.com/Hanalyx/specter/pull/200))
 
-- Run `specter sync spec-coverage:AC-83 --run` to execute linked Go subtests. The report identifies which selected tests and wider tests actually ran. A skip, failure, missing target or incomplete run prevents a fresh pass. ([scoped sync](https://github.com/Hanalyx/specter/commit/48cb671))
+- In the VS Code Coverage sidebar, right-click a spec or criterion to explain, check or sync it, inspect coverage or run linked Go tests in a trusted workspace. (spec-vscode AC-120 and AC-121) ([#205](https://github.com/Hanalyx/specter/pull/205))
 
-- Save `specter doctor --json` before a migration and run `specter doctor --diff <baseline.json>` afterward. Text lists new and fixed findings and counts unchanged ones. JSON includes the unchanged list. ([doctor reports](https://github.com/Hanalyx/specter/commit/a7f4b17))
+- `coverage` and `sync` report critical Tier 1 criteria with linked tests separately from those with recorded passes. (spec-coverage AC-108, spec-sync AC-35) ([#204](https://github.com/Hanalyx/specter/pull/204))
 
-- Run `specter check <spec-id>` or `specter check <spec-id>:<ac-id>` to check one spec or acceptance criterion. Text and JSON show the requirement, its definition, the structural verdict, and the number of tests run. A selected criterion also lists the constraints it cites. (spec-check C-26, AC-88 through AC-92) ([47ef59f](https://github.com/Hanalyx/specter/commit/47ef59f44dd106fc32854e4cabd8eb8f3acb0f18))
+- VS Code shows Tier 1 counts and warnings in Coverage, Insights and Explorer. CodeLens shows each measured criterion's recorded outcome. (spec-vscode AC-118) ([#204](https://github.com/Hanalyx/specter/pull/204))
+
+- Save `specter doctor --json` before a migration. Run `specter doctor --diff baseline.json` to see new and fixed findings, or add `--json` to include unchanged findings. (spec-doctor AC-43 and AC-44) ([#200](https://github.com/Hanalyx/specter/pull/200))
 
 ### Changed
 
-- AI instructions generated by `specter init --ai` now tell assistants to find specs by ID under the configured specs directory. ([generated guides](https://github.com/Hanalyx/specter/commit/82dc855))
+- `coverage` and `sync` warn when the effective Tier 1 threshold falls below 100%. The warning leaves the gate verdict unchanged. (spec-coverage AC-109, spec-sync AC-35) ([#204](https://github.com/Hanalyx/specter/pull/204))
 
-- Building Specter from source requires Go 1.27.5 or newer. ([6c2181e](https://github.com/Hanalyx/specter/commit/6c2181e1e483c9a7a601a52fc9a613d9fe5b1d9c))
+- `specter init --ai` tells assistants to find specs by ID in the configured specs directory. (spec-manifest AC-103) ([#200](https://github.com/Hanalyx/specter/pull/200))
 
 ### Fixed
 
-- The VS Code Coverage sidebar now lists a test file under the AC that links it, including when its recorded result failed. ([criterion links](https://github.com/Hanalyx/specter/commit/4e90190))
+- The VS Code Coverage sidebar lists test files under the criteria they link to, including tests with recorded failures. (spec-vscode AC-119) ([#205](https://github.com/Hanalyx/specter/pull/205))
 
-- `specter doctor` and `specter init` now identify a parse error shared across files even when one file has more errors of another kind. ([drift detection](https://github.com/Hanalyx/specter/commit/f7cc3db))
+- `doctor` and `init` identify a parse error shared by all failing files even when one file has more errors of another kind. (spec-doctor AC-42, spec-manifest AC-102) ([#200](https://github.com/Hanalyx/specter/pull/200))
 
-- A missing dependency message now preserves the spec ID and suggests the configured specs directory, or the referencing file's directory in a workspace without a manifest. ([resolver hint](https://github.com/Hanalyx/specter/commit/12bb796))
+- Missing dependency hints preserve the entire spec ID and point to the configured specs directory or the referencing file's directory. (spec-resolve AC-27) ([#200](https://github.com/Hanalyx/specter/pull/200))
 
-- When a Go JUnit report identifies a failed or errored duplicate subtest and its original sibling, ingest keeps the failure. Strict coverage can now fail on a report that previously passed. (spec-ingest C-21, AC-55) ([588f130](https://github.com/Hanalyx/specter/commit/588f130a557ca37633a95dc97d68961b23c09277))
+- JUnit ingest retains a failed or errored duplicate Go subtest when the report identifies its original sibling. Strict coverage may now fail. (spec-ingest C-21, AC-55) ([#199](https://github.com/Hanalyx/specter/pull/199))
 
-- Spec discovery uses the directory containing `specter.yaml`. From a child directory, `parse`, `check`, `coverage`, `doctor` and `sync` find the same specs as at the root. (spec-manifest C-30, AC-101) ([699096d](https://github.com/Hanalyx/specter/commit/699096d3dbee97c85fd032e54cc2530a3f8d864a))
+- `ingest --go-test` records interrupted annotated tests as errored and warns once per interruption. Strict coverage may now fail. (spec-ingest C-24, AC-49 through AC-52) ([#194](https://github.com/Hanalyx/specter/pull/194))
 
-- `doctor --fix` leaves a spec unchanged and asks for a manual edit if removing `spec.trust_level` would change other YAML data. Dry runs report the same refusal. (spec-doctor AC-40 and AC-41) ([a7c71d2](https://github.com/Hanalyx/specter/commit/a7c71d204ae3c3022a1d6364e6a1726f65ca84be))
+- `parse`, `check`, `coverage`, `doctor` and `sync` discover the same specs from a child directory as from the manifest directory. (spec-manifest C-30, AC-101) ([#199](https://github.com/Hanalyx/specter/pull/199))
 
-- `specter init --install-hook` stops if the hooks directory or pre-push hook is a symlink. (spec-manifest C-22, AC-99) ([f448f3c](https://github.com/Hanalyx/specter/commit/f448f3ccf3df2c5cdd3591233c80e6dc610d9b9a))
+- `doctor --fix` requests a manual edit when removing `spec.trust_level` would alter other YAML data. Dry runs report the same refusal. (spec-doctor AC-40 and AC-41) ([#199](https://github.com/Hanalyx/specter/pull/199))
 
-- `specter init --install-hook` preserves user lines that mention a fence marker. Only complete shell marker lines delimit the managed region. (spec-manifest C-22, AC-100) ([683f165](https://github.com/Hanalyx/specter/commit/683f165e623f8f9864f8017d65bf4418453b0d7d))
+- `specter init --install-hook` refuses symlinked hooks and hook directories and preserves user lines that mention fence markers. (spec-manifest C-22, AC-99 and AC-100) ([#198](https://github.com/Hanalyx/specter/pull/198))
 
-- `specter init --refresh` preserves a custom domain's empty specs list when it updates the default domain. (spec-manifest C-17, AC-98) ([ce06124](https://github.com/Hanalyx/specter/commit/ce061247c1a1fdfcd043530407c84a539d600b5d))
+- `specter init --refresh` preserves declared thresholds, omitted settings and empty custom spec lists. Edit shared or anchored default domains by hand when refresh refuses the change. (spec-manifest C-17, AC-90, AC-91, AC-97 and AC-98) ([#194](https://github.com/Hanalyx/specter/pull/194))
 
-- The pre-push hook now blocks the push when `specter` is not on the PATH that git uses. In earlier releases the hook printed a notice and exited 0, so every push passed unchecked. This was common with version managers and GUI git clients. The hook now exits 1 and tells you how to fix the PATH and that `git push --no-verify` skips the check on purpose. A blocked check also exits at once, so your own lines after the `# specter:end` marker cannot turn a blocked push into a pass. The hook passes `--` before git's arguments, so a push to a remote whose name starts with `-`, such as `--help`, is checked like any other push. **Action:** If you installed the hook, run `specter init --install-hook` again. It replaces only the Specter region and keeps your own lines. See spec-manifest C-22, AC-94 and AC-96.
+- `explain` shortens long descriptions at character boundaries so multibyte text stays valid UTF-8. (spec-explain C-15, AC-22 and AC-23) ([#194](https://github.com/Hanalyx/specter/pull/194))
 
-- `ingest --go-test` now records an annotated Go test that started and never finished as `errored`. A package timeout, a panic in a background goroutine, `os.Exit` or a cut-off file used to leave no result, so a passing sibling for the same criterion kept it passed and `coverage --strict` exited 0 after a failed run. Each interrupted test counts once as scanned and gets one warning line on stderr. The exit code and the results file format do not change. See spec-ingest C-24 and AC-49 through AC-52.
-
-- `specter init` registers only specs under `settings.specs_dir`. In earlier releases it registered a spec at the workspace root that no later command read, so `check` reported that all 0 specs passed. Init now names each spec file outside the specs directory in a warning on stderr and leaves the file where it is. The warning writes the path as a quoted Go string, so a newline or escape sequence in a file name stays on one line and never reaches the terminal raw. See spec-manifest C-45 and AC-92 through AC-95.
-
-- `specter init --refresh` keeps declared settings as written. It dropped a declared `settings.coverage.tierN: 0`, which brought back the tier default, and it wrote `settings.strictness: threshold` into manifests that never declared it. Refresh now changes only the value of `domains.default.specs`. It keeps key order and comments elsewhere in the file and writes with the four-space indentation that `init` uses. A file with other indentation is reindented, one space is kept before each trailing comment, and a trailing comment after a `specs: [...]` list on one line is dropped. When `domains`, `domains.default` or `domains.default.specs` carries a YAML anchor or is an alias, refresh refuses with exit 1 and leaves the file unchanged, with or without `--dry-run`. Edit `domains.default.specs` by hand in that case. See spec-manifest C-17 and AC-90, AC-91 and AC-97.
-
-- `explain` now shortens long descriptions on a character boundary and counts its limits in characters. A cut inside a multi-byte character used to write invalid UTF-8 to stdout. See spec-explain C-15, AC-22 and AC-23.
+- The extension's development tools use patched versions of `cross-spawn`, `glob` and `minimatch`. ([#208](https://github.com/Hanalyx/specter/pull/208))
 
 ### Documentation
 
-- The schema reference and field help now describe `constraint.validation` as rule metadata. Specter checks the declaration's shape. No command applies the rule to example values. (spec-explain AC-24) ([8cecccc](https://github.com/Hanalyx/specter/commit/8cecccc8dc1faa1adee9c16ab8286a7149f61c13))
+- The schema reference and field help describe `constraint.validation` as metadata. Specter checks its shape without comparing example values. (spec-explain AC-24) ([#199](https://github.com/Hanalyx/specter/pull/199))
+
+- The exit code guide documents when commands return 1 for a general failure. ([#203](https://github.com/Hanalyx/specter/pull/203))
 
 ---
 
