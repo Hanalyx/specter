@@ -1,4 +1,6 @@
 """No network, installed publisher or credentials needed."""
+import gzip
+import io
 import json
 import tempfile
 import unittest
@@ -9,6 +11,7 @@ from unittest.mock import patch
 import marketplace as mp
 
 publish_command = mp.upload
+download = mp.download_digest
 
 
 class Marketplace(unittest.TestCase):
@@ -109,6 +112,12 @@ class Marketplace(unittest.TestCase):
         self.upload.assert_called_once()
 
     def test_verification(self):
+        package = self.path.read_bytes()
+        for headers, body in [({}, package), ({"Content-Encoding": "gzip"}, gzip.compress(package))]:
+            response = io.BytesIO(body)
+            response.headers = headers
+            with patch.object(mp.urllib.request, "urlopen", return_value=response):
+                self.assertEqual(download("0.16.1"), mp.digest(self.path))
         self.listing.side_effect = [self.old, self.new]
         self.run_helper("verify")
         self.listing.side_effect = None
