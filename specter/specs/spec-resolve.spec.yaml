@@ -1,6 +1,6 @@
 spec:
   id: spec-resolve
-  version: "1.6.0"
+  version: "1.7.0"
   status: approved
   tier: 1
 
@@ -94,7 +94,7 @@ spec:
       enforcement: warning
 
     - id: C-10
-      description: "MUST enrich dangling_reference diagnostics with: list of existing spec IDs, Levenshtein-distance closest match(es), and a suggested fix file path. Suggestions are ordered by edit distance, then by spec id for equal distance, and the list is the same on every run over the same input."
+      description: "MUST enrich dangling_reference diagnostics with: list of existing spec IDs, Levenshtein-distance closest match(es), and a suggested fix file path. The resolve command suggests <spec-id>.spec.yaml directly under the loaded manifest's specs directory. Without a manifest it suggests the referencing file's directory. Preserve every hyphen in the ID. Suggestions are ordered by edit distance, then by spec id for equal distance, and the list is the same on every run over the same input."
       type: technical
       enforcement: error
 
@@ -502,7 +502,25 @@ spec:
       references_constraints: [C-03, C-09, C-15]
       priority: high
 
+    - id: AC-27
+      description: The missing dependency hint names a usable file with the entire spec ID as its basename.
+      inputs:
+        missing_id: spec-session
+        command: specter resolve
+        layouts: [default manifest with nested referencing spec, custom manifest with nested referencing spec, no manifest with referencing spec in docs/specs]
+      expected_output:
+        suggested_paths: [specs/spec-session.spec.yaml, custom/spec-session.spec.yaml, docs/specs/spec-session.spec.yaml]
+        hint: "fix: create <suggested_path> with `id: spec-session`"
+        exit_code: 1
+      references_constraints: [C-10]
+      priority: high
+
   changelog:
+    - version: "1.7.0"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: minor
+      description: "Specify the missing dependency filename and its directory in AC-27."
     - version: "1.6.0"
       date: "2026-11-30"
       author: "specter-team"

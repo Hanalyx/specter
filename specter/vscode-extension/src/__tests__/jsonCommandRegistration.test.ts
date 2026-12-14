@@ -58,6 +58,11 @@ function projectDiagnostics(dir: string): string[] {
 
 // Expose the private reader only in this transpiled copy. Each probe receives
 // its own table and executes the production reader on the same wire document.
+// Client imports are resolved relative to client.ts by the real extension host.
+function clientRequire(id: string): unknown {
+  return id.startsWith('./') ? require(path.resolve(root, 'src', id)) : require(id);
+}
+
 function probe(register: boolean): unknown {
   const trailer = (register ? "Object.assign(ARRAY_FIELDS, { probe: [] });" : '') +
     '\nmodule.exports = jsonDocumentFrom("probe", \'{"label":"sample"}\');';
@@ -65,7 +70,7 @@ function probe(register: boolean): unknown {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
   const mod = { exports: {} };
-  vm.runInNewContext(js, { module: mod, exports: mod.exports, require });
+  vm.runInNewContext(js, { module: mod, exports: mod.exports, require: clientRequire });
   return mod.exports;
 }
 
@@ -148,7 +153,7 @@ function queuedClient(text: string) {
   const mod = { exports: {} as { SpecterClient: typeof SpecterClient } };
   vm.runInNewContext(js, {
     module: mod, exports: mod.exports, AbortController,
-    require: (id: string) => id === 'child_process' ? { execFile } : require(id),
+    require: (id: string) => id === 'child_process' ? { execFile } : clientRequire(id),
   });
   const client = new mod.exports.SpecterClient({
     binaryPath: 'specter', workspaceFolder: cwd, manifestPath: path.join(cwd, 'specter.yaml'),
@@ -246,11 +251,11 @@ describe('[spec-vscode/AC-117] JSON command registration', () => {
       fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
       expect(projectDiagnostics(dir)).toEqual([]);
       const { method } = jsonCommandSites(parse(source));
-      const extra = `probeCommand(signal: AbortSignal) { return this.${method.name.getText()}('explain', [], signal); }`;
+      const extra = `probeCommand(signal: AbortSignal) { return this.${method.name.getText()}('unregistered', [], signal); }`;
       const position = checkMethod(source).end;
       fs.writeFileSync(path.join(dir, 'src/client.ts'), source.slice(0, position) + extra + source.slice(position));
       expect(projectDiagnostics(dir)).toEqual([
-        expect.stringMatching(/^client\.ts:.*explain.*not assignable/i),
+        expect.stringMatching(/^client\.ts:.*unregistered.*not assignable/i),
       ]);
       const entry = commandTable(parse(source)).properties.find(p => p.name?.getText() === 'coverage' ||
         (p.name && ts.isStringLiteralLike(p.name) && p.name.text === 'coverage'));

@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.2.0"
+  version: "9.4.0"
   status: approved
   tier: 1
 
@@ -18,7 +18,7 @@ spec:
       - "spec-resolve.spec.yaml"
     assumptions:
       - "Input is a validated SpecGraph from spec-resolve"
-      - "Constraints with validation rules enable deterministic checking"
+      - "The parser checks the shape of constraint.validation. No command applies the rule to example values."
       - "Free-text constraints are checked by AI in a later phase"
 
   objective:
@@ -380,6 +380,28 @@ spec:
         path and OS error on stderr. In JSON, emit the normal check document with a
         discovery_error diagnostic at error severity whose message names the same path
         and cause. A partial input set cannot support a successful structural verdict.
+      type: technical
+      enforcement: error
+
+    - id: C-26
+      description: >-
+        check accepts one optional selector, a spec ID or spec-id:AC-id. Check the exact target
+        using the loaded workspace, including its transitive dependency graph. Report resolver errors
+        that prevent checking that target. A spec lookup reports the spec's structural diagnostics.
+        An AC lookup reports findings for that criterion and applicable spec-wide settings.
+        A different spec's independent errors, or another AC's findings, MUST NOT affect the
+        selected verdict. Keep the complete workspace symbol table for test annotation checks.
+        A failed discovery, parse or manifest load still prevents a clean result. Preserve the
+        existing flags, severity, summary and exit rules. Text identifies the selected scope;
+        JSON adds its literal selector as scope on successful and failed lookups.
+        Reject malformed or multiple operands and unknown targets. With no operand preserve
+        the workspace command and its output. For a unique target, show the criterion description
+        or spec objective, its workspace-relative file and the one-based line of its id declaration.
+        For a criterion, list its references_constraints in declaration order. Report the structural
+        verdict, findings, whether the target was found and dependencies resolved, which optional
+        checks ran, and how many tests this command executed (zero, including with --test).
+        A refusal before checking reports the stage reached and leaves unfinished checks unclaimed.
+        Expose the same facts as structured JSON alongside scope, diagnostics and summary.
       type: technical
       enforcement: error
 
@@ -2090,8 +2112,9 @@ spec:
         registration_variants: >-
           Use the t.Run as a plain statement; under if false; under if true;
           as defer t.Run(...); and as go t.Run(...). In the direct go case
-          create done := make(chan bool) before registration, defer close(done)
-          in the callback and wait on <-done in the parent. Separately put
+          use a receiver that forwards Run to testing.T.Run and signals the
+          parent after Run returns. Wait for that signal before returning from
+          TestExample so the runner can report the child result. Separately put
           t.Run inside go func() { t.Run(...); close(done) }() and wait on done.
           Also invoke a local helper run := func(f func()) { f() } with
           run(func() { t.Run(...) }). Retain the full literal name in each case.
@@ -2411,7 +2434,94 @@ spec:
       references_constraints: [C-10, C-23]
       priority: critical
 
+    - id: AC-88
+      description: Check one spec independently of a broken unrelated dependency and one AC independently of a sibling's vague example.
+      inputs:
+        workspace: Tier 1 alpha has concrete AC-01 and vague AC-02. Both cite C-01. Unrelated beta has a missing dependency.
+        flags: [--concrete]
+      expected_output:
+        alpha: only vague_criterion for AC-02; exit 1
+        alpha_AC_01: zero diagnostics and exit 0
+        alpha_AC_02: only vague_criterion for AC-02; exit 1
+        formats: both identify the exact scope and JSON summary counts its errors
+        no_operand: workspace resolver failure for beta, without a JSON scope
+      references_constraints: [C-26]
+      priority: high
+
+    - id: AC-89
+      description: A selected criterion reports a failing dependency reached through its spec and its parent's dependency.
+      inputs:
+        edges: [alpha requires middle, middle requires absent, unrelated requires elsewhere]
+        selector: alpha:AC-01
+      expected_output:
+        exit: 1
+        diagnostic: dangling_reference names middle and absent; scope identifies alpha:AC-01
+        unrelated_error_present: false
+      references_constraints: [C-26]
+      priority: high
+
+    - id: AC-90
+      description: Invalid selectors and an incomplete parse never fall back to checking the workspace.
+      inputs:
+        operands: [missing-spec, "alpha:AC-99", "alpha:", "alpha:AC-1", "alpha:AC-01:extra", "two separate operands"]
+        control: a valid selector with a syntactically broken spec file
+      expected_output:
+        exit: 1
+        lookup_failure: text and JSON identify the input and explain the unknown or invalid target
+        incomplete_graph: parse_error with selected scope
+      references_constraints: [C-26]
+      priority: high
+
+    - id: AC-91
+      description: Targeted test annotation checks attribute findings to their spec and criterion even when two specs use AC-01.
+      inputs:
+        workspace: alpha and beta each declare AC-01. Only beta's test has an unreachable annotation for AC-01.
+        flags: [--test, --strict]
+      expected_output:
+        alpha_AC_01: zero errors and exit 0
+        beta_AC_01: unreachable_annotation for beta and exit 1
+      references_constraints: [C-26]
+      priority: high
+
+    - id: AC-92
+      description: A scoped report shows what the selected requirement says, where it is defined, and what this check ran.
+      inputs:
+        fixture: alpha has a concrete AC-01 citing C-02 then C-01, a vague AC-02, and an annotated test.
+        selectors: ["alpha:AC-01", "alpha", "alpha:AC-02", "missing:AC-01"]
+        cases: [default, optional annotation and concrete checks, failing concrete check, missing dependency, unknown target, no operand]
+      expected_output:
+        target: exact selector, criterion description or spec objective, workspace-relative file and one-based id key line
+        references: the selected criterion's cited constraint IDs in order
+        result: completed checks report PASS or FAIL from the exit verdict and count all selected findings
+        evidence: report completed lookup and dependency resolution, name optional checks that ran, and zero tests executed
+        refusals: report structural check NOT RUN with the diagnostic, no successful unfinished stage and no invented source
+        formats: text and structured JSON agree; unscoped output is unchanged
+      references_constraints: [C-26]
+      priority: high
+
   changelog:
+    - version: "9.4.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Extend C-26 and add AC-92 for the selected target, structural verdict, and test execution count."
+
+    - version: "9.3.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Add C-26 and AC-88 through AC-91 for checking one spec or criterion with its dependency context."
+
+    - version: "9.2.2"
+      date: "2026-12-11"
+      author: specter-team
+      type: patch
+      description: Correct the assumption about constraint.validation. Only its shape is checked.
+    - version: "9.2.1"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: patch
+      description: "AC-73 waits for the concurrent Go subtest registration to finish. A callback can return before the runner reports its result."
     - version: "9.2.0"
       date: "2026-12-04"
       author: "specter-team"

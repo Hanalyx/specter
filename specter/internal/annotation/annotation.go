@@ -86,6 +86,12 @@ func Name(text string) Result {
 // GoName extracts pairs after removing canonical duplicate suffix chains at
 // slash segment ends. This projection never changes a runner's raw identity.
 func GoName(text string) Result {
+	return Name(GoBaseName(text))
+}
+
+// GoBaseName returns the full test name with canonical segment suffixes removed.
+// Ingest can use it to look up a sibling without discarding the rest of the path.
+func GoBaseName(text string) string {
 	segments := strings.Split(text, "/")
 	for i, segment := range segments {
 		for {
@@ -97,7 +103,7 @@ func GoName(text string) Result {
 		}
 		segments[i] = segment
 	}
-	return Name(strings.Join(segments, "/"))
+	return strings.Join(segments, "/")
 }
 
 func goDuplicateSuffix(digits string) bool {

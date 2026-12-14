@@ -16,6 +16,8 @@ import (
 
 // CheckDiagnostic represents an issue found during type-checking.
 type CheckDiagnostic struct {
+	// Internal ownership for scoped checks. Preserve the workspace diagnostic JSON.
+	subject        Target
 	Kind           string `json:"kind"`
 	Severity       string `json:"severity"`
 	Message        string `json:"message"`
@@ -27,6 +29,7 @@ type CheckDiagnostic struct {
 
 // CheckResult holds the outcome of all checks.
 type CheckResult struct {
+	Scope       *string           `json:"scope,omitempty"`
 	Diagnostics []CheckDiagnostic `json:"diagnostics"`
 	Summary     CheckSummary      `json:"summary"`
 }
@@ -39,6 +42,7 @@ type CheckSummary struct {
 
 // CheckOptions configures the check run.
 type CheckOptions struct {
+	Target       *Target
 	TierOverride int
 	// Strict upgrades warning and info diagnostics to error, per C-07, except
 	// the kinds nonPromotable names below.
@@ -118,6 +122,7 @@ func checkConcreteness(graph *resolver.SpecGraph, ids []string) []CheckDiagnosti
 				continue
 			}
 			diagnostics = append(diagnostics, CheckDiagnostic{
+				subject:  Target{SpecID: id, ACID: ac.ID},
 				Kind:     "vague_criterion",
 				Severity: severity,
 				Message: fmt.Sprintf("Criterion %s in %q carries neither inputs nor expected_output, so nothing states what it asserts",
@@ -218,6 +223,15 @@ func CheckSpecs(graph *resolver.SpecGraph, opts *CheckOptions) *CheckResult {
 	// the upgrade owns the complete set rather than whatever this function
 	// happened to produce.
 	diagnostics = append(diagnostics, opts.ExtraDiagnostics...)
+	if opts.Target != nil {
+		selected := diagnostics[:0]
+		for _, d := range diagnostics {
+			if opts.Target.includes(d) {
+				selected = append(selected, d)
+			}
+		}
+		diagnostics = selected
+	}
 
 	// C-07: strict mode, upgrade warnings and info to errors, except the kinds
 	// C-07 names as non-promotable. The exemptions live here rather than at the
@@ -362,6 +376,7 @@ func checkStructuralConflicts(graph *resolver.SpecGraph) []CheckDiagnostic {
 					// constraint make a heuristic fail a build.
 					severity := "info"
 					diagnostics = append(diagnostics, CheckDiagnostic{
+						subject:  Target{SpecID: downstream.Spec.ID, ACID: ac.ID},
 						Kind:     "structural_conflict",
 						Severity: severity,
 						Message:  fmt.Sprintf("Structural conflict: %q constraint %s requires %q but %q %s handles it as absent", upstream.Spec.ID, constraint.ID, subject, downstream.Spec.ID, ac.ID),

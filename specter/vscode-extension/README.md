@@ -54,7 +54,9 @@ Specter SDD surfaces both problems in the editor, continuously, as you work.
 
 ### Know what's covered without running a report
 
-A CodeLens above each requirement in your spec file tells you whether a test covers it: a check mark when at least one does, a slashed circle when none does. There are two states, not three. An earlier version of this page promised a gray "intentionally excluded" state, and spec-vscode 5.0.0 retracted it: `coverage --json` emits no such classification, so the extension has nothing to render it from. The Coverage sidebar shows the same two states as green and red icons, and the status bar shows the aggregate across all specs.
+A CodeLens above each measured requirement shows its coverage state. When the CLI supplies Tier 1 evidence, the lens also shows the result recorded for that criterion. In annotation mode you can see a covered check mark beside `no recorded result`.
+
+The Coverage sidebar and Insights show how many critical Tier 1 criteria have linked tests and how many have a recorded pass. For example, a spec can meet its 100% threshold with two linked critical criteria and zero recorded passes. If the effective threshold is below 100%, the warning names the setting that supplied it. Hover over the spec in Explorer for the same evidence. These views read the CLI report. Older CLI reports omit this evidence.
 
 ### Catch spec errors as you save
 
@@ -88,6 +90,24 @@ The first argument is the spec at a commit, tag or branch. The second is the fil
 ### Navigate specs like code
 
 Go-to-definition works on spec cross-references: jump from a `depends_on` reference to the target spec file, or from a constraint reference to the exact line where that constraint is declared.
+
+### Inspect or test one requirement
+
+Right-click a spec or acceptance criterion in the Coverage sidebar. From a spec editor, open **Specter: Inspect Spec or Criterion** in the Command Palette and choose the spec or AC. In a workspace with several folders, the picker identifies which folder owns each target.
+
+If a new spec has no sidebar row yet, or coverage stopped before measuring it, enter its exact spec ID or `spec-id:AC-id` for the owning folder.
+
+| Action | What you get |
+|---|---|
+| Explain | The definition, cited constraints, and any evidence that links the selected AC to an implementation location. |
+| Check | The structural verdict and diagnostics for the selection. |
+| Coverage | The linked tests, recorded outcomes, tested revisions when known, and gaps under the selected workspace's policy. |
+| Sync | Validation phases for the selection using available evidence. |
+| Run Linked Tests | A fresh scoped Sync in a trusted workspace. For supported Go tests, the report identifies the tests that ran and their outcomes. |
+
+The **Specter Scoped Reports** output channel shows the selector, folder, CLI exit code and full JSON report for a completed invocation. A nonzero exit can carry a diagnostic or a failed test. The four inspection actions execute zero tests. **Run Linked Tests** requests a fresh run.
+
+Expand a criterion in the sidebar to see its own linked test files, including a linked file whose test failed. An older CLI that supplies only a spec-wide file list cannot identify which criterion a file belongs to.
 
 ### See the full picture when something fails
 
@@ -155,9 +175,10 @@ The annotations are plain comments, no build step, no framework, works in any la
 
 | Command | What it does |
 |---|---|
-| `Specter: Open Insights Panel` | Plain-English health cards for all failing specs |
+| `Specter: Open Insights Panel` | Coverage findings and reported Tier 1 evidence |
 | `Specter: Copy Spec Context for AI` | Copy current spec as a structured AI prompt preamble |
-| `Specter: Run Sync` | Re-run the full coverage pipeline manually |
+| `Specter: Inspect Spec or Criterion` | Choose one spec or AC and an action for that selection. Requires a CLI with scoped report support. |
+| `Specter: Run Sync` | Refresh workspace coverage and the editor index across folders. |
 | `Specter: Run Reverse Compiler` | Generate draft specs from your source code |
 | `Specter: Add CLI to Shell PATH` | Install a copy of the CLI at `~/.specter/bin/specter` if none is there, and append `~/.specter/bin` to your shell rc file so `specter` works in external terminals. An existing file there is left alone. When you already have a working CLI on PATH, in the supported range or not, the command does nothing, so it never puts a copy ahead of yours. |
 | `Specter: Re-download CLI` | Force a fresh download of the extension's own CLI copy (recovery if it is broken). Your `~/.specter/bin/specter` is not touched. |

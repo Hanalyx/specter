@@ -246,3 +246,23 @@ func TestRenderAIInstructions_EveryInlineBodyNamesTheGenericGate(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-103
+func TestAIInstructionsLocateSpecByID(t *testing.T) {
+	t.Run("spec-manifest/AC-103/inline guides find and compare the governing spec", func(t *testing.T) {
+		for _, tool := range []string{"claude", "codex", "cursor", "copilot", "gemini"} {
+			body, err := RenderAIInstructions(tool, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"by its `id` under `settings.specs_dir`", "specter diff specs/<spec-id>.spec.yaml@<start-commit> specs/<spec-id>.spec.yaml --exit-code"} {
+				if !strings.Contains(body, want) {
+					t.Errorf("%s missing %q", tool, want)
+				}
+			}
+			if strings.Contains(body, "spec-<area>") {
+				t.Errorf("%s still prescribes the old filename", tool)
+			}
+		}
+	})
+}

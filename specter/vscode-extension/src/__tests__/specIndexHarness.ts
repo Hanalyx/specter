@@ -411,6 +411,12 @@ export class CliStandIn {
    */
   readonly overlaps: string[] = [];
 
+  private readonly selectedScripts = new Map<string, Answer>();
+
+  selectedReturns(cwd: string, verb: string, selector: string, stdout: string, exitCode: number): void {
+    this.selectedScripts.set(JSON.stringify([cwd, verb, selector]), { kind: 'exit', stdout, stderr: '', exitCode });
+  }
+
   private readonly coverageScripts = new Map<string, Answer>();
   private readonly parseScripts = new Map<string, Answer>();
   private readonly diffScripts = new Map<string, Answer>();
@@ -764,6 +770,12 @@ export class CliStandIn {
     const [command] = request.args;
     const json = request.args.includes('--json');
 
+    if (json) {
+      for (const arg of request.args.slice(1)) {
+        const answer = this.selectedScripts.get(JSON.stringify([request.cwd, command, arg]));
+        if (answer) return answer;
+      }
+    }
     if (command === 'coverage' && json) {
       request.command = 'coverage';
       return this.coverageScripts.get(request.cwd) ?? unrecognized('no coverage report is scripted for this directory');
@@ -1419,7 +1431,7 @@ export class HostStandIn {
   /** Every string handed to vscode.env.clipboard.writeText, in order. */
   readonly clipboard: string[] = [];
   /** Every webview panel created, in order. Tests read `webview.html`. */
-  readonly panels: Array<{ viewType: string; title: string; webview: { html: string } }> = [];
+  readonly panels: Array<{ viewType: string; title: string; dispose(): void; webview: { html: string } }> = [];
   readonly messages = { information: [] as string[], warning: [] as string[], error: [] as string[] };
   /**
    * Every showInformationMessage, showWarningMessage and showErrorMessage
@@ -1428,8 +1440,13 @@ export class HostStandIn {
    */
   readonly notifications: NotificationRecord[] = [];
   readonly outputLines: string[] = [];
+  readonly outputs = new Map<string, string[]>();
+  trusted = true;
+  readonly inputAnswers: Array<string | undefined> = [];
+  readonly pickChoices: Array<(items: Array<{ label: string; description?: string; detail?: string }>) => unknown> = [];
   /** Every status bar item created, in order. Tests read `text`. */
   readonly statusBarItems: StatusBarRecord[] = [];
+  readonly fileDecorations: Array<{ provideFileDecoration(uri: Uri): { tooltip: string } | undefined }> = [];
   /** Every tree view created or tree data provider registered, in order. */
   readonly treeViews: TreeViewRecord[] = [];
   /** Every decoration type created, in order. */
@@ -1817,11 +1834,19 @@ export class HostStandIn {
         get visibleTextEditors() {
           return host.visibleEditors;
         },
-        createOutputChannel: () => ({
-          appendLine: (line: string) => void host.outputLines.push(line),
-          show: () => undefined,
-          dispose: () => undefined,
-        }),
+        createOutputChannel: (name: string) => {
+          const lines: string[] = [];
+          host.outputs.set(name, lines);
+          return {
+            appendLine: (line: string) => { lines.push(line); host.outputLines.push(line); },
+            clear: () => { lines.length = 0; },
+            show: () => undefined,
+            dispose: () => undefined,
+          };
+        },
+        showInputBox: async () => host.inputAnswers.shift(),
+        showQuickPick: async (items: Array<{ label: string; description?: string; detail?: string }>) =>
+          host.pickChoices.shift()?.(items),
         showInformationMessage: message('information'),
         showWarningMessage: message('warning'),
         showErrorMessage: message('error'),
@@ -1857,15 +1882,20 @@ export class HostStandIn {
           host.decorationTypes.push(type);
           return type;
         },
-        registerFileDecorationProvider: () => disposable(),
+        registerFileDecorationProvider: (provider: typeof host.fileDecorations[number]) => {
+          host.fileDecorations.push(provider);
+          return disposable();
+        },
         createTerminal: () => ({ show: () => undefined, sendText: () => undefined, dispose: () => undefined }),
         createWebviewPanel: (viewType: string, title: string) => {
+          const closed = new EventEmitter<void>();
           const panel = {
             viewType,
             title,
             webview: { html: '', onDidReceiveMessage: quietEvent() },
             reveal: () => undefined,
-            dispose: () => undefined,
+            onDidDispose: closed.event,
+            dispose: () => { closed.fire(); closed.dispose(); },
           };
           host.panels.push(panel);
           return panel;
@@ -1876,6 +1906,7 @@ export class HostStandIn {
       },
 
       workspace: {
+        get isTrusted() { return host.trusted; },
         get workspaceFolders() {
           return host.folders.length > 0 ? host.folders : undefined;
         },
@@ -2203,6 +2234,12 @@ export interface EntryFixture {
   /** Relative to the CLI's directory, as the CLI writes it. Omit for an entry with no file. */
   specFile?: string;
   testFiles?: string[];
+  criteria?: Array<{
+    ac_id: string;
+    status: 'covered' | 'uncovered' | 'no_test';
+    result_status: string | null;
+    files: string[];
+  }>;
   /**
    * The criteria no test file annotates. Omit it when every uncovered
    * criterion is one of them, which is the tier 2 and tier 3 case. A tier 1
@@ -2232,6 +2269,7 @@ export function coverageEntry(e: EntryFixture): Record<string, unknown> {
     test_files: e.testFiles ?? [],
   };
   if (e.specFile !== undefined) entry.spec_file = e.specFile;
+  if (e.criteria !== undefined) entry.criteria = e.criteria;
   return entry;
 }
 

@@ -84,9 +84,19 @@ is joined only for the same raw package and test name. A failed duplicate
 therefore contributes failed evidence for the selected pair. The checker uses
 the same suffix rule for supported static Go names.
 
-For ingest, the Go suffix rule applies only to `--go-test`. JUnit from Go
-tools such as `gotestsum` still uses generic name rules. A failed suffixed
-duplicate can be dropped while an earlier passing result remains.
+JUnit first uses the ordinary name, classname and body rules. A failed or
+errored case can also take a pair from a sibling when all of these hold:
+
+- Its own rules found no pair.
+- Its suite declares a `go.version` property with a nonblank XML `value` attribute.
+- Another testcase in that suite has the same nonempty classname. Its raw
+  name matches the full name left after removing canonical Go suffixes, and
+  selects a whole pair under the ordinary name rules.
+
+Either case can appear first. Ingest keeps the duplicate's raw name and its
+failed or errored status. For example, a failing `TestDup/cart/AC-01#01` and a
+passing `TestDup/cart/AC-01` in that suite give `cart/AC-01` a failed result.
+A passing or skipped suffixed case cannot gain a pair this way.
 
 Ingest warns on stderr when a dropped JUnit name has a pair under Go name
 rules but none under generic name rules. A classname or body that retains
@@ -97,10 +107,8 @@ so control characters cannot add warning lines. Ingest shows the first five
 eligible occurrences per invocation, including repeated names and files,
 then reports how many warnings it omitted. Go input drops do not qualify.
 
-The warning exposes the risk; it does not recover a dropped failed JUnit
-duplicate. Results, counts, coverage and exit codes keep their existing
-behavior. Ingest the original `go test -json` output, or the output saved by
-`gotestsum --jsonfile`, with `--go-test` to retain those failures.
+For a case that still drops, ingest the original `go test -json` output or
+the output saved by `gotestsum --jsonfile` with `--go-test`.
 
 Body markers use the same prefixes and payload rules as source markers, but
 may occur anywhere in a line. A body line can contain multiple markers; each

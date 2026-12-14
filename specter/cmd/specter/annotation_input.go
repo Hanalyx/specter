@@ -30,6 +30,10 @@ func readAnnotationFile(path string) ([]byte, bool) {
 }
 
 func readBoundedAnnotationInput(path string) ([]byte, error) {
+	return readBoundedRegularFile(path, checker.MaxTestFileBytes)
+}
+
+func readBoundedRegularFile(path string, limit int64) ([]byte, error) {
 	file, err := openAnnotationInput(path, os.O_RDONLY|annotationNonblock)
 	if err != nil {
 		if pathErr, ok := err.(*os.PathError); ok {
@@ -37,6 +41,10 @@ func readBoundedAnnotationInput(path string) ([]byte, error) {
 		}
 		return nil, err
 	}
+	return readBoundedHandle(file, limit)
+}
+
+func readBoundedHandle(file annotationInput, limit int64) ([]byte, error) {
 	defer func() { _ = file.Close() }()
 
 	info, err := file.Stat()
@@ -46,7 +54,6 @@ func readBoundedAnnotationInput(path string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("is not a regular file")
 	}
-	const limit = checker.MaxTestFileBytes
 	if info.Size() > limit {
 		return nil, fmt.Errorf("exceeds %d byte limit (got %d bytes)", limit, info.Size())
 	}
@@ -54,7 +61,7 @@ func readBoundedAnnotationInput(path string) ([]byte, error) {
 	// Size can change after Stat. The extra byte distinguishes an exact fit
 	// from a growing file, whose prefix must never reach the scanner.
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
-	if len(data) > limit {
+	if int64(len(data)) > limit {
 		return nil, fmt.Errorf("exceeds %d byte limit (got at least %d bytes)", limit, len(data))
 	}
 	if err != nil {

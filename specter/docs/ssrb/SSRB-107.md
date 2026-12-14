@@ -1,8 +1,12 @@
 # SSRB-107: Keep, replace, or retire `constraint.validation`
 
-Status: ACCEPT (evidence policy). NEEDS-DESIGN (typed comparisons and validation retirement).
+| Decision | Status |
+|---|---|
+| Per-constraint evidence policy | ACCEPT. Shipped in v0.16.0. |
+| Retirement of `constraint.validation` | ACCEPT. Warn starting in v0.17.0 and remove in v1.0.0. |
+| Typed comparisons on criterion examples | Pending maintainer decision on the integer-bound design in section 6.1. |
 
-Decided: 2026-11-29 for the evidence policy.
+Decided: 2026-11-29 for the evidence policy and 2026-12-11 for validation retirement.
 Source: design review of `constraint.validation` before the schema lock
 
 ## 1. Request
@@ -23,7 +27,7 @@ Verdict: UNCLEAR for a new schema shape. Any project with mandatory constraints 
 
 The current schema accepts an optional object with three required members. The Go model preserves the operand as an open value. The reverse compiler emits the object, including numeric bounds captured as strings by the TypeScript adapter. A tighter rule would affect existing drafts, the parser, reverse output, serialized specs, editor tooling, the reference, AI templates, and fixtures. Adopter usage remains unknown.
 
-For a replacement, compare representative old specs and generated drafts with the proposed reader. A legacy rule describes a predicate. Neither its presence nor its absence records an author's evidence policy. Migration must preserve an omitted `evidence_required` unless the author makes a choice. For removal, SSRB-105 offers a precedent for a warning period and migration guidance. A removal plan would also need to retire the writer and preserve the author's intent before dropping the field. Neither path has an approved schedule.
+For a replacement, compare representative old specs and generated drafts with the proposed reader. A legacy rule describes a predicate. Neither its presence nor its absence records an author's evidence policy. Migration must preserve an omitted `evidence_required` unless the author makes a choice. For removal, SSRB-105 offers a precedent for a warning period and migration guidance. A removal plan would also need to retire the writer and preserve the author's intent before dropping the field. Section 7.1 records the approved schedule for retirement.
 
 Adding `evidence_required` and `evidence_waiver_reason` reaches the canonical schema, the Go model, the parser's diagnostics, the reference, AI templates, and fixtures. It also needs the per-constraint report as its reader. A field with no reader would enter the locked schema inert, which is the defect this brief exists to fix.
 
@@ -39,7 +43,7 @@ C-12 also shows the limit of any link-based report. No test asserts the byte cou
 
 Specter already records human sign-off on a criterion through `approval_gate` and `approval_date`. SSRB-098 rejected a per-criterion `status` field partly because it overlapped with those fields. Human review of a constraint uses that route first. A criterion names the reviewed obligation, cites the constraint, and carries the approval fields. The report can then say that AC-20 cites C-12 and records human approval on a given date. That statement is traceable. It does not make all of C-12 verified, because the other obligations still need their own evidence. `evidence_required` records an evidence policy for a constraint, not a sign-off, so it does not overlap with the approval fields. The candidate `outcome` names the behavior a criterion specifies, not where the criterion stands in review, so it does not repeat the lifecycle status SSRB-098 rejected.
 
-The spec parser already checks the shape of a validation declaration. It accepts several operand types without tying them to individual rules. The reference and schema description claim deterministic checking by `spec-check`. Correcting that claim is useful under every option.
+The spec parser already checks the shape of a validation declaration. It accepts several operand types without tying them to individual rules. The v0.16.0 reference and schema description claimed that `spec-check` evaluated those rules. The corrected reference and schema describe the shipped behavior. The parser checks the declaration’s shape. No command compares the example values.
 
 ## 6. Alternatives
 
@@ -142,12 +146,18 @@ For example, waiving runtime evidence for C-02's maximum of 20 would still leave
 
 **Retire the object.** Authors can state observable obligations in constraints and link focused criteria to them. A criterion can describe evidence such as a byte count in a warning or a read that must never occur. This approach relies on review to catch contradictions in examples.
 
-**Bind a typed predicate to a named example value.** Consider the predicate and the example it reads in the same decision. The existing `inputs` and `expected_output` maps can already contain integers. One candidate is to type only a value targeted by a predicate. Requiring a type declaration for every example key would have a wider migration cost. `comparison` is a working name for this candidate.
+### 6.1 Proposed first scope for typed examples
+
+**Maintainer disposition pending.** The proposal checks whether a written
+example agrees with an integer bound it cites. A developer or coding assistant
+can correct a contradictory example before it becomes a test expectation.
+The comparison applies only when the author declares `comparison` on a
+constraint. Specs that omit it keep their current behavior.
 
 | Candidate contract element | Requirement and rationale |
 |---|---|
 | Target | A top-level key in the citing criterion's `inputs` or `expected_output`. This gives the checker one value to inspect in each citing example. |
-| Operation and operand | A `type` plus inclusive `minimum` and `maximum`. An exact value uses equal bounds. String length would require its own operation and unit. |
+| Operation and operand | Set `type: integer` and at least one inclusive integer bound, `minimum` or `maximum`. With both present, the minimum must be at most the maximum. Reject an invalid declaration at parse time. |
 | Applicability | An optional `applies_to`, either `success` or `rejection`. Omitted, the comparison applies to every citing criterion. |
 | Check result | Distinguish a satisfied comparison, a violated comparison, an inapplicable comparison, and an example the checker cannot evaluate. A missing target or wrong type cannot establish satisfaction. |
 
@@ -219,7 +229,70 @@ The candidate rules behind those results:
 - **Two outcomes.** Start with `success` and `rejection`. Add a third when a real spec demonstrates the need.
 - **No applicable examples.** If every criterion citing C-02 is a rejection, the report shows that C-02's comparison has zero applicable examples. That is a gap even with no failed comparison.
 
-The feature checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
+The proposed rule checks supplied example values only. For `x = 3, y = 8`, C-01 and C-02 pass even though the arithmetic is wrong. The author still defines the input domain and the behavior outside it. Application tests supply runtime evidence.
+
+#### Proposed verdict and diagnostic
+
+For the doubling example, a reviewer who sees 22 can correct the expected
+value or ask the author to revise C-02. Text and JSON would report the same
+facts. These are proposed outputs for `specter check doubling:AC-01`.
+
+```text
+doubling:AC-01  C-02  violated
+expected_output.y  expected integer <= 20 inclusive  observed integer 22
+```
+
+```json
+{
+  "spec_id": "doubling",
+  "ac_id": "AC-01",
+  "constraint_id": "C-02",
+  "status": "violated",
+  "target": {"source": "expected_output", "key": "y"},
+  "expected": {"type": "integer", "maximum": 20},
+  "observed": {"present": true, "type": "integer", "value": 22}
+}
+```
+
+The proposed outcomes below assume the run has no other failures. An error
+makes `specter check` exit 1 and fails the check phase of `specter sync`
+with exit 1. A satisfied or inapplicable example adds no error. Successful
+example checks supply zero runtime test evidence.
+
+| Case | Report | Action |
+|---|---|---|
+| Applicable example at 20 or 20.0 | `satisfied` | Keep the boundary case. |
+| Applicable example at 22 | `violated`, error | Reconcile the example and the inclusive bound. |
+| Present value `"20"`, 20.5, or `null` | `unevaluable`, error, with the observed value, its type, and the expected type | Supply an integer or revise the bound's target. |
+| Key missing, including `yy` in place of `y` | `unevaluable`, error, with `observed: {"present": false}` | Fix the example or the target key. |
+| Citing AC omits its outcome and C-02 declares `applies_to: success` | `unevaluable`, error naming the missing `outcome` and required selector | Declare success or rejection. |
+| Rejection cites success-only C-02 | `inapplicable`, showing `applies_to: success` and `outcome: rejection` | Keep the citation. Rules for rejections still run. |
+| No AC cites C-02, or every citing AC declares an inapplicable outcome | `no_applicable_examples`, one constraint-level error with the spec, constraint, target and bound | Add an applicable example or revise the rule. |
+
+Check zero applicable examples once for a whole spec or workspace. Omit the AC
+ID on that constraint-level diagnostic. A selected rejection reports only its
+own inapplicable result. An undeclared outcome already has an error and cannot
+establish that every citing AC is inapplicable.
+
+**Decision requested.** Approve this scope for a separate implementation
+story, request a revision, or defer it. The recommendation is to defer coding
+until a reviewer supplies a real cited example with a bad expected value and
+identifies the correction the diagnostic would prompt. This proposal assigns
+no release date. On approval, amend `spec-parse`, `spec-check` and `spec-sync`,
+the embedded JSON Schema and Go types, the checker diagnostics, the CLI
+reference and the schema reference. Add parser, CLI and sync fixtures for the
+table, a spec without comparisons, an unscoped rule applied to both outcomes,
+and single-AC selection. Keep the existing coverage and recorded results
+unchanged when an example satisfies a bound.
+
+### 6.2 Deferred comparison forms
+
+The integer-bound proposal defers nested keys, conditions on other fields,
+exact scalar equality and field-to-field comparisons. The examples below
+explain why those cases need separate designs. The rating examples have the
+same successful outcome. A title with no reviews has a null rating. A title with
+zero-star reviews has a numeric zero. An outcome selector alone cannot express
+that distinction.
 
 **Compare two fields of one example.** Some constraints relate two values in the same example, so a constant bound cannot express them. Consider a separate grading spec whose C-01 reads "A submission passes if and only if its score meets or exceeds the pass mark." The pass mark varies by course, so each example supplies it.
 
@@ -310,11 +383,11 @@ The maintainer accepts the evidence policy in section 6. Ship the fields with or
 
 Exercise one constraint through omission, a waiver with its reason, and required evidence. An undated gated criterion appears as a missing approval in all three states. A missing run appears as a gap only when evidence is required. Each edit preserves the ordinary coverage verdict and exit code. For a required constraint with no citing criterion, the report lists one missing item with `kind: citation` and omits its `ac_id`.
 
-The typed comparison remains open, including the two successful outcomes in section 6. Section 7.1 records the separate recommendation on retiring `validation`.
+The maintainer has not decided the integer-bound proposal in section 6.1. Record the disposition and rationale here and in the index when decided. Section 6.2 defers the two-success rating case.
 
-### 7.1 Recommendation: retire `constraint.validation`
+### 7.1 Retirement of `constraint.validation`
 
-This is a recommendation for the maintainer's decision. It does not change the status above.
+On 2026-12-11 the maintainer approved deprecation in v0.17.0 and removal in v1.0.0. From v0.17.0 through the last pre-1.0 release, Specter will accept existing declarations and warn authors how to migrate.
 
 **The deciding question.** What can a reader reliably learn from `constraint.validation` that the constraint and its linked criteria do not already say? The object can preserve source details, but a reader cannot consistently interpret them without the original context. Running `specter reverse` on small synthetic Go, TypeScript, and Python sources shows why.
 
@@ -332,18 +405,16 @@ Authors can lose detail the object holds alone. Python `Field(min_length=8)` pro
 
 **Effect on existing specs.** Following SSRB-105, retire the object in two steps.
 
-1. **Deprecation release, to be selected by the maintainer: accept and warn.**
+1. **v0.17.0 begins the warning period.**
    - The parser still accepts the object and returns a warning for each affected constraint. The parser performs no I/O, so the CLI displays the warning, once per affected constraint. The warning gives the spec ID, the constraint ID, the field, the rule, the value, and the migration action, and says the object leaves the schema at v1.0.0.
    - An otherwise valid spec still exits 0. `specter parse --json` keeps the legacy object in its output and emits valid JSON.
-   - The schema description and the reference call the object deprecated and stop claiming that `spec-check` evaluates it. The `spec-check` assumption that validation rules enable deterministic checking is removed.
+   - The schema description and the reference add the deprecation notice to the corrected wording on shape validation. The reference correction and removal of the old `spec-check` assumption already landed on the v0.16.1 branch.
    - `specter reverse` stops writing the object. Each newly generated description preserves the field, the operand, and the exact operation, for example "Age MUST be greater than 17" for `gt=17` and "Age MUST be at least 17" for `gte=17`. Reverse still extracts the field, rule, and value, because gap detection matches on the field name.
 2. **v1.0.0: remove.** The object leaves the canonical schema and the Go model. A spec that still carries it fails to parse with a message that names `validation`, the constraint, and the fix, rather than a generic unknown-property error.
 
 - **Authored specs.** The author moves anything the object adds into the description, or into a criterion's example if a checker should read it. The warning shows the object's content, so nothing is lost silently. No automatic conversion is proposed, because `field` has no defined target.
 - **Generated specs.** A draft generated before the change becomes an authored spec once committed and follows the same path. Where its object leaves strictness or units ambiguous, such as `min: "17"`, the author consults the original source before rewriting the description. A draft generated after the change carries no object.
 - **Code and tests.** The change reaches the writer in `internal/reverse/reverse.go`, the enum check in `internal/schema/validate.go`, the parse hint in `internal/parser/humanize.go`, and the Go model. No parser fixture or reverse test asserts the emitted object today. New tests cover the warning, the description wording, and the removal message.
-
-**What the maintainer decides.** Whether to accept the retirement, and which release carries the warning. Accepting it does not decide the evidence policy or the typed comparison.
 
 ## 8. Reconsideration triggers
 

@@ -53,6 +53,7 @@ func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
 		if entry == nil {
 			// @ac after every test entry — no destination.
 			diags = append(diags, CheckDiagnostic{
+				subject:  Target{SpecID: specID, ACID: ac.id},
 				Kind:     "unreachable_annotation_unknown",
 				Severity: "warning",
 				Message:  formatUnknownMessage(path, ac.line, ac.id),
@@ -67,7 +68,7 @@ func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
 			continue
 		}
 		if verdict == ambiguous {
-			diags = append(diags, CheckDiagnostic{Kind: "unreachable_annotation_unknown", Severity: "warning", Message: formatUnknownMessage(path, ac.line, ac.id)})
+			diags = append(diags, CheckDiagnostic{subject: Target{SpecID: specID, ACID: ac.id}, Kind: "unreachable_annotation_unknown", Severity: "warning", Message: formatUnknownMessage(path, ac.line, ac.id)})
 			continue
 		}
 
@@ -76,6 +77,7 @@ func scanTsFile(path, content string, strictness string) []CheckDiagnostic {
 			continue
 		}
 		diags = append(diags, CheckDiagnostic{
+			subject:  Target{SpecID: specID, ACID: ac.id},
 			Kind:     "unreachable_annotation",
 			Severity: sev,
 			Message:  formatUnreachableMessage(path, ac.line, ac.id, specID),

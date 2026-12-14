@@ -166,6 +166,13 @@ type DomainCoverageEntry struct {
 	AvgCoverage float64 `json:"avg_coverage"`
 }
 
+// DeclaresTier1Threshold distinguishes an explicit Tier 1 setting, including
+// 0 or 100, from the default 100 returned for a workspace without a manifest.
+func (m *Manifest) DeclaresTier1Threshold() bool {
+	c := m.Settings.Coverage
+	return c.tier1Set || (c.Tier1 > 0 && c.Tier1 != 100)
+}
+
 // CoverageThresholds returns the coverage thresholds as a map for use by
 // checker and coverage packages.
 //

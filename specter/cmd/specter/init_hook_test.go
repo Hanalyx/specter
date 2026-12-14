@@ -132,3 +132,37 @@ func TestInitInstallHook_IdempotentReRun_PreservesOutOfFence(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-100
+func TestHookReinstallUsesWholeMarkerLines(t *testing.T) {
+	for _, tc := range []struct{ name, eol string }{{"LF", "\n"}, {"CRLF", "\r\n"}} {
+		t.Run("spec-manifest/AC-100/"+tc.name, func(t *testing.T) {
+			dir := setupHookDir(t)
+			path := filepath.Join(dir, ".git", "hooks", "pre-push")
+			const begin, end = "# specter:begin v1", "# specter:end"
+			prefix := strings.Join([]string{
+				"#!/bin/sh", "# user comment mentions " + begin,
+				"# preserve this comment", end + " is mentioned here", "",
+			}, tc.eol)
+			suffix := tc.eol + "# user's footer"
+			old := prefix + begin + tc.eol + "# old managed body" + tc.eol + end + suffix
+			if err := os.WriteFile(path, []byte(old), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if out, code := runCLI(t, dir, "init", "--install-hook"); code != 0 {
+				t.Fatalf("exit = %d: %s", code, out)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := string(data)
+			if !strings.HasPrefix(got, prefix+begin) || !strings.HasSuffix(got, end+suffix) || strings.Contains(got, "# old managed body") {
+				t.Fatalf("hook did not preserve user content and replace the old body:\n%s", got)
+			}
+			if n := strings.Count(got, "specter pre-push-check --"); n != 1 {
+				t.Errorf("new managed commands = %d, want 1", n)
+			}
+		})
+	}
+}

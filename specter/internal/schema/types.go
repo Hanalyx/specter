@@ -10,6 +10,7 @@ type SpecDocument struct {
 
 // SpecAST is the validated, typed representation of a .spec.yaml file.
 type SpecAST struct {
+	IDLine            int    `yaml:"-" json:"-"` // One-based YAML id key line, when parsed from source.
 	ID                string `yaml:"id" json:"id"`
 	Version           string `yaml:"version" json:"version"`
 	Title             string `yaml:"title,omitempty" json:"title,omitempty"`
@@ -75,6 +76,7 @@ type ErrorCase struct {
 }
 
 type AcceptanceCriterion struct {
+	IDLine                int                    `yaml:"-" json:"-"` // One-based YAML id key line, when parsed from source.
 	ID                    string                 `yaml:"id" json:"id"`
 	Description           string                 `yaml:"description" json:"description"`
 	Inputs                map[string]interface{} `yaml:"inputs,omitempty" json:"inputs,omitempty"`

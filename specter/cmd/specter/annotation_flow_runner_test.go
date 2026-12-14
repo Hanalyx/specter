@@ -34,6 +34,11 @@ func flowRunGo(t *testing.T, goBinary, dir string, vetOff bool, wantExit int, se
 	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != wantExit {
 		t.Fatalf("runner exit want %d: %v; stderr=%s stdout=%s", wantExit, err, stderr.String(), raw)
 	}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("go test exit=%d stderr=%s stdout=%s", cmd.ProcessState.ExitCode(), stderr.String(), raw)
+		}
+	})
 	if setupFailure && !bytes.Contains(raw, []byte("[setup failed]")) {
 		t.Errorf("expected declaration setup failure: %s stderr=%s", raw, stderr.String())
 	}

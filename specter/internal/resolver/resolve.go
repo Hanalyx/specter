@@ -66,6 +66,12 @@ type SpecInput struct {
 // C-07: Produces typed SpecGraph.
 // C-08: Pure function.
 func ResolveSpecs(inputs []SpecInput) *SpecGraph {
+	return ResolveSpecsInDir(inputs, "")
+}
+
+// ResolveSpecsInDir puts missing-spec hints under the workspace specs directory.
+// With no manifest, use the referencing file's directory.
+func ResolveSpecsInDir(inputs []SpecInput, specsDir string) *SpecGraph {
 	graph := &SpecGraph{
 		Nodes: make(map[string]*SpecNode),
 	}
@@ -115,7 +121,7 @@ func ResolveSpecs(inputs []SpecInput) *SpecGraph {
 					SpecID:           id,
 					MissingDep:       targetID,
 					Suggestions:      suggestions,
-					SuggestedFixPath: inferSpecFilePath(targetID),
+					SuggestedFixPath: missingSpecPath(specsDir, node.File, targetID),
 				}
 				graph.Diagnostics = append(graph.Diagnostics, d)
 				continue

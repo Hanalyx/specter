@@ -237,7 +237,7 @@
         },
         "validation": {
           "$ref": "#/$defs/constraint_validation",
-          "description": "Optional machine-readable validation rule. Enables deterministic checking by spec-check."
+          "description": "Optional rule metadata. The parser checks its shape. No command applies the rule to example values."
         }
       }
     },
@@ -257,7 +257,7 @@
           "description": "The type of validation rule."
         },
         "value": {
-          "description": "The value for the rule. Type depends on the rule type.",
+          "description": "The recorded operand. Each rule accepts any of the listed types.",
           "oneOf": [
             { "type": "string" },
             { "type": "number" },

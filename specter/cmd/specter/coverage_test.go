@@ -281,9 +281,9 @@ func TestCoverage_Table_SortsWorstFirst(t *testing.T) {
 
 		out, _ := runCLI(t, dir, "coverage", "--strictness", "annotation")
 
-		// The failing spec must appear before the complete spec in the output.
-		failingIdx := strings.Index(out, "failing-t2")
-		completeIdx := strings.Index(out, "complete-t1")
+		// A table row starts with its spec ID. Summary lines also name specs.
+		failingIdx := strings.Index(out, "\nfailing-t2 ")
+		completeIdx := strings.Index(out, "\ncomplete-t1 ")
 		if failingIdx < 0 || completeIdx < 0 {
 			t.Fatalf("both specs must appear in output; got:\n%s", out)
 		}

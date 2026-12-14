@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.6.0"
+  version: "4.18.0"
   status: draft
   tier: 2
 
@@ -127,7 +127,7 @@ spec:
       enforcement: error
 
     - id: C-17
-      description: "`specter init --refresh` MUST update only `domains.default.specs` in an existing `specter.yaml`, leaving every other manifest field untouched: `system`, `settings`, `settings.tier_overrides`, and any custom domains the operator declared (anything under `domains.*` that isn't `default`). Rationale: after adding new specs, the operator needs a deterministic, non-destructive way to refresh the manifest; `--force` rewrites everything, losing manual configuration."
+      description: "`specter init --refresh` MUST update only `domains.default.specs` in an existing `specter.yaml`, leaving every other manifest field untouched: `system`, `settings`, `settings.tier_overrides`, and any custom domains the operator declared (anything under `domains.*` that isn't `default`). Untouched means each of those fields parses to the same YAML value before and after the refresh. A key the file declares stays with its value, even when the value is zero or equals the default. A key the file does not declare is not added, so a default applied at parse time, such as the C-24 `threshold` for `settings.strictness`, is never written back. A declared `settings.coverage.tierN: 0` is load-bearing because spec-coverage C-36 makes a declared zero mean zero. When `domains`, `domains.default` or `domains.default.specs` carries a YAML anchor or is an alias, `init --refresh` MUST refuse, with or without `--dry-run`: exit 1, write nothing to stdout, leave `specter.yaml` byte-unchanged, and write one stderr line, `error: specter.yaml uses a YAML anchor or alias at <path>; refresh cannot edit it safely, so edit domains.default.specs by hand`, where `<path>` is the first of those three keys, in that order, that carries one. Anchors and aliases elsewhere in the file do not block a refresh. Editing a shared node changed every domain that aliased it, so a refresh rewrote a custom domain, and the next refresh emptied both. Replacing an anchored list left its aliases pointing at nothing, and the written manifest no longer parsed. Rationale: after adding new specs, the operator needs a deterministic, non-destructive way to refresh the manifest; `--force` rewrites everything, losing manual configuration."
       type: business
       enforcement: error
 
@@ -152,7 +152,7 @@ spec:
       enforcement: error
 
     - id: C-22
-      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line."
+      description: "`specter init --install-hook` MUST write a `.git/hooks/pre-push` shell script (mode 0755) that blocks pushes whose diff changes implementation files but carries no annotation delta as defined by C-42. The hook MUST exit 0 on changes that include either an annotation delta or only doc/spec/test files; MUST exit non-zero with a clear message otherwise; and MUST be bypassable via `git push --no-verify`. Install MUST refuse a symlink at .git/hooks or .git/hooks/pre-push and name that path on stderr. It MUST write the complete executable hook before replacing the prior file, so a failed write leaves the prior hook intact. The hook script body is wrapped in shell-comment markers `# specter:begin v1` / `# specter:end` (HTML-comment markers would be invalid shell syntax — `<!--` parses as a redirection token), and re-runs replace only the fenced region. Only whole marker lines delimit the region, with LF or CRLF line endings or a final marker at end of file. Text outside the region stays byte-for-byte intact. The installed hook MUST parse cleanly under `sh -n`. Which changed files count as implementation changes is decided by C-37, by content and not by name alone. The block message MUST escape filenames as classify text does, using the contents of a Go double-quoted string literal without its enclosing quotes. Apply this rule to the implementation file list and to each path and reason in a comparison failure so each entry occupies one line. When `command -v specter` fails under the PATH the hook runs with, the hook MUST fail closed: exit 1, write nothing to stdout, and write to stderr that `specter` was not found, how to fix it, and that `git push --no-verify` skips the hook on purpose. Re-running `init --install-hook` replaces the fenced region, so an installed hook with the old body gets the fail-closed body. Non-comment lines of the fenced body MUST NOT contain `eval` or a backquote, and the only parameter expansion is the quoted `\"$@\"`. When `specter pre-push-check` exits non-zero, the fenced body MUST exit 1 at once, from inside the fenced region, so a line after `# specter:end` cannot turn a blocked push into a pass. The hook MUST pass `--` before `\"$@\"`, so git's remote name and URL reach the check as operands even when a remote name starts with `-`. A remote named `--help` was parsed as the help flag, the check printed help and exited 0, and the push went through. Rationale: the hook exited 0 when the binary was missing, so a developer whose git PATH differs from the shell PATH, as with version managers and GUI clients, got a silent pass on every push. C-37 already fails closed when a file cannot be compared, and a missing binary is the same case one step earlier."
       type: technical
       enforcement: error
 
@@ -192,7 +192,7 @@ spec:
       enforcement: error
 
     - id: C-30
-      description: "`settings.specs_dir` MUST be a workspace-relative path that cannot escape the manifest's directory. ParseManifest MUST reject any of the following with a clear error naming the offending field and the offending value: (a) absolute paths (`filepath.IsAbs(s) == true`), including Windows drive-prefixed and UNC paths; (b) paths containing any `..` segment when split on the OS path separator (forward slash on Unix, backslash or forward slash on Windows); (c) values resolving to outside the manifest's containing directory after lexical cleaning. The empty value is treated as the default (`specs`) and is allowed. The check happens at parse time so every downstream consumer — `discoverSpecs`, `doctor --fix`, `coverage`, `sync` — inherits the guarantee without per-call validation. Rationale: v0.13 security audit H1 surfaced that `discoverSpecs` set `root = m.SpecsDir()` and called `filepath.Walk(root, ...)` with no boundary check; `doctor --fix` then wrote back to absolute paths returned by Walk. A malicious workspace dropping `specter.yaml` with `settings.specs_dir: /home/victim/private` could trigger arbitrary-file overwrite when the operator ran `doctor --fix`. Closing this at parse time is the smallest, most general fix."
+      description: "`settings.specs_dir` MUST be a workspace-relative path that cannot escape the manifest's directory. Spec discovery MUST resolve the configured directory and its exclusion patterns from the directory containing the loaded manifest, even when invoked from a subdirectory. ParseManifest MUST reject any of the following with a clear error naming the offending field and the offending value: (a) absolute paths (`filepath.IsAbs(s) == true`), including Windows drive-prefixed and UNC paths; (b) paths containing any `..` segment when split on the OS path separator (forward slash on Unix, backslash or forward slash on Windows); (c) values resolving to outside the manifest's containing directory after lexical cleaning. The empty value is treated as the default (`specs`) and is allowed. The check happens at parse time so every downstream consumer — `discoverSpecs`, `doctor --fix`, `coverage`, `sync` — inherits the guarantee without per-call validation. Rationale: v0.13 security audit H1 surfaced that `discoverSpecs` set `root = m.SpecsDir()` and called `filepath.Walk(root, ...)` with no boundary check; `doctor --fix` then wrote back to absolute paths returned by Walk. A malicious workspace dropping `specter.yaml` with `settings.specs_dir: /home/victim/private` could trigger arbitrary-file overwrite when the operator ran `doctor --fix`. Closing this at parse time is the smallest, most general fix."
       type: business
       enforcement: error
 
@@ -231,7 +231,7 @@ spec:
       type: technical
       enforcement: error
     - id: C-38
-      description: "Every inline instruction body that `init --ai <tool>` writes MUST give the agent a gate it can run in any project. This covers the claude body written when no `AGENTS.md` exists, and the codex, cursor, copilot and gemini bodies. The body MUST name these steps in working order. Before coding, the agent runs `specter check --concrete`. It reads each criterion's `inputs`, `expected_output` and `error_cases` in the spec file. It reads `specter explain annotation`, and it writes both parts on every test: the `// @spec` and `// @ac` source comments, and the pair in the runner output by Convention A or Convention B. `coverage --strict` reports an AC uncovered when either part is missing. To validate, it runs the project's own test command so that the command writes JUnit XML or `go test -json` output. It then runs `specter ingest --junit <file>` or `specter ingest --go-test <file>`, and then `specter coverage --strict`, whose exit 0 is the gate. Before declaring done, it runs `specter diff` against the spec as it stood before the work, with `--exit-code`. The body MUST NOT name a build target that exists only in Specter's own repository, such as `make dogfood-strict`. It MUST say that `specter.yaml` governs the gate and that, under a `settings.annotation` block, an AC with no test fails unless `permissive` is true. It MUST NOT name `settings.strictness`, which SSRB-104 deprecates. Each inline body MUST include a Go `t.Run` example. Every Go `t.Run` example in these bodies and in the companion `docs/GETTING_STARTED.md` instructions MUST separate the AC ID from a descriptive suffix with `/`, so real `go test -json` output retains the exact spec/AC pair and its passing or failing status through ingest. This rule also covers every project Markdown file outside the explicit exclusions in AC-82, at any depth, and instruction template strings in recursively discovered non-test *templates*.go files under internal/manifest/. In a Git checkout, discover tracked files and nonignored untracked files within the project root. Tracked files remain candidates even when an ignore rule matches them. Outside a Git checkout, recursively discover files within the project root. Apply the same explicit exclusions in both modes. Do not exclude a directory merely because its name starts with a dot. Report discovery or read errors; a failed Git inventory must not become an empty successful scan. Exclude CHANGELOG.md files, docs/archive/, local historical notes under docs/context/, local routing files AGENTS.md and CLAUDE.md, specs, and test fixtures; historical migration examples and intentional negative examples in specs or fixtures are not instructions to copy. A regression guard MUST discover these surfaces by directory and file kind, not a fixed list of example files. It MUST recognize Go t.Run name literals in plain Markdown and in raw or escaped Go template strings, including AC-NN placeholders and whitespace between t.Run, its opening parenthesis and the name literal. Its guard targets whitespace immediately after the AC token when a descriptive suffix follows; a name ending at the AC token remains valid. This includes schematic Go prompts after replacing only their ID placeholders with valid IDs. TypeScript it names and prose are outside this Go-specific rule. The examples follow the existing annotation grammar; this clause does not change that grammar or ingest behavior. Go rewrites spaces in test names as underscores, so a space immediately after the AC ID loses the pair. The `@AGENTS.md` import body of C-23 carries no steps of its own and is exempt. Rationale: an adopter's agent reads this file as its only instruction. The earlier body told it to run `make dogfood-strict`, which exists only in Specter's Makefile. It never said how test results reach `coverage --strict`, so an agent that followed it could not run the gate."
+      description: "Every inline instruction body that `init --ai <tool>` writes MUST give the agent a gate it can run in any project. This covers the claude body written when no `AGENTS.md` exists, and the codex, cursor, copilot and gemini bodies. The body MUST direct the agent to look up the spec by its id under settings.specs_dir, give specs/<spec-id>.spec.yaml as the usual path, and use that path in its diff example. The body MUST name these steps in working order. Before coding, the agent runs `specter check --concrete`. It reads each criterion's `inputs`, `expected_output` and `error_cases` in the spec file. It reads `specter explain annotation`, and it writes both parts on every test: the `// @spec` and `// @ac` source comments, and the pair in the runner output by Convention A or Convention B. `coverage --strict` reports an AC uncovered when either part is missing. To validate, it runs the project's own test command so that the command writes JUnit XML or `go test -json` output. It then runs `specter ingest --junit <file>` or `specter ingest --go-test <file>`, and then `specter coverage --strict`, whose exit 0 is the gate. Before declaring done, it runs `specter diff` against the spec as it stood before the work, with `--exit-code`. The body MUST NOT name a build target that exists only in Specter's own repository, such as `make dogfood-strict`. It MUST say that `specter.yaml` governs the gate and that, under a `settings.annotation` block, an AC with no test fails unless `permissive` is true. It MUST NOT name `settings.strictness`, which SSRB-104 deprecates. Each inline body MUST include a Go `t.Run` example. Every Go `t.Run` example in these bodies and in the companion `docs/GETTING_STARTED.md` instructions MUST separate the AC ID from a descriptive suffix with `/`, so real `go test -json` output retains the exact spec/AC pair and its passing or failing status through ingest. This rule also covers every project Markdown file outside the explicit exclusions in AC-82, at any depth, and instruction template strings in recursively discovered non-test *templates*.go files under internal/manifest/. In a Git checkout, discover tracked files and nonignored untracked files within the project root. Tracked files remain candidates even when an ignore rule matches them. Outside a Git checkout, recursively discover files within the project root. Apply the same explicit exclusions in both modes. Do not exclude a directory merely because its name starts with a dot. Report discovery or read errors; a failed Git inventory must not become an empty successful scan. Exclude CHANGELOG.md files, docs/archive/, local historical notes under docs/context/, local routing files AGENTS.md and CLAUDE.md, specs, and test fixtures; historical migration examples and intentional negative examples in specs or fixtures are not instructions to copy. A regression guard MUST discover these surfaces by directory and file kind, not a fixed list of example files. It MUST recognize Go t.Run name literals in plain Markdown and in raw or escaped Go template strings, including AC-NN placeholders and whitespace between t.Run, its opening parenthesis and the name literal. Its guard targets whitespace immediately after the AC token when a descriptive suffix follows; a name ending at the AC token remains valid. This includes schematic Go prompts after replacing only their ID placeholders with valid IDs. TypeScript it names and prose are outside this Go-specific rule. The examples follow the existing annotation grammar; this clause does not change that grammar or ingest behavior. Go rewrites spaces in test names as underscores, so a space immediately after the AC ID loses the pair. The `@AGENTS.md` import body of C-23 carries no steps of its own and is exempt. Rationale: an adopter's agent reads this file as its only instruction. The earlier body told it to run `make dogfood-strict`, which exists only in Specter's Makefile. It never said how test results reach `coverage --strict`, so an agent that followed it could not run the gate."
       type: technical
       enforcement: error
     - id: C-39
@@ -299,6 +299,32 @@ spec:
         For an explicit test glob, preserve readable matches under C-29 and AC-66;
         skip a directory that cannot be enumerated if settings.exclude matches it.
         An unreadable directory elsewhere in that glob walk still fails discovery.
+      type: technical
+      enforcement: error
+
+    - id: C-45
+      description: >-
+        `specter init` in scaffold mode MUST fill `domains.default.specs` only from spec files under
+        the directory that the manifest it writes names in `settings.specs_dir`, resolved against the
+        current directory. That is the directory every later command discovers specs in, so the
+        manifest and discovery count the same specs. A `.spec.yaml` file elsewhere under the current
+        directory MUST NOT be registered, parsed, or counted toward the C-16 drift description.
+        Instead init MUST write one line to stderr for each such file, sorted by the bytes of its
+        unquoted path, in the form
+        `warn: <quoted-path> is outside <specs_dir>/ and was not registered; move it into <specs_dir>/ to include it`.
+        The path is relative to the current directory with `/` separators. `<quoted-path>` is that
+        path as a Go double-quoted string literal, quotes included (strconv.Quote), the rule that
+        spec-ingest C-21 and C-24 use. A name that holds a newline or an escape sequence therefore
+        stays on one line and never reaches the terminal raw. A file under a sibling directory whose
+        name only starts with the specs directory's name, such as `specs-old/`, is outside it.
+        The search for these
+        files skips the directories that default spec discovery skips: the default
+        `settings.exclude` list, `testdata`, and `tests/fixtures`. Init never moves or copies a file.
+        The warnings do not change the exit code. Rationale: init walked the whole current
+        directory and registered a spec at the root, while discovery reads only `specs_dir`. The
+        manifest then named a spec that `check` never saw, and `check` reported that all 0 specs
+        passed with exit 0. The path is quoted because file names come from the repository: an
+        unquoted newline forged a second warning line, and an escape sequence reached the terminal.
       type: technical
       enforcement: error
 
@@ -1584,6 +1610,297 @@ spec:
       references_constraints: [C-25]
       priority: high
 
+    - id: AC-90
+      description: >-
+        Refresh keeps a declared zero coverage threshold and adds no threshold the manifest did not declare.
+      inputs:
+        workspace: "specs/pay.spec.yaml declares spec pay, Tier 2, approved, one criterion AC-01. No test files. .specter-results.json is {\"results\": []}."
+        manifests:
+          zero_only: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.coverage: {tier2: 0}"
+          zero_and_tier3: "The same, with settings.strictness: threshold and settings.coverage: {tier2: 0, tier3: 50}"
+          control_no_tier2: "The same, with settings.strictness: annotation and settings.coverage: {tier1: 100}"
+        command: "init --refresh, run once per manifest"
+        check_after_zero_only: "coverage --json"
+      expected_output:
+        refresh_exit_code: 0
+        default_specs_after: [pay]
+        settings_after_equals_settings_before: "true for all three manifests, comparing the parsed YAML mapping under settings"
+        zero_only_settings_after: {coverage: {tier2: 0}}
+        zero_and_tier3_coverage_after: {tier2: 0, tier3: 50}
+        control_no_tier2_coverage_after: {tier1: 100}
+        control_no_tier2_has_tier2_or_tier3_key: false
+        coverage_json_after_zero_only: {exit_code: 0, pay_threshold: 0, pay_passes_threshold: true}
+      references_constraints: [C-17]
+      priority: critical
+
+    - id: AC-91
+      description: >-
+        Refresh writes no settings.strictness key into a manifest that lacked one and keeps a declared one.
+      inputs:
+        workspace: "specs/pay.spec.yaml declares spec pay, Tier 2, approved, one criterion AC-01."
+        manifests:
+          no_strictness: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.coverage: {tier2: 0}"
+          block_no_strictness: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.annotation: {permissive: true}"
+          control_declared: "schema_version: 1, system.name sp92-ws, domains.default.specs: [], settings.strictness: annotation, settings.coverage: {tier1: 100}"
+        command: "init --refresh, run once per manifest"
+        check_after_block_no_strictness: "check"
+      expected_output:
+        refresh_exit_code: 0
+        no_strictness_has_strictness_key_after: false
+        block_no_strictness_has_strictness_key_after: false
+        block_no_strictness_annotation_after: {permissive: true}
+        control_declared_strictness_after: annotation
+        check_after_block_no_strictness: {exit_code: 0, stderr_contains_annotation_conflict: false}
+      references_constraints: [C-17]
+      priority: critical
+
+    - id: AC-92
+      description: >-
+        Init does not register a spec at the workspace root and names it instead. After the file
+        moves into specs/, refresh registers it and check finds it.
+      inputs:
+        workspace: "An empty directory outside any directory tree that holds a specter.yaml. Add pay.spec.yaml at its root: a valid spec with id pay, Tier 2, one criterion. No specs/ directory and no specter.yaml."
+        commands_in_order: ["init", "check", "mv pay.spec.yaml specs/", "init --refresh", "check"]
+      expected_output:
+        init_exit_code: 0
+        init_stdout_first_line: "Created specter.yaml with 0 spec(s) in system \"<directory name>\""
+        init_stderr_lines: ["warn: \"pay.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"]
+        manifest_default_specs_after_init: "absent or empty"
+        manifest_default_description_contains: "Add spec IDs"
+        manifest_default_description_contains_could_not_be_parsed: false
+        pay_spec_yaml_still_at_root_after_init: true
+        specs_dir_created: true
+        first_check: {exit_code: 0, stdout: "All 0 specs passed structural checks."}
+        refresh_default_specs: [pay]
+        second_check: {exit_code: 0, stdout: "All 1 specs passed structural checks."}
+      references_constraints: [C-45]
+      priority: high
+
+    - id: AC-93
+      description: >-
+        Init registers only specs under specs/ and names every other spec file outside the
+        skipped directories, whether or not it parses.
+      inputs:
+        workspace: "An empty directory outside any directory tree that holds a specter.yaml, with no specter.yaml. Each spec below is valid, Tier 2, with one criterion, unless noted."
+        files:
+          specs/pay.spec.yaml: "spec id pay"
+          ship.spec.yaml: "spec id ship"
+          docs/docs.spec.yaml: "spec id docs-spec"
+          broken.spec.yaml: "the text not: [valid, which is not valid YAML"
+          node_modules/x/nm.spec.yaml: "spec id nm-spec"
+          vendor/v.spec.yaml: "spec id vend-spec"
+          testdata/td.spec.yaml: "spec id td-spec"
+        commands_in_order: ["init", "check"]
+        control: "A second empty directory holding only specs/pay.spec.yaml. Run init there."
+      expected_output:
+        init_exit_code: 0
+        init_stdout_first_line: "Created specter.yaml with 1 spec(s) in system \"<directory name>\""
+        init_stdout_contains_could_not_be_parsed: false
+        init_stderr_lines_in_order:
+          - "warn: \"broken.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"docs/docs.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"ship.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+        manifest_default_specs: [pay]
+        check: {exit_code: 0, stdout: "All 1 specs passed structural checks."}
+        control: {init_exit_code: 0, init_stderr: "empty", manifest_default_specs: [pay]}
+      references_constraints: [C-45]
+      priority: high
+
+    - id: AC-94
+      description: >-
+        The installed pre-push hook blocks the push when specter is not on the PATH git uses,
+        and a reinstall gives an older hook the same behavior.
+      inputs:
+        workspace: "A git repository on branch main with a bare remote named origin and x.go committed and pushed. Run init --install-hook. Then commit a change to x.go with no annotation delta."
+        path_without_specter: "A directory holding only links to git and sh, used as the whole PATH"
+        path_with_specter: "The same directory plus a link to the built specter binary"
+        pushes_in_order:
+          - "git push origin main with path_with_specter"
+          - "git push origin main with path_without_specter"
+          - "git push --no-verify origin main with path_without_specter"
+        direct_run: "Run .git/hooks/pre-push origin <remote url> under sh with path_without_specter and empty stdin."
+        reinstall: >-
+          After the first init --install-hook and before any push, replace the fenced region of .git/hooks/pre-push with the old body, which on
+          the missing-binary branch prints a line ending in "skipping check" and runs exit 0. Add the line
+          echo user-before right after the shebang and echo user-after after the end marker. Run init --install-hook again.
+      expected_output:
+        push_exit_codes_in_order: [non-zero, non-zero, 0]
+        remote_main_after_second_push: "unchanged"
+        remote_main_after_third_push: "equals local HEAD"
+        direct_run: {exit_code: 1, stdout: "empty"}
+        direct_run_stderr_lines:
+          - "specter pre-push hook: 'specter' was not found on PATH; push blocked."
+          - "  Install Specter, or add the directory that holds it to the PATH that git uses, then push again."
+          - "  To skip this check on purpose, run: git push --no-verify"
+        hook_after_reinstall_contains_skipping_check: false
+        hook_after_reinstall_keeps_lines: ["echo user-before", "echo user-after"]
+        hook_mode: "0755"
+        sh_n_exit_code: 0
+        fenced_body_non_comment_lines: "No eval, no backquote, and no $ outside the token \"$@\"."
+      references_constraints: [C-22]
+      priority: critical
+
+    - id: AC-95
+      description: >-
+        Init quotes each outside path, keeps one warning line per file whatever the name holds,
+        sorts by path bytes, and treats a sibling directory that shares the specs prefix as outside.
+      inputs:
+        workspace: "An empty directory outside any directory tree that holds a specter.yaml, with no specter.yaml. Every file below is a copy of one valid Tier 2 spec with id pay."
+        files:
+          - "specs/pay.spec.yaml"
+          - "a/x.spec.yaml"
+          - "a-b.spec.yaml"
+          - "specs-old/y.spec.yaml"
+          - "A file at the root whose name is nl, a newline (U+000A), then warn: fake.spec.yaml"
+          - "A file at the root whose name is esc, ESC (U+001B), [2J, then .spec.yaml"
+        command: init
+      expected_output:
+        init_exit_code: 0
+        init_stdout_first_line: "Created specter.yaml with 1 spec(s) in system \"<directory name>\""
+        init_stderr_lines_in_order:
+          - "warn: \"a-b.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"a/x.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"esc\\x1b[2J.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"nl\\nwarn: fake.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+          - "warn: \"specs-old/y.spec.yaml\" is outside specs/ and was not registered; move it into specs/ to include it"
+        stderr_line_count: 5
+        stderr_contains_esc_byte_0x1b: false
+        manifest_default_specs: [pay]
+      references_constraints: [C-45]
+      priority: high
+
+    - id: AC-96
+      description: >-
+        The installed hook checks a push to a remote whose name looks like a flag, the same way it
+        checks a push to origin.
+      inputs:
+        workspace: >-
+          A git repository on branch main with x.go committed. One bare repository is added twice as a
+          remote, as origin and as --help (git remote add -- --help <path>). Push main to origin, run
+          init --install-hook, then commit a change to x.go with no annotation delta.
+        path: "A directory holding only links to git, sh and the built specter binary, used as the whole PATH"
+        pushes_in_order: ["git push origin main", "git push -- --help main"]
+        direct_run: >-
+          Run specter pre-push-check -- --help <remote path> with git's pre-push stdin line for the
+          change (refs/heads/main <local sha> refs/heads/main <remote sha>).
+      expected_output:
+        push_exit_codes_in_order: [non-zero, non-zero]
+        push_stderr_first_line_each: "specter pre-push: push blocked"
+        remote_main_after_each_push: "unchanged"
+        direct_run_exit_code: 1
+        hook_check_line_starts_with: "specter pre-push-check -- \"$@\""
+        direct_run_note: "This run already exits 1 on the current release. It guards that the check accepts -- before its operands."
+      references_constraints: [C-22]
+      priority: high
+
+    - id: AC-97
+      description: >-
+        Refresh refuses to edit a default domain that a YAML anchor or alias shares, and leaves the
+        file as it was. Anchors elsewhere do not block it.
+      inputs:
+        workspace: "specs/pay.spec.yaml declares pay and specs/auth1.spec.yaml declares auth1, both valid. Each manifest below starts with schema_version: 1 and system.name demo."
+        manifests:
+          anchored_default: "domains: {default: &d {specs: []}, auth: *d}"
+          alias_default: "domains: {auth: &a {specs: []}, default: *a}"
+          anchored_specs: "domains: {default: {specs: &s []}, auth: {specs: *s}}"
+          anchored_domains: "domains: &doms {default: {specs: []}}"
+          control_no_anchor: "domains: {default: {specs: []}, auth: {specs: [auth1]}}"
+          control_anchor_elsewhere: "domains: {default: {specs: []}}, settings: {coverage: &c {tier2: 0}}"
+        commands: ["init --refresh", "init --refresh --dry-run"]
+      expected_output:
+        refused_cases_each_command: {exit_code: 1, stdout: "empty", specter_yaml_byte_unchanged: true}
+        refused_stderr_line_by_case:
+          anchored_default: "error: specter.yaml uses a YAML anchor or alias at domains.default; refresh cannot edit it safely, so edit domains.default.specs by hand"
+          alias_default: "error: specter.yaml uses a YAML anchor or alias at domains.default; refresh cannot edit it safely, so edit domains.default.specs by hand"
+          anchored_specs: "error: specter.yaml uses a YAML anchor or alias at domains.default.specs; refresh cannot edit it safely, so edit domains.default.specs by hand"
+          anchored_domains: "error: specter.yaml uses a YAML anchor or alias at domains; refresh cannot edit it safely, so edit domains.default.specs by hand"
+        refused_stderr_line_count: 1
+        control_no_anchor_refresh: {exit_code: 0, stdout: "updated specter.yaml: +1 added, -0 removed", default_specs: [pay], auth_specs: [auth1]}
+        control_anchor_elsewhere_refresh: {exit_code: 0, stdout: "updated specter.yaml: +2 added, -0 removed", default_specs: [auth1, pay], settings_coverage: {tier2: 0}, check_exit_code: 0}
+      references_constraints: [C-17]
+      priority: high
+
+    - id: AC-98
+      description: Refresh keeps each custom domain as declared, including a specs key with an empty list.
+      inputs:
+        manifest_domains: {default: {specs: []}, other: {specs: []}, auth: {specs: [auth1]}}
+        discovered_specs: [pay, auth1]
+        command: init --refresh
+      expected_output:
+        exit_code: 0
+        parsed_domains: {default: {specs: [pay]}, other: {specs: []}, auth: {specs: [auth1]}}
+      references_constraints: [C-17, C-19]
+      priority: high
+
+    - id: AC-99
+      description: Hook installation refuses a linked hooks directory or hook file and leaves the link and its target as found.
+      inputs:
+        command: init --install-hook
+        refused: [linked hooks directory, linked pre-push file, dangling pre-push link]
+        control: regular hooks directory with a pre-push script containing a user line
+      expected_output:
+        refused_exit_code: 1
+        refused_stdout: empty
+        refused_stderr: names the linked path and says it is a symlink
+        link_and_target_unchanged: true
+        control_exit_code: 0
+        control_hook: contains the user line and the managed block, with mode 0755
+      references_constraints: [C-22]
+      priority: high
+
+    - id: AC-100
+      description: Hook reinstall replaces only the region bounded by two exact marker lines.
+      inputs:
+        command: init --install-hook
+        before: user comments mention both markers mid-line, followed by a genuine fence with an old body and a user footer
+        line_endings: [LF, CRLF]
+      expected_output:
+        exit_code: 0
+        user_prefix_and_footer_preserved_byte_for_byte: true
+        old_body_present: false
+        managed_body_count: 1
+      references_constraints: [C-22]
+      priority: high
+
+    - id: AC-101
+      description: Commands find the same specs from the manifest directory and from a child directory.
+      inputs:
+        settings: 'specs_dir: custom, exclude: ["custom/vendor*"]'
+        files: 'One valid spec in custom, an invalid spec in custom/vendor-copy, and another in sub/custom'
+        invocation_dirs: [".", "sub"]
+      expected_output:
+        parse: The same PASS line for the valid spec. Text diagnostics and JSON records name discovered specs relative to the manifest. Explicit file arguments keep their supplied paths.
+        check: One spec passes structural checks in both directories.
+        coverage: Both reports include the valid spec and no parse errors.
+        doctor: Both runs find one spec and report that it parses.
+        sync: Both parse phases pass with one spec.
+      references_constraints: [C-29, C-30]
+      priority: high
+
+    - id: AC-102
+      description: The drift note names the first pattern in report order that covers every failing spec when there are at least two.
+      inputs:
+        workspace: Two specs each have an extra field under spec. One also lacks status, tier and context.
+        control: Two failing specs have no shared error pattern.
+      expected_output:
+        shared_error: The note names additionalProperties at spec although required has more occurrences.
+        control: The command lists the patterns and omits the drift note.
+      references_constraints: [C-16]
+      priority: high
+
+    - id: AC-103
+      description: Every inline AI guide finds a spec by ID and shows a diff using the usual spec filename.
+      inputs:
+        tools: [claude, codex, cursor, copilot, gemini]
+        existing_agents_md: false
+      expected_output:
+        lookup: find the spec by its id under settings.specs_dir
+        usual_path: specs/<spec-id>.spec.yaml
+        command: specter diff specs/<spec-id>.spec.yaml@<start-commit> specs/<spec-id>.spec.yaml --exit-code
+        copilot_max_bytes: 4096
+      references_constraints: [C-38]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1596,6 +1913,71 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.18.0"
+      date: "2026-12-11"
+      author: "specter-team"
+      type: minor
+      description: "Teach AI assistants how to find and compare the governing spec in AC-103."
+    - version: "4.17.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: Check all error patterns for schema drift, keeping their existing report order.
+    - version: "4.16.1"
+      date: "2026-12-11"
+      author: specter-team
+      type: patch
+      description: Clarify the display path for discovered specs in parse text and JSON.
+    - version: "4.16.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: Anchor spec discovery and its exclusion paths to the manifest directory.
+    - version: "4.15.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Match hook fence markers as whole lines to preserve user comments on reinstall."
+    - version: "4.14.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Require the hook installer to refuse links and preserve existing user hooks on failure."
+    - version: "4.13.0"
+      date: "2026-12-11"
+      author: specter-team
+      type: minor
+      description: "Guard empty and populated custom domain lists on refresh."
+    - version: "4.12.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-17 now makes refresh refuse when domains, domains.default or domains.default.specs carries a YAML anchor or is an alias, leaving the file unchanged. AC-97 covers four shared shapes and two controls."
+    - version: "4.11.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-22 now states that a blocked check exits 1 from inside the fenced region and that the hook passes -- before \"$@\". AC-96 covers a push to a remote named --help."
+    - version: "4.10.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-45 now quotes the path in the init warning with Go string escaping, sorts by path bytes, and says a sibling directory such as specs-old/ is outside specs/. AC-92 and AC-93 now expect the quoted path. AC-95 covers a newline and an escape sequence in a name, the sort order, and the sibling directory."
+    - version: "4.9.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-22 now makes the pre-push hook fail closed when specter is not on the PATH git uses. AC-94 covers the push, the message, a reinstall over the old body, and the bypass."
+    - version: "4.8.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "Add C-45. Init registers only specs under settings.specs_dir and names each spec file it finds elsewhere instead of registering it. AC-92 and AC-93 cover it."
+    - version: "4.7.0"
+      date: "2026-12-08"
+      author: specter-team
+      type: minor
+      description: "C-17 now says what untouched means: a declared key keeps its value, even zero, and an undeclared key is not added. AC-90 covers a declared zero coverage threshold. AC-91 covers settings.strictness."
     - version: "4.6.0"
       date: "2026-12-03"
       author: specter-team

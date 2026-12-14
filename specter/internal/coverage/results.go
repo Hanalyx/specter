@@ -17,10 +17,11 @@ import (
 // ResultEntry records the outcome of a single AC in a specific spec.
 // Status (v1.9.0+) is the canonical field; Passed is derived for back-compat.
 type ResultEntry struct {
-	SpecID string `json:"spec_id"`
-	ACID   string `json:"ac_id"`
-	Status string `json:"status,omitempty"`
-	Passed bool   `json:"passed"`
+	SpecID         string `json:"spec_id"`
+	ACID           string `json:"ac_id"`
+	TestedRevision string `json:"tested_revision,omitempty"`
+	Status         string `json:"status,omitempty"`
+	Passed         bool   `json:"passed"`
 
 	// Stream names the body of evidence this entry came from. Optional, and
 	// an empty one reads as DefaultStream, so every file written before the
@@ -194,11 +195,11 @@ func statusRank(status string) int {
 	}
 }
 
-// entryStatus returns the canonical status of one entry, applying the C-21
+// StatusOf returns the canonical status of one entry, applying the C-21
 // derivation for entries that carry only the back-compat boolean. Entries that
 // came through ParseResultsFile already carry a status; entries built in
 // process may not.
-func entryStatus(r ResultEntry) string {
+func (r ResultEntry) StatusOf() string {
 	if r.Status != "" {
 		return r.Status
 	}
@@ -225,7 +226,7 @@ func (rf *ResultsFile) resolve(specID, acID string) (string, bool) {
 		if r.SpecID != specID || r.ACID != acID {
 			continue
 		}
-		s := entryStatus(r)
+		s := r.StatusOf()
 		// Invalid status strings share the failed rank. Break ties by value so
 		// publishing the merged status remains independent of input order.
 		if rank := statusRank(s); rank > worstRank || (rank == worstRank && s < worst) {

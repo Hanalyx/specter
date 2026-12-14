@@ -1,0 +1,67 @@
+{"Time":"2026-12-08T22:35:03.538298253-05:00","Action":"start","Package":"example.com/repro/a"}
+{"Time":"2026-12-08T22:35:03.538436652-05:00","Action":"start","Package":"example.com/repro/b"}
+{"Time":"2026-12-08T22:35:03.539470031-05:00","Action":"run","Package":"example.com/repro/b","Test":"TestB"}
+{"Time":"2026-12-08T22:35:03.539507439-05:00","Action":"output","Package":"example.com/repro/b","Test":"TestB","Output":"=== RUN   TestB\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.539523014-05:00","Action":"run","Package":"example.com/repro/b","Test":"TestB/demo-spec/AC-03/pass"}
+{"Time":"2026-12-08T22:35:03.539526174-05:00","Action":"output","Package":"example.com/repro/b","Test":"TestB/demo-spec/AC-03/pass","Output":"=== RUN   TestB/demo-spec/AC-03/pass\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.539531704-05:00","Action":"output","Package":"example.com/repro/b","Test":"TestB/demo-spec/AC-03/pass","Output":"--- PASS: TestB/demo-spec/AC-03/pass (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.539535894-05:00","Action":"pass","Package":"example.com/repro/b","Test":"TestB/demo-spec/AC-03/pass","Elapsed":0}
+{"Time":"2026-12-08T22:35:03.539542217-05:00","Action":"output","Package":"example.com/repro/b","Test":"TestB","Output":"--- PASS: TestB (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.539545274-05:00","Action":"pass","Package":"example.com/repro/b","Test":"TestB","Elapsed":0}
+{"Time":"2026-12-08T22:35:03.539548174-05:00","Action":"output","Package":"example.com/repro/b","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.539595514-05:00","Action":"run","Package":"example.com/repro/a","Test":"TestA"}
+{"Time":"2026-12-08T22:35:03.539608187-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA","Output":"=== RUN   TestA\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.539612802-05:00","Action":"run","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-01/pass"}
+{"Time":"2026-12-08T22:35:03.539615098-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-01/pass","Output":"=== RUN   TestA/demo-spec/AC-01/pass\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.53963042-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-01/pass","Output":"--- PASS: TestA/demo-spec/AC-01/pass (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.539635263-05:00","Action":"pass","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-01/pass","Elapsed":0}
+{"Time":"2026-12-08T22:35:03.539639042-05:00","Action":"run","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem"}
+{"Time":"2026-12-08T22:35:03.539641634-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"=== RUN   TestA/demo-spec/AC-02/problem\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:03.5397315-05:00","Action":"output","Package":"example.com/repro/b","Output":"ok  \texample.com/repro/b\t0.001s\n"}
+{"Time":"2026-12-08T22:35:03.539741299-05:00","Action":"pass","Package":"example.com/repro/b","Elapsed":0.001}
+{"Time":"2026-12-08T22:35:04.541713376-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"panic: test timed out after 1s\n"}
+{"Time":"2026-12-08T22:35:04.541755132-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\trunning tests:\n"}
+{"Time":"2026-12-08T22:35:04.54175965-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\t\tTestA (1s)\n"}
+{"Time":"2026-12-08T22:35:04.541763276-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\t\tTestA/demo-spec/AC-02/problem (1s)\n"}
+{"Time":"2026-12-08T22:35:04.54176664-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\n"}
+{"Time":"2026-12-08T22:35:04.541771636-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"goroutine 22 [running]:\n"}
+{"Time":"2026-12-08T22:35:04.541792441-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.(*M).startAlarm.func1()\n"}
+{"Time":"2026-12-08T22:35:04.541798854-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2959 +0x34a\n"}
+{"Time":"2026-12-08T22:35:04.541804668-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"created by time.goFunc\n"}
+{"Time":"2026-12-08T22:35:04.541810041-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttime/sleep.go:182 +0x2d\n"}
+{"Time":"2026-12-08T22:35:04.541814867-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\n"}
+{"Time":"2026-12-08T22:35:04.541819899-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"goroutine 1 [chan receive]:\n"}
+{"Time":"2026-12-08T22:35:04.541824344-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.(*T).Run(0x112e055e0008, {0x554346?, 0x112e05584aa0?}, 0x6d2358)\n"}
+{"Time":"2026-12-08T22:35:04.54182834-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2266 +0x4f2\n"}
+{"Time":"2026-12-08T22:35:04.541831518-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.runTests.func1(0x112e055e0008)\n"}
+{"Time":"2026-12-08T22:35:04.541834693-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2742 +0x37\n"}
+{"Time":"2026-12-08T22:35:04.541837769-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.tRunner(0x112e055e0008, 0x112e05584bc8)\n"}
+{"Time":"2026-12-08T22:35:04.541841347-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2193 +0xea\n"}
+{"Time":"2026-12-08T22:35:04.541844786-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.runTests({0x557574, 0x11}, {0x558012, 0x13}, 0x112e055b60a8, {0x6ec6c8, 0x1, 0x1}, {0xc2be50fa20289fb2, 0x3b9c9e20, ...})\n"}
+{"Time":"2026-12-08T22:35:04.541849782-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2740 +0x510\n"}
+{"Time":"2026-12-08T22:35:04.541852899-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.(*M).Run(0x112e055a41e0)\n"}
+{"Time":"2026-12-08T22:35:04.541855922-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2600 +0x6af\n"}
+{"Time":"2026-12-08T22:35:04.541858815-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"main.main()\n"}
+{"Time":"2026-12-08T22:35:04.54186273-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\t_testmain.go:46 +0x9b\n"}
+{"Time":"2026-12-08T22:35:04.541865534-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\n"}
+{"Time":"2026-12-08T22:35:04.541868597-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"goroutine 19 [chan receive]:\n"}
+{"Time":"2026-12-08T22:35:04.541871904-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.(*T).Run(0x112e055e0248, {0x5594a4?, 0x4ed993?}, 0x6d2408)\n"}
+{"Time":"2026-12-08T22:35:04.541887823-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2266 +0x4f2\n"}
+{"Time":"2026-12-08T22:35:04.541893334-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"example.com/repro/a.TestA(0x112e055e0248)\n"}
+{"Time":"2026-12-08T22:35:04.541896612-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\texample.com/repro/a/a_test.go:10 +0x48\n"}
+{"Time":"2026-12-08T22:35:04.541899878-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.tRunner(0x112e055e0248, 0x6d2358)\n"}
+{"Time":"2026-12-08T22:35:04.541902933-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2193 +0xea\n"}
+{"Time":"2026-12-08T22:35:04.541905988-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-12-08T22:35:04.54190988-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2258 +0x4d4\n"}
+{"Time":"2026-12-08T22:35:04.541912744-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\n"}
+{"Time":"2026-12-08T22:35:04.541915987-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"goroutine 21 [sleep]:\n"}
+{"Time":"2026-12-08T22:35:04.541919041-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"time.Sleep(0xb2d05e00)\n"}
+{"Time":"2026-12-08T22:35:04.541922116-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\truntime/time.go:368 +0x165\n"}
+{"Time":"2026-12-08T22:35:04.541925194-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"example.com/repro/a.TestA.func2(0x112e055e06c8?)\n"}
+{"Time":"2026-12-08T22:35:04.541928319-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\texample.com/repro/a/a_test.go:10 +0x18\n"}
+{"Time":"2026-12-08T22:35:04.541931392-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"testing.tRunner(0x112e055e06c8, 0x6d2408)\n"}
+{"Time":"2026-12-08T22:35:04.541934512-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2193 +0xea\n"}
+{"Time":"2026-12-08T22:35:04.541937536-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"created by testing.(*T).Run in goroutine 19\n"}
+{"Time":"2026-12-08T22:35:04.541941098-05:00","Action":"output","Package":"example.com/repro/a","Test":"TestA/demo-spec/AC-02/problem","Output":"\ttesting/testing.go:2258 +0x4d4\n"}
+{"Time":"2026-12-08T22:35:04.542374437-05:00","Action":"output","Package":"example.com/repro/a","Output":"FAIL\texample.com/repro/a\t1.004s\n","OutputType":"frame"}
+{"Time":"2026-12-08T22:35:04.542392465-05:00","Action":"fail","Package":"example.com/repro/a","Elapsed":1.004}

@@ -182,3 +182,27 @@ func TestInitAIClaude_WithAgentsMd_UsesImport(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-35
+func TestInitAIPreservesInlineMarkdownFences(t *testing.T) {
+	t.Run("spec-manifest/AC-35/inline HTML comments in user prose", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "AGENTS.md")
+		const prefix = "User introduction. <!-- specter:begin v1 -->"
+		const suffix = "<!-- specter:end --> User footer."
+		if err := os.WriteFile(path, []byte(prefix+"old instructions"+suffix), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if out, code := runCLI(t, dir, "init", "--ai", "codex"); code != 0 {
+			t.Fatalf("exit = %d: %s", code, out)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := string(b)
+		if !strings.HasPrefix(got, prefix) || !strings.HasSuffix(got, suffix) || strings.Contains(got, "old instructions") || !strings.Contains(got, "specter explain") {
+			t.Errorf("inline Markdown fence was not updated in place:\n%s", got)
+		}
+	})
+}
