@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.7.0"
+  version: "8.8.0"
   status: approved
   tier: 1
 
@@ -47,7 +47,7 @@ spec:
 
   constraints:
     - id: C-01
-      description: "MUST parse JUnit XML files following the de-facto Surefire schema (<testsuites><testsuite><testcase> with optional <failure>, <error>, <skipped> children). Match element names case-insensitively, including status children, system-out and suite properties. Preserve attributes and text so a tag variant cannot hide a failure or change an annotation. Supports multiple top-level testsuite elements."
+      description: "MUST parse JUnit XML files following the de-facto Surefire schema (<testsuites><testsuite><testcase> with optional <failure>, <error>, <skipped> children). Match element names case-insensitively, including status children, system-out and suite properties. Preserve attributes and text so a tag variant cannot hide a failure or change an annotation. Accept a testsuite root or a testsuites envelope with multiple suites. At every suite depth, count each direct testcase exactly once. Report each suite’s own cases first, then child suites in order. Keep sibling matching local to each suite. Return an error for incomplete XML instead of reporting partial success."
       type: technical
       enforcement: error
 
@@ -1585,7 +1585,24 @@ spec:
       references_constraints: [C-01, C-03, C-21]
       priority: critical
 
+    - id: AC-57
+      description: "A nested failure survives a passing sibling. A nested pass cannot mask a direct failure."
+      inputs:
+        nested: 'Under testsuites, place one passing demo-spec/AC-01 case in an outer suite and one failing case in its third or fourth suite level. Vary sibling order.'
+        bare: 'Use a testsuite root with one direct failure and a nested pass for the same AC.'
+        controls: 'Include mixed-case tags, deep nesting, repeated suites and a suite containing only a Go duplicate whose original is in another suite. Truncate an outer closing tag.'
+      expected_output:
+        verdict: 'Each pass and failure pair scans two cases and yields one failed AC. Both strict coverage and sync fail in text and JSON.'
+        isolation: 'Record direct cases before nested ones. Preserve all siblings in order. Drop the unmatched duplicate. Reject the truncated input without partial results.'
+      references_constraints: [C-01, C-03, C-21]
+      priority: critical
+
   changelog:
+    - version: "8.8.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Define traversal through nested JUnit suites in C-01. AC-57 covers failures, ordering and suite boundaries."
     - version: "8.7.0"
       date: "2026-12-16"
       author: specter-team
