@@ -216,6 +216,7 @@ func TestInitAIClaudeFallback(t *testing.T) {
 			"partial":  begin + "\nnotes",
 			"empty":    begin + "\n  \r\n" + end,
 			"reversed": end + "\nnotes\n" + begin,
+			"quoted":   "Use " + begin + " before the instructions and " + end + " after them.",
 		} {
 			t.Run(name, func(t *testing.T) {
 				dir := t.TempDir()
