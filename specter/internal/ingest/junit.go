@@ -5,24 +5,23 @@
 package ingest
 
 import (
+	"bytes"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/Hanalyx/specter/internal/annotation"
 )
 
-type junitSuite struct {
-	junitCases
-	Nested []junitCases `xml:"testsuite"`
+type junitCases struct {
+	TestCase   []junitTC
+	Properties []junitProperty
 }
 
-type junitCases struct {
-	TestCase   []junitTC `xml:"testcase"`
-	Properties []struct {
-		Name  string `xml:"name,attr"`
-		Value string `xml:"value,attr"`
-	} `xml:"properties>property"`
+type junitProperty struct {
+	Name  string `xml:"name,attr"`
+	Value string `xml:"value,attr"`
 }
 
 type junitTC struct {
@@ -55,27 +54,91 @@ func ParseJUnitStats(data []byte) (results []TestResult, scanned int, dropped []
 	return file.Results, file.Scanned(), file.DroppedTests, err
 }
 
+// junitTokens folds element names after the XML decoder has validated the
+// original start/end pair. Attributes and annotation text keep their case.
+type junitTokens struct{ source *xml.Decoder }
+
+func (j junitTokens) Token() (xml.Token, error) {
+	token, err := j.source.Token()
+	switch el := token.(type) {
+	case xml.StartElement:
+		el.Name.Local = strings.ToLower(el.Name.Local)
+		return el, nil
+	case xml.EndElement:
+		el.Name.Local = strings.ToLower(el.Name.Local)
+		return el, nil
+	}
+	return token, err
+}
+
 // ReadJUnitCases records the accepted and dropped names while selecting each case's pairs.
 func ReadJUnitCases(data []byte) (RunnerFile, error) {
-	var root struct {
-		XMLName xml.Name
-		junitCases
-		Suites []junitSuite `xml:"testsuite"`
-	}
-	if err := xml.Unmarshal(data, &root); err != nil {
+	decoder := xml.NewTokenDecoder(junitTokens{xml.NewDecoder(bytes.NewReader(data))})
+	suites, err := readJUnitSuites(decoder)
+	if err != nil {
 		return RunnerFile{}, fmt.Errorf("parse junit: %w", err)
 	}
 	var file RunnerFile
-	if root.XMLName.Local == "testsuite" || len(root.Suites) == 0 {
-		root.junitCases.record(&file)
-	}
-	for _, suite := range root.Suites {
-		suite.junitCases.record(&file)
-		for _, nested := range suite.Nested {
-			nested.record(&file)
-		}
+	for _, suite := range suites {
+		suite.record(&file)
 	}
 	return file, nil
+}
+
+// Store suites in opening order for parent-first reporting. Only the active
+// suite receives a case or property, even when a parent continues after a
+// child closes. Walk the XML iteratively so depth never consumes call frames.
+func readJUnitSuites(decoder *xml.Decoder) ([]*junitCases, error) {
+	var suites, active []*junitCases
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF && len(suites) > 0 && len(active) == 0 {
+			return suites, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch el := token.(type) {
+		case xml.StartElement:
+			if el.Name.Local == "testsuite" || el.Name.Local == "testsuites" {
+				suite := new(junitCases)
+				suites = append(suites, suite)
+				active = append(active, suite)
+				continue
+			}
+			if len(active) == 0 {
+				return nil, fmt.Errorf("unexpected root element %q", el.Name.Local)
+			}
+			if err := active[len(active)-1].readChild(decoder, el); err != nil {
+				return nil, err
+			}
+		case xml.EndElement:
+			active = active[:len(active)-1]
+		}
+	}
+}
+
+func (s *junitCases) readChild(decoder *xml.Decoder, start xml.StartElement) error {
+	switch start.Name.Local {
+	case "testcase":
+		var tc junitTC
+		if err := decoder.DecodeElement(&tc, &start); err != nil {
+			return err
+		}
+		s.TestCase = append(s.TestCase, tc)
+	case "properties":
+		var props struct {
+			Items []junitProperty `xml:"property"`
+		}
+		if err := decoder.DecodeElement(&props, &start); err != nil {
+			return err
+		}
+		s.Properties = append(s.Properties, props.Items...)
+	default:
+		// Ignore suite-level output and other metadata, including embedded tags.
+		return decoder.Skip()
+	}
+	return nil
 }
 
 type junitIdentity struct {
