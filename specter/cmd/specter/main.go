@@ -2501,15 +2501,18 @@ func runInitAI(tool string) error {
 		return errSilent
 	}
 
-	// AC-36: claude with existing AGENTS.md uses @AGENTS.md import instead of inlining.
-	hasAgentsMd := false
+	// Only import a team file that already contains the Specter guide.
+	importGuide, explainInline := false, false
 	if tool == "claude" {
-		if _, err := os.Stat("AGENTS.md"); err == nil {
-			hasAgentsMd = true
+		info, statErr := os.Lstat("AGENTS.md")
+		if statErr == nil && info.Mode().IsRegular() {
+			data, readErr := os.ReadFile("AGENTS.md")
+			importGuide = readErr == nil && manifest.HasAIGuide(string(data))
 		}
+		explainInline = !importGuide && !os.IsNotExist(statErr)
 	}
 
-	rendered, err := manifest.RenderAIInstructions(tool, hasAgentsMd)
+	rendered, err := manifest.RenderAIInstructions(tool, importGuide)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return errSilent
@@ -2520,6 +2523,9 @@ func runInitAI(tool string) error {
 	existing := ""
 	if data, err := os.ReadFile(target); err == nil {
 		existing = string(data)
+	} else if !os.IsNotExist(err) {
+		fmt.Fprintf(os.Stderr, "error reading %s: %v\n", target, err)
+		return errSilent
 	}
 	// Extract the body from the freshly-rendered template (which is fully
 	// fenced with markdown markers) and apply it via ReplaceFencedRegion to
@@ -2546,8 +2552,10 @@ func runInitAI(tool string) error {
 	}
 
 	fmt.Printf("Wrote %s instruction file at %s (%d bytes)\n", tool, target, len(final))
-	if tool == "claude" && hasAgentsMd {
+	if importGuide {
 		fmt.Println("Detected existing AGENTS.md — CLAUDE.md uses @AGENTS.md import to avoid duplicating the template.")
+	} else if explainInline {
+		fmt.Println("No usable Specter guide in AGENTS.md. Wrote inline instructions in CLAUDE.md.")
 	}
 	return nil
 }

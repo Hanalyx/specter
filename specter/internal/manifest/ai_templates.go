@@ -13,6 +13,7 @@ package manifest
 
 import (
 	"fmt"
+	"strings"
 )
 
 // AITargetPath maps each tool keyword to its on-disk instruction file path.
@@ -37,7 +38,7 @@ func AITargetPath(tool string) (string, error) {
 
 // AIInstructionBody returns the instruction template, the "project guide"
 // body that sits inside the fenced region for codex, cursor and gemini, and
-// for claude when no AGENTS.md is present.
+// for claude when AGENTS.md lacks a Specter guide.
 //
 // The body is about 100 lines. Anthropic's CLAUDE.md guidance suggests about
 // 80; the gate steps and the annotation rule cost the extra lines.
@@ -210,7 +211,7 @@ Reminder: read the spec before writing code. A test missing either part fails ` 
 }
 
 // aiClaudeImportBody returns the body Claude's CLAUDE.md uses when an
-// AGENTS.md is already present. Uses Claude's @AGENTS.md import directive
+// AGENTS.md already holds a guide. Uses Claude's @AGENTS.md import directive
 // to reference the canonical body without duplicating it.
 func aiClaudeImportBody() string {
 	return `@AGENTS.md
@@ -226,21 +227,31 @@ canonical project preflight, Convention A examples, and validation gate.)`
 // file; anything beyond is silently dropped, including load-bearing rules.
 const CopilotMaxBytes = 4096
 
+// HasAIGuide recognizes a complete, nonempty Specter instruction block.
+func HasAIGuide(text string) bool {
+	markers := MarkdownMarkers("v1")
+	_, rest, found := strings.Cut(text, markers.Begin)
+	if !found {
+		return false
+	}
+	body, _, closed := strings.Cut(rest, markers.End)
+	return closed && strings.TrimSpace(body) != "" && !strings.Contains(body, markers.Begin)
+}
+
 // RenderAIInstructions returns the full fenced-region body for one tool.
-// hasAgentsMd is consulted only for tool="claude" (AC-36): present means
-// emit the @AGENTS.md import; absent means inline the full body.
+// For Claude, importGuide selects the existing Specter guide in AGENTS.md.
 //
 // AC-33 guard: if the rendered copilot body exceeds CopilotMaxBytes, this
 // function returns an error rather than silently shipping a truncated file.
 // Future template growth must be paired with copilot-specific trimming.
-func RenderAIInstructions(tool string, hasAgentsMd bool) (string, error) {
+func RenderAIInstructions(tool string, importGuide bool) (string, error) {
 	if _, err := AITargetPath(tool); err != nil {
 		return "", err
 	}
 
 	var body string
 	switch {
-	case tool == "claude" && hasAgentsMd:
+	case tool == "claude" && importGuide:
 		body = aiClaudeImportBody()
 	case tool == "copilot":
 		body = aiCopilotBody()
