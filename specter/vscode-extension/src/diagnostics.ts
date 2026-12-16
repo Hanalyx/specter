@@ -60,7 +60,7 @@ export function buildDiagnostics(input: BuildDiagnosticsInput): ExtensionDiagnos
 
   for (const diag of input.checkDiagnostics ?? []) {
     result.push({
-      severity: diag.severity === 'error' ? 'error' : 'warning',
+      severity: diag.severity,
       source: 'specter',
       message: diag.message,
       // A check diagnostic carries no position, so every one lands at the
@@ -131,22 +131,64 @@ export interface DiagnosticStore {
   delete: (uri: string) => void;
 }
 
-/**
- * Wraps a VS-Code DiagnosticCollection (or any injectable store) and ensures
- * diagnostics are always replaced atomically — never appended.
- *
- * Passing an empty array deletes all diagnostics for that URI.
- */
+/** A workspace check can span many files, while a parse owns only one. */
 export class DiagnosticReplacer {
+  private readonly parsed = new Map<string, unknown[]>();
+  private checked = new Map<string, unknown[]>();
+
   constructor(private readonly store: DiagnosticStore) {}
 
   replace(uri: string, diagnostics: unknown[]): void {
-    if (diagnostics.length === 0) {
-      this.store.delete(uri);
-    } else {
-      this.store.set(uri, diagnostics);
-    }
+    this.setParse(uri, diagnostics);
+    this.publish(uri);
   }
+
+  replaceOnSave(uri: string, parsed: unknown[], checked: Map<string, unknown[]>): void {
+    const changed = new Set([uri, ...this.checked.keys(), ...checked.keys()]);
+    this.setParse(uri, parsed);
+    this.checked = checked;
+    for (const file of changed) this.publish(file);
+  }
+
+  remove(uri: string): void {
+    this.parsed.delete(uri);
+    this.checked.delete(uri);
+    this.store.delete(uri);
+  }
+
+  private setParse(uri: string, diagnostics: unknown[]): void {
+    if (diagnostics.length) this.parsed.set(uri, diagnostics);
+    else this.parsed.delete(uri);
+  }
+
+  private publish(uri: string): void {
+    const diagnostics = [...(this.parsed.get(uri) ?? []), ...(this.checked.get(uri) ?? [])];
+    if (diagnostics.length) this.store.set(uri, diagnostics);
+    else this.store.delete(uri);
+  }
+}
+
+/** Check JSON names the spec. Coverage supplies its normalized path. */
+export function checksByFile(
+  diagnostics: SpecterCheckDiagnostic[],
+  entries: ReadonlyArray<{ specID: string; specFile?: string }>,
+  manifest: string,
+): Map<string, ExtensionDiagnostic[]> {
+  const paths = new Map<string, string | undefined>();
+  for (const entry of entries) {
+    paths.set(entry.specID, paths.has(entry.specID) ? undefined : entry.specFile);
+  }
+  const grouped = new Map<string, ExtensionDiagnostic[]>();
+  for (const finding of diagnostics) {
+    const file = paths.get(finding.specID);
+    const target = file || manifest;
+    const batch = grouped.get(target) ?? [];
+    const [diagnostic] = buildDiagnostics({ parseErrors: [], checkDiagnostics: [finding] });
+    if (!file) diagnostic.message = `[Unresolved spec: ${finding.specID}] ${diagnostic.message}`;
+    batch.push(diagnostic);
+    grouped.set(target, batch);
+  }
+  return grouped;
 }
 
 // shouldRunCoverageForFile was removed in v1.7.0 (spec-vscode AC-55): it

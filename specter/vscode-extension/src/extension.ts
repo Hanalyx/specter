@@ -25,7 +25,7 @@ import {
   downloadChecksums,
   isBinaryFile,
 } from './binaryDiscovery';
-import { buildDiagnostics, buildCoverageParseDiagnostics, DiagnosticReplacer } from './diagnostics';
+import { checksByFile, buildDiagnostics, buildCoverageParseDiagnostics, DiagnosticReplacer } from './diagnostics';
 import { matchRemovedFieldDiagnostic, isLineSafeToDelete } from './quickFix';
 import {
   buildSpecCompletions,
@@ -1271,11 +1271,20 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
           client.check().catch(failedInvocation('check', doc.uri.fsPath)),
         ]);
 
-        const diags = buildDiagnostics({
-          parseErrors: parseResult.errors,
-          checkDiagnostics: checkResult.diagnostics,
-        });
-        replacer.replace(doc.uri.fsPath, diags.map(d => toVscodeDiagnostic(d)));
+        const owner = vscode.workspace.getWorkspaceFolder(doc.uri);
+        if (!owner) return;
+        const ownerKey = createClientKey(owner.uri.fsPath);
+        if (clients.get(ownerKey) !== client) return;
+        const parsed = buildDiagnostics({ parseErrors: parseResult.errors, checkDiagnostics: [] });
+        const checked = checksByFile(
+          checkResult.diagnostics, coverageReports.get(ownerKey)?.entries ?? [],
+          path.join(client.cliCwd, 'specter.yaml'),
+        );
+        replacer.replaceOnSave(
+          doc.uri.fsPath,
+          parsed.map(toVscodeDiagnostic),
+          new Map(Array.from(checked, ([file, list]) => [file, list.map(toVscodeDiagnostic)])),
+        );
 
         // AC-55: whole-report refresh for the saved file's folder — the
         // same ingestion path the initial activation load uses (path
@@ -1347,13 +1356,13 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
     vscode.workspace.onDidRenameFiles(e => {
       for (const { oldUri } of e.files) {
         const replacer = replacerForUri(oldUri);
-        replacer?.replace(oldUri.fsPath, []);
+        replacer?.remove(oldUri.fsPath);
       }
     }),
     vscode.workspace.onDidDeleteFiles(e => {
       for (const uri of e.files) {
         const replacer = replacerForUri(uri);
-        replacer?.replace(uri.fsPath, []);
+        replacer?.remove(uri.fsPath);
       }
     }),
   );
