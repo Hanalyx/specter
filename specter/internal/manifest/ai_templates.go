@@ -230,12 +230,13 @@ const CopilotMaxBytes = 4096
 // HasAIGuide recognizes a complete, nonempty Specter instruction block.
 func HasAIGuide(text string) bool {
 	markers := MarkdownMarkers("v1")
-	_, rest, found := strings.Cut(text, markers.Begin)
-	if !found {
+	start := markerLineIndex(text, markers.Begin)
+	end := markerLineIndex(text, markers.End)
+	if start < 0 || end <= start {
 		return false
 	}
-	body, _, closed := strings.Cut(rest, markers.End)
-	return closed && strings.TrimSpace(body) != "" && !strings.Contains(body, markers.Begin)
+	body := text[start+len(markers.Begin) : end]
+	return strings.TrimSpace(body) != "" && markerLineIndex(body, markers.Begin) < 0
 }
 
 // RenderAIInstructions returns the full fenced-region body for one tool.
