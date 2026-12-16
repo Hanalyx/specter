@@ -49,7 +49,7 @@ const issuesURL = "https://github.com/Hanalyx/specter/issues/new?template=bug_re
 
 const specFileExt = ".spec.yaml"
 
-var testFileExts = []string{".test.ts", ".test.js", ".test.py", "_test.go", "_test.py"}
+var testFileExts = []string{".test.ts", ".test.tsx", ".test.js", ".test.py", "_test.go", "_test.py"}
 
 var validSyncPhases = map[string]bool{"parse": true, "resolve": true, "check": true, "coverage": true}
 
