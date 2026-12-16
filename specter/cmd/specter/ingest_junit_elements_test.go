@@ -74,3 +74,20 @@ func checkJUnitGates(t *testing.T, doc string, failed bool) {
 		}
 	}
 }
+
+// @ac AC-57
+func TestJUnitNestedGates(t *testing.T) {
+	const pass = `<testcase name="demo-spec/AC-01/pass"/>`
+	const fail = `<testcase name="demo-spec/AC-01/fail"><failure/></testcase>`
+	const third = "<testsuite><testsuite>" + fail + "</testsuite></testsuite>"
+	const fourth = "<TestSuite>" + third + "</TestSuite>"
+	for _, tc := range []struct{ name, doc string }{
+		{"bare", "<testsuite>" + fail + "<testsuite>" + pass + "</testsuite></testsuite>"},
+		{"three levels", "<testsuites><testsuite>" + pass + third + "</testsuite></testsuites>"},
+		{"four levels", "<testsuites><testsuite>" + fourth + pass + "</testsuite></testsuites>"},
+		{"passing sibling first", "<testsuites><testsuite>" + pass + "</testsuite>" + fourth + "</testsuites>"},
+		{"passing sibling last", "<testsuites>" + fourth + "<testsuite>" + pass + "</testsuite></testsuites>"},
+	} {
+		t.Run("spec-ingest/AC-57/"+tc.name, func(t *testing.T) { checkJUnitGates(t, tc.doc, true) })
+	}
+}
