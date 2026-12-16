@@ -5,6 +5,7 @@
 package ingest
 
 import (
+	"bytes"
 	"encoding/xml"
 	"fmt"
 	"strings"
@@ -55,6 +56,23 @@ func ParseJUnitStats(data []byte) (results []TestResult, scanned int, dropped []
 	return file.Results, file.Scanned(), file.DroppedTests, err
 }
 
+// junitTokens folds element names after the XML decoder has validated the
+// original start/end pair. Attributes and annotation text keep their case.
+type junitTokens struct{ source *xml.Decoder }
+
+func (j junitTokens) Token() (xml.Token, error) {
+	token, err := j.source.Token()
+	switch el := token.(type) {
+	case xml.StartElement:
+		el.Name.Local = strings.ToLower(el.Name.Local)
+		return el, nil
+	case xml.EndElement:
+		el.Name.Local = strings.ToLower(el.Name.Local)
+		return el, nil
+	}
+	return token, err
+}
+
 // ReadJUnitCases records the accepted and dropped names while selecting each case's pairs.
 func ReadJUnitCases(data []byte) (RunnerFile, error) {
 	var root struct {
@@ -62,7 +80,8 @@ func ReadJUnitCases(data []byte) (RunnerFile, error) {
 		junitCases
 		Suites []junitSuite `xml:"testsuite"`
 	}
-	if err := xml.Unmarshal(data, &root); err != nil {
+	decoder := xml.NewTokenDecoder(junitTokens{xml.NewDecoder(bytes.NewReader(data))})
+	if err := decoder.Decode(&root); err != nil {
 		return RunnerFile{}, fmt.Errorf("parse junit: %w", err)
 	}
 	var file RunnerFile
