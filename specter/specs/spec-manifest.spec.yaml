@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.18.0"
+  version: "4.19.0"
   status: draft
   tier: 2
 
@@ -157,7 +157,7 @@ spec:
       enforcement: error
 
     - id: C-23
-      description: "`specter init --ai <tool>` MUST write a per-tool AI instruction file with a `<!-- specter:begin v1 --> ... <!-- specter:end -->` fenced region containing the instruction template whose content C-38 defines. The fenced region's tool-target path is: `claude` → `CLAUDE.md`, `codex` → `AGENTS.md`, `cursor` → `.cursor/rules/specter.md`, `copilot` → `.github/copilot-instructions.md` (body capped at 4KB), `gemini` → `GEMINI.md`. Re-runs MUST replace only the fenced region; out-of-fence content is preserved byte-for-byte. `--ai claude` checks for an existing `AGENTS.md` and writes `@AGENTS.md` import directive instead of inlining the body when one exists."
+      description: "`specter init --ai <tool>` MUST write a per-tool AI instruction file with a `<!-- specter:begin v1 --> ... <!-- specter:end -->` fenced region containing the instruction template whose content C-38 defines. The fenced region's tool-target path is: `claude` → `CLAUDE.md`, `codex` → `AGENTS.md`, `cursor` → `.cursor/rules/specter.md`, `copilot` → `.github/copilot-instructions.md` (body capped at 4KB), `gemini` → `GEMINI.md`. Re-runs MUST replace only the fenced region; out-of-fence content is preserved byte-for-byte. `--ai claude` MUST import `@AGENTS.md` only when that file has a complete v1 Specter fence with a nonblank body. Otherwise include the full guide and explain the fallback if the file exists."
       type: technical
       enforcement: error
 
@@ -657,9 +657,10 @@ spec:
       priority: critical
 
     - id: AC-36
-      description: "`specter init --ai claude` in a workspace where `AGENTS.md` already exists writes `CLAUDE.md` whose fenced body is `@AGENTS.md` (Claude's import directive) plus an empty `## Claude-specific notes` section, NOT the inline instruction body. This avoids duplicating the instruction template across both files."
+      description: "`specter init --ai claude` in a workspace where `AGENTS.md` carries the generated Specter guide writes `CLAUDE.md` whose fenced body is `@AGENTS.md` (Claude's import directive) plus an empty `## Claude-specific notes` section, NOT the inline instruction body. This avoids duplicating the instruction template across both files."
       inputs:
         workspace_has_agents_md: true
+        agents_md_source: specter init --ai codex
         command: "specter init --ai claude"
       expected_output:
         file_written: "CLAUDE.md"
@@ -1341,8 +1342,8 @@ spec:
         the fixture must print no runtime annotation markers. Also run the two
         space-form controls below through the same path for both outcomes. They
         yield no result entries. Their failing runs still exit 1, proving that
-        test failure alone does not preserve a pair. For claude with AGENTS.md
-        present, assert the import body contains @AGENTS.md and no Go t.Run
+        test failure alone does not preserve a pair. For claude with a Specter guide
+        in AGENTS.md, assert the import body contains @AGENTS.md and no Go t.Run
         example; it is exempt from the inline example requirement.
       inputs:
         inline_tools: [claude, codex, cursor, copilot, gemini]
@@ -1356,7 +1357,7 @@ spec:
         runner_command: "go test -count=1 -json ./..."
         ingest_command: "specter ingest --go-test <stream> --output <separate-results-file>"
         space_controls: ["spec-coverage/AC-19 failed result demotes all tiers", "spec-x/AC-01 ..."]
-        claude_import: "RenderAIInstructions(claude, true), or init --ai claude with AGENTS.md present"
+        claude_import: "RenderAIInstructions(claude, true), or init --ai claude with a Specter guide in AGENTS.md"
       expected_output:
         go_examples_per_inline_body: "at least one; every extracted name tested"
         slash_between_ac_and_suffix: true
@@ -1901,6 +1902,21 @@ spec:
       references_constraints: [C-38]
       priority: high
 
+    - id: AC-104
+      description: Claude gets the full instructions when AGENTS.md has no usable Specter guide.
+      inputs:
+        command: specter init --ai claude
+        agents_md_cases: [unrelated notes, incomplete fence, empty fence, reversed markers]
+      expected_output:
+        file_written: CLAUDE.md
+        inline_preflight: specter check --concrete
+        inline_gate: specter coverage --strict
+        fenced_body_omits_import: true
+        agents_md_unchanged: true
+        explains_fallback: true
+      references_constraints: [C-23, C-38]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1913,6 +1929,12 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.19.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Require a Specter guide before importing AGENTS.md for Claude."
+
     - version: "4.18.0"
       date: "2026-12-11"
       author: "specter-team"
