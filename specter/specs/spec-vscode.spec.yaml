@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "14.1.0"
+  version: "14.2.0"
   status: draft
   tier: 2
 
@@ -94,7 +94,7 @@ spec:
       enforcement: error
 
     - id: C-05
-      description: "MUST replace (not append) diagnostics atomically on each run. MUST delete diagnostics on file rename or delete. MUST maintain one DiagnosticCollection per workspace folder. Parse findings belong to the parsed file. Resolve workspace check findings by spec ID against the owning folder’s normalized coverage files. Report unresolved or ambiguous IDs on the folder’s manifest with the ID in the message. Preserve error, warning and info as Error, Warning and Information."
+      description: "Each successful run MUST replace its own diagnostics atomically per URI. A parse owns one file. Check and coverage each own their own findings across the folder. A coverage refresh MUST preserve check and parse findings, remove stale coverage errors and avoid duplicate reports of the same parse error. MUST delete diagnostics on file rename or delete. MUST maintain one DiagnosticCollection per workspace folder. Parse findings belong to the parsed file. Resolve workspace check findings by spec ID against the owning folder’s normalized coverage files. Report unresolved or ambiguous IDs on the folder’s manifest with the ID in the message. Preserve error, warning and info as Error, Warning and Information."
       type: technical
       enforcement: error
 
@@ -219,7 +219,7 @@ spec:
       enforcement: error
 
     - id: C-30
-      description: "Every invocation of the specter CLI that requests a machine-readable document with `--json` MUST use an invocation path that resolves on a non-zero process exit and hands the caller stdout, stderr, and the exit code. A non-zero exit MUST NOT by itself discard the document. The CLI exits non-zero whenever a run reports error-severity diagnostics, in JSON mode as well as text mode (spec-check C-14, spec-coverage C-29), so the workspace that most needs its diagnostics is the workspace whose exit code is non-zero. The rule covers every `--json` invocation the extension makes, currently `parse --json`, `check --json`, and `coverage --json`, and any added later. Invocations that read the exit code as their verdict instead of reading a document, such as the C-01 `--version` probe, are out of scope and MUST NOT be swept into this rule. The failure predicate is the absence of a parseable document, not the exit code. When stdout carries a document the client can parse, the invocation succeeded, and the document MUST be acted on rather than merely parsed: the diagnostics it reports MUST reach the per-folder DiagnosticCollection exactly as they would on a zero exit. When stdout carries no parseable document, at any exit code, the invocation failed: the client MUST route the failure to the Specter Output channel with a timestamp and context (C-26), MUST leave the existing diagnostics in place instead of replacing them with an empty set, and MUST NOT show a notification. An empty collection after a failed invocation asserts that the workspace has no problems, which is a false claim. This bounds C-05: a run that yields a parseable document replaces the collection atomically whatever its exit code, and an invocation that yields no parseable document is not such a run and MUST NOT touch the collection. A process that fails to spawn never produced a document and MUST take the same failure path; the tolerant invocation path MUST NOT absorb a spawn failure into a normal result. Deliberate cancellation through the C-18 AbortController on deactivation is not a failure and MUST NOT be reported as one. Ordinary error-severity diagnostics MUST stay silent beyond the Problems panel: no notification fires because a workspace has errors, since that would fire on every save in exactly the workspaces this rule serves. Rationale: the v0.14 `check --json` exit-code fix reached users while the client still rejected on a non-zero exit, so a workspace with one error-severity diagnostic lost its on-save diagnostics entirely, and an empty catch at the call site made the loss silent. The same defect is pre-armed on `parse --json` for when JSON parse exit status is fixed."
+      description: "Every invocation of the specter CLI that requests a machine-readable document with `--json` MUST use an invocation path that resolves on a non-zero process exit and hands the caller stdout, stderr, and the exit code. A non-zero exit MUST NOT by itself discard the document. The CLI exits non-zero whenever a run reports error-severity diagnostics, in JSON mode as well as text mode (spec-check C-14, spec-coverage C-29), so the workspace that most needs its diagnostics is the workspace whose exit code is non-zero. The rule covers every `--json` invocation the extension makes, currently `parse --json`, `check --json`, and `coverage --json`, and any added later. Invocations that read the exit code as their verdict instead of reading a document, such as the C-01 `--version` probe, are out of scope and MUST NOT be swept into this rule. The failure predicate is the absence of a parseable document, not the exit code. When stdout carries a document the client can parse, the invocation succeeded, and the document MUST be acted on rather than merely parsed: the diagnostics it reports MUST reach the per-folder DiagnosticCollection exactly as they would on a zero exit. When stdout carries no parseable document, at any exit code, the invocation failed: the client MUST route the failure to the Specter Output channel with a timestamp and context (C-26), MUST leave the existing diagnostics in place instead of replacing them with an empty set, and MUST NOT show a notification. An empty collection after a failed invocation asserts that the workspace has no problems, which is a false claim. This bounds C-05: a run that yields a parseable document replaces its own findings atomically per URI whatever its exit code, and an invocation that yields no parseable document is not such a run and MUST NOT touch the collection. A process that fails to spawn never produced a document and MUST take the same failure path; the tolerant invocation path MUST NOT absorb a spawn failure into a normal result. Deliberate cancellation through the C-18 AbortController on deactivation is not a failure and MUST NOT be reported as one. Ordinary error-severity diagnostics MUST stay silent beyond the Problems panel: no notification fires because a workspace has errors, since that would fire on every save in exactly the workspaces this rule serves. Rationale: the v0.14 `check --json` exit-code fix reached users while the client still rejected on a non-zero exit, so a workspace with one error-severity diagnostic lost its on-save diagnostics entirely, and an empty catch at the call site made the loss silent. The same defect is pre-armed on `parse --json` for when JSON parse exit status is fixed."
       type: technical
       enforcement: error
 
@@ -1598,7 +1598,7 @@ spec:
       priority: high
 
     - id: AC-34
-      description: "When `specter coverage --json` returns parseErrors, the extension pushes one VS Code diagnostic per error into the per-folder DiagnosticCollection (keyed by the absolute file URI after resolving relative CLI paths). VS Code's Problems panel shows one clickable entry per broken spec, positioned at the reported line/column, labelled with the error type prefix. Previously the Problems panel stayed empty even when the sidebar said '22 parse errors' — users could see there was a problem but not which files. The diagnostic collection is cleared before re-populating so stale errors don't accumulate across coverage runs."
+      description: "When `specter coverage --json` returns parseErrors, the extension pushes one VS Code diagnostic per error into the per-folder DiagnosticCollection (keyed by the absolute file URI after resolving relative CLI paths). VS Code's Problems panel shows one clickable entry per broken spec, positioned at the reported line/column, labelled with the error type prefix. Previously the Problems panel stayed empty even when the sidebar said '22 parse errors' — users could see there was a problem but not which files. Coverage replaces its prior entries without clearing the shared collection."
       inputs:
         folder_root: /ws/alpha
         parse_error_1: '{"file": "specs/a.spec.yaml", "path": "spec", "type": "required", "message": "Missing required field ''objective''. Add an objective block with a summary"}'
@@ -4056,6 +4056,19 @@ spec:
       references_constraints: [C-05, C-32]
       priority: high
 
+    - id: AC-123
+      description: >-
+        On save, check and coverage publish into the same folder collection.
+        Coverage refresh preserves check findings and replaces its own errors.
+      inputs:
+        save: "Save f1. Check reports an error on f1 and information on f3."
+        coverage: "One parse error at f3 and one at old, then a clean refresh."
+      expected_output:
+        first: "The error stays on f1. Both findings appear on f3 and the parse error appears on old."
+        second: "Only the check findings remain on f1 and f3. No entry remains on old."
+      references_constraints: [C-05, C-30]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -4077,6 +4090,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "14.2.0"
+      date: "2026-12-16"
+      author: "specter-team"
+      type: minor
+      description: "Define which findings each invocation owns in C-05, C-30, AC-34 and AC-123."
     - version: "14.1.0"
       date: "2026-12-16"
       author: "specter-team"
