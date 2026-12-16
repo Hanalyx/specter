@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.6.0"
+  version: "8.7.0"
   status: approved
   tier: 1
 
@@ -47,7 +47,7 @@ spec:
 
   constraints:
     - id: C-01
-      description: "MUST parse JUnit XML files following the de-facto Surefire schema (<testsuites><testsuite><testcase> with optional <failure>, <error>, <skipped> children). Case-insensitive tag matching. Supports multiple top-level testsuite elements."
+      description: "MUST parse JUnit XML files following the de-facto Surefire schema (<testsuites><testsuite><testcase> with optional <failure>, <error>, <skipped> children). Match element names case-insensitively, including status children, system-out and suite properties. Preserve attributes and text so a tag variant cannot hide a failure or change an annotation. Supports multiple top-level testsuite elements."
       type: technical
       enforcement: error
 
@@ -1573,7 +1573,24 @@ spec:
       references_constraints: [C-03, C-08, C-21]
       priority: critical
 
+    - id: AC-56
+      description: "Changing JUnit tag case preserves the scanned cases, AC links and outcomes. XML syntax must still be valid."
+      inputs:
+        junit: 'A TestSuites envelope with one TestSuite, two TestCase elements named demo-spec/AC-01, one passing and one with Failure, in either order.'
+        variants: 'Repeat with Error and Skipped, a System-Out annotation, mixed-case Properties and Property for a Go duplicate, and a mismatched closing tag.'
+        workspace: 'One Tier 1 AC with a matching test annotation. Compare strict coverage and sync in text and JSON with a passing control.'
+      expected_output:
+        result: 'Two scanned, zero dropped and one merged failed AC. Both gates fail. Two passes yield success.'
+        variants: 'Error and Skipped retain their lowercase semantics. Text and attribute values retain case. C-21 still applies. Reject malformed XML.'
+      references_constraints: [C-01, C-03, C-21]
+      priority: critical
+
   changelog:
+    - version: "8.7.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Clarify element matching under C-01. AC-56 checks status and annotation handling across JUnit tag variants."
     - version: "8.6.0"
       date: "2026-12-11"
       author: specter-team
