@@ -91,7 +91,7 @@ export interface CoverageDiagnosticsPerFile {
  * "[required] field objective is missing" reads cleanly in the UI.
  */
 export function buildCoverageParseDiagnostics(
-  parseErrors: CoverageParseError[] | undefined | null,
+  parseErrors: readonly CoverageParseError[] | undefined | null,
 ): CoverageDiagnosticsPerFile[] {
   if (!parseErrors || parseErrors.length === 0) return [];
 
@@ -126,24 +126,35 @@ export function buildCoverageParseDiagnostics(
 // AC-04: Atomic diagnostic replacement
 // ---------------------------------------------------------------------------
 
-export interface DiagnosticStore {
-  set: (uri: string, diagnostics: unknown[]) => void;
+export interface DiagnosticStore<T> {
+  set: (uri: string, diagnostics: T[]) => void;
   delete: (uri: string) => void;
 }
 
 /** A workspace check can span many files, while a parse owns only one. */
-export class DiagnosticReplacer {
-  private readonly parsed = new Map<string, unknown[]>();
-  private checked = new Map<string, unknown[]>();
+export class DiagnosticReplacer<T = unknown> {
+  private readonly parsed = new Map<string, T[]>();
+  private checked = new Map<string, T[]>();
 
-  constructor(private readonly store: DiagnosticStore) {}
+  private coverage = new Map<string, T[]>();
 
-  replace(uri: string, diagnostics: unknown[]): void {
+  constructor(
+    private readonly store: DiagnosticStore<T>,
+    private readonly sameParseError: (parsed: T, covered: T) => boolean = Object.is,
+  ) {}
+
+  replaceCoverage(next: Map<string, T[]>): void {
+    const changed = new Set([...this.coverage.keys(), ...next.keys()]);
+    this.coverage = next;
+    for (const file of changed) this.publish(file);
+  }
+
+  replace(uri: string, diagnostics: T[]): void {
     this.setParse(uri, diagnostics);
     this.publish(uri);
   }
 
-  replaceOnSave(uri: string, parsed: unknown[], checked: Map<string, unknown[]>): void {
+  replaceOnSave(uri: string, parsed: T[], checked: Map<string, T[]>): void {
     const changed = new Set([uri, ...this.checked.keys(), ...checked.keys()]);
     this.setParse(uri, parsed);
     this.checked = checked;
@@ -153,16 +164,23 @@ export class DiagnosticReplacer {
   remove(uri: string): void {
     this.parsed.delete(uri);
     this.checked.delete(uri);
+    this.coverage.delete(uri);
     this.store.delete(uri);
   }
 
-  private setParse(uri: string, diagnostics: unknown[]): void {
+  private setParse(uri: string, diagnostics: T[]): void {
     if (diagnostics.length) this.parsed.set(uri, diagnostics);
     else this.parsed.delete(uri);
   }
 
   private publish(uri: string): void {
-    const diagnostics = [...(this.parsed.get(uri) ?? []), ...(this.checked.get(uri) ?? [])];
+    const coverage = this.coverage.get(uri) ?? [];
+    // Prefer the richer coverage message when both sources report the same
+    // parse error. The original remains available if coverage stops listing it.
+    const parsed = (this.parsed.get(uri) ?? []).filter(
+      error => !coverage.some(other => this.sameParseError(error, other)),
+    );
+    const diagnostics = [...parsed, ...(this.checked.get(uri) ?? []), ...coverage];
     if (diagnostics.length) this.store.set(uri, diagnostics);
     else this.store.delete(uri);
   }
