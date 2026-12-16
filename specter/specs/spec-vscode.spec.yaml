@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "14.0.0"
+  version: "14.1.0"
   status: draft
   tier: 2
 
@@ -94,7 +94,7 @@ spec:
       enforcement: error
 
     - id: C-05
-      description: "MUST replace (not append) diagnostics atomically on each run. MUST delete diagnostics on file rename or delete. MUST maintain one DiagnosticCollection per workspace folder."
+      description: "MUST replace (not append) diagnostics atomically on each run. MUST delete diagnostics on file rename or delete. MUST maintain one DiagnosticCollection per workspace folder. Parse findings belong to the parsed file. Resolve workspace check findings by spec ID against the owning folder’s normalized coverage files. Report unresolved or ambiguous IDs on the folder’s manifest with the ID in the message. Preserve error, warning and info as Error, Warning and Information."
       type: technical
       enforcement: error
 
@@ -2184,11 +2184,8 @@ spec:
         `message` is declared on both, because the CLI emits it on every
         error and every diagnostic. The scan stops at names the CLI emits
         under no name at all, which is why it does not assert on `specID` or
-        on `file`. Either of those could be made correct by an extension-side
-        choice, converting the document's keys the way the coverage path
-        already does, or stamping the saved file's path onto each diagnostic,
-        and a static assertion naming them would then fail a correct fix. Both
-        are covered behaviorally instead, by AC-72 and AC-73.
+        on `file`. AC-72 and AC-73 cover those declarations. AC-122
+        checks the file chosen by the extension for each finding.
       inputs:
         scan_target: "vscode-extension/src/types.ts, interfaces SpecterParseError and SpecterCheckDiagnostic"
       expected_output:
@@ -2327,7 +2324,7 @@ spec:
         no key conversion, unlike the coverage path. `file` and `line` fail
         because a check diagnostic carries neither in any form. Any correct
         fix passes: converting the document's keys, renaming the declared
-        members to the names the CLI uses, stamping the saved file's path, or
+        members to the names the CLI uses, or
         marking a member optional. The contract is that the declaration and
         the object agree, not which side moves, following the AC-52
         precedent. Amended at 1.10.0: the presence assertion MUST
@@ -4043,6 +4040,22 @@ spec:
       references_constraints: [C-44]
       priority: high
 
+    - id: AC-122
+      description: >-
+        Saving one spec publishes each check finding on its own file with the CLI severity.
+        A later workspace check removes findings absent from its result.
+      inputs:
+        save: "Save f1.spec.yaml. The folder contains probe-1, probe-2 and probe-3 in f1, f2 and f3 respectively."
+        check: "Each spec has an orphan C-02 at the tier matching its number. An extra warning names unknown ID missing."
+      expected_output:
+        f1: "One Error"
+        f2: "One Warning"
+        f3: "One Information"
+        manifest: "One Warning naming missing"
+        after_empty_check: "No check findings remain."
+      references_constraints: [C-05, C-32]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -4064,6 +4077,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "14.1.0"
+      date: "2026-12-16"
+      author: "specter-team"
+      type: minor
+      description: "Define file attribution and severity for workspace checks in C-05 and AC-122. Correct the examples in AC-67 and AC-72."
     - version: "14.0.0"
       date: "2026-12-11"
       author: "specter-team"
