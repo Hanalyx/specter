@@ -1,6 +1,6 @@
 spec:
   id: spec-manifest
-  version: "4.19.0"
+  version: "4.20.0"
   status: draft
   tier: 2
 
@@ -1917,6 +1917,21 @@ spec:
       references_constraints: [C-23, C-38]
       priority: high
 
+    - id: AC-105
+      description: "When settings.annotation is present, changing settings.strictness leaves sync coverage and strict check diagnostics unchanged. The conflict warning on stderr names the ignored value."
+      inputs:
+        workspace: "Use the unreachable Go annotation from AC-61. Record a failed result for its only AC."
+        levels: [annotation, threshold, zero-tolerance]
+        commands: ["sync", "sync --strict --only check"]
+        variants: "Run each in text and JSON, first without settings.annotation and then with settings.annotation.permissive set to false."
+      expected_output:
+        no_block_sync_exits: [0, 1, 2]
+        no_block_check_exits: [0, 1, 1]
+        no_block_unreachable_severity: [suppressed, error, error]
+        with_block: "Each command exits 1 with byte-identical stdout across levels per format. Normal sync fails at coverage. The strict check reports one unreachable_annotation error."
+      references_constraints: [C-34]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -1929,6 +1944,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.20.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "AC-105 verifies annotation precedence in sync coverage and the strict reachability check under C-34."
     - version: "4.19.0"
       date: "2026-12-16"
       author: specter-team
