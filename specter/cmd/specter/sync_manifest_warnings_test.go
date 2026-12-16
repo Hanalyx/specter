@@ -31,7 +31,20 @@ func manifestWarningWorkspace(t *testing.T, manifest string) string {
 	t.Helper()
 	dir := t.TempDir()
 	writeDefectSpec(t, dir, defectSpec{id: "parcel", tier: 1, acIDs: []string{"AC-01"}})
-	writeAnnotatedTestFile(t, dir, "parcel_test.go", "parcel", []string{"AC-01"})
+	// A reachable annotation isolates manifest warnings from the strict forecast.
+	const source = `package parcel
+
+import "testing"
+
+// @spec parcel
+// @ac AC-01
+func TestParcel(t *testing.T) {
+    t.Run("parcel/AC-01", func(t *testing.T) {})
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "parcel_test.go"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
 	writeResultsJSON(t, dir, `{"results":[{"spec_id":"parcel","ac_id":"AC-01","status":"passed","passed":true}]}`)
 	if manifest == "" {
 		if out, errOut, code := runCLISplit(t, dir, "init"); code != 0 {
