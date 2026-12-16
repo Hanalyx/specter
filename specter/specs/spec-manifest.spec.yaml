@@ -157,7 +157,7 @@ spec:
       enforcement: error
 
     - id: C-23
-      description: "`specter init --ai <tool>` MUST write a per-tool AI instruction file with a `<!-- specter:begin v1 --> ... <!-- specter:end -->` fenced region containing the instruction template whose content C-38 defines. The fenced region's tool-target path is: `claude` → `CLAUDE.md`, `codex` → `AGENTS.md`, `cursor` → `.cursor/rules/specter.md`, `copilot` → `.github/copilot-instructions.md` (body capped at 4KB), `gemini` → `GEMINI.md`. Re-runs MUST replace only the fenced region; out-of-fence content is preserved byte-for-byte. `--ai claude` MUST import `@AGENTS.md` only when that file has a complete v1 Specter fence with a nonblank body. Otherwise include the full guide and explain the fallback if the file exists."
+      description: "`specter init --ai <tool>` MUST write a per-tool AI instruction file with a `<!-- specter:begin v1 --> ... <!-- specter:end -->` fenced region containing the instruction template whose content C-38 defines. The fenced region's tool-target path is: `claude` → `CLAUDE.md`, `codex` → `AGENTS.md`, `cursor` → `.cursor/rules/specter.md`, `copilot` → `.github/copilot-instructions.md` (body capped at 4KB), `gemini` → `GEMINI.md`. Re-runs MUST replace only the fenced region; out-of-fence content is preserved byte-for-byte. `--ai claude` MUST import `@AGENTS.md` only when that file has a complete v1 Specter fence with both markers on their own lines and a nonblank body. Otherwise include the full guide and explain the fallback if the file exists."
       type: technical
       enforcement: error
 
@@ -1906,7 +1906,7 @@ spec:
       description: Claude gets the full instructions when AGENTS.md has no usable Specter guide.
       inputs:
         command: specter init --ai claude
-        agents_md_cases: [unrelated notes, incomplete fence, empty fence, reversed markers]
+        agents_md_cases: [unrelated notes, incomplete fence, empty fence, reversed markers, inline marker examples]
       expected_output:
         file_written: CLAUDE.md
         inline_preflight: specter check --concrete
