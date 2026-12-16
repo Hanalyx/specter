@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.6.0"
+  version: "9.7.0"
   status: approved
   tier: 1
 
@@ -411,6 +411,15 @@ spec:
         and Python files whose basename matches test_*.py. Otherwise a missing runner
         token or malformed reference can go unseen. Apply the same exclusions and read
         limits as for .test.ts and *_test.py. Explicit globs replace the default names.
+      type: technical
+      enforcement: error
+
+    - id: C-28
+      description: >-
+        Every kind in a completed check MUST reach text and JSON through the same final
+        diagnostic list. An executable inventory MUST derive kinds from production code
+        so adding a diagnostic cannot leave format parity untested. Early refusals
+        retain their existing stderr and JSON contracts under C-14 and C-25.
       type: technical
       enforcement: error
 
@@ -2545,7 +2554,24 @@ spec:
       references_constraints: [C-14, C-24]
       priority: high
 
+    - id: AC-96
+      description: "Exercise the production diagnostic inventory through both check renderers."
+      inputs:
+        fixtures: "Workspace, manifest, concrete example, annotation, resolution and early refusal cases in text and JSON."
+      expected_output:
+        source: "Derive kinds from checker, manifest, resolver and check command diagnostic producers. Fail on any missing fixture."
+        completed: "The ordered kinds, severities, counts and exits match. A text-only diagnostic fails parity."
+        early: "Resolver errors reach stderr and JSON. Parse, manifest, selection and discovery refusals retain explanatory text, a structured JSON error and matching exits."
+      references_constraints: [C-14, C-25, C-28]
+      priority: high
+
   changelog:
+    - version: "9.7.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Guard every diagnostic kind with a production inventory under C-28 and AC-96."
+
     - version: "9.6.0"
       date: "2026-12-16"
       author: specter-team
