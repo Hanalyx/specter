@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.5.0"
+  version: "9.6.0"
   status: approved
   tier: 1
 
@@ -2531,7 +2531,27 @@ spec:
       references_constraints: [C-09, C-27]
       priority: high
 
+    - id: AC-95
+      description: "An error among warnings fails check regardless of position."
+      inputs:
+        spec: "One approved Tier 2 spec with C-01 referenced, C-02 orphaned at default severity and C-03 orphaned with error enforcement."
+        runs: "check and check --json, then repeat with C-03 before C-02"
+      expected_output:
+        first: "orphan_constraint warning for C-02, then orphan_constraint error for C-03"
+        reversed: "orphan_constraint error for C-03, then orphan_constraint warning for C-02"
+        summary: {errors: 1, warnings: 1, info: 0}
+        text_exit_code: 1
+        json_exit_code: 1
+      references_constraints: [C-14, C-24]
+      priority: high
+
   changelog:
+    - version: "9.6.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Cover mixed diagnostic severity in both orders under AC-95."
+
     - version: "9.5.0"
       date: "2026-12-16"
       author: specter-team
