@@ -77,3 +77,49 @@ it('[spec-vscode/AC-122] assigns workspace findings even if the subsequent cover
   await w.settle();
   expect(w.entries.size).toBe(0);
 });
+
+// @ac AC-123
+it('[spec-vscode/AC-123] replaces only coverage findings, including on shared URIs', async () => {
+  const w = await activate();
+  const old = root + '/specs/old.spec.yaml';
+  w.cli.coverageReturns(root, {
+    ...report,
+    parse_errors: [
+      { file: 'specs/f3.spec.yaml', message: 'Invalid value' },
+      { file: 'specs/old.spec.yaml', message: 'Invalid syntax' },
+    ],
+  });
+  await w.host.save(file(1));
+  await w.settle();
+  const info = expect.objectContaining({ message: 'Orphan C-02', severity: 2 });
+  const error = expect.objectContaining({ message: 'Orphan C-02', severity: 0 });
+  expect(w.entries.get(file(1))).toEqual([error]);
+  expect(w.entries.get(file(3))).toEqual([info, expect.objectContaining({ message: 'Invalid value' })]);
+  expect(w.entries.get(old)).toEqual([expect.objectContaining({ message: 'Invalid syntax' })]);
+
+  w.cli.coverageReturns(root, report);
+  await w.host.commandHandlers.get('specter.runSync')!();
+  await w.settle();
+  expect(w.entries.get(file(1))).toEqual([error]);
+  expect(w.entries.get(file(3))).toEqual([info]);
+  expect(w.entries.has(old)).toBe(false);
+});
+
+// @ac AC-123
+it('[spec-vscode/AC-123] shows the same parse failure only once and retains it after a coverage-only refresh', async () => {
+  const w = await activate();
+  const failure = { file: 'specs/f1.spec.yaml', type: 'yaml_syntax', message: 'Unexpected end', line: 3 };
+  const invalid = { ok: false, errors: [failure] };
+  w.cli.parseReturns(file(1), invalid);
+  w.cli.coverageReturns(root, { ...report, parse_errors: [failure] });
+  await w.host.save(file(1));
+  await w.settle();
+  const count = () => (w.entries.get(file(1)) as { message: string }[]).filter(
+    d => d.message.includes(failure.message),
+  ).length;
+  expect(count()).toBe(1);
+  w.cli.coverageReturns(root, report);
+  await w.host.commandHandlers.get('specter.runSync')!();
+  await w.settle();
+  expect(count()).toBe(1);
+});
