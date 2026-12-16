@@ -157,7 +157,7 @@ func (r *selectedSyncReport) validate(ctx context.Context, args []string, opts s
 	}
 	extra := manifest.DomainTierDiagnostics(specs, m)
 	if opts.strict {
-		extra = append(extra, checker.CheckTestAnnotationsFor(files, specs, target)...)
+		extra = append(extra, checker.TestDiagnostics(files, specs, target, m.GoverningStrictness())...)
 	}
 	result := checker.CheckSpecs(graph, &checker.CheckOptions{Target: target, Strict: opts.strict || m.Settings.Strict, WarnOnDraft: m.Settings.WarnOnDraft, ExtraDiagnostics: extra})
 	r.Diagnostics = result.Diagnostics

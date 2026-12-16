@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.4.0"
+  version: "9.5.0"
   status: approved
   tier: 1
 
@@ -402,6 +402,15 @@ spec:
         checks ran, and how many tests this command executed (zero, including with --test).
         A refusal before checking reports the stage reached and leaves unfinished checks unclaimed.
         Expose the same facts as structured JSON alongside scope, diagnostics and summary.
+      type: technical
+      enforcement: error
+
+    - id: C-27
+      description: >-
+        The default test walk and watch filter MUST include .test.tsx files as TypeScript
+        and Python files whose basename matches test_*.py. Otherwise a missing runner
+        token or malformed reference can go unseen. Apply the same exclusions and read
+        limits as for .test.ts and *_test.py. Explicit globs replace the default names.
       type: technical
       enforcement: error
 
@@ -2499,7 +2508,36 @@ spec:
       references_constraints: [C-26]
       priority: high
 
+    - id: AC-93
+      description: "Default discovery checks a TSX test with the same rules as a TypeScript test."
+      inputs:
+        files: "Two files ending in .test.ts and .test.tsx each declare the same valid AC above a test without a runner token. A plain .tsx file holds the same content."
+        command: "check --test at threshold strictness, text and JSON"
+      expected_output:
+        diagnostics: "One unreachable_annotation warning for each test file and none for the plain file. Watch selects the same files."
+        exit_code: 0
+      references_constraints: [C-09, C-10, C-27]
+      priority: high
+
+    - id: AC-94
+      description: "Detect malformed pytest references using default test names and respect manifest globs."
+      inputs:
+        files: "Nested test_probe.py, probe_test.py, probe.py and test_data/helper.py each declare AC-3."
+        command: "check --test in text and JSON with defaults and then tests_glob set to **/test_*.py"
+      expected_output:
+        default: "Only test_probe.py and probe_test.py produce malformed_ac_id errors. Watch includes both."
+        configured: "Only test_probe.py produces the error."
+        exit_code: 1
+      references_constraints: [C-09, C-27]
+      priority: high
+
   changelog:
+    - version: "9.5.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Define default TSX and pytest discovery in C-27 and AC-93 through AC-94."
+
     - version: "9.4.0"
       date: "2026-12-11"
       author: specter-team

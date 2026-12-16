@@ -43,6 +43,13 @@ func CheckTestAnnotations(testFiles map[string]string, specs []schema.SpecAST) [
 	return CheckTestAnnotationsFor(testFiles, specs, nil)
 }
 
+// TestDiagnostics collects both scans before CheckSpecs filters by target and
+// promotes warnings. The level governs reachability, independent of coverage flags.
+func TestDiagnostics(files map[string]string, specs []schema.SpecAST, target *Target, level string) []CheckDiagnostic {
+	refs := CheckTestAnnotationsFor(files, specs, target)
+	return append(refs, CheckUnreachableAnnotations(files, level)...)
+}
+
 // CheckTestAnnotationsFor retains the entire declaration table. In a file that
 // cites several specs a missing AC belongs to all those specs, so a selected
 // spec, when supplied, is the appropriate owner of that diagnostic.
