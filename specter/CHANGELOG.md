@@ -6,6 +6,23 @@ This changelog covers the Specter CLI and VS Code extension. Add user-visible ch
 
 ## [Unreleased]
 
+### Action required
+
+- `specter check --test` discovers `*.test.tsx` and `test_*.py` by default. Action: review newly selected files and set `settings.tests_glob` if you need a narrower selection. (spec-check AC-93 and AC-94) ([5b834a0](https://github.com/Hanalyx/specter/commit/5b834a0143130ea9ecd489d7541a895c6fe4d48b))
+
+### Added
+
+- `specter sync --strict --json` includes a `diagnostics` array in workspace reports when it finds reachability issues. (spec-sync C-19 and AC-36) ([d195320](https://github.com/Hanalyx/specter/commit/d1953202ed1f546cbd0f2b5bd8fa9ec5a1188983))
+
+### Fixed
+
+- `specter ingest --junit` recognizes mixed-case XML tags, so a failure marked `<Failure/>` can now fail strict coverage. (spec-ingest AC-56) ([1d3c2da](https://github.com/Hanalyx/specter/commit/1d3c2da4a7a6eb5ab07b278207ac4b8e7778d550))
+- `specter ingest --junit` preserves deeply nested failures, so strict coverage may now fail even when a sibling passes the same criterion. (spec-ingest AC-57) ([5f614e0](https://github.com/Hanalyx/specter/commit/5f614e0cc818f6822a919194a6e77311fa6427de))
+- `specter sync --strict` now checks whether test annotations can reach runner output. Unreachable annotations may now fail the check phase. (spec-sync AC-36) ([d195320](https://github.com/Hanalyx/specter/commit/d1953202ed1f546cbd0f2b5bd8fa9ec5a1188983))
+- `specter init --ai claude` writes the instructions in `CLAUDE.md` when `AGENTS.md` lacks a complete Specter guide. (spec-manifest AC-36 and AC-104) ([957ee70](https://github.com/Hanalyx/specter/commit/957ee70323ee8549885c569027e9abaac18a1993))
+- The VS Code Problems panel shows workspace findings on the corresponding spec files and preserves the CLI severity. (spec-vscode AC-122) ([ecb85a4](https://github.com/Hanalyx/specter/commit/ecb85a4c3a2d02d8877636183d91b11480a69161))
+- The VS Code Problems panel retains findings from the last save when coverage refreshes. (spec-vscode AC-123) ([f7f905c](https://github.com/Hanalyx/specter/commit/f7f905cc94f5b58f11300a1a0cf7c47e8e7eb572))
+
 ## [0.16.1] - 2026-12-14
 
 The CLI and VS Code extension both move to v0.16.1. You can now follow one acceptance criterion from its definition to its linked tests and run supported Go tests directly.

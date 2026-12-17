@@ -9,6 +9,7 @@ module.exports = {
       tsconfig: {
         module: 'commonjs',
         target: 'ES2020',
+        types: ['node', 'jest'],
         strict: true,
         esModuleInterop: true,
         skipLibCheck: true,

@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.4.0"
+  version: "3.5.0"
   status: approved
   tier: 2
 
@@ -182,6 +182,17 @@ spec:
         C-55. JSON uses the same top-level tier1_evidence rows, and text reports the same
         numerator and denominator for links and recorded passes. A phase that never measures
         coverage cannot emit these rows. The advisory changes no phase verdict or exit code.
+      type: technical
+      enforcement: error
+
+    - id: C-19
+      description: >-
+        When --strict enables test annotation checks, sync MUST run both reference
+        and reachability checks on the selected files. Otherwise an unreachable
+        test can pass this phase despite failing check --test --strict. Apply
+        the manifest strictness, target selection and promotion rules of spec-check
+        C-07, C-09 and C-10. Report forecasts in text and in the JSON diagnostics
+        array when present. A coverage override MUST NOT change this check.
       type: technical
       enforcement: error
 
@@ -681,7 +692,26 @@ spec:
       references_constraints: [C-18]
       priority: high
 
+    - id: AC-36
+      description: "Strict sync reports the same reachability findings as strict check with test scanning."
+      inputs:
+        workspace: "One test cites AC-01 without a runner token. AC-02 is unrelated."
+        modes: ["sync --strict", "sync --only check", "sync --strict --only check", "sync --strict for each AC"]
+        policy: ["threshold", "zero-tolerance", "annotation", "settings.annotation with strictness annotation"]
+      expected_output:
+        strict: "At threshold and zero-tolerance report unreachable_annotation as an error, stop at check and exit 1 in both formats. The annotation block restores threshold behavior."
+        scoped: "Only AC-01 receives the finding. AC-02 passes its check phase."
+        controls: "Annotation strictness suppresses a definite forecast. Without --strict the scan stays off. Unknown forecasts remain warnings."
+      references_constraints: [C-19, C-16]
+      priority: high
+
   changelog:
+    - version: "3.5.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Require annotation reachability in the strict check phase under C-19 and AC-36."
+
     - version: "3.4.0"
       date: "2026-12-11"
       author: specter-team

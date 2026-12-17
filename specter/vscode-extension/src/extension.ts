@@ -25,7 +25,7 @@ import {
   downloadChecksums,
   isBinaryFile,
 } from './binaryDiscovery';
-import { buildDiagnostics, buildCoverageParseDiagnostics, DiagnosticReplacer } from './diagnostics';
+import { checksByFile, buildDiagnostics, buildCoverageParseDiagnostics, DiagnosticReplacer } from './diagnostics';
 import { matchRemovedFieldDiagnostic, isLineSafeToDelete } from './quickFix';
 import {
   buildSpecCompletions,
@@ -78,7 +78,7 @@ import type {
 // ---------------------------------------------------------------------------
 
 const clients = new Map<string, SpecterClient>();
-const diagnosticReplacers = new Map<string, DiagnosticReplacer>();
+const diagnosticReplacers = new Map<string, DiagnosticReplacer<vscode.Diagnostic>>();
 const diagnosticCollections = new Map<string, vscode.DiagnosticCollection>();
 // C-37: one spec index per folder, keyed like `clients`. Read it through
 // specIndexFor, which picks the folder that owns the document. C-38: the
@@ -365,9 +365,13 @@ async function setupFolder(
   ctx.subscriptions.push(dc);
   diagnosticCollections.set(key, dc);
 
-  const replacer = new DiagnosticReplacer({
-    set: (uri, diags) => dc.set(vscode.Uri.file(uri), diags as vscode.Diagnostic[]),
+  const replacer = new DiagnosticReplacer<vscode.Diagnostic>({
+    set: (uri, diags) => dc.set(vscode.Uri.file(uri), diags),
     delete: uri => dc.delete(vscode.Uri.file(uri)),
+  }, (parsed, covered) => {
+    if (parsed.range.start.line !== covered.range.start.line) return false;
+    const text = covered.message.replace(/^\[[^\]]+\] /, '');
+    return text === parsed.message || text.startsWith(parsed.message + ' (at ');
   });
   diagnosticReplacers.set(key, replacer);
 
@@ -776,43 +780,14 @@ function pushCoverageParseDiagnostics(
   key: string,
   parseErrors: ReadonlyArray<{ file: string; path?: string; type?: string; message: string; line?: number; column?: number }>,
 ): void {
-  const dc = diagnosticCollections.get(key);
-  if (!dc) return;
-  // Clear prior coverage-sourced diagnostics for this folder. We clear
-  // everything tagged with our source; per-file replacement happens below.
-  dc.clear();
-  const grouped = buildCoverageParseDiagnostics(parseErrors as { file: string; path?: string; type?: string; message: string; line?: number; column?: number }[]);
-  for (const { file, diagnostics } of grouped) {
-    // AC-54: parse-error paths arrive absolute — normalized against the
-    // OWNING folder at report-ingestion time (AC-33). resolveWorkspacePath
-    // is a no-op for absolute paths; it remains only as a safety net for
-    // a path that somehow skipped ingestion.
-    const abs = resolveWorkspacePath(file);
-    const uri = vscode.Uri.file(abs);
-    const vsDiags = diagnostics.map(d => {
-      // C-32 binds the range that reaches the collection, so the builder's
-      // range arrives here unchanged, the way toVscodeDiagnostic passes the
-      // check and parse ranges. This site used to clamp the end character to
-      // 1,000,000. Under C-32 the end is a constant the builder sets, so the
-      // clamp guarded no input and only re-decided a value the spec fixes. It
-      // could also invert a range, because the start character comes from the
-      // CLI and was never clamped.
-      const range = new vscode.Range(
-        d.range.start.line,
-        d.range.start.character,
-        d.range.end.line,
-        d.range.end.character,
-      );
-      const diag = new vscode.Diagnostic(
-        range,
-        d.message,
-        d.severity === 'error' ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning,
-      );
-      diag.source = d.source;
-      return diag;
-    });
-    dc.set(uri, vsDiags);
-  }
+  const replacer = diagnosticReplacers.get(key);
+  if (!replacer) return;
+  // AC-123: replace only the coverage contribution, including stale URIs.
+  // AC-54: paths were normalized against the owning folder on intake.
+  const grouped = buildCoverageParseDiagnostics(parseErrors);
+  replacer.replaceCoverage(new Map(grouped.map(({ file, diagnostics }) =>
+    [resolveWorkspacePath(file), diagnostics.map(toVscodeDiagnostic)],
+  )));
 }
 
 /**
@@ -1271,11 +1246,20 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
           client.check().catch(failedInvocation('check', doc.uri.fsPath)),
         ]);
 
-        const diags = buildDiagnostics({
-          parseErrors: parseResult.errors,
-          checkDiagnostics: checkResult.diagnostics,
-        });
-        replacer.replace(doc.uri.fsPath, diags.map(d => toVscodeDiagnostic(d)));
+        const owner = vscode.workspace.getWorkspaceFolder(doc.uri);
+        if (!owner) return;
+        const ownerKey = createClientKey(owner.uri.fsPath);
+        if (clients.get(ownerKey) !== client) return;
+        const parsed = buildDiagnostics({ parseErrors: parseResult.errors, checkDiagnostics: [] });
+        const checked = checksByFile(
+          checkResult.diagnostics, coverageReports.get(ownerKey)?.entries ?? [],
+          path.join(client.cliCwd, 'specter.yaml'),
+        );
+        replacer.replaceOnSave(
+          doc.uri.fsPath,
+          parsed.map(toVscodeDiagnostic),
+          new Map(Array.from(checked, ([file, list]) => [file, list.map(toVscodeDiagnostic)])),
+        );
 
         // AC-55: whole-report refresh for the saved file's folder — the
         // same ingestion path the initial activation load uses (path
@@ -1347,13 +1331,13 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
     vscode.workspace.onDidRenameFiles(e => {
       for (const { oldUri } of e.files) {
         const replacer = replacerForUri(oldUri);
-        replacer?.replace(oldUri.fsPath, []);
+        replacer?.remove(oldUri.fsPath);
       }
     }),
     vscode.workspace.onDidDeleteFiles(e => {
       for (const uri of e.files) {
         const replacer = replacerForUri(uri);
-        replacer?.replace(uri.fsPath, []);
+        replacer?.remove(uri.fsPath);
       }
     }),
   );
@@ -1874,13 +1858,13 @@ function isSpecDocument(doc: vscode.TextDocument): boolean {
   return isSpecFilePath(doc.uri.fsPath);
 }
 
-function replacerForDocument(doc: vscode.TextDocument): DiagnosticReplacer | undefined {
+function replacerForDocument(doc: vscode.TextDocument): DiagnosticReplacer<vscode.Diagnostic> | undefined {
   const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
   if (!folder) return undefined;
   return diagnosticReplacers.get(createClientKey(folder.uri.fsPath));
 }
 
-function replacerForUri(uri: vscode.Uri): DiagnosticReplacer | undefined {
+function replacerForUri(uri: vscode.Uri): DiagnosticReplacer<vscode.Diagnostic> | undefined {
   const folder = vscode.workspace.getWorkspaceFolder(uri);
   if (!folder) return undefined;
   return diagnosticReplacers.get(createClientKey(folder.uri.fsPath));

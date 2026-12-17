@@ -156,11 +156,10 @@ func TestInitAI_IdempotentReRun_PreservesOutOfFence(t *testing.T) {
 
 // @ac AC-36
 func TestInitAIClaude_WithAgentsMd_UsesImport(t *testing.T) {
-	t.Run("spec-manifest/AC-36/--ai claude with existing AGENTS.md uses @AGENTS.md import", func(t *testing.T) {
+	t.Run("spec-manifest/AC-36/--ai claude with a generated guide uses @AGENTS.md import", func(t *testing.T) {
 		dir := t.TempDir()
-		// Pre-create AGENTS.md.
-		if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# pre-existing agents file\n"), 0644); err != nil {
-			t.Fatal(err)
+		if out, code := runCLI(t, dir, "init", "--ai", "codex"); code != 0 {
+			t.Fatalf("codex setup failed: %s", out)
 		}
 
 		_, code := runCLI(t, dir, "init", "--ai", "claude")
@@ -203,6 +202,44 @@ func TestInitAIPreservesInlineMarkdownFences(t *testing.T) {
 		got := string(b)
 		if !strings.HasPrefix(got, prefix) || !strings.HasSuffix(got, suffix) || strings.Contains(got, "old instructions") || !strings.Contains(got, "specter explain") {
 			t.Errorf("inline Markdown fence was not updated in place:\n%s", got)
+		}
+	})
+}
+
+// @ac AC-104
+func TestInitAIClaudeFallback(t *testing.T) {
+	t.Run("spec-manifest/AC-104/inline guide when the team file lacks one", func(t *testing.T) {
+		const begin = "<!-- specter:begin v1 -->"
+		const end = "<!-- specter:end -->"
+		for name, notes := range map[string]string{
+			"team":     "# Team notes\n",
+			"partial":  begin + "\nnotes",
+			"empty":    begin + "\n  \r\n" + end,
+			"reversed": end + "\nnotes\n" + begin,
+			"quoted":   "Use " + begin + " before the instructions and " + end + " after them.",
+		} {
+			t.Run(name, func(t *testing.T) {
+				dir := t.TempDir()
+				path := filepath.Join(dir, "AGENTS.md")
+				if err := os.WriteFile(path, []byte(notes), 0644); err != nil {
+					t.Fatal(err)
+				}
+				out, code := runCLI(t, dir, "init", "--ai", "claude")
+				if code != 0 || !strings.Contains(out, "inline") {
+					t.Errorf("expected an explanation of the inline guide, exit %d: %s", code, out)
+				}
+				data, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				guide := string(data)
+				if !strings.Contains(guide, "specter check --concrete") || !strings.Contains(guide, "specter coverage --strict") || strings.Contains(guide, "@AGENTS.md") {
+					t.Error("missing inline preflight or gate, or unexpected import")
+				}
+				if got, err := os.ReadFile(path); err != nil || string(got) != notes {
+					t.Errorf("team file changed or unreadable: %v", err)
+				}
+			})
 		}
 	})
 }

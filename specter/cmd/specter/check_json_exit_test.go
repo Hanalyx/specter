@@ -740,3 +740,49 @@ func TestCheckJSONExit_NonZeroExitCarriesWholeDocument(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-95
+func TestCheckMixedSeverity(t *testing.T) {
+	t.Run("spec-check/AC-95/an error in either position fails both formats", func(t *testing.T) {
+		warning := constraintFixture{id: "C-02", desc: "Missing reference A", ctype: "technical"}
+		failure := constraintFixture{id: "C-03", desc: "Missing reference B", ctype: "technical", enforcement: "error"}
+		for _, order := range [][]constraintFixture{{warning, failure}, {failure, warning}} {
+			t.Run(order[0].id+" first", func(t *testing.T) {
+				constraints := append([]constraintFixture{{id: "C-01", desc: "Referenced", ctype: "technical"}}, order...)
+				yaml := checkParitySpecYAML("demo", "approved", 2, constraints, []acFixture{{id: "AC-01", desc: "Test", refs: []string{"C-01"}, priority: "high"}})
+				dir := writeCheckParityWorkspace(t, "demo", yaml)
+				plain, _, textExit := runCLISplit(t, dir, "check")
+				out, _, jsonExit := runCLISplit(t, dir, "check", "--json")
+				if textExit != 1 || jsonExit != 1 {
+					t.Errorf("mixed severity exits text=%d JSON=%d, want 1 and 1", textExit, jsonExit)
+				}
+				var doc struct {
+					Diagnostics []struct {
+						Kind, Severity, Message string
+						ID                      string `json:"constraint_id"`
+					}
+					Summary struct{ Errors, Warnings, Info int }
+				}
+				if err := json.Unmarshal([]byte(out), &doc); err != nil || len(doc.Diagnostics) != 2 || doc.Summary.Errors != 1 || doc.Summary.Warnings != 1 || doc.Summary.Info != 0 {
+					t.Fatalf("unexpected check document: %s", out)
+				}
+				lines := strings.Split(plain, "\n")
+				for i, c := range order {
+					severity, label := "warning", "warn"
+					if c.id == "C-03" {
+						severity, label = "error", "error"
+					}
+					message := fmt.Sprintf("Constraint %s in \"demo\" is not referenced by any acceptance criterion", c.id)
+					d := doc.Diagnostics[i]
+					if d.ID != c.id || d.Severity != severity || d.Kind != "orphan_constraint" || d.Message != message {
+						t.Errorf("unexpected diagnostic at %d: %+v", i, d)
+					}
+					want := fmt.Sprintf("%s [orphan_constraint] demo %s (technical): %s", label, c.id, message)
+					if len(lines) <= i || lines[i] != want {
+						t.Errorf("missing %q at line %d of %s", want, i+1, plain)
+					}
+				}
+			})
+		}
+	})
+}

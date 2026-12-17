@@ -1,6 +1,6 @@
 spec:
   id: spec-parse
-  version: "1.7.2"
+  version: "1.8.0"
   status: approved
   tier: 1
 
@@ -103,6 +103,16 @@ spec:
         stale reason MUST name the field to remove and explain when it is allowed.
         The parsed constraint in JSON MUST preserve the declaration, including the exact
         reason on false and the absence of both keys when omitted.
+      type: technical
+      enforcement: error
+
+    - id: C-13
+      description: >
+        The field tables in docs/SPEC_SCHEMA_REFERENCE.md MUST list every field
+        in the embedded spec schema under its owning object. A field in the
+        wrong table or absent from the schema MUST fail the parity test.
+        Report the object and field for each difference. Compare declared
+        properties only, excluding the outer spec wrapper and free-form keys.
       type: technical
       enforcement: error
 
@@ -407,7 +417,35 @@ spec:
       references_constraints: [C-12]
       priority: high
 
+    - id: AC-27
+      description: Every documented object has the same field names as its schema.
+      inputs:
+        schema: spec-schema.json
+        reference: docs/SPEC_SCHEMA_REFERENCE.md
+      expected_output:
+        missing_fields: []
+        extra_fields: []
+      references_constraints: [C-13]
+      priority: high
+
+    - id: AC-28
+      description: A missing or extra row identifies the affected object and field.
+      inputs:
+        remove: acceptance_criterion.approval_gate
+        add: acceptance_criterion.unknown_field
+      expected_output:
+        missing_fields: [acceptance_criterion.approval_gate]
+        extra_fields: [acceptance_criterion.unknown_field]
+      references_constraints: [C-13]
+      priority: high
+
   changelog:
+    - version: "1.8.0"
+      date: "2026-12-16"
+      author: specter-team
+      type: minor
+      description: "Require matching field names in the schema and reference tables."
+
     - version: "1.7.2"
       date: "2026-11-30"
       author: "specter-team"
