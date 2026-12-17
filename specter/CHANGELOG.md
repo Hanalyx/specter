@@ -6,6 +6,10 @@ This changelog covers the Specter CLI and VS Code extension. Add user-visible ch
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-16
+
+The Specter CLI and VS Code extension both move to v0.16.2.
+
 ### Action required
 
 - `specter check --test` discovers `*.test.tsx` and `test_*.py` by default. Action: review newly selected files and set `settings.tests_glob` if you need a narrower selection. (spec-check AC-93 and AC-94) ([5b834a0](https://github.com/Hanalyx/specter/commit/5b834a0143130ea9ecd489d7541a895c6fe4d48b))
