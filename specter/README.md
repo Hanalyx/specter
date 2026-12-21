@@ -374,6 +374,7 @@ warn: 3 acceptance criterion(s) have no test. settings.annotation.permissive is 
 | | |
 |---|---|
 | [Getting Started](docs/GETTING_STARTED.md) | Write and validate your first spec |
+| [Assistant skill](docs/AI_SKILL.md) | Install and verify the portable Specter skill |
 | [AI Prompts](docs/AI_PROMPTS.md) | Ready-to-use prompts for every stage of the SDD loop |
 | [Spec Schema Reference](docs/SPEC_SCHEMA_REFERENCE.md) | Every field in the `.spec.yaml` format |
 | [CLI Reference](docs/CLI_REFERENCE.md) | All commands, flags, and exit codes |
