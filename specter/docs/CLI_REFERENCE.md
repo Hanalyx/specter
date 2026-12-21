@@ -1040,10 +1040,17 @@ Future cycles add more kinds (e.g., `ingest`, `check`) under the same `specter d
 
 | Class | Meaning |
 |-------|---------|
-| `breaking` | An AC or constraint removed, or a criterion's contract changed: its `inputs`, `expected_output`, `error_cases`, `references_constraints`, `priority` or `approval_gate`. Requires a MAJOR version bump. |
-| `additive` | New ACs or constraints added. Requires a MINOR version bump. |
-| `patch` | Wording-only changes that don't alter meaning. PATCH version bump. |
+| `breaking` | Removing an AC or constraint, changing the spec tier or effective constraint enforcement, or changing an AC's `inputs`, `expected_output`, `error_cases`, `references_constraints`, `priority` or `approval_gate` requires a MAJOR version bump. |
+| `additive` | Adding an AC or constraint requires a MINOR version bump. |
+| `patch` | Description edits and changes between an omitted default and the same explicit severity count as a PATCH. |
 | `unchanged` | No changes detected. |
+
+Breaking changes take precedence. Stricter and weaker policies both trigger
+exit 10 with `--exit-code`. Without the flag, a successful comparison exits 0.
+
+When a constraint omits `enforcement`, tiers 1, 2 and 3 default to `error`,
+`warning` and `info`, respectively. At tier 2, setting an omitted value to
+`warning` alone is a patch. Setting it to `error` or `info` is breaking.
 
 **A criterion changes in two ways and the report says which.** When the
 description changed, the line shows the transition. When only the contract
