@@ -17,3 +17,25 @@ it('[spec-vscode/AC-124] locates the example and links to its constraint only fo
   const unresolved = checksByFile([finding], [], 'specter.yaml');
   expect(unresolved.get('specter.yaml')?.[0]).not.toHaveProperty('relatedConstraint');
 });
+
+import * as diagnostics from '../diagnostics';
+import type { SpecterCheckDiagnostic } from '../types';
+
+it('[spec-vscode/AC-124] scoped check and sync preserve comparison findings for the requested spec only', () => {
+  const raw = {
+    kind: 'example_comparison', severity: 'error', message: 'AC-01 violated expected_output.y <= 20',
+    spec_id: 'demo', ac_id: 'AC-01', constraint_id: 'C-01', line: 14, constraint_line: 6,
+  };
+  const decode = (diagnostics as unknown as {
+    scopedComparisons: (doc: unknown, spec: string) => SpecterCheckDiagnostic[];
+  }).scopedComparisons;
+  for (const doc of [{ summary: {} }, { phases: [] }]) {
+    const found = decode({ ...doc, diagnostics: [raw, { ...raw, spec_id: 'other' }] }, 'demo');
+    const result = checksByFile(found, [{ specID: 'demo', specFile: 'demo.spec.yaml' }], 'specter.yaml');
+    expect(result.get('demo.spec.yaml')).toHaveLength(1);
+    expect(result.get('demo.spec.yaml')?.[0]).toMatchObject({
+      message: raw.message, severity: raw.severity, range: { start: { line: 13 } },
+      relatedConstraint: { id: 'C-01', line: 5 },
+    });
+  }
+});
