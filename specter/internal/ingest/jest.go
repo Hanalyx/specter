@@ -16,8 +16,14 @@ type jestReport struct {
 	FailedSuites  *int        `json:"numFailedTestSuites"`
 	Total         *int        `json:"numTotalTests"`
 	Failures      *int        `json:"numFailedTests"`
+	PassedSuites  *int        `json:"numPassedTestSuites"`
+	PendingSuites *int        `json:"numPendingTestSuites"`
+	Passed        *int        `json:"numPassedTests"`
+	Pending       *int        `json:"numPendingTests"`
+	Todo          *int        `json:"numTodoTests"`
 	Tests         []jestSuite `json:"testResults"`
 }
+
 type jestSuite struct {
 	Status     string `json:"status"`
 	Assertions []struct {
@@ -42,43 +48,62 @@ func ReadJestCases(data []byte) (RunnerFile, error) {
 		return RunnerFile{}, errors.New("interrupted Jest run or suite runtime error")
 	}
 	var file RunnerFile
-	failedSuites, failedTests := 0, 0
+	failedSuites, pendingSuites := 0, 0
+	var counts jestCounts
 	for i, suite := range report.Tests {
-		failures, err := suite.record(&file)
+		err := suite.record(&file, &counts)
 		if err != nil {
 			return RunnerFile{}, fmt.Errorf("suite %d: %w", i+1, err)
 		}
-		if failures > 0 {
+		switch suite.Status {
+		case "failed":
 			failedSuites++
+		case "pending", "skipped":
+			pendingSuites++
 		}
-		failedTests += failures
 	}
-	if len(report.Tests) != *report.Suites || file.Scanned() != *report.Total || failedSuites != *report.FailedSuites || failedTests != *report.Failures || *report.Success != (failedTests == 0) {
+	passedSuites := len(report.Tests) - failedSuites - pendingSuites
+	if len(report.Tests) != *report.Suites || file.Scanned() != *report.Total ||
+		failedSuites != *report.FailedSuites || counts.failed != *report.Failures ||
+		*report.Success != (counts.failed == 0) ||
+		mismatched(report.PassedSuites, passedSuites) || mismatched(report.PendingSuites, pendingSuites) ||
+		mismatched(report.Passed, counts.passed) || mismatched(report.Pending, counts.pending) || mismatched(report.Todo, counts.todo) {
 		return RunnerFile{}, errors.New("Jest totals or run outcome disagree with assertions")
 	}
 	return file, nil
 }
 
-func (s jestSuite) record(file *RunnerFile) (int, error) {
+func mismatched(reported *int, observed int) bool {
+	return reported != nil && *reported != observed
+}
+
+type jestCounts struct{ passed, failed, pending, todo int }
+
+func (s jestSuite) record(file *RunnerFile, counts *jestCounts) error {
 	if s.Assertions == nil {
-		return 0, errors.New("missing assertionResults")
+		return errors.New("missing assertionResults")
 	}
-	failures := 0
+	before := *counts
 	for i, a := range s.Assertions {
 		if a.Title == "" || a.FullName == "" || a.Ancestors == nil {
-			return 0, fmt.Errorf("incomplete assertion %d", i+1)
+			return fmt.Errorf("incomplete assertion %d", i+1)
 		}
 		var outcome Status
 		switch a.Status {
 		case "passed":
+			counts.passed++
 			outcome = StatusPassed
 		case "failed":
 			outcome = StatusFailed
-			failures++
-		case "pending", "skipped", "disabled", "todo":
+			counts.failed++
+		case "todo":
+			counts.todo++
+			outcome = StatusSkipped
+		case "pending", "skipped", "disabled":
+			counts.pending++
 			outcome = StatusSkipped
 		default:
-			return 0, fmt.Errorf("unknown assertion status %q", a.Status)
+			return fmt.Errorf("unknown assertion status %q", a.Status)
 		}
 		// Match the JUnit title first and then its classname. A parent
 		// describe block must never override a more specific test title.
@@ -90,15 +115,19 @@ func (s jestSuite) record(file *RunnerFile) (int, error) {
 	}
 	switch s.Status {
 	case "failed":
-		if failures == 0 {
-			return 0, errors.New("failed suite without a failed assertion")
+		if counts.failed == before.failed {
+			return errors.New("failed suite without a failed assertion")
 		}
-	case "passed", "pending", "skipped":
-		if failures != 0 {
-			return 0, errors.New("failed assertion in a non-failing suite")
+	case "pending", "skipped":
+		if counts.passed != before.passed || counts.failed != before.failed {
+			return errors.New("executed assertion in a skipped suite")
+		}
+	case "passed", "focused":
+		if counts.failed != before.failed {
+			return errors.New("failed assertion in a non-failing suite")
 		}
 	default:
-		return 0, fmt.Errorf("unknown suite status %q", s.Status)
+		return fmt.Errorf("unknown suite status %q", s.Status)
 	}
-	return failures, nil
+	return nil
 }
