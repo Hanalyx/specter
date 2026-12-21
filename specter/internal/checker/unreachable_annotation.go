@@ -29,8 +29,8 @@ import (
 const MaxTestFileBytes = 4 << 20 // 4 MiB
 
 // CheckUnreachableAnnotations scans testFiles for source-comment @ac
-// annotations whose enclosing test produces no runner-visible
-// spec-id/AC-NN token, and returns the resulting diagnostics per C-10.
+// annotations and forecasts whether a supported runner route selects
+// each pair. C-10 distinguishes a definite miss from an unknown route.
 //
 // strictness must be one of "annotation", "threshold", or
 // "zero-tolerance"; unknown values are treated as "threshold".
@@ -117,8 +117,7 @@ func detectLanguage(path string) string {
 
 // emitUnknownForAllAcs emits unreachable_annotation_unknown for every
 // @ac source comment in the file. Used as the fallback for languages
-// whose parser is not yet implemented (or whose test shape is
-// genuinely unrecognized).
+// without a scanner. The language scanners handle unknown test shapes.
 //
 // Severity is always warning, never error, per C-10's contract:
 // "_unknown is always severity = warning regardless of strictness."

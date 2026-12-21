@@ -933,13 +933,9 @@ func checkCmd() *cobra.Command {
 			}
 			extra = append(extra, manifest.DomainTierDiagnostics(specs, m)...)
 
-			// C-09 and C-10: the opt-in test-annotation scans. They are
-			// computed here, before the check runs, for the reason the tier
-			// diagnostics above are: appending them to the result afterwards
-			// put them past the C-07 upgrade, so a threshold-severity
-			// unreachable_annotation stayed a warning and `check --test
-			// --strict` exited 0. They join `extra` and the checker owns both
-			// the upgrade and the summary.
+			// C-09/C-10: collect test references and static forecasts before
+			// the checker applies C-07. Annotation mode suppresses definite
+			// misses. Unknown forecasts stay warnings even under --strict.
 			if testAnnotations {
 				if target != nil {
 					discovery.testRoot = manifestRoot
