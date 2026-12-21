@@ -15,3 +15,16 @@ settings:
   specs_dir: specs
   annotation:
     permissive: false
+  # A custom list replaces the defaults. Keep them and skip only the
+  # four sets of sample projects with their own spec IDs.
+  exclude:
+    - node_modules
+    - dist
+    - .git
+    - vendor
+    - __pycache__
+    - .next
+    - "testdata/annotation/flow/**"
+    - "testdata/annotation/transport/**"
+    - "testdata/ingest-go-interrupted/**"
+    - "testdata/ingest-go-suffix-warning/**"
