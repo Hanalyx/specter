@@ -1,6 +1,6 @@
 spec:
   id: spec-parse
-  version: "1.9.0"
+  version: "1.10.0"
   status: approved
   tier: 1
 
@@ -119,6 +119,12 @@ spec:
     - id: C-14
       description: >-
         The parser MUST retain each legacy constraint.validation object and return one migration warning for it without I/O. The CLI writes warnings to stderr so JSON remains readable. A warning alone never changes the exit status.
+      type: technical
+      enforcement: error
+
+    - id: C-15
+      description: >-
+        A constraint MAY declare comparison with type integer, a target naming source inputs or expected_output and a nonblank top-level key, and at least one inclusive integer minimum or maximum. Reject reversed bounds. Optional applies_to on comparison and outcome on the criterion accept success or rejection. Reject unknown fields in comparison and target.
       type: technical
       enforcement: error
 
@@ -456,7 +462,24 @@ spec:
       references_constraints: [C-14]
       priority: high
 
+    - id: AC-30
+      description: "Validate opt-in integer bounds and outcome selectors."
+      inputs:
+        scenario: >-
+          Parse a maximum of 20 for expected_output.y, with and without a minimum of 1. Try maximum 0 with minimum 1, no bounds, a quoted or fractional bound, a bad selector, a blank key and an unknown target field.
+      expected_output:
+        result: >-
+          Valid declarations round-trip. Invalid declarations fail parsing. Legacy specs need no new fields.
+      references_constraints: [C-15]
+      priority: high
+
   changelog:
+    - version: "1.10.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Validate opt-in integer bounds and outcome selectors. See C-15 and AC-30."
+
     - version: "1.9.0"
       date: "2026-12-20"
       author: specter-team

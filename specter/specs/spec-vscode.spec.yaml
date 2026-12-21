@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "14.2.0"
+  version: "14.3.0"
   status: draft
   tier: 2
 
@@ -988,6 +988,12 @@ spec:
         Only an explicit Run Linked Tests action in a trusted workspace may
         request test execution. Cancellation, reading a target, checking it,
         measuring coverage and ordinary scoped Sync must never start tests.
+      type: technical
+      enforcement: error
+
+    - id: C-45
+      description: >-
+        MUST show CLI example_comparison results at the example key or relevant declaration with a link to the cited constraint in that spec. Preserve the CLI verdict in workspace and scoped reports. Never navigate using a guessed path when the spec file is unresolved.
       type: technical
       enforcement: error
 
@@ -4069,6 +4075,17 @@ spec:
       references_constraints: [C-05, C-30]
       priority: high
 
+    - id: AC-124
+      description: "Navigate from comparison findings to the cited constraint."
+      inputs:
+        scenario: >-
+          Workspace and scoped check or sync report observed 22 at line 14, maximum 20 at constraint line 6. Repeat with an omitted key and an unresolved spec.
+      expected_output:
+        result: >-
+          The same message and severity appear. The marker uses the supplied line and links to line 6. With a missing key, use the declaration. An unresolved path has no link.
+      references_constraints: [C-45]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -4090,6 +4107,12 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "14.3.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Navigate from comparison findings to the cited constraint. See C-45 and AC-124."
+
     - version: "14.2.0"
       date: "2026-12-16"
       author: "specter-team"

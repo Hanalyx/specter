@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.8.0"
+  version: "9.9.0"
   status: approved
   tier: 1
 
@@ -71,7 +71,7 @@ spec:
       enforcement: error
 
     - id: C-07
-      description: "MUST support strict mode (CheckOptions.Strict=true) that upgrades all warning-severity and info-severity diagnostics to error severity, with a **named set of non-promotable kinds**: `structural_conflict` per C-15, and `unreachable_annotation_unknown` per C-10. The set is enumerated in this constraint rather than decided per call site, so adding a kind to it is a deliberate amendment here and not a local choice. Without the first the advisory posture would hold only until someone passed --strict, which is what CI passes. The second is stated in C-10's own terms, that the soft form is always a warning regardless of strictness mode, and this constraint agrees with it rather than overriding it: a scanner that could not recognize a test shape has found no defect to report, so promoting it would fail a build on the checker's own blind spot. **The upgrade MUST apply to every diagnostic the run reports, whatever stage assembled it, and exactly one place MUST apply it.** A diagnostic added to the result after the upgrade has run is silently exempt, and nothing fails when that happens: the kind keeps its own severity, the summary counts it as a warning, and `--strict` returns 0 on a workspace this constraint says it should fail. That is not a hypothetical. `tier_conflict` and `domain_tier_conflict` are computed from the manifest, and `unreachable_annotation` and the other `--test` diagnostics from test file contents, and all of them were appended by the command after the checker returned. What that cost differed by kind, and the accurate account is narrower than the route suggests. The two tier kinds escaped the rule outright and were fixed on 2026-08-28. Of the `--test` diagnostics, only `unreachable_annotation` at threshold severity did: the reference kinds are error severity, so promotion was a no-op for them and they failed the run either way, and `unreachable_annotation_unknown` is in the non-promotable set by design. That one case was fixed on 2026-08-29. The route was wrong for all of them, which is why the fix is structural rather than per-kind, but only two kinds ever reported the wrong severity because of it. One owner rather than a promotion step per assembly site, because a second site is how the non-promotable set drifts, and a private copy elsewhere would not know what the set contains. **The summary is computed once, from the final diagnostics, in the same place.** Counting at each assembly site is the same defect wearing different clothes: a count taken before the upgrade reports as a warning what the run reports as an error. **The manifest key reaches this option, on every surface that checks.** There are three: `check`, `sync`'s check phase, and `watch`'s check phase. Each MUST route `settings.strict: true` to `CheckOptions.Strict = true`. Naming them is the point rather than saying every command: an unnamed surface is one a criterion forgets, and `watch` was missing from the first draft of this clause even though it already routed the key. Without that clause here, a criterion asserting the key promotes severity would be inventing the rule it verifies, and an implementation that dropped the routing would be violating nothing. `spec-manifest` C-11 owns parsing the key and says explicitly that where the parsed value is carried is the reading command's business; this is that business, stated by the constraint that owns what strict mode does. The routing is all the key does: it does not enable the test-annotation scan, which C-09 names and forbids it."
+      description: "MUST support strict mode (CheckOptions.Strict=true) that upgrades all warning-severity and info-severity diagnostics to error severity, with a **named set of non-promotable kinds**: `structural_conflict` per C-15, `unreachable_annotation_unknown` per C-10, and informative `example_comparison` results per C-29. The set is enumerated in this constraint rather than decided per call site, so adding a kind to it is a deliberate amendment here and not a local choice. Without the first the advisory posture would hold only until someone passed --strict, which is what CI passes. The second is stated in C-10's own terms, that the soft form is always a warning regardless of strictness mode, and this constraint agrees with it rather than overriding it: a scanner that could not recognize a test shape has found no defect to report, so promoting it would fail a build on the checker's own blind spot. **The upgrade MUST apply to every diagnostic the run reports, whatever stage assembled it, and exactly one place MUST apply it.** A diagnostic added to the result after the upgrade has run is silently exempt, and nothing fails when that happens: the kind keeps its own severity, the summary counts it as a warning, and `--strict` returns 0 on a workspace this constraint says it should fail. That is not a hypothetical. `tier_conflict` and `domain_tier_conflict` are computed from the manifest, and `unreachable_annotation` and the other `--test` diagnostics from test file contents, and all of them were appended by the command after the checker returned. What that cost differed by kind, and the accurate account is narrower than the route suggests. The two tier kinds escaped the rule outright and were fixed on 2026-08-28. Of the `--test` diagnostics, only `unreachable_annotation` at threshold severity did: the reference kinds are error severity, so promotion was a no-op for them and they failed the run either way, and `unreachable_annotation_unknown` is in the non-promotable set by design. That one case was fixed on 2026-08-29. The route was wrong for all of them, which is why the fix is structural rather than per-kind, but only two kinds ever reported the wrong severity because of it. One owner rather than a promotion step per assembly site, because a second site is how the non-promotable set drifts, and a private copy elsewhere would not know what the set contains. **The summary is computed once, from the final diagnostics, in the same place.** Counting at each assembly site is the same defect wearing different clothes: a count taken before the upgrade reports as a warning what the run reports as an error. **The manifest key reaches this option, on every surface that checks.** There are three: `check`, `sync`'s check phase, and `watch`'s check phase. Each MUST route `settings.strict: true` to `CheckOptions.Strict = true`. Naming them is the point rather than saying every command: an unnamed surface is one a criterion forgets, and `watch` was missing from the first draft of this clause even though it already routed the key. Without that clause here, a criterion asserting the key promotes severity would be inventing the rule it verifies, and an implementation that dropped the routing would be violating nothing. `spec-manifest` C-11 owns parsing the key and says explicitly that where the parsed value is carried is the reading command's business; this is that business, stated by the constraint that owns what strict mode does. The routing is all the key does: it does not enable the test-annotation scan, which C-09 names and forbids it."
       type: technical
       enforcement: error
 
@@ -425,6 +425,12 @@ spec:
         diagnostic list. An executable inventory MUST derive kinds from production code
         so adding a diagnostic cannot leave format parity untested. Early refusals
         retain their existing stderr and JSON contracts under C-14 and C-25.
+      type: technical
+      enforcement: error
+
+    - id: C-29
+      description: >-
+        MUST report one example_comparison per citing criterion and comparison. Check only the named top-level key. Missing or noninteger values are unevaluable. Whole numbers include 20.0. Omitted applies_to matches all. Otherwise a missing outcome is unevaluable and a different outcome is inapplicable. Report no_applicable_examples once per constraint with no citations or only mismatches at spec or workspace scope. A single-AC selection reports only its own comparisons. Satisfied and inapplicable are info even under strict. All other statuses are errors. Supply the spec, constraint, AC if present, status, target, bounds, selector, outcome and observed type and value or absence in text and JSON.
       type: technical
       enforcement: error
 
@@ -2583,7 +2589,24 @@ spec:
       references_constraints: [C-10, C-23]
       priority: high
 
+    - id: AC-98
+      description: "Compare citing examples with integer bounds using the declared outcome."
+      inputs:
+        scenario: >-
+          Check a success-only maximum of 20 for expected_output.y. Test 20, 20.0, 22, a missing key, null, a quoted 20 and 20.5. Repeat with missing and mismatched outcomes, an unscoped comparison, a rejection-only input range and no citations.
+      expected_output:
+        result: >-
+          Boundary values are satisfied. 22 is violated. Missing or wrong values and missing required outcomes are unevaluable. Mismatches are inapplicable. Only spec and workspace scope flag zero applicable examples. Errors exit 1 and info alone exits 0.
+      references_constraints: [C-29]
+      priority: high
+
   changelog:
+    - version: "9.9.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Compare citing examples with integer bounds using the declared outcome. See C-29 and AC-98."
+
     - version: "9.8.0"
       date: "2026-12-20"
       author: specter-team
