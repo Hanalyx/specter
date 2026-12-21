@@ -945,13 +945,9 @@ func checkCmd() *cobra.Command {
 			}
 			extra = append(extra, manifest.DomainTierDiagnostics(specs, m)...)
 
-			// C-09 and C-10: the opt-in test-annotation scans. They are
-			// computed here, before the check runs, for the reason the tier
-			// diagnostics above are: appending them to the result afterwards
-			// put them past the C-07 upgrade, so a threshold-severity
-			// unreachable_annotation stayed a warning and `check --test
-			// --strict` exited 0. They join `extra` and the checker owns both
-			// the upgrade and the summary.
+			// C-09/C-10: collect test references and static forecasts before
+			// the checker applies C-07. Annotation mode suppresses definite
+			// misses. Unknown forecasts stay warnings even under --strict.
 			if testAnnotations {
 				if target != nil {
 					discovery.testRoot = manifestRoot
@@ -3452,7 +3448,7 @@ func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterio
 			case "TypeScript / JavaScript":
 				fmt.Printf("    // @spec %s\n", spec.ID)
 				fmt.Printf("    // @ac %s\n", acID)
-				fmt.Printf("    it('%s: %s', () => {\n", acID, targetAC.Description)
+				fmt.Printf("    it('%s/%s', () => {\n", spec.ID, acID)
 				fmt.Printf("      // test implementation\n")
 				fmt.Printf("    });\n")
 			default: // Go / generic
@@ -3460,7 +3456,9 @@ func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterio
 				fmt.Printf("    // @ac %s\n", acID)
 				funcName := "Test" + toCamelCase(spec.ID) + "_" + strings.ReplaceAll(acID, "-", "")
 				fmt.Printf("    func %s(t *testing.T) {\n", funcName)
-				fmt.Printf("        // %s\n", targetAC.Description)
+				fmt.Printf("        t.Run(%q, func(t *testing.T) {\n", spec.ID+"/"+acID)
+				fmt.Println("            // test implementation")
+				fmt.Println("        })")
 				fmt.Printf("    }\n")
 			}
 			fmt.Println()

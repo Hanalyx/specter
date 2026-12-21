@@ -201,7 +201,7 @@ The switch was case-sensitive with only uppercase cases. Lowercase values fell t
 
 goreleaser uses `name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"`, Go's values, so every asset is `specter_<version>_<linux|darwin|windows>_<amd64|arm64>.<ext>`. None of the reporter conventions match directly; every install caller must translate.
 
-**What's in place now:** all install snippets in README.md, QUICKSTART.md, GETTING_STARTED.md translate `uname` into `GOOS`/`GOARCH` and resolve version via the GitHub API. The VS Code extension's `normaliseArch` lowercases its input so it handles both uppercase (runner.arch) and lowercase (process.arch). The composite GitHub Action in `.github/actions/specter-sync/action.yml` also does the translation.
+**What's in place now:** the shell commands in GETTING_STARTED.md translate `uname` into `GOOS`/`GOARCH` and resolve version via the GitHub API. The VS Code extension's `normaliseArch` lowercases its input so it handles both uppercase (runner.arch) and lowercase (process.arch). The composite GitHub Action in `.github/actions/specter-sync/action.yml` also does the translation.
 
 **Rule:** when writing any install-command example, never use `uname -m`, `uname -s`, `process.arch`, or `runner.arch` raw in the URL. Always translate. And never omit the version, there is no version-less alias (goreleaser could be configured to emit one but currently doesn't).
 
