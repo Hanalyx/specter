@@ -2,15 +2,15 @@
   "name": "specter-vscode",
   "displayName": "Specter SDD",
   "description": "Spec-Driven Development tooling for VS Code — inline coverage, diagnostics, annotation assistance, and intent drift detection.",
-  "version": "0.16.1",
+  "version": "0.16.2",
   "publisher": "Hanalyx",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
   },
   "specterCli": {
-    "default": "0.16.1",
-    "range": ">=0.16.1 <0.17.0"
+    "default": "0.16.2",
+    "range": ">=0.16.2 <0.17.0"
   },
   "categories": [
     "AI",
@@ -289,7 +289,7 @@
     "jest": "^30.5.2",
     "jest-junit": "^17.0.0",
     "ts-jest": "^29.4.15",
-    "typescript": "^5.0.0"
+    "typescript": "^6.0.3"
   },
   "overrides": {
     "glob": "14.0.6",

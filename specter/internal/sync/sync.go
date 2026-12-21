@@ -173,16 +173,7 @@ func RunSync(input SyncInput) *SyncResult {
 
 	// Phase 3: Check
 	//
-	// spec-check C-09: the opt-in test-annotation pass runs BEFORE the check,
-	// and its diagnostics are handed over rather than appended afterwards.
-	//
-	// C-07 requires one assembly, promotion and summary boundary. This used to
-	// finalize the check and then append and recount, which is the route that
-	// constraint forbids. No severity was wrong, because every diagnostic on
-	// this path is error severity and sync does not run the unreachable scan,
-	// and that is what made it invisible: the route was wrong and the output
-	// happened to be right, so nothing failed until a warning-severity kind
-	// were added here.
+	// Both annotation scans enter CheckSpecs before strict promotion and summary.
 	var checkOpts checker.CheckOptions
 	if input.CheckOpts != nil {
 		checkOpts = *input.CheckOpts
@@ -194,7 +185,11 @@ func RunSync(input SyncInput) *SyncResult {
 		for _, f := range input.TestFiles {
 			contents[f.Path] = f.Content
 		}
-		extra = append(extra, checker.CheckTestAnnotations(contents, specs)...)
+		level := "threshold"
+		if input.Manifest != nil {
+			level = input.Manifest.GoverningStrictness()
+		}
+		extra = append(extra, checker.TestDiagnostics(contents, specs, checkOpts.Target, level)...)
 	}
 	if len(extra) != 0 {
 		checkOpts.ExtraDiagnostics = append(append([]checker.CheckDiagnostic(nil), checkOpts.ExtraDiagnostics...), extra...)

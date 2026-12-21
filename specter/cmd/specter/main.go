@@ -49,7 +49,7 @@ const issuesURL = "https://github.com/Hanalyx/specter/issues/new?template=bug_re
 
 const specFileExt = ".spec.yaml"
 
-var testFileExts = []string{".test.ts", ".test.js", ".test.py", "_test.go", "_test.py"}
+var testFileExts = []string{".test.ts", ".test.tsx", ".test.js", ".test.py", "_test.go", "_test.py"}
 
 var validSyncPhases = map[string]bool{"parse": true, "resolve": true, "check": true, "coverage": true}
 
@@ -956,28 +956,7 @@ func checkCmd() *cobra.Command {
 					}
 					contents[discovery.testPath(path)] = string(data)
 				}
-				extra = append(extra, checker.CheckTestAnnotationsFor(contents, specs, target)...)
-
-				// spec-check C-10: under `check --test`, also run the
-				// unreachable_annotation scan. A source-comment @ac
-				// whose enclosing test produces no runner-visible
-				// spec-id/AC-NN token (Convention A) and no runtime
-				// `// @spec` / `// @ac` line (Convention B) would
-				// silently demote under `coverage --strict`. Severity
-				// routes per the manifest's strictness:
-				//
-				//   - annotation:     diagnostics suppressed
-				//   - threshold:      warning (exits 0)
-				//   - zero-tolerance: error   (exits non-zero)
-				//
-				// The _unknown variant (unsupported test shape) is
-				// always a warning regardless of strictness, so the
-				// scan is safe to run even in annotation mode — the
-				// helper handles suppression internally.
-				// spec-manifest C-34(d): a declared settings.annotation block
-				// governs the strictness routing, so the manifest's own
-				// strictness value stops changing this severity.
-				extra = append(extra, checker.CheckUnreachableAnnotations(contents, m.GoverningStrictness())...)
+				extra = append(extra, checker.TestDiagnostics(contents, specs, target, m.GoverningStrictness())...)
 			}
 
 			opts := &checker.CheckOptions{
@@ -1844,6 +1823,14 @@ func syncCmd() *cobra.Command {
 				_ = routeGate(code)
 			}
 
+			var forecasts []checker.CheckDiagnostic
+			if result.CheckResult != nil {
+				for _, d := range result.CheckResult.Diagnostics {
+					if d.Kind == "unreachable_annotation" || d.Kind == "unreachable_annotation_unknown" {
+						forecasts = append(forecasts, d)
+					}
+				}
+			}
 			var tier1Evidence []coverage.Tier1Evidence
 			if result.CoverageReport != nil {
 				tier1Evidence = result.CoverageReport.Tier1Evidence
@@ -1855,6 +1842,9 @@ func syncCmd() *cobra.Command {
 					"passed":     result.Passed,
 					"phases":     result.Phases,
 					"stopped_at": result.StoppedAt,
+				}
+				if len(forecasts) > 0 {
+					document["diagnostics"] = forecasts
 				}
 				if len(tier1Evidence) > 0 {
 					document["tier1_evidence"] = tier1Evidence
@@ -1876,6 +1866,9 @@ func syncCmd() *cobra.Command {
 				}
 				fmt.Printf("  %s %s: %s\n", status, p.Phase, p.Message)
 				if p.Phase == "check" {
+					for _, d := range forecasts {
+						fmt.Printf("    %s\n", formatCheckDiagnostic(d))
+					}
 					for _, diagnostic := range result.CheckResult.Diagnostics {
 						if diagnostic.Kind == "domain_tier_conflict" {
 							fmt.Printf("    %s\n", formatCheckDiagnostic(diagnostic))
@@ -2501,15 +2494,18 @@ func runInitAI(tool string) error {
 		return errSilent
 	}
 
-	// AC-36: claude with existing AGENTS.md uses @AGENTS.md import instead of inlining.
-	hasAgentsMd := false
+	// Only import a team file that already contains the Specter guide.
+	importGuide, explainInline := false, false
 	if tool == "claude" {
-		if _, err := os.Stat("AGENTS.md"); err == nil {
-			hasAgentsMd = true
+		info, statErr := os.Lstat("AGENTS.md")
+		if statErr == nil && info.Mode().IsRegular() {
+			data, readErr := os.ReadFile("AGENTS.md")
+			importGuide = readErr == nil && manifest.HasAIGuide(string(data))
 		}
+		explainInline = !importGuide && !os.IsNotExist(statErr)
 	}
 
-	rendered, err := manifest.RenderAIInstructions(tool, hasAgentsMd)
+	rendered, err := manifest.RenderAIInstructions(tool, importGuide)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return errSilent
@@ -2520,6 +2516,9 @@ func runInitAI(tool string) error {
 	existing := ""
 	if data, err := os.ReadFile(target); err == nil {
 		existing = string(data)
+	} else if !os.IsNotExist(err) {
+		fmt.Fprintf(os.Stderr, "error reading %s: %v\n", target, err)
+		return errSilent
 	}
 	// Extract the body from the freshly-rendered template (which is fully
 	// fenced with markdown markers) and apply it via ReplaceFencedRegion to
@@ -2546,8 +2545,10 @@ func runInitAI(tool string) error {
 	}
 
 	fmt.Printf("Wrote %s instruction file at %s (%d bytes)\n", tool, target, len(final))
-	if tool == "claude" && hasAgentsMd {
+	if importGuide {
 		fmt.Println("Detected existing AGENTS.md — CLAUDE.md uses @AGENTS.md import to avoid duplicating the template.")
+	} else if explainInline {
+		fmt.Println("No usable Specter guide in AGENTS.md. Wrote inline instructions in CLAUDE.md.")
 	}
 	return nil
 }

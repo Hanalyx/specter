@@ -44,6 +44,10 @@ func (s testSelection) skipDir(path, name string) bool {
 
 func (s testSelection) matches(path string) bool {
 	if s.pattern == "" {
+		name := filepath.Base(path)
+		if strings.HasPrefix(name, "test_") && strings.HasSuffix(name, ".py") {
+			return true
+		}
 		for _, suffix := range testFileExts {
 			if strings.HasSuffix(path, suffix) {
 				return true
