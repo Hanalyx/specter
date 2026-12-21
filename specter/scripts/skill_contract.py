@@ -152,6 +152,23 @@ class Skill(unittest.TestCase):
                     observation = 'unsupported runner'
             self.assertEqual(expected, f'{result.returncode} {observation}', hint)
 
+    def guide_commands(self, root, guide, content):
+        # Ask for help only on these known commands. Never execute guide text.
+        allowed = {'explain', 'check', 'coverage', 'sync', 'init', 'reverse',
+                   'parse', 'ingest', 'diff'}
+        for line in content.splitlines():
+            for example in re.findall(r'(?:^|`)specter ([^`]+)', line):
+                command = example.split()[0]
+                if command == '--version':
+                    self.assertTrue(self.invoke(root, '--version').startswith('specter version '))
+                    continue
+                hint = f'{guide}: compare {example} with specter --help'
+                self.assertIn(command, allowed, hint)
+                help_text = self.invoke(root, command, '--help')
+                flags = set(re.findall(r'--[a-z][a-z-]*', help_text))
+                for flag in re.findall(r'--[a-z][a-z-]*', example):
+                    self.assertIn(flag, flags | {'--help'}, hint)
+
     def test_drift(self):
         root = self.fixture()
         self.invoke(root, 'init')
@@ -159,6 +176,10 @@ class Skill(unittest.TestCase):
         guide = (PACKAGE / 'references/verify.md').read_text()
         before = snapshot(root)
         self.transcript(root, guide)
+        for path in sorted((PACKAGE / 'references').glob('*.md')):
+            self.guide_commands(root, path.name, path.read_text())
+        with self.assertRaisesRegex(AssertionError, 'setup.md: compare'):
+            self.guide_commands(root, 'setup.md', 'specter init --obsolete')
         for old, new in [('--concrete', '--obsolete'), ('1 no_results', '0 passed')]:
             with self.assertRaisesRegex(AssertionError, 'verify.md: rerun'):
                 self.transcript(root, guide.replace(old, new))
