@@ -72,6 +72,9 @@ func TestParseLegacyWarnings(t *testing.T) {
       description: "Allowed roles"
       validation: {field: role, rule: enum, value: [A, B]}`, 1)
 		writeSpec(t, dir, "sample.spec.yaml", spec)
+		if out, stderr, exit := runCLISplit(t, dir, "diff", "specs/sample.spec.yaml", "specs/sample.spec.yaml"); exit != 0 || strings.Count(stderr, "deprecated") != 2 || strings.Contains(out, "deprecated") {
+			t.Fatalf("diff exit=%d stdout=%q stderr=%q", exit, out, stderr)
+		}
 		for _, args := range [][]string{{"parse"}, {"parse", "--json"}, {"check", "--json"}, {"sync", "--json", "--only", "parse"}} {
 			out, err, code := runCLISplit(t, dir, args...)
 			if code != 0 || strings.Count(err, "deprecated") != 2 || (len(args) > 1 && !json.Valid([]byte(out))) {
