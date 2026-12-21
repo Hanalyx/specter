@@ -62,7 +62,6 @@ func TestNativeJest(t *testing.T) {
 // @ac AC-60
 func TestRejectNativeJest(t *testing.T) {
 	t.Run("spec-ingest/AC-60/invalid evidence", func(t *testing.T) {
-		dir := contributionWorkspace(t)
 		skippedPass := `{"success":true,"wasInterrupted":false,"numRuntimeErrorTestSuites":0,
 "numFailedTestSuites":0,"numTotalTestSuites":1,"numTotalTests":1,"numFailedTests":0,
 "testResults":[{"status":"pending","assertionResults":[
@@ -83,6 +82,7 @@ func TestRejectNativeJest(t *testing.T) {
 			"oversize":    "", "merge": jestFixture,
 		} {
 			t.Run(name, func(t *testing.T) {
+				dir := contributionWorkspace(t)
 				suffixWrite(t, dir, "broken.json", body)
 				if name == "oversize" {
 					if err := os.Truncate(filepath.Join(dir, "broken.json"), (16<<20)+1); err != nil {
