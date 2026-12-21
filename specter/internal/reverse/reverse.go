@@ -436,6 +436,8 @@ func assembleSpec(groupKey string, group *fileGroup, adapter Adapter, systemName
 		desc := c.Description
 		if desc == "" {
 			desc = buildConstraintDescription(c)
+		} else if c.Value != nil && c.Field != "" && c.Rule != "" && (!strings.Contains(desc, c.Field) || !strings.Contains(desc, fmt.Sprint(c.Value))) {
+			desc += fmt.Sprintf(" (%s %s %v)", c.Field, c.Rule, c.Value)
 		}
 		specConstraints[i] = schema.Constraint{
 			ID:          fmt.Sprintf("C-%02d", i+1),
@@ -445,14 +447,7 @@ func assembleSpec(groupKey string, group *fileGroup, adapter Adapter, systemName
 			// severity spec-check gives a diagnostic about this constraint,
 			// and the schema says to omit it unless the author means to.
 		}
-		if c.Field != "" && c.Rule != "" && c.Value != nil {
-			rule := normalizeValidationRule(c.Rule)
-			specConstraints[i].Validation = &schema.ConstraintValidation{
-				Field: c.Field,
-				Rule:  rule,
-				Value: c.Value,
-			}
-		}
+
 	}
 
 	// Build ACs from assertions
@@ -619,43 +614,29 @@ func buildConstraintDescription(c ExtractedConstraint) string {
 	case "format":
 		return fmt.Sprintf("%s MUST be a valid %v", field, c.Value)
 	case "enum":
-		return fmt.Sprintf("%s MUST be one of the allowed values", field)
+		return fmt.Sprintf("%s MUST be one of: %v", field, c.Value)
+	case "gt":
+		return fmt.Sprintf("%s MUST be greater than %v", field, c.Value)
+	case "gte", "ge":
+		return fmt.Sprintf("%s MUST be at least %v", field, c.Value)
+	case "lt":
+		return fmt.Sprintf("%s MUST be less than %v", field, c.Value)
+	case "lte", "le":
+		return fmt.Sprintf("%s MUST be at most %v", field, c.Value)
+	case "min_length", "minlength":
+		return fmt.Sprintf("%s MUST have length of at least %v", field, c.Value)
+	case "max_length", "maxlength":
+		return fmt.Sprintf("%s MUST have length of at most %v", field, c.Value)
 	case "pattern":
 		return fmt.Sprintf("%s MUST match pattern %v", field, c.Value)
 	case "type":
 		return fmt.Sprintf("%s MUST be of type %v", field, c.Value)
 	default:
+		if c.Value != nil {
+			return fmt.Sprintf("%s MUST satisfy %s=%v", field, c.Rule, c.Value)
+		}
 		return fmt.Sprintf("%s MUST satisfy %s constraint", field, c.Rule)
 	}
-}
-
-// validRules is the set of validation.rule values allowed by the spec schema.
-var validRules = map[string]bool{
-	"type": true, "min": true, "max": true, "pattern": true,
-	"enum": true, "required": true, "format": true, "custom": true,
-}
-
-// ruleAliases maps common framework-specific rule names to their canonical equivalents.
-var ruleAliases = map[string]string{
-	"min_length": "min", "max_length": "max", "minlength": "min", "maxlength": "max",
-	"gte": "min", "ge": "min", "lte": "max", "le": "max",
-	"gt": "min", "lt": "max",
-	"oneof": "enum", "in": "enum",
-	"email": "format", "url": "format", "uuid": "format", "uri": "format",
-	"iscolor": "format", "hexcolor": "format", "rgb": "format", "rgba": "format",
-	"unique": "custom",
-}
-
-// normalizeValidationRule maps adapter-emitted rule names to the spec schema's allowed values.
-// Unknown rules are mapped to "custom" so Specter never rejects its own output.
-func normalizeValidationRule(rule string) string {
-	if validRules[rule] {
-		return rule
-	}
-	if canonical, ok := ruleAliases[rule]; ok {
-		return canonical
-	}
-	return "custom"
 }
 
 // isNextJSRouteFile checks if the file path ends with route.ts, route.js, etc.

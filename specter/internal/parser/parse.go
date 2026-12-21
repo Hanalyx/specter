@@ -45,9 +45,10 @@ func (e ParseError) Error() string {
 
 // ParseResult holds the outcome of parsing a spec.
 type ParseResult struct {
-	OK     bool            `json:"ok"`
-	Value  *schema.SpecAST `json:"value,omitempty"`
-	Errors []ParseError    `json:"errors,omitempty"`
+	Warnings []string        `json:"warnings,omitempty"`
+	OK       bool            `json:"ok"`
+	Value    *schema.SpecAST `json:"value,omitempty"`
+	Errors   []ParseError    `json:"errors,omitempty"`
 }
 
 var compiledSchema *jsonschema.Schema
@@ -177,7 +178,17 @@ func ParseSpec(yamlContent string) ParseResult {
 	}
 
 	recordIDLines(source.Content[0], &doc.Spec)
-	return ParseResult{OK: true, Value: &doc.Spec}
+	result := ParseResult{OK: true, Value: &doc.Spec}
+	for _, c := range doc.Spec.Constraints {
+		if v := c.Validation; v != nil {
+			operand, err := json.Marshal(v.Value)
+			if err != nil {
+				return ParseResult{Errors: []ParseError{{Type: "validation", Path: c.ID + ".validation.value", Message: "expected a JSON operand"}}}
+			}
+			result.Warnings = append(result.Warnings, fmt.Sprintf("%s %s: constraint.validation deprecated, removed in v1.0.0. Preserve field %q, rule %q and value %s in the description before deleting validation. Check the source for exact units and strictness.", doc.Spec.ID, c.ID, v.Field, v.Rule, operand))
+		}
+	}
+	return result
 }
 
 // validateReferencedConstraints asserts every AC's references_constraints

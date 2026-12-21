@@ -473,6 +473,18 @@ func discoveryMatches(files []string, err error, walkErr *error) []string {
 	return files
 }
 
+func printParseWarnings(warnings []string) {
+	for _, message := range warnings {
+		fmt.Fprintln(os.Stderr, "warn:", message)
+	}
+}
+
+func parseCLI(data []byte) parser.ParseResult {
+	result := parser.ParseSpec(string(data))
+	printParseWarnings(result.Warnings)
+	return result
+}
+
 func parseAllSpecs(files []string) ([]resolver.SpecInput, []schema.SpecAST, bool) {
 	inputs, specs, _, hasErrors := parseAllSpecsDetailed(files)
 	return inputs, specs, hasErrors
@@ -500,7 +512,7 @@ func parseAllSpecsDetailed(files []string) ([]resolver.SpecInput, []schema.SpecA
 			})
 			continue
 		}
-		result := parser.ParseSpec(string(data))
+		result := parseCLI(data)
 		if result.OK {
 			inputs = append(inputs, resolver.SpecInput{Spec: *result.Value, File: file})
 			specs = append(specs, *result.Value)
@@ -558,7 +570,7 @@ func parseCmd() *cobra.Command {
 					continue
 				}
 
-				result := parser.ParseSpec(string(data))
+				result := parseCLI(data)
 
 				// C-11: the verdict is taken before the rendering branch, so
 				// the two modes cannot disagree about it. It used to be set
@@ -1795,6 +1807,8 @@ func syncCmd() *cobra.Command {
 				CheckTestAnnotations: strict,
 			})
 
+			printParseWarnings(result.ParseWarnings)
+
 			// spec-sync C-10: zero-tolerance violations exit with the same
 			// distinct codes `coverage` uses (2 = non-passed annotated AC,
 			// 3 = approval_gate violation), in text and --json modes alike.
@@ -2323,7 +2337,7 @@ func initCmd() *cobra.Command {
 					initParseErrors = append(initParseErrors, coverage.ParseErrorEntry{File: file, Type: "io", Message: err.Error()})
 					continue
 				}
-				result := parser.ParseSpec(string(data))
+				result := parseCLI(data)
 				if result.OK {
 					specIDs = append(specIDs, result.Value.ID)
 				} else {
@@ -2599,7 +2613,7 @@ func runInitRefresh(dryRun bool) error {
 			parseErrors = append(parseErrors, coverage.ParseErrorEntry{File: file, Type: "io", Message: rerr.Error()})
 			continue
 		}
-		result := parser.ParseSpec(string(fdata))
+		result := parseCLI(fdata)
 		if result.OK {
 			specIDs = append(specIDs, result.Value.ID)
 		} else {
@@ -2811,7 +2825,7 @@ func doctorCmd() *cobra.Command {
 					allParseErrs = append(allParseErrs, coverage.ParseErrorEntry{File: f, Type: "io", Message: err.Error()})
 					continue
 				}
-				result := parser.ParseSpec(string(data))
+				result := parseCLI(data)
 				if result.OK {
 					specs = append(specs, *result.Value)
 					filesByID[result.Value.ID] = doctorFile(f, root)

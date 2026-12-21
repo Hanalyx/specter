@@ -197,7 +197,16 @@ Run `specter coverage --constraints` to see each policy and its linked records. 
 
 ## Constraint Validation Object
 
-Use this object to record a rule on a constraint. The parser checks the declaration’s shape, including the rule name. No command applies the rule to example values. For example, a minimum of 8 here does not make `specter check` reject a citing example with a value of 3.
+**Deprecated in v0.17.0.** Remove this object before v1.0.0. For each affected
+constraint, `specter parse` prints a warning on stderr. The JSON output retains
+the object. A warning alone leaves the exit code at 0.
+
+Move the field, exact operation and operand into the description. Check the
+source for units and strictness. For example, `gt=17` excludes 17 and `gte=17`
+includes it. Older drafts can record either as `min`. New `specter reverse`
+drafts omit the object. Do not infer an example key from a source field.
+
+ The parser checks the declaration’s shape, including the rule name. No command applies the rule to example values. For example, a minimum of 8 here does not make `specter check` reject a citing example with a value of 3.
 
 | Field | Required | Type | Description |
 |---|---|---|---|

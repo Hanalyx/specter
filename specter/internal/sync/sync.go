@@ -25,6 +25,7 @@ type PhaseResult struct {
 
 // SyncResult is the unified pipeline result.
 type SyncResult struct {
+	ParseWarnings       []string                             `json:"-"`
 	Passed              bool                                 `json:"passed"`
 	Phases              []PhaseResult                        `json:"phases"`
 	StoppedAt           string                               `json:"stopped_at,omitempty"`
@@ -110,6 +111,7 @@ func RunSync(input SyncInput) *SyncResult {
 
 	for _, f := range input.SpecFiles {
 		pr := parser.ParseSpec(f.Content)
+		result.ParseWarnings = append(result.ParseWarnings, pr.Warnings...)
 		if pr.OK {
 			inputs = append(inputs, resolver.SpecInput{Spec: *pr.Value, File: f.Path})
 			specs = append(specs, *pr.Value)

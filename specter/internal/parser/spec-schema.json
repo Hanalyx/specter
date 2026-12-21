@@ -237,7 +237,7 @@
         },
         "validation": {
           "$ref": "#/$defs/constraint_validation",
-          "description": "Optional rule metadata. The parser checks its shape. No command applies the rule to example values."
+          "description": "Deprecated rule metadata, removed in v1.0.0. Preserve field, operation and operand in the description. The parser checks its shape. No command applies the rule to example values."
         }
       }
     },
