@@ -4,6 +4,7 @@ spec:
   status: draft
   tier: 2
   context:
+    related_specs: ["spec-system.spec.yaml", "spec-security.spec.yaml"]
     system: Specter
     feature: Portable assistant skill
   objective:
