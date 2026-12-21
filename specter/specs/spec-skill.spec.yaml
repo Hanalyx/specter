@@ -1,0 +1,70 @@
+spec:
+  id: spec-skill
+  version: "1.0.0"
+  status: draft
+  tier: 2
+  context:
+    system: Specter
+    feature: Portable assistant skill
+  objective:
+    summary: Help an assistant use the installed CLI and report what a run proved.
+  constraints:
+    - id: C-01
+      description: >-
+        The package MUST identify itself and link to local task guides.
+        Assessment reads project files without executing them. The assistant
+        must respect the project scope, existing instructions and policy.
+      type: technical
+    - id: C-02
+      description: >-
+        The guides MUST separate source links, recorded evidence and fresh tests.
+        They must preserve failures, use isolated evidence for selected checks
+        and give reproducible commands. An unsupported runner cannot prove a pass.
+      type: technical
+    - id: C-03
+      description: >-
+        The compatibility check MUST run examples on disposable applications
+        using the candidate CLI. It must name the guide and suggest a repair
+        when a command or evidence claim drifts.
+      type: technical
+  acceptance_criteria:
+    - id: AC-01
+      description: "Validate the versioned skill, task links and installation guidance."
+      inputs:
+        package: skills/specter
+        controls: "A missing reference and an unrelated README request."
+      expected_output:
+        metadata: "specter with a version, task description and local links"
+        missing: "Name the absent file and suggest restoring it."
+        unrelated: "The instructions exclude a general README summary."
+      references_constraints: [C-01, C-03]
+      priority: high
+    - id: AC-02
+      description: "Compare the guide's commands and claims with the candidate CLI."
+      inputs:
+        project: "orders at tier 2 with one criterion, a Python source link and no results"
+        changes: "Replace a flag with --obsolete or claim a pass with no results."
+      expected_output:
+        missing: "Strict selected coverage exits 1 with no recorded result."
+        unsupported: "Selected execution refuses the Python test without running it."
+        controls: "Each drift names the guide and how to check the command or verdict."
+      references_constraints: [C-02, C-03]
+      priority: high
+    - id: AC-03
+      description: "Preserve project guidance and evidence through setup and scoped verification."
+      inputs:
+        fixtures: "New Go module, TypeScript with custom discovery and unrelated AGENTS.md, partial Python setup."
+        scenarios: "Run setup twice. Check unlinked, failing, passing and unsupported cases."
+      expected_output:
+        go: "One stable manifest and guide. A selected subtest fails then passes."
+        typescript: "Custom globs and team instructions survive. A nested mixed-case failure beats a passing sibling."
+        python: "A missing result stays missing until ingestion. A pass without a source link cannot count as linked."
+        preservation: "Selected execution leaves prior workspace evidence unchanged."
+      references_constraints: [C-01, C-02, C-03]
+      priority: high
+  changelog:
+    - version: "1.0.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Define the portable guide and candidate compatibility checks."
