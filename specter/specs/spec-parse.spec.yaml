@@ -118,7 +118,7 @@ spec:
 
     - id: C-14
       description: >-
-        The parser MUST retain each legacy constraint.validation object and return one migration warning for it without I/O. The CLI writes warnings to stderr so JSON remains readable. A warning alone never changes the exit status.
+        The parser MUST retain each legacy constraint.validation object and return one migration warning for it without I/O. The CLI writes warnings to stderr so JSON remains readable. A diff prints identical warnings only once across its two snapshots. A warning alone never changes the exit status.
       type: technical
       enforcement: error
 
