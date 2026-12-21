@@ -430,7 +430,7 @@ spec:
 
     - id: C-29
       description: >-
-        MUST report one example_comparison per citing criterion and comparison. Check only the named top-level key. Missing or noninteger values are unevaluable. Whole numbers include 20.0. Omitted applies_to matches all. Otherwise a missing outcome is unevaluable and a different outcome is inapplicable. Report no_applicable_examples once per constraint with no citations or only mismatches at spec or workspace scope. A single-AC selection reports only its own comparisons. Satisfied and inapplicable are info even under strict. All other statuses are errors. Supply the spec, constraint, AC if present, status, target, bounds, selector, outcome and observed type and value or absence in text and JSON.
+        MUST report one example_comparison per citing criterion and comparison. Check only the named top-level key. Missing or noninteger values are unevaluable. Whole numbers include 20.0. Compare decimals and exponents exactly, including values supplied through YAML aliases. Omitted applies_to matches all. Otherwise a missing outcome is unevaluable and a different outcome is inapplicable. Report no_applicable_examples once per constraint with no citations or only mismatches at spec or workspace scope. A single-AC selection reports only its own comparisons. Satisfied and inapplicable are info even under strict. All other statuses are errors. Supply the spec, constraint, AC if present, status, target, bounds, selector, outcome and observed type and value or absence in text and JSON.
       type: technical
       enforcement: error
 
