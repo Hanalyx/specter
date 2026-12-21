@@ -48,9 +48,9 @@ const checkDiagnostic = {
 // AC-03: edit schedules a parse-only run of the file on disk, 400ms debounce
 // ---------------------------------------------------------------------------
 
-// @ac AC-03
-describe('[spec-vscode/AC-03] debounce timing', () => {
-  it('on-type trigger invokes parse command, not check or coverage', () => {
+describe('debounce timing', () => {
+  // @ac AC-03
+  it('[spec-vscode/AC-03] on-type trigger invokes parse command, not check or coverage', () => {
     const invocations: string[] = [];
     const trigger = buildTrigger({ onInvoke: (cmd) => invocations.push(cmd) });
     trigger.onType('/project/specs/auth.spec.yaml');
@@ -59,7 +59,8 @@ describe('[spec-vscode/AC-03] debounce timing', () => {
     expect(invocations).not.toContain('coverage');
   });
 
-  it('on-save trigger invokes check and coverage commands', () => {
+  // @ac AC-04
+  it('[spec-vscode/AC-04] on-save trigger invokes check and coverage commands', () => {
     const invocations: string[] = [];
     const trigger = buildTrigger({ onInvoke: (cmd) => invocations.push(cmd) });
     trigger.onSave('/project/specs/auth.spec.yaml');
@@ -73,7 +74,6 @@ describe('[spec-vscode/AC-03] debounce timing', () => {
 // ---------------------------------------------------------------------------
 
 // @ac AC-03
-// @ac AC-04
 describe('[spec-vscode/AC-03] buildDiagnostics', () => {
   it('maps a parse error to a VS Code diagnostic with correct severity and range', () => {
     const diags = buildDiagnostics({ parseErrors: [parseError], checkDiagnostics: [] });

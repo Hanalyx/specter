@@ -521,8 +521,8 @@ const makeClient = () =>
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-61
 describe('C-31 check --json on a workspace with nothing wrong in it', () => {
+  // @ac AC-61
   it('[spec-vscode/AC-61] consumes the null-diagnostics document and clears the stale diagnostic instead of throwing', async () => {
     const client = makeClient();
     const uri = path.join(workspaceDir, 'specs', 'clean.spec.yaml');
@@ -580,8 +580,8 @@ describe('C-31 check --json on a workspace with nothing wrong in it', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-62
 describe('C-31 builder with a null check half', () => {
+  // @ac AC-62
   it('[spec-vscode/AC-62] a null diagnostics field does not suppress the two parse errors beside it', () => {
     const checkHalf = JSON.parse(CHECK_DOC_NULL_DIAGNOSTICS).diagnostics;
     const parseHalf = JSON.parse(PARSE_DOC_TWO_ERRORS).errors;
@@ -605,8 +605,8 @@ describe('C-31 builder with a null check half', () => {
 });
 
 // @spec spec-vscode
-// @ac AC-63
 describe('C-31 builder with a null parse half', () => {
+  // @ac AC-63
   it('[spec-vscode/AC-63] a null errors field does not suppress the two check diagnostics beside it', () => {
     const parseHalf = JSON.parse(PARSE_DOC_NULL_ERRORS).errors;
     const checkHalf = JSON.parse(CHECK_DOC_TWO_DIAGNOSTICS).diagnostics;
@@ -631,8 +631,8 @@ describe('C-31 builder with a null parse half', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-64
 describe('C-32 a parse error with no position', () => {
+  // @ac AC-64
   it('[spec-vscode/AC-64] a schema error carrying neither line nor column lands at the start of the file', () => {
     const err = JSON.parse(PARSE_ERROR_NO_POSITION);
     // The shape every schema validation error the CLI emits actually has.
@@ -654,8 +654,8 @@ describe('C-32 a parse error with no position', () => {
 });
 
 // @spec spec-vscode
-// @ac AC-65
 describe('C-32 a parse error with a line and no column', () => {
+  // @ac AC-65
   it('[spec-vscode/AC-65] a YAML syntax error converts its 1-based line and defaults the absent column', () => {
     const err = JSON.parse(PARSE_ERROR_LINE_NO_COLUMN);
     // The line is present and the column is absent, and the two are what this
@@ -680,8 +680,8 @@ describe('C-32 a parse error with a line and no column', () => {
 });
 
 // @spec spec-vscode
-// @ac AC-66
 describe('C-32 a check diagnostic, which carries no position at all', () => {
+  // @ac AC-66
   it('[spec-vscode/AC-66] a check diagnostic lands at the start of the file and keeps its error severity', () => {
     const diag = JSON.parse(CHECK_DIAGNOSTIC_NO_POSITION);
     // No position in any form. `line` is declared on SpecterCheckDiagnostic
@@ -744,8 +744,8 @@ function interfaceMembers(sf: ts.SourceFile, name: string): DeclaredMember[] | n
 }
 
 // @spec spec-vscode
-// @ac AC-67
 describe('C-32 declared types for CLI documents', () => {
+  // @ac AC-67
   it('[spec-vscode/AC-67] SpecterParseError and SpecterCheckDiagnostic declare no field the CLI never emits and require no field the CLI may omit', () => {
     const sf = typesSourceFile();
 
@@ -794,8 +794,8 @@ describe('C-32 declared types for CLI documents', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-68
 describe('C-31 coverage --json where no spec parsed', () => {
+  // @ac AC-68
   it('[spec-vscode/AC-68] null entries become an empty array and both parse errors survive', async () => {
     const client = makeClient();
     mockCli.script('coverage', { exitCode: 1, stdout: COVERAGE_DOC_NULL_ENTRIES });
@@ -830,8 +830,8 @@ describe('C-31 coverage --json where no spec parsed', () => {
 });
 
 // @spec spec-vscode
-// @ac AC-69
 describe('C-31 coverage --json where every spec parsed', () => {
+  // @ac AC-69
   it('[spec-vscode/AC-69] an omitted parse_errors field becomes an empty array while the entry survives', async () => {
     const client = makeClient();
     // The field is gone, not null. Absent and null are different inputs, and
@@ -860,8 +860,8 @@ describe('C-31 coverage --json where every spec parsed', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-70
 describe('C-31 parse --json for a spec that failed to parse', () => {
+  // @ac AC-70
   it('[spec-vscode/AC-70] a null value is returned as null while both errors stay iterable', async () => {
     const client = makeClient();
     mockCli.script('parse', { exitCode: 0, stdout: PARSE_DOC_TWO_ERRORS });
@@ -889,8 +889,8 @@ describe('C-31 parse --json for a spec that failed to parse', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-71
 describe('C-32 a coverage parse error with no position', () => {
+  // @ac AC-71
   it('[spec-vscode/AC-71] a coverage parse error carrying neither line nor column lands at the start of the file it names', () => {
     const err = JSON.parse(COVERAGE_PARSE_ERROR_NO_POSITION);
     expect('line' in err).toBe(false);
@@ -952,8 +952,8 @@ function missingRequired(obj: Loose, required: string[]): string[] {
 }
 
 // @spec spec-vscode
-// @ac AC-72
 describe('C-32 SpecterCheckDiagnostic against the document check --json returns', () => {
+  // @ac AC-72
   it('[spec-vscode/AC-72] every member declared required on the interface is present on the returned diagnostic', async () => {
     const members = interfaceMembers(typesSourceFile(), 'SpecterCheckDiagnostic');
     expect(members).not.toBeNull();
@@ -988,8 +988,8 @@ describe('C-32 SpecterCheckDiagnostic against the document check --json returns'
 });
 
 // @spec spec-vscode
-// @ac AC-73
 describe('C-32 SpecterParseError against the document parse --json returns', () => {
+  // @ac AC-73
   it('[spec-vscode/AC-73] every member declared required on the interface is present on each returned error', async () => {
     const members = interfaceMembers(typesSourceFile(), 'SpecterParseError');
     expect(members).not.toBeNull();

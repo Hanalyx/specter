@@ -136,9 +136,7 @@ describe('[spec-vscode/AC-33] normalizeReportPaths', () => {
 // AC-54 / AC-22: per-folder report isolation in the store
 // ---------------------------------------------------------------------------
 
-// @ac AC-54
-// @ac AC-22
-describe('[spec-vscode/AC-54] CoverageReportStore — two-folder isolation', () => {
+describe('CoverageReportStore — two-folder isolation', () => {
   const reportA = () => makeReport([makeEntry('spec-a')], {
     parseErrors: [{ file: 'specs/broken-a.spec.yaml', message: 'bad yaml in A', line: 2 }],
   });
@@ -146,7 +144,8 @@ describe('[spec-vscode/AC-54] CoverageReportStore — two-folder isolation', () 
     parseErrors: [{ file: 'specs/broken-b.spec.yaml', message: 'bad yaml in B', line: 7 }],
   });
 
-  it("storing folder B's report does not overwrite folder A's", () => {
+  // @ac AC-22
+  it("[spec-vscode/AC-22] storing folder B's report does not overwrite folder A's", () => {
     const store = new CoverageReportStore(ops);
     store.set('/ws/alpha', reportA(), '/ws/alpha');
     store.set('/ws/beta', reportB(), '/ws/beta');
@@ -155,7 +154,8 @@ describe('[spec-vscode/AC-54] CoverageReportStore — two-folder isolation', () 
     expect(store.get('/ws/beta')?.entries.map(e => e.specID)).toEqual(['spec-b']);
   });
 
-  it("folder B's parse-error path resolves into folder B, not folder A", () => {
+  // @ac AC-54
+  it("[spec-vscode/AC-54] folder B's parse-error path resolves into folder B, not folder A", () => {
     const store = new CoverageReportStore(ops);
     store.set('/ws/alpha', reportA(), '/ws/alpha');
     store.set('/ws/beta', reportB(), '/ws/beta');
@@ -166,7 +166,7 @@ describe('[spec-vscode/AC-54] CoverageReportStore — two-folder isolation', () 
       .toBe('/ws/beta/specs/broken-b.spec.yaml');
   });
 
-  it('merged() contains both folders entries and parse errors', () => {
+  it('[spec-vscode/AC-54] merged() contains both folders entries and parse errors', () => {
     const store = new CoverageReportStore(ops);
     store.set('/ws/alpha', reportA(), '/ws/alpha');
     store.set('/ws/beta', reportB(), '/ws/beta');
@@ -180,7 +180,7 @@ describe('[spec-vscode/AC-54] CoverageReportStore — two-folder isolation', () 
     expect(merged?.summary.totalSpecs).toBe(2);
   });
 
-  it('delete(key) removes that folder from the merged view (folder removal)', () => {
+  it('[spec-vscode/AC-54] delete(key) removes that folder from the merged view (folder removal)', () => {
     const store = new CoverageReportStore(ops);
     store.set('/ws/alpha', reportA(), '/ws/alpha');
     store.set('/ws/beta', reportB(), '/ws/beta');
@@ -190,7 +190,7 @@ describe('[spec-vscode/AC-54] CoverageReportStore — two-folder isolation', () 
     expect(store.merged()?.entries.map(e => e.specID)).toEqual(['spec-b']);
   });
 
-  it('re-storing under the same key replaces only that folder (on-save refresh path)', () => {
+  it('[spec-vscode/AC-54] re-storing under the same key replaces only that folder (on-save refresh path)', () => {
     const store = new CoverageReportStore(ops);
     store.set('/ws/alpha', reportA(), '/ws/alpha');
     store.set('/ws/beta', reportB(), '/ws/beta');

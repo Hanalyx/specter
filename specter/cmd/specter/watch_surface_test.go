@@ -334,16 +334,18 @@ func TestWatchReadableExcludedMatch(t *testing.T) {
 
 // @ac AC-03
 func TestWatchDefaultExclusion(t *testing.T) {
-	dir := selectionWorkspace(t, parcelGoTest)
-	config := surfaceRead(t, filepath.Join(dir, "specter.yaml"))
-	writeRawFile(t, dir, "specter.yaml", strings.Replace(config, "  tests_glob: 'tests/**/*.py'", "  exclude: [ignored]", 1))
-	const ignored = "tests/ignored/ignored_test.go"
-	writeRawFile(t, dir, ignored, "package parcel\n")
-	w := startSurfaceWatch(t, dir)
-	w.expect(1, watchFraction("PASS", 3))
-	touchSurface(t, dir, ignored)
-	w.quiet(1)
-	w.stop()
+	t.Run("spec-watch/AC-03/default discovery ignores excluded saves", func(t *testing.T) {
+		dir := selectionWorkspace(t, parcelGoTest)
+		config := surfaceRead(t, filepath.Join(dir, "specter.yaml"))
+		writeRawFile(t, dir, "specter.yaml", strings.Replace(config, "  tests_glob: 'tests/**/*.py'", "  exclude: [ignored]", 1))
+		const ignored = "tests/ignored/ignored_test.go"
+		writeRawFile(t, dir, ignored, "package parcel\n")
+		w := startSurfaceWatch(t, dir)
+		w.expect(1, watchFraction("PASS", 3))
+		touchSurface(t, dir, ignored)
+		w.quiet(1)
+		w.stop()
+	})
 }
 
 // @ac AC-03
