@@ -135,10 +135,24 @@ func evaluateInteger(value any, present bool, b *schema.IntegerComparison) (*exa
 		o.Type = "boolean"
 	case []any:
 		o.Type = "array"
-	case int, int64, uint64, float64:
+	case int, int64, uint64, float64, json.Number:
 		// Compare native integers without a lossy conversion to float64.
 		n := new(big.Int)
 		switch x := v.(type) {
+		case json.Number:
+			value, whole, overflow := schema.DecimalInt64(x)
+			if !whole {
+				o.Type = "number"
+				return o, "unevaluable"
+			}
+			if overflow {
+				o.Type = "integer"
+				if value < 0 && b.Minimum != nil || value > 0 && b.Maximum != nil {
+					return o, "violated"
+				}
+				return o, "satisfied"
+			}
+			n.SetInt64(value)
 		case int:
 			n.SetInt64(int64(x))
 		case int64:

@@ -34,7 +34,16 @@ func recordIDLines(root *yaml.Node, spec *schema.SpecAST) {
 				continue
 			}
 			_, obj := sourceField(criterion, b.Target.Source)
-			if line, _ := sourceField(obj, b.Target.Key); line != 0 {
+			if line, node := sourceField(obj, b.Target.Key); line != 0 {
+				if num, ok := decimal(node); ok {
+					values := ac.ExpectedOutput
+					if b.Target.Source == "inputs" {
+						values = ac.Inputs
+					}
+					if _, ok := values[b.Target.Key].(float64); ok {
+						values[b.Target.Key] = num
+					}
+				}
 				if ac.ComparisonLines == nil {
 					ac.ComparisonLines = map[string]int{}
 				}
