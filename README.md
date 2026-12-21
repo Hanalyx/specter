@@ -1,18 +1,20 @@
 # Spec-Driven Development
 
-**Which requirements did your passing tests miss?**
+> *"Specs are not a crutch for weak models. They are safety equipment for powerful ones."* <!-- doc-style: allow --><!-- verbatim quotation from sddbook/MODULE_01/CHAPTER_01.md -->
+>
+> Mastering Spec-Driven Development, Chapter 1
 
-A bakery can pack 20 cookies per order. Checkout accepts 20, and the test
-passes. Would checkout also accept 21?
+AI coding tools generate code faster than any human can review it. The bottleneck is no longer writing code. It is knowing whether the code does what you actually intended. Natural language prompts are ambiguous. AI fills every gap silently, confidently, and often incorrectly. The code works. The intent drifted.
 
-With **Spec-Driven Development (SDD)**, you write down both outcomes before
-you or your AI assistant implement the rule. **Specter** connects each
-acceptance criterion to its tests and their results. In VS Code, you can see
-which case still needs a test. In CI, you can block a change when coverage
-falls below the threshold you set.
+**Spec-Driven Development (SDD)** is the answer: write a structured specification before the AI writes a line of code. The spec resolves ambiguity, captures constraints, and defines what done looks like. The AI becomes an executor of a contract, not an interpreter of a wish.
+
+**Specter** connects each acceptance criterion to its tests and their results.
+In VS Code, you can see which criteria still need tests. In CI, you can block
+a change when coverage falls below the threshold you set.
 
 [Try Specter](specter/README.md#quick-start) ·
 [Install the VS Code extension](https://marketplace.visualstudio.com/items?itemName=Hanalyx.specter-vscode) ·
+[Install the AI skill](specter/docs/AI_SKILL.md) ·
 [Read the book](sddbook/INDEX.md)
 
 ## The Core Loop
@@ -62,8 +64,13 @@ and [CLI reference](specter/docs/CLI_REFERENCE.md).
 
 ## Working with an AI assistant
 
-Start with a rule and ask for examples you can review before the assistant
-changes the code. Try this prompt in a checkout project.
+The [Specter skill](specter/skills/specter/SKILL.md) helps your AI assistant
+write specs and linked tests, check which criteria have passing results,
+and explain why a coverage check failed.
+
+[Install and verify the skill](specter/docs/AI_SKILL.md), then start a fresh
+session. Use `$specter` in Codex or `/specter` in Claude Code. Try this prompt
+in a checkout project.
 
 > Each order ships in one box that holds up to 20 cookies. Write a Specter
 > spec and Go tests for the largest order we accept and the smallest order
@@ -78,10 +85,6 @@ results with Specter.
 [Browse AI prompts for each step](specter/docs/AI_PROMPTS.md)
 
 ## Mastering Spec-Driven Development
-
-> *"Specs are not a crutch for weak models. They are safety equipment for powerful ones."* <!-- doc-style: allow --><!-- verbatim quotation from sddbook/MODULE_01/CHAPTER_01.md -->
->
-> Mastering Spec-Driven Development, Chapter 1
 
 [Read the book](sddbook/INDEX.md) to learn how to turn ambiguous requests
 into testable rules and share those decisions across teams and AI sessions.
