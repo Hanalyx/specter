@@ -1,6 +1,6 @@
 spec:
   id: spec-parse
-  version: "1.8.0"
+  version: "1.9.0"
   status: approved
   tier: 1
 
@@ -113,6 +113,12 @@ spec:
         wrong table or absent from the schema MUST fail the parity test.
         Report the object and field for each difference. Compare declared
         properties only, excluding the outer spec wrapper and free-form keys.
+      type: technical
+      enforcement: error
+
+    - id: C-14
+      description: >-
+        The parser MUST retain each legacy constraint.validation object and return one migration warning for it without I/O. The CLI writes warnings to stderr so JSON remains readable. A warning alone never changes the exit status.
       type: technical
       enforcement: error
 
@@ -439,7 +445,24 @@ spec:
       references_constraints: [C-13]
       priority: high
 
+    - id: AC-29
+      description: "Warn about each deprecated validation object without changing its value."
+      inputs:
+        scenario: >-
+          Parse a valid spec with two validation objects for retries, max, 0 and role, enum, [A, B]. Run parse with and without --json. Repeat without validation.
+      expected_output:
+        result: >-
+          Each run exits 0. One stderr warning per affected constraint names spec and constraint IDs, field, rule, value, removal at v1.0.0 and how to preserve the meaning in the description. JSON retains the operands. The control has no warning.
+      references_constraints: [C-14]
+      priority: high
+
   changelog:
+    - version: "1.9.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Warn about each deprecated validation object without changing its value. See C-14 and AC-29."
+
     - version: "1.8.0"
       date: "2026-12-16"
       author: specter-team
