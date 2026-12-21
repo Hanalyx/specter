@@ -17,6 +17,8 @@ a change when coverage falls below the threshold you set.
 [Install the AI skill](specter/docs/AI_SKILL.md) ·
 [Read the book](sddbook/INDEX.md)
 
+![Specter shows a missing test in VS Code and verifies both results in the CLI.](.github/media/specter-demo.gif)
+
 ## The Core Loop
 
 ![Write the spec, review tests for both sides of the limit, implement the rule, then verify both results. Repeat when the rule changes.](.github/media/core-loop.svg)
