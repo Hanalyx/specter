@@ -1224,28 +1224,58 @@ exits 0 and returns all five empty buckets.
 
 ### `specter ingest`
 
-Convert CI-native test output (JUnit XML, `go test -json`) into `.specter-results.json`, the file `specter coverage --strict` reads to demote annotated-but-failing ACs. Added in v0.10.
+Convert CI-native test output (Jest JSON, JUnit XML, `go test -json`) into `.specter-results.json`, the file `specter coverage --strict` reads to demote annotated-but-failing ACs. Added in v0.10.
 
 **Synopsis:**
 
 ```
-specter ingest [--junit <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose] [--json]
+specter ingest [--junit <path>] [--jest-json <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose] [--json]
 specter ingest --merge <path> [--merge <path>...] [--output <path>] [--json]
 ```
 
-Pass one or more runner files with `--junit` or `--go-test`, or pass results files with `--merge`. All three flags accept repeated paths and glob patterns. Quote each glob to let Specter expand it.
+Pass one or more runner files with `--junit`, `--jest-json` or `--go-test`, or pass results files with `--merge`. All four flags accept repeated paths and glob patterns. Quote each glob to let Specter expand it.
 
 **Options:**
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--junit <path>` | none | JUnit XML file (vitest, jest, pytest, playwright). Accepts glob patterns; may be repeated. |
+| `--jest-json <path>` | none | Native Jest 30 JSON up to 16 MiB per report. Accepts repeated paths and globs. |
 | `--go-test <path>` | none | Newline-delimited JSON from `go test -json`. Accepts glob patterns; may be repeated. |
 | `--json` | off | Write the contribution report to stdout as JSON. |
 | `--output <path>` | `.specter-results.json` | Where to write the merged results. |
 | `--verbose` | none | Emit one stderr line per dropped testcase (testcases without a recognizable `(spec_id, ac_id)` annotation). Successful runner ingestion prints the summary even without this flag. |
 | `--stream <name>` | none | Label every entry this run produces with a stream name, and record what the run observed in a top-level `streams` block. Any non-empty name is valid; an empty one is refused. Omit the flag for an unlabeled file, which reads as the `default` stream and is byte-identical to what earlier versions wrote. |
-| `--merge <path>` | none | Build the output from the named results files alone. May be repeated. Cannot be combined with `--junit`, `--go-test` or `--stream`. |
+| `--merge <path>` | none | Build the output from the named results files alone. May be repeated. Cannot be combined with `--junit`, `--jest-json`, `--go-test` or `--stream`. |
+
+**Native Jest input.** Use Jest 30 (tested with 30.5.2). This Bash example
+assumes the project runs Jest through npm test and uses the default results
+path in a clean CI workspace. A failed test still counts as evidence. Keep
+the runner exit even when ingest succeeds.
+
+```bash
+set -eu
+out=$(mktemp -d)
+runner=0
+npm test -- --json --outputFile="$out/jest.json" || runner=$?
+ingest=0
+specter ingest --jest-json "$out/jest.json" --json || ingest=$?
+if [ "$runner" -ne 0 ]; then exit "$runner"; fi
+if [ "$ingest" -ne 0 ]; then exit "$ingest"; fi
+specter coverage --strict
+```
+
+Jest writes the input file. Specter's `--json` prints the contribution report.
+An assertion title takes precedence over its enclosing suite names. Pending,
+skipped, disabled and todo assertions count as skipped. A failed assertion
+wins over a pass for the same pair in the same stream. A runtime suite error
+or interrupted report stops ingestion. Never use an old results file after
+an error. The report alone cannot identify the tested revision.
+
+Existing JUnit users can keep `--junit`. Specter's own release gate still
+requires a fresh `vscode-extension/junit.xml` from its Jest reporter. It
+checks that report independently before accepting evidence. Keep the reporter
+for that workflow.
 
 **`--stream` and `--merge` are how a project splits evidence across jobs.** One
 invocation writes one stream, because a CI job knows its own name and nothing
@@ -1263,7 +1293,7 @@ even when extraction finds nothing. Merge carries forward the rows its inputs
 declare. With
 `--json`, every runner input reports `zero_test_event_packages` on stdout,
 even in an unlabeled run. This counts Go packages for which the runner
-reported a terminal package event and no test events. JUnit inputs report
+reported a terminal package event and no test events. JUnit and Jest inputs report
 zero. A nonzero count can mean a build failed, all tests were filtered out,
 or the package had no tests.
 
@@ -1282,11 +1312,11 @@ already been written and keeps its contents.
 
 In **runner** mode, `inputs` has one row per file occurrence. It keeps
 argument order and expands each glob in place. Each row gives the expanded
-`file`, its `kind` (`junit` or `go-test`) and these counts:
+`file`, its `kind` (`junit`, `jest-json` or `go-test`) and these counts:
 
 | Field | What it counts |
 |-------|----------------|
-| `scanned` | JUnit test cases or completed Go tests in this input. |
+| `scanned` | Jest assertions, JUnit test cases or completed Go tests in this input. |
 | `extracted` | Distinct `(spec_id, ac_id)` pairs selected from this input. |
 | `dropped` | Scanned cases that supplied no pair. |
 
@@ -1333,7 +1363,7 @@ a zeroed coverage `summary`, `spec_candidates_count: 0` and `stop_reason`.
 Read `stop_reason.kind` for the category and `stop_reason.message` for the cause.
 Missing input flags, conflicting flags, an empty stream name or a malformed
 glob give `invalid_flag`. An unmatched glob, a missing or unreadable input,
-malformed JUnit XML or merge JSON, or an oversized merge input gives
+invalid Jest JSON, malformed JUnit XML or merge JSON, or an oversized merge input gives
 `unmet_precondition`. A refused merge or a failed results-file write also gives
 `unmet_precondition`. The Go reader skips malformed JSON lines. For example,
 `specter ingest --json` exits 1 with `invalid_flag`. If validation refuses
