@@ -1,6 +1,6 @@
 spec:
   id: spec-explain
-  version: "4.4.0"
+  version: "4.5.0"
   status: draft
   tier: 2
 
@@ -172,6 +172,16 @@ spec:
         test files, including custom-discovered tests and declared test provenance. Report each distinct matching annotation
         line in source order and identify its evidence, independently of test results. Without this pair report no known
         location. An unsupported, unreadable or unsafe provenance path, or an incomplete Go raw string scan, reports unavailable.
+      type: technical
+      enforcement: error
+
+    - id: C-18
+      description: >-
+        Each uncovered criterion example MUST keep the exact spec and AC IDs
+        in both the source annotations and the runner signal. Use a Go subtest
+        name, a JavaScript or TypeScript title, or pytest marker arguments
+        for the fixture in C-13. A function identifier may require different
+        spelling. Source comments alone cannot supply a test result.
       type: technical
       enforcement: error
 
@@ -556,6 +566,21 @@ spec:
       references_constraints: [C-17]
       priority: high
 
+    - id: AC-27
+      description: "Keep a kebab-case spec ID in the source and runner examples for each language."
+      inputs:
+        command: "specter explain user-create:AC-01"
+        workspace: "One uncovered AC-01. Each run has only one empty test file."
+        files: [demo_test.go, demo.test.ts, demo.test.js, test_demo.py]
+      expected_output:
+        exit_code: 0
+        source_each: ["@spec user-create", "@ac AC-01"]
+        go: 't.Run("user-create/AC-01", func(t *testing.T) {'
+        javascript_and_typescript: "it('user-create/AC-01', () => {"
+        python: ['@pytest.mark.spec("user-create", "AC-01")', 'def test_user_create_ac_01():']
+      references_constraints: [C-08, C-13, C-18]
+      priority: high
+
   depends_on:
     - spec_id: spec-coverage
       version_range: ">=3.0.0 <5.0.0"
@@ -565,6 +590,11 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "4.5.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "C-18 and AC-27 require the same spec ID in source and runner examples."
     - version: "4.4.0"
       date: "2026-12-11"
       author: "specter-team"

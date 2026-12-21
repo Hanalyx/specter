@@ -10,6 +10,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+from replay_checks import check_go_version, check_packages, results
+
 HERE = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
 parser.add_argument('--output', type=Path, required=True, help='new writable output directory')
@@ -39,10 +41,9 @@ def run(label, command, cwd=out, env=None):
 require(run('node-version', ['node', '--version']).strip() == 'v24.14.1', 'Node version')
 require(run('python-version', [sys.executable, '--version']).strip() == 'Python 3.12.3', 'Python version')
 require(run('pytest-version', [sys.executable, '-m', 'pytest', '--version']).strip() == 'pytest 9.0.2', 'pytest version')
-require('go1.27.3' in run('go-version', ['go', 'version'], cwd=repo), 'Go version')
-for location, packages in [(jest, {'jest': '29.7.0', 'jest-junit': '17.0.0', 'ts-jest': '29.4.9', 'typescript': '5.9.3'}), (vitest, {'vitest': '4.1.12'})]:
-    for name, version in packages.items():
-        require(json.loads((location / name / 'package.json').read_text())['version'] == version, name)
+# Check the measured runner module. Specter's own Go minimum can advance.
+check_go_version(run('go-version', ['go', 'version'], cwd=HERE / 'go'))
+check_packages(jest, vitest)
 
 for filename in ['fixture.test.js', 'fixture.test.ts']:
     shutil.copyfile(HERE / 'js' / filename, out / filename)
@@ -117,8 +118,7 @@ with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_d
             ET.ElementTree(isolated).write(casepath, encoding='utf-8', xml_declaration=True)
             case_result = out / (casepath.stem + '.results.json')
             run(casepath.stem + '-ingest', [cli, 'ingest', '--junit', casepath, '--output', case_result])
-            normalized_case = json.loads(case_result.read_text())
-            actual_case_pairs = [(r['spec_id'], r['ac_id']) for r in normalized_case.get('results', [])]
+            actual_case_pairs = [(r['spec_id'], r['ac_id']) for r in results(case_result)]
             require(sorted(actual_case_pairs) == sorted(set(map(tuple, want['pairs']))), (casepath, actual_case_pairs, want['pairs']))
         observed = json.loads(run(xmlpath.stem + '-parser', ['go', 'run', probe, xmlpath], cwd=repo))
         require(isinstance(observed, (list, type(None))), 'parser result type')
@@ -127,8 +127,7 @@ with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_d
         require(pairs == expected_pairs, (xmlpath, pairs, expected_pairs))
         result = out / (xmlpath.stem + '.results.json')
         run(xmlpath.stem + '-ingest', [cli, 'ingest', '--junit', xmlpath, '--output', result])
-        normalized = json.loads(result.read_text())
-        got_pairs = sorted(set((r['spec_id'], r['ac_id']) for r in normalized.get('results', [])))
+        got_pairs = sorted(set((r['spec_id'], r['ac_id']) for r in results(result)))
         require(got_pairs == sorted(set(map(tuple, expected_pairs))), (xmlpath, got_pairs))
 
     workspace = out / 'go'
@@ -138,8 +137,7 @@ with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_d
     stream = run('go-runner', ['go', 'test', '-json', '-count=1', '.'], cwd=workspace)
     (workspace / 'go.jsonl').write_text(stream)
     run('go-ingest', [cli, 'ingest', '--go-test', workspace / 'go.jsonl', '--output', workspace / 'results.json'])
-    results = json.loads((workspace / 'results.json').read_text())
-    require(sorted(set((r['spec_id'], r['ac_id']) for r in results['results'])) == [('transport-spec', 'AC-01')], 'Go aggregate pairs')
+    require(sorted(set((r['spec_id'], r['ac_id']) for r in results(workspace / 'results.json'))) == [('transport-spec', 'AC-01')], 'Go aggregate pairs')
     observed = json.loads(run('go-parser', ['go', 'run', probe, workspace / 'go.jsonl', 'go'], cwd=repo))
     expected_records = [('TestComplete', 'transport-spec', 'AC-01'), ('TestName/transport-spec/AC-01', 'transport-spec', 'AC-01')]
     require([(r['Name'], r['SpecID'], r['ACID']) for r in observed or []] == expected_records, ('go-parser', observed, expected_records))
@@ -152,7 +150,6 @@ with tempfile.TemporaryDirectory(prefix='transport-probe-', dir=repo) as probe_d
         casepath.write_text(''.join(json.dumps(event) + '\n' for event in events if event.get('Test') == name))
         resultpath = workspace / f'case-{index}.results.json'
         run(f'go-case-{index}-ingest', [cli, 'ingest', '--go-test', casepath, '--output', resultpath])
-        selected = json.loads(resultpath.read_text())
-        pairs = [(r['spec_id'], r['ac_id']) for r in selected.get('results', [])]
+        pairs = [(r['spec_id'], r['ac_id']) for r in results(resultpath)]
         require(pairs == expected_pairs, (name, pairs, expected_pairs))
 print(f'All runner/parser/ingest checks passed; artifacts: {out}')
