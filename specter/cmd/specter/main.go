@@ -3715,12 +3715,13 @@ Example (coverage kind):
   specter diff coverage baseline-coverage.json current-coverage.json`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			v1, err := readSpecAtRef(args[0])
+			warned := make(map[string]bool)
+			v1, err := readSpecAtRef(args[0], warned)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "error reading %s: %v\n", args[0], err)
 				return errSilent
 			}
-			v2, err := readSpecAtRef(args[1])
+			v2, err := readSpecAtRef(args[1], warned)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "error reading %s: %v\n", args[1], err)
 				return errSilent
@@ -3896,7 +3897,7 @@ func readCoverageReportFromFile(path string) (*coverage.CoverageReport, error) {
 
 // readSpecAtRef reads and parses a spec from disk or from a git ref.
 // The argument format is path[@ref]. If no @ref, reads from disk.
-func readSpecAtRef(arg string) (*schema.SpecAST, error) {
+func readSpecAtRef(arg string, warned map[string]bool) (*schema.SpecAST, error) {
 	// Split on the last '@' to get path and ref
 	path, ref := arg, ""
 	if idx := strings.LastIndex(arg, "@"); idx > 0 {
@@ -3924,6 +3925,12 @@ func readSpecAtRef(arg string) (*schema.SpecAST, error) {
 	pr := parser.ParseSpec(string(content))
 	if !pr.OK {
 		return nil, fmt.Errorf("parse failed: %v", pr.Errors)
+	}
+	for _, msg := range pr.Warnings {
+		if !warned[msg] {
+			printParseWarnings([]string{msg})
+			warned[msg] = true
+		}
 	}
 	return pr.Value, nil
 }
