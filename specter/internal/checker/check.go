@@ -93,7 +93,7 @@ var nonPromotable = map[string]bool{
 }
 
 // vagueSeverityByTier is the C-16 gradient. It is a separate table from
-// orphanSeverityByTier because the two rules are independent: changing one
+// the orphan constraint defaults because the two rules are independent: changing one
 // should not silently move the other.
 var vagueSeverityByTier = map[int]string{
 	1: "error",
@@ -132,13 +132,6 @@ func checkConcreteness(graph *resolver.SpecGraph, ids []string) []CheckDiagnosti
 		}
 	}
 	return diagnostics
-}
-
-// Tier-based severity for orphan constraints.
-var orphanSeverityByTier = map[int]string{
-	1: "error",
-	2: "warning",
-	3: "info",
 }
 
 // CoverageThresholdByTier defines required coverage per tier.
@@ -289,13 +282,7 @@ func checkOrphanConstraints(spec *schema.SpecAST) []CheckDiagnostic {
 			// Explicit constraint.enforcement overrides the tier-based default.
 			// This lets an author mark a single constraint as always-error (e.g. a
 			// security rule in a tier-3 spec) without raising the whole tier.
-			severity := orphanSeverityByTier[spec.Tier]
-			if severity == "" {
-				severity = "warning"
-			}
-			if c.Enforcement != "" {
-				severity = c.Enforcement
-			}
+			severity := schema.EffectiveEnforcement(c.Enforcement, spec.Tier)
 			diagnostics = append(diagnostics, CheckDiagnostic{
 				Kind:           "orphan_constraint",
 				Severity:       severity,

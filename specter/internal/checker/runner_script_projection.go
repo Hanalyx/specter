@@ -12,7 +12,7 @@ var tsOutputStart = regexp.MustCompile(`\bconsole\.(?:log|info|debug|warn|error)
 var pyOutputStart = regexp.MustCompile(`(?:\bprint|[\w.()]+\.(?:debug|info|warning|warn|error|critical|log|exception))\s*\(`)
 var tsFunction = regexp.MustCompile(`\bfunction\b`)
 var tsControl = regexp.MustCompile(`\b(?:if|for|while|switch)\s*\(`)
-var pyControl = regexp.MustCompile(`^(?:if|elif|else|for|while|try|except|with)\b`)
+var pyControl = regexp.MustCompile(`^(?:if|elif|else|for|while|try|except|finally|with|match|case)\b`)
 
 func projectTsEntry(entries tsTestEntries, e *tsTestEntry, src *tsSource) *runnerRecord {
 	r := &runnerRecord{uncertain: e.ambiguous, unsupported: e.ambiguous || tsRegistrationConditional(e, src) || tsRegistrationNested(e, entries, src)}
@@ -494,10 +494,25 @@ func helperLiteral(arg string, python bool) bool {
 
 var rePyOrdinaryDef = regexp.MustCompile(`^(?:async\s+)?def\s+`)
 
+var pyParametrize = regexp.MustCompile(`^@(?:\w+\.)*parametrize\s*\(`)
+
+// Pytest can add IDs via an indirect decorator or a fixture supplied by
+// conftest.py. Do not infer a literal runner name from the def alone.
+func pyDynamicArguments(code string, method bool) bool {
+	_, tail, _ := strings.Cut(code, "(")
+	args, _, closed := strings.Cut(tail, ")")
+	if !closed {
+		return true
+	}
+	args = strings.TrimSpace(args)
+	return args != "" && !(method && (args == "self" || args == "cls"))
+}
+
 // Test definitions inside control or function suites have unsupported registration.
-// Class suites retain their existing treatment.
 func pyRegistrationConditional(d *pyTestDef, lines []string) bool {
 	var controls []int
+	parameterized := -1
+	classIndent := -1
 	var inBacktick, inDouble, inSingle bool
 	for i := 0; i < d.headerLine && i < len(lines); i++ {
 		line := lines[i]
@@ -514,8 +529,23 @@ func pyRegistrationConditional(d *pyTestDef, lines []string) bool {
 		for len(controls) > 0 && indent <= controls[len(controls)-1] {
 			controls = controls[:len(controls)-1]
 		}
+		if indent <= classIndent {
+			classIndent = -1
+		}
 		if i == d.headerLine-1 {
-			return len(controls) > 0
+			return len(controls) > 0 || parameterized == indent || pyDynamicArguments(code, classIndent >= 0)
+		}
+		if pyParametrize.MatchString(code) {
+			parameterized = indent
+		}
+		if strings.HasPrefix(code, "class ") {
+			classIndent = indent
+			if parameterized == indent {
+				controls = append(controls, indent)
+			}
+		}
+		if rePyOrdinaryDef.MatchString(code) || strings.HasPrefix(code, "class ") {
+			parameterized = -1
 		}
 		if pyControl.MatchString(code) || rePyOrdinaryDef.MatchString(code) {
 			controls = append(controls, indent)

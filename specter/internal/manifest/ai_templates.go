@@ -36,6 +36,12 @@ func AITargetPath(tool string) (string, error) {
 	return "", fmt.Errorf("unknown ai tool %q (supported: claude, codex, cursor, copilot, gemini)", tool)
 }
 
+const diffExitGuidance = `Exit 10 means an AC or constraint was removed or an AC's contract changed.
+Exit 10 also applies to any change to ` + "`tier`" + ` or effective ` + "`enforcement`" + `.
+Stop and ask for review on exit 10. On exit 1, read the error.
+Even on exit 0, review each line. A change in wording can alter meaning
+while still counting as a patch.`
+
 // AIInstructionBody returns the instruction template, the "project guide"
 // body that sits inside the fenced region for codex, cursor and gemini, and
 // for claude when AGENTS.md lacks a Specter guide.
@@ -126,11 +132,7 @@ Run ` + "`specter diff`" + ` on each spec file that existed at the start commit:
 specter diff specs/<spec-id>.spec.yaml@<start-commit> specs/<spec-id>.spec.yaml --exit-code
 ` + "```" + `
 
-Exit 10 means a breaking change: an AC or constraint was removed, or an AC's
-contract fields changed. Stop and ask for human review. Exit 1 means the diff
-did not run; read the error. Exit 0 is not proof the spec is unchanged in
-meaning. ` + "`diff`" + ` treats a reworded description as a patch, and it does not
-compare constraint ` + "`enforcement`" + ` or the spec ` + "`tier`" + `. Read every line it prints.
+` + diffExitGuidance + `
 
 ## Boundaries
 
@@ -192,9 +194,7 @@ test fails unless the block sets ` + "`permissive: true`" + `.
 
 For each spec that existed at the start commit, run
 ` + "`specter diff specs/<spec-id>.spec.yaml@<start-commit> specs/<spec-id>.spec.yaml --exit-code`" + `.
-Exit 10 means an AC or constraint was removed or an AC's contract changed. Stop
-and ask for review. Exit 0 does not cover reworded text, ` + "`enforcement`" + ` or
-` + "`tier`" + `, so read every line it prints.
+` + diffExitGuidance + `
 
 ## Boundaries
 
