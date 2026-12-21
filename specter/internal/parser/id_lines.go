@@ -10,12 +10,37 @@ import (
 func recordIDLines(root *yaml.Node, spec *schema.SpecAST) {
 	_, specNode := sourceField(root, "spec")
 	spec.IDLine, _ = sourceField(specNode, "id")
+	_, constraints := sourceField(specNode, "constraints")
+	rules := make(map[string]*schema.IntegerComparison)
+	if constraints != nil && len(constraints.Content) == len(spec.Constraints) {
+		for i, c := range constraints.Content {
+			constraint := &spec.Constraints[i]
+			if constraint.Comparison != nil {
+				constraint.IDLine, _ = sourceField(c, "id")
+				rules[constraint.ID] = constraint.Comparison
+			}
+		}
+	}
 	_, criteria := sourceField(specNode, "acceptance_criteria")
 	if criteria == nil || len(criteria.Content) != len(spec.AcceptanceCriteria) {
 		return
 	}
 	for i, criterion := range criteria.Content {
-		spec.AcceptanceCriteria[i].IDLine, _ = sourceField(criterion, "id")
+		ac := &spec.AcceptanceCriteria[i]
+		ac.IDLine, _ = sourceField(criterion, "id")
+		for _, id := range ac.ReferencesConstraints {
+			b := rules[id]
+			if b == nil {
+				continue
+			}
+			_, obj := sourceField(criterion, b.Target.Source)
+			if line, _ := sourceField(obj, b.Target.Key); line != 0 {
+				if ac.ComparisonLines == nil {
+					ac.ComparisonLines = map[string]int{}
+				}
+				ac.ComparisonLines[id] = line
+			}
+		}
 	}
 }
 

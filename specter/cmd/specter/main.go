@@ -1840,7 +1840,7 @@ func syncCmd() *cobra.Command {
 			var forecasts []checker.CheckDiagnostic
 			if result.CheckResult != nil {
 				for _, d := range result.CheckResult.Diagnostics {
-					if d.Kind == "unreachable_annotation" || d.Kind == "unreachable_annotation_unknown" {
+					if d.Kind == "example_comparison" || d.Kind == "unreachable_annotation" || d.Kind == "unreachable_annotation_unknown" {
 						forecasts = append(forecasts, d)
 					}
 				}

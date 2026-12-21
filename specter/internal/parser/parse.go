@@ -173,7 +173,14 @@ func ParseSpec(yamlContent string) ParseResult {
 	// actually exists in this spec. That's a parse-level structural error —
 	// same class as "id doesn't match its pattern" — so we catch it here
 	// rather than waiting for specter check downstream.
-	if xrefErrors := validateReferencedConstraints(&doc.Spec); len(xrefErrors) > 0 {
+	xrefErrors := validateReferencedConstraints(&doc.Spec)
+	for i, c := range doc.Spec.Constraints {
+		if b := c.Comparison; b != nil && b.Minimum != nil && b.Maximum != nil && *b.Minimum > *b.Maximum {
+			xrefErrors = append(xrefErrors, ParseError{Path: fmt.Sprintf("spec.constraints[%d].comparison", i), Type: "validation", Message: "minimum must not exceed maximum"})
+		}
+	}
+	if len(xrefErrors) > 0 {
+		sortParseErrors(xrefErrors)
 		return ParseResult{OK: false, Errors: xrefErrors}
 	}
 

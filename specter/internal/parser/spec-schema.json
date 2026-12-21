@@ -226,6 +226,28 @@
           "enum": ["error", "warning", "info"],
           "description": "Overrides the tier-based default severity when spec-check emits a diagnostic about this constraint. Omit to use the tier default."
         },
+        "comparison": {
+          "type": "object",
+          "description": "Inclusive integer bounds for a top-level key in a citing example.",
+          "required": ["target", "type"],
+          "additionalProperties": false,
+          "anyOf": [{"required": ["minimum"]}, {"required": ["maximum"]}],
+          "properties": {
+            "type": {"type": "string", "enum": ["integer"]},
+            "target": {
+              "type": "object",
+              "required": ["source", "key"],
+              "additionalProperties": false,
+              "properties": {
+                "source": {"type": "string", "enum": ["inputs", "expected_output"]},
+                "key": {"type": "string", "pattern": "[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"}
+              }
+            },
+            "minimum": {"type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807},
+            "maximum": {"type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807},
+            "applies_to": {"type": "string", "enum": ["success", "rejection"]}
+          }
+        },
         "evidence_required": {
           "type": "boolean",
           "description": "Require evidence when true or waive it with a reason when false. Omission leaves the evidence policy undeclared."
@@ -282,6 +304,11 @@
         "description": {
           "type": "string",
           "description": "Human-readable description of the expected behavior."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["success", "rejection"],
+          "description": "Outcome for comparisons that declare applies_to."
         },
         "inputs": {
           "type": "object",

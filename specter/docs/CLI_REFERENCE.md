@@ -205,6 +205,7 @@ selector to check the whole workspace.
 
 | Diagnostic | Severity by tier | Description |
 |------------|-----------------|-------------|
+| `example_comparison` | info or error at every tier | Compare a cited example with [integer bounds](SPEC_SCHEMA_REFERENCE.md#integer-comparisons). |
 | `orphan_constraint` | T1=error, T2=warning, T3=info | A constraint is not referenced by any acceptance criterion. Individual constraints may override severity via `constraint.enforcement`. |
 | `structural_conflict` | info, always | An upstream constraint requires something a downstream AC handles as absent. **Advisory since v0.15**: it never fails a build, `--strict` does not raise it, and `constraint.enforcement` does not override it. Detection binds the absence expression to the required subject rather than testing whether both appear in the same sentence. It still cannot separate a contradiction from a criterion testing the constraint being enforced, because those differ only in the outcome verb, which is why it is advisory. |
 | `draft_spec` | warning | A spec has `status: draft`. Emitted only when `settings.warn_on_draft` is set. |
@@ -233,12 +234,27 @@ warn [tier_conflict] spec-payments: spec "spec-payments" declares tier: 2 but sp
 1 error(s), 1 warning(s), 0 info
 
 $ specter check --strict
-# Warnings and info are treated as errors, so this exits 1. Two kinds are
-# exempt and keep their own severity: structural_conflict, and
-# unreachable_annotation_unknown.
+# This example exits 1. Strict mode promotes the warning.
 ```
 
-**Exit codes:** `0` = no errors. `1` = one or more errors. Warnings do not fail a run, and under `--strict` they become errors and do, with two exceptions: `structural_conflict` and `unreachable_annotation_unknown` keep their own severity under `--strict`, so a run carrying only those still exits `0`.
+**Exit codes.** A run without errors exits 0. A run with errors exits 1.
+Strict mode promotes warnings and info to errors except for
+`structural_conflict`, `unreachable_annotation_unknown` and
+`example_comparison`. Those kinds retain their severity.
+
+**Example checks.** Run `specter check page-size:AC-01 --json` on the
+[page size example](SPEC_SCHEMA_REFERENCE.md#integer-comparisons). The
+`example_comparison` diagnostic reports the target, bounds, observed value
+and status. Both `satisfied` and `inapplicable` are informational. A
+`violated` or `unevaluable` example fails the check. An omitted required
+outcome is unevaluable.
+
+Workspace and spec checks also report `no_applicable_examples` as an error
+when nobody cites a comparison or every citation has a different outcome.
+A single-criterion check omits this aggregate result. The same findings
+appear in `sync`. Errors stop normal sync at the check phase with exit 1.
+A satisfied comparison still needs separate test evidence. In VS Code, use
+the related location in Problems to open the constraint in the resolved spec.
 
 ---
 

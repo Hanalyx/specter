@@ -60,7 +60,22 @@ type ConstraintValidation struct {
 	Value interface{} `yaml:"value" json:"value"`
 }
 
+type ExampleTarget struct {
+	Source string `yaml:"source" json:"source"`
+	Key    string `yaml:"key" json:"key"`
+}
+
+type IntegerComparison struct {
+	Target    ExampleTarget `yaml:"target" json:"target"`
+	Type      string        `yaml:"type" json:"type"`
+	Minimum   *int64        `yaml:"minimum,omitempty" json:"minimum,omitempty"`
+	Maximum   *int64        `yaml:"maximum,omitempty" json:"maximum,omitempty"`
+	AppliesTo string        `yaml:"applies_to,omitempty" json:"applies_to,omitempty"`
+}
+
 type Constraint struct {
+	IDLine               int                   `yaml:"-" json:"-"`
+	Comparison           *IntegerComparison    `yaml:"comparison,omitempty" json:"comparison,omitempty"`
 	ID                   string                `yaml:"id" json:"id"`
 	Description          string                `yaml:"description" json:"description"`
 	Type                 string                `yaml:"type,omitempty" json:"type,omitempty"`
@@ -76,6 +91,8 @@ type ErrorCase struct {
 }
 
 type AcceptanceCriterion struct {
+	Outcome               string                 `yaml:"outcome,omitempty" json:"outcome,omitempty"`
+	ComparisonLines       map[string]int         `yaml:"-" json:"-"`
 	IDLine                int                    `yaml:"-" json:"-"` // One-based YAML id key line, when parsed from source.
 	ID                    string                 `yaml:"id" json:"id"`
 	Description           string                 `yaml:"description" json:"description"`

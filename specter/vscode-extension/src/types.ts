@@ -307,6 +307,8 @@ export interface SpecterParseError {
  * a `specID` the unconverted document never carried.
  */
 export interface SpecterCheckDiagnostic {
+  line?: number;
+  constraintLine?: number;
   kind: string;
   severity: 'error' | 'warning' | 'info';
   specID: string;
@@ -324,6 +326,7 @@ export interface SpecterCheckDiagnostic {
 // ---------------------------------------------------------------------------
 
 export interface ExtensionDiagnostic {
+  relatedConstraint?: {id: string; line: number};
   severity: 'error' | 'warning' | 'info';
   source: string;
   message: string;
