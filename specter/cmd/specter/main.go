@@ -3438,7 +3438,7 @@ func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterio
 			case "TypeScript / JavaScript":
 				fmt.Printf("    // @spec %s\n", spec.ID)
 				fmt.Printf("    // @ac %s\n", acID)
-				fmt.Printf("    it('%s: %s', () => {\n", acID, targetAC.Description)
+				fmt.Printf("    it('%s/%s', () => {\n", spec.ID, acID)
 				fmt.Printf("      // test implementation\n")
 				fmt.Printf("    });\n")
 			default: // Go / generic
@@ -3446,7 +3446,9 @@ func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterio
 				fmt.Printf("    // @ac %s\n", acID)
 				funcName := "Test" + toCamelCase(spec.ID) + "_" + strings.ReplaceAll(acID, "-", "")
 				fmt.Printf("    func %s(t *testing.T) {\n", funcName)
-				fmt.Printf("        // %s\n", targetAC.Description)
+				fmt.Printf("        t.Run(%q, func(t *testing.T) {\n", spec.ID+"/"+acID)
+				fmt.Println("            // test implementation")
+				fmt.Println("        })")
 				fmt.Printf("    }\n")
 			}
 			fmt.Println()
