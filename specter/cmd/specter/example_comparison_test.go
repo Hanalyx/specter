@@ -21,6 +21,7 @@ func TestParseComparison(t *testing.T) {
 			rule string
 			ok   bool
 		}{
+			{"maximum: 20.0000000000000001", false}, {"minimum: 1e-10000000", false}, {"maximum: 9223372036854775808.0", false}, {"maximum: -9223372036854775809.0", false}, {"minimum: -9223372036854775808.0", true}, {"maximum: 9223372036854775807.0", true},
 			{"maximum: 20", true}, {"minimum: -1, maximum: 20.0", true}, {"minimum: 0", true},
 			{"minimum: 2, maximum: 1", false}, {"applies_to: success", false}, {"maximum: '20'", false}, {"maximum: 20.5", false}, {"maximum: 20, applies_to: maybe", false}, {"maximum: 20, extra: 1", false},
 		} {
@@ -30,6 +31,10 @@ func TestParseComparison(t *testing.T) {
 			if (code == 0) != tc.ok || !json.Valid([]byte(out)) || tc.ok && !strings.Contains(out, `"comparison":`) {
 				t.Errorf("%s: exit %d: %s %s", tc.rule, code, err, out)
 			}
+		}
+		duplicate := strings.Replace(boundsSpec("maximum: 20", "expected_output: {y: 22}"), "  acceptance_criteria:", "    - {id: C-01, description: duplicate}\n  acceptance_criteria:", 1)
+		if out, code := runCLI(t, writeCheckParityWorkspace(t, "demo", duplicate), "parse"); code != 1 || !strings.Contains(out, "ambiguous") {
+			t.Errorf("duplicate: %s", out)
 		}
 		for _, to := range []string{"key: ' '", "key: y, extra: a", "key: y, nested: true"} {
 			dir := writeCheckParityWorkspace(t, "demo", strings.Replace(boundsSpec("maximum: 20", "outcome: success"), "key: y", to, 1))
@@ -48,12 +53,25 @@ func TestCheckComparison(t *testing.T) {
 			example, status string
 			exit            int
 		}{
+			{"y: 20.0000000000000001", "unevaluable", 1}, {"y: 1e-10000000", "unevaluable", 1}, {"y: 200e-1", "satisfied", 0},
 			{"y: 20", "satisfied", 0}, {"y: 20.0", "satisfied", 0}, {"y: 22", "violated", 1}, {"y: 0", "violated", 1}, {"y: 1", "satisfied", 0}, {"y: '20'", "unevaluable", 1}, {"y: 20.5", "unevaluable", 1}, {"yy: 20", "unevaluable", 1}, {"y: null", "unevaluable", 1}, {"y: false", "unevaluable", 1}, {"y: [20]", "unevaluable", 1},
 		} {
 			dir := writeCheckParityWorkspace(t, "demo", boundsSpec("minimum: 1, maximum: 20", "outcome: rejection\n      expected_output: {"+tc.example+"}"))
 			out, err, exit := runCLISplit(t, dir, "check", "--strict", "--json")
 			if exit != tc.exit || !strings.Contains(out, `"status": "`+tc.status+`"`) || !json.Valid([]byte(out)) {
 				t.Errorf("%s exit %d: %s %s", tc.example, exit, out, err)
+			}
+		}
+		for _, tc := range []struct{ bound, value, status string }{
+			{"9007199254740992", "9007199254740993.0", "violated"},
+			{"9007199254740993.0", "9007199254740993", "satisfied"},
+			{"9.007199254740993e15", "9.007199254740993e15", "satisfied"},
+			{"20", "20.0000000000000001", "unevaluable"},
+		} {
+			spec := boundsSpec("minimum: &edge "+tc.bound+", maximum: *edge", "inputs: {sample: &val "+tc.value+"}\n      expected_output: {y: *val}")
+			out, _, _ := runCLISplit(t, writeCheckParityWorkspace(t, "demo", spec), "check", "--json")
+			if !strings.Contains(out, `"status": "`+tc.status+`"`) || !strings.Contains(out, `"value": `+tc.value) {
+				t.Errorf("mismatched %v: %s", tc, out)
 			}
 		}
 		for _, outcome := range []string{"success", "rejection", ""} {
