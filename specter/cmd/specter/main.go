@@ -3732,6 +3732,9 @@ Example (coverage kind):
 			fmt.Printf("spec %s %s → %s [%s]\n", d.SpecID, d.OldVersion, d.NewVersion, d.Class)
 			fmt.Println()
 
+			if d.OldTier != d.NewTier {
+				fmt.Printf("  ~tier: %d → %d\n", d.OldTier, d.NewTier)
+			}
 			for _, c := range d.ACChanges {
 				switch c.Kind {
 				case "added":
@@ -3761,7 +3764,12 @@ Example (coverage kind):
 				case "removed":
 					fmt.Printf("  -%s: %s\n", c.ID, c.Description)
 				case "changed":
-					fmt.Printf("  ~%s: %s → %s\n", c.ID, c.OldDesc, c.Description)
+					if c.OldDesc != c.Description {
+						fmt.Printf("  ~%s: %s → %s\n", c.ID, c.OldDesc, c.Description)
+					}
+					if c.OldEnforcement != c.NewEnforcement {
+						fmt.Printf("  ~%s: enforcement: %s → %s\n", c.ID, c.OldEnforcement, c.NewEnforcement)
+					}
 				}
 			}
 			for _, dc := range d.DepChanges {

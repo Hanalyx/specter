@@ -121,3 +121,18 @@ type GeneratedFrom struct {
 	TestFiles      []string `yaml:"test_files,omitempty" json:"test_files,omitempty"`
 	ExtractionDate string   `yaml:"extraction_date,omitempty" json:"extraction_date,omitempty"`
 }
+
+// EffectiveEnforcement resolves an omitted constraint severity for this tier.
+func EffectiveEnforcement(value string, tier int) string {
+	if value != "" {
+		return value
+	}
+	switch tier {
+	case 1:
+		return EnforcementError
+	case 3:
+		return EnforcementInfo
+	default:
+		return EnforcementWarning
+	}
+}

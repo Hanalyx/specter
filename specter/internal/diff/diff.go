@@ -26,7 +26,9 @@ type ItemChange struct {
 	// C-03: a contract-only change has an identical description on both sides,
 	// so a renderer showing the description twice says nothing. It shows these
 	// instead.
-	ChangedFields []string
+	ChangedFields                  []string
+	OldEnforcement, NewEnforcement string
+	effectiveEnforcementChanged    bool
 }
 
 // DepChange represents a version_range change in depends_on.
@@ -49,6 +51,7 @@ const (
 // SpecDiff is the full semantic diff between two spec versions.
 type SpecDiff struct {
 	SpecID            string
+	OldTier, NewTier  int
 	OldVersion        string
 	NewVersion        string
 	ACChanges         []ItemChange
@@ -62,7 +65,8 @@ type SpecDiff struct {
 // C-08: pure function, no I/O
 func DiffSpecs(v1, v2 schema.SpecAST) *SpecDiff {
 	d := &SpecDiff{
-		SpecID:     v2.ID,
+		SpecID:  v2.ID,
+		OldTier: v1.Tier, NewTier: v2.Tier,
 		OldVersion: v1.Version,
 		NewVersion: v2.Version,
 	}
@@ -75,8 +79,10 @@ func DiffSpecs(v1, v2 schema.SpecAST) *SpecDiff {
 }
 
 type namedItem struct {
-	ID   string
-	Desc string
+	ID          string
+	Desc        string
+	Enforcement string
+	Tier        int
 	// Contract fingerprints the fields that make an acceptance criterion
 	// concrete. Two criteria with the same id and description but different
 	// contracts are a changed criterion and a breaking change, per C-13.
@@ -159,9 +165,19 @@ func acItems(s schema.SpecAST) []namedItem {
 func constraintItems(s schema.SpecAST) []namedItem {
 	out := make([]namedItem, len(s.Constraints))
 	for i, c := range s.Constraints {
-		out[i] = namedItem{ID: c.ID, Desc: c.Description}
+		out[i] = namedItem{ID: c.ID, Desc: c.Description, Enforcement: c.Enforcement, Tier: s.Tier}
 	}
 	return out
+}
+
+// Omission uses the same policy as the orphan constraint diagnostic.
+// Keep the explicit/default distinction visible even at equal severity.
+func enforcementPolicy(item namedItem) (label, effective string) {
+	effective = schema.EffectiveEnforcement(item.Enforcement, item.Tier)
+	if item.Enforcement == "" {
+		return "default (" + effective + ")", effective
+	}
+	return item.Enforcement, effective
 }
 
 func diffItems(old, new []namedItem) []ItemChange {
@@ -190,7 +206,8 @@ func diffItems(old, new []namedItem) []ItemChange {
 		// classification of meaning.
 		descChanged := next.Desc != item.Desc
 		contractChanged := next.Contract != item.Contract
-		if descChanged || contractChanged {
+		policyChanged := item.Enforcement != next.Enforcement
+		if descChanged || contractChanged || policyChanged {
 			var changedFields []string
 			if contractChanged {
 				// Walk the fixed name list rather than either map, so the
@@ -201,14 +218,21 @@ func diffItems(old, new []namedItem) []ItemChange {
 					}
 				}
 			}
-			changes = append(changes, ItemChange{
+			change := ItemChange{
 				Kind:            "changed",
 				ID:              item.ID,
 				Description:     next.Desc,
 				OldDesc:         item.Desc,
 				ContractChanged: contractChanged,
 				ChangedFields:   changedFields,
-			})
+			}
+			if policyChanged {
+				oldLabel, oldLevel := enforcementPolicy(item)
+				newLabel, newLevel := enforcementPolicy(next)
+				change.OldEnforcement, change.NewEnforcement = oldLabel, newLabel
+				change.effectiveEnforcementChanged = oldLevel != newLevel
+			}
+			changes = append(changes, change)
 		}
 	}
 	// Added
@@ -243,6 +267,9 @@ func diffDeps(old, new []schema.DependencyRef) []DepChange {
 }
 
 func classify(d *SpecDiff) ChangeClass {
+	if d.NewTier != d.OldTier {
+		return ChangeBreaking
+	}
 	for _, c := range d.ACChanges {
 		if c.Kind == "removed" {
 			return ChangeBreaking
@@ -254,7 +281,7 @@ func classify(d *SpecDiff) ChangeClass {
 		}
 	}
 	for _, c := range d.ConstraintChanges {
-		if c.Kind == "removed" {
+		if c.Kind == "removed" || c.effectiveEnforcementChanged {
 			return ChangeBreaking
 		}
 	}
