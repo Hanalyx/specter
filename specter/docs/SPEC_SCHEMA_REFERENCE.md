@@ -247,7 +247,11 @@ Omit `applies_to` to check every citing criterion. Otherwise set it to
 A different outcome makes that comparison inapplicable. No command guesses
 an outcome from a status code or converts a legacy rule into a comparison.
 
-The example accepts 20 and 20.0. A value of 22 violates the bound.
+Use a unique ID for each constraint with a comparison. Specter rejects a
+duplicate ID because a citation cannot choose which rule to apply.
+
+The example accepts 20, 20.0 and 2e1. It treats 20.0000000000000001 as
+a fraction even when a floating-point conversion would round it to 20. A value of 22 violates the bound.
 A missing key, null, the string "20" and 20.5 are unevaluable. Checking
 the example supplies no runtime evidence and cannot raise coverage.
 

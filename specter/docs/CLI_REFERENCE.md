@@ -197,7 +197,7 @@ selector to check the whole workspace.
 |--------|-------------|
 | `--json` | Output diagnostics as JSON. |
 | `--tier <n>` | Override the tier enforcement level for all specs (1, 2, or 3). |
-| `--strict` | Promote warnings and info diagnostics to errors. The same rule applies to `settings.strict`. Two kinds stay advisory. `structural_conflict` stays info and `unreachable_annotation_unknown` stays a warning. Use `--test` to scan annotations. Under `annotation` strictness the scan suppresses `unreachable_annotation` before promotion. |
+| `--strict` | Promote warnings and info diagnostics to errors. The same rule applies to `settings.strict`. `structural_conflict` and satisfied or inapplicable comparisons stay informational. `unreachable_annotation_unknown` stays a warning. Use `--test` to scan annotations. Under `annotation` strictness the scan suppresses `unreachable_annotation` before promotion. |
 | `--test`, `-t` | Cross-reference test-file `@spec` / `@ac` annotations and forecast reachability. Default discovery includes `*.test.tsx` and `test_*.py`. Explicit test globs replace the defaults. |
 | `--concrete` | Report acceptance criteria carrying neither `inputs` nor `expected_output`. Opt-in: both fields are optional in the schema, so a criterion without them is valid and the rule does not run unless asked. `--strict` does not enable it. |
 
