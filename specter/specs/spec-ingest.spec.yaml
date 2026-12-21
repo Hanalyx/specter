@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.8.0"
+  version: "8.9.0"
   status: approved
   tier: 1
 
@@ -1597,7 +1597,41 @@ spec:
       references_constraints: [C-01, C-03, C-21]
       priority: critical
 
+    - id: AC-58
+      description: >-
+        Keep Go duplicate suffixes out of generic JUnit names and body
+        markers. Verify the added spec-annotation AC-15 inputs separately
+        from the frozen 164 constructions in AC-25.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        name: "go-context-ac15-name supplies user-create/AC-03#01"
+        body: 'go-context-ac15-body supplies // @spec user-create#01 followed by // @ac AC-03#01 on the next line'
+        runs: >-
+          Use one passing record per call. Try the name as a Go Test,
+          a JUnit name and a JUnit classname. Pair the JUnit name with
+          fallback-class/AC-04 and a valid body, then try the valid body
+          alone with the invalid name or classname. The valid body emits
+          // @spec fallback-body and // @ac AC-05 on separate lines.
+          Try the corpus body alone and before the valid body in Go Output
+          and JUnit system-out. Use Plain for any missing test name.
+      expected_output:
+        scanned_each: 1
+        go_test: [[user-create, AC-03]]
+        junit_name_or_classname_alone: "Drop the original testcase name with no result."
+        junit_classname_before_body: [[fallback-class, AC-04]]
+        junit_body_fallback: [[fallback-body, AC-05]]
+        invalid_body_each: "Drop Plain with no result."
+        invalid_then_valid_body_each: [[fallback-body, AC-05]]
+        selected_each: "One passed result with the raw test name and no drops."
+      references_constraints: [C-03, C-12]
+      priority: high
+
   changelog:
+    - version: "8.9.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "AC-58 checks Go suffix isolation and fallback in JUnit and Go records."
     - version: "8.8.0"
       date: "2026-12-16"
       author: specter-team
