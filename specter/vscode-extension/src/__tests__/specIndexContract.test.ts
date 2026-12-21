@@ -1765,9 +1765,7 @@ describe('[spec-vscode/AC-119] each criterion links its own reported files', () 
   });
 });
 
-// @ac AC-120
-// @ac AC-121
-describe('[spec-vscode/AC-120] [spec-vscode/AC-121] scoped actions from the registered editor', () => {
+describe('scoped actions from the registered editor', () => {
   const command = {
     explain: 'specter.explainSelected', check: 'specter.checkSelected',
     coverage: 'specter.coverageSelected', sync: 'specter.syncSelected', syncRun: 'specter.runLinkedTests',
@@ -1792,7 +1790,8 @@ describe('[spec-vscode/AC-120] [spec-vscode/AC-121] scoped actions from the regi
     return { spec, ac: (await p.getChildren(spec)).find((n: { id: string }) => n.id === 'AC-02') };
   }
 
-  it('opens the complete selected spec and criterion reports from folder B, including a nonzero verdict', async () => {
+  // @ac AC-120
+  it('[spec-vscode/AC-120] opens the complete selected spec and criterion reports from folder B, including a nonzero verdict', async () => {
     const w = await startTwoFolders();
     const targets = await treeTargets(w);
     const pkg = require('../../package.json');
@@ -1821,7 +1820,7 @@ describe('[spec-vscode/AC-120] [spec-vscode/AC-121] scoped actions from the regi
     expect(channel(w)).not.toContain('future_field');
   });
 
-  it('offers the spec and each AC in the active file and makes duplicate global choices distinct', async () => {
+  it('[spec-vscode/AC-120] offers the spec and each AC in the active file and makes duplicate global choices distinct', async () => {
     const w = await startTwoFolders();
     w.host.setActiveEditor(sharedFile(B));
     const doc = document('explain', scope);
@@ -1846,7 +1845,7 @@ describe('[spec-vscode/AC-120] [spec-vscode/AC-121] scoped actions from the regi
     expect(w.cli.requests).toHaveLength(before);
   });
 
-  it('inspects a literal selector in the chosen folder after workspace coverage refuses', async () => {
+  it('[spec-vscode/AC-120] inspects a literal selector in the chosen folder after workspace coverage refuses', async () => {
     const w = await startTwoFolders();
     w.cli.coverageReturns(B.cwd, refusalDocument());
     await runSync(w);
@@ -1877,7 +1876,8 @@ describe('[spec-vscode/AC-120] [spec-vscode/AC-121] scoped actions from the regi
     expect(w.host.inputAnswers).toHaveLength(0);
   });
 
-  it('runs linked tests only for an explicit trusted action, and rejects a removed folder’s row', async () => {
+  // @ac AC-121
+  it('[spec-vscode/AC-121] runs linked tests only for an explicit trusted action, and rejects a removed folder’s row', async () => {
     const w = await startTwoFolders();
     const { ac } = await treeTargets(w);
     expect(w.cli.requests.some(r => r.args.includes('--run'))).toBe(false);

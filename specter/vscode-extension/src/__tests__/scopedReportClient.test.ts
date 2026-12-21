@@ -1,5 +1,4 @@
 // @spec spec-vscode
-// @ac AC-120, AC-121
 import { SpecterClient } from '../client';
 
 type Action = 'explain' | 'check' | 'coverage' | 'sync' | 'syncRun';
@@ -45,6 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => client.dispose());
 
+// @ac AC-120
 describe('[spec-vscode/AC-120] scoped CLI reports', () => {
   it.each(['explain', 'check', 'coverage', 'sync', 'syncRun'] as const)('executes one literal %s action and preserves the wire report', async action => {
     const command = action === 'syncRun' ? 'sync' : action;
@@ -99,6 +99,7 @@ describe('[spec-vscode/AC-120] scoped CLI reports', () => {
   });
 });
 
+// @ac AC-121
 describe('[spec-vscode/AC-121] explicit selected tests', () => {
   it('serializes a background refresh behind the running process', async () => {
     let finish!: () => void;

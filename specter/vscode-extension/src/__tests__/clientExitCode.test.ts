@@ -441,8 +441,8 @@ const makeClient = (binary: string = binaryPath) =>
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-56
 describe('C-30 check --json with a non-zero exit', () => {
+  // @ac AC-56
   it('[spec-vscode/AC-56] keeps the document and yields the same diagnostics a zero exit yields', async () => {
     const client = makeClient();
 
@@ -481,8 +481,8 @@ describe('C-30 check --json with a non-zero exit', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-57
 describe('C-30 across every --json invocation', () => {
+  // @ac AC-57
   it('[spec-vscode/AC-57] parse and coverage also consume a document written on a non-zero exit', async () => {
     const client = makeClient();
 
@@ -601,8 +601,8 @@ function isPromisifiedExec(node: ts.Node): boolean {
 }
 
 // @spec spec-vscode
-// @ac AC-58
 describe('C-30 routing of --json call sites', () => {
+  // @ac AC-58
   it('[spec-vscode/AC-58] no --json call site in the client module routes through a path that rejects on a non-zero exit', () => {
     const clientPath = path.resolve(__dirname, '..', 'client.ts');
     const src = fs.readFileSync(clientPath, 'utf-8');
@@ -705,8 +705,8 @@ describe('C-30 routing of --json call sites', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-59
 describe('C-30 invocations that produce no parseable document', () => {
+  // @ac AC-59
   it('[spec-vscode/AC-59] treats unparseable stdout as failure at any exit code, and never as a clean workspace', async () => {
     const client = makeClient();
 
@@ -756,8 +756,8 @@ describe('C-30 invocations that produce no parseable document', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-60
 describe('C-30 spawn failures', () => {
+  // @ac AC-60
   it('[spec-vscode/AC-60] routes ENOENT and EACCES to the failure path and names the errno that occurred', async () => {
     // Positive control: a healthy binary on the same harness succeeds, so the
     // two rejections below are the spawn failure and not the setup.
