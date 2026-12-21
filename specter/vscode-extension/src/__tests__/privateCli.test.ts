@@ -218,3 +218,47 @@ describe('[spec-vscode/AC-82] the declared range, its form, and the shipped CLI'
     expect(mod.satisfiesRange(version, pkg.specterCli.range)).toBe(true);
   });
 });
+
+// @ac AC-80
+describe('[spec-vscode/AC-80] resolve against the actual extension manifest', () => {
+  const root = path.join(__dirname, '..', '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const shipped = fs.readFileSync(path.join(root, '..', 'VERSION'), 'utf8').trim();
+  const [major, minor, patch] = shipped.split('.').map(Number);
+  const nextPatch = `${major}.${minor}.${patch + 1}`;
+  const nextMinor = `${major}.${minor + 1}.0`;
+  const bin = '/usr/local/bin/specter';
+
+  function plan(version: string, pin = '', workspaceSetting: string | null = null) {
+    return mod.planBinaryResolution({
+      ...planOpts({ which: bin, present: [bin], versions: { [bin]: version }, workspaceSetting }),
+      range: pkg.specterCli.range,
+      privateVersion: mod.privateVersionFor(pin, pkg),
+    });
+  }
+
+  it('keeps the shipped CLI and newer compatible patches on PATH', () => {
+    for (const version of [shipped, nextPatch]) {
+      expect(plan(version)).toMatchObject({ source: 'path', resolved: bin, download: null, writes: [] });
+    }
+  });
+
+  it('skips an incompatible CLI and plans only the declared private download', () => {
+    for (const version of ['0.16.2', nextMinor]) {
+      expect(plan(version)).toMatchObject({
+        source: 'private',
+        skipped: [{ path: bin, version, range: pkg.specterCli.range }],
+        download: { version: shipped },
+        writes: [path.join(PRIVATE_DIR, `specter-${shipped}`)],
+      });
+    }
+  });
+
+  it('uses a version pin only for the private copy and honors an explicit binary path', () => {
+    expect(plan(nextMinor, '0.16.2').download.version).toBe('0.16.2');
+    expect(plan(shipped, '0.16.2').source).toBe('path');
+    expect(plan(nextMinor, '', bin)).toMatchObject({
+      source: 'workspace-setting', resolved: bin, download: null, writes: [],
+    });
+  });
+});
