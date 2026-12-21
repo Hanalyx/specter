@@ -6,6 +6,31 @@ This changelog covers the Specter CLI and VS Code extension. Add user-visible ch
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-21
+
+The CLI and VS Code extension both move to v0.17.0. The extension selects CLI versions from 0.17.0 up to but excluding 0.18.0 by default. An explicit `specter.binaryPath` overrides this range.
+
+### Action required
+
+- `specter diff --exit-code` exits 10 for any change to tier or effective constraint enforcement. Review both stricter and weaker policies before accepting the change. (spec-diff C-15, AC-22 through AC-26) ([#219](https://github.com/Hanalyx/specter/pull/219))
+- `specter reverse` writes fields, operators and operands in descriptions. Update scripts that read `constraint.validation` from generated drafts. (spec-reverse AC-31) ([#223](https://github.com/Hanalyx/specter/pull/223))
+
+### Added
+
+- `specter check` and `specter sync` compare cited examples with integer bounds and report missing or unusable values without awarding test coverage. (spec-check AC-98, spec-sync AC-37) ([#223](https://github.com/Hanalyx/specter/pull/223))
+- VS Code marks the example or declaration and links to the cited constraint when it can locate the spec file. (spec-vscode AC-124) ([#223](https://github.com/Hanalyx/specter/pull/223))
+- `specter ingest --jest-json` reads native Jest 30 reports alongside Go and JUnit results. (spec-ingest AC-59 and AC-60) ([#222](https://github.com/Hanalyx/specter/pull/222))
+- The Specter skill guides Codex and Claude Code through setup, spec changes, verification and failure diagnosis. (spec-skill AC-01 through AC-03) ([#221](https://github.com/Hanalyx/specter/pull/221))
+
+### Changed
+
+- Specter warns about deprecated `constraint.validation` objects and preserves them when reading existing specs. (spec-parse AC-29) ([#223](https://github.com/Hanalyx/specter/pull/223))
+
+### Fixed
+
+- `specter check --test` reports uncertainty when pytest parameters, fixtures or conditional registration prevent it from proving a test unreachable. (spec-check AC-97) ([#219](https://github.com/Hanalyx/specter/pull/219))
+- `specter explain` puts exact spec and criterion IDs in Go subtest names and JavaScript and TypeScript test titles. (spec-explain AC-27) ([#220](https://github.com/Hanalyx/specter/pull/220))
+
 ## [0.16.2] - 2026-12-16
 
 The Specter CLI and VS Code extension both move to v0.16.2.

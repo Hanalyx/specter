@@ -473,6 +473,18 @@ func discoveryMatches(files []string, err error, walkErr *error) []string {
 	return files
 }
 
+func printParseWarnings(warnings []string) {
+	for _, message := range warnings {
+		fmt.Fprintln(os.Stderr, "warn:", message)
+	}
+}
+
+func parseCLI(data []byte) parser.ParseResult {
+	result := parser.ParseSpec(string(data))
+	printParseWarnings(result.Warnings)
+	return result
+}
+
 func parseAllSpecs(files []string) ([]resolver.SpecInput, []schema.SpecAST, bool) {
 	inputs, specs, _, hasErrors := parseAllSpecsDetailed(files)
 	return inputs, specs, hasErrors
@@ -500,7 +512,7 @@ func parseAllSpecsDetailed(files []string) ([]resolver.SpecInput, []schema.SpecA
 			})
 			continue
 		}
-		result := parser.ParseSpec(string(data))
+		result := parseCLI(data)
 		if result.OK {
 			inputs = append(inputs, resolver.SpecInput{Spec: *result.Value, File: file})
 			specs = append(specs, *result.Value)
@@ -558,7 +570,7 @@ func parseCmd() *cobra.Command {
 					continue
 				}
 
-				result := parser.ParseSpec(string(data))
+				result := parseCLI(data)
 
 				// C-11: the verdict is taken before the rendering branch, so
 				// the two modes cannot disagree about it. It used to be set
@@ -933,13 +945,9 @@ func checkCmd() *cobra.Command {
 			}
 			extra = append(extra, manifest.DomainTierDiagnostics(specs, m)...)
 
-			// C-09 and C-10: the opt-in test-annotation scans. They are
-			// computed here, before the check runs, for the reason the tier
-			// diagnostics above are: appending them to the result afterwards
-			// put them past the C-07 upgrade, so a threshold-severity
-			// unreachable_annotation stayed a warning and `check --test
-			// --strict` exited 0. They join `extra` and the checker owns both
-			// the upgrade and the summary.
+			// C-09/C-10: collect test references and static forecasts before
+			// the checker applies C-07. Annotation mode suppresses definite
+			// misses. Unknown forecasts stay warnings even under --strict.
 			if testAnnotations {
 				if target != nil {
 					discovery.testRoot = manifestRoot
@@ -1795,6 +1803,8 @@ func syncCmd() *cobra.Command {
 				CheckTestAnnotations: strict,
 			})
 
+			printParseWarnings(result.ParseWarnings)
+
 			// spec-sync C-10: zero-tolerance violations exit with the same
 			// distinct codes `coverage` uses (2 = non-passed annotated AC,
 			// 3 = approval_gate violation), in text and --json modes alike.
@@ -1826,7 +1836,7 @@ func syncCmd() *cobra.Command {
 			var forecasts []checker.CheckDiagnostic
 			if result.CheckResult != nil {
 				for _, d := range result.CheckResult.Diagnostics {
-					if d.Kind == "unreachable_annotation" || d.Kind == "unreachable_annotation_unknown" {
+					if d.Kind == "example_comparison" || d.Kind == "unreachable_annotation" || d.Kind == "unreachable_annotation_unknown" {
 						forecasts = append(forecasts, d)
 					}
 				}
@@ -2323,7 +2333,7 @@ func initCmd() *cobra.Command {
 					initParseErrors = append(initParseErrors, coverage.ParseErrorEntry{File: file, Type: "io", Message: err.Error()})
 					continue
 				}
-				result := parser.ParseSpec(string(data))
+				result := parseCLI(data)
 				if result.OK {
 					specIDs = append(specIDs, result.Value.ID)
 				} else {
@@ -2599,7 +2609,7 @@ func runInitRefresh(dryRun bool) error {
 			parseErrors = append(parseErrors, coverage.ParseErrorEntry{File: file, Type: "io", Message: rerr.Error()})
 			continue
 		}
-		result := parser.ParseSpec(string(fdata))
+		result := parseCLI(fdata)
 		if result.OK {
 			specIDs = append(specIDs, result.Value.ID)
 		} else {
@@ -2811,7 +2821,7 @@ func doctorCmd() *cobra.Command {
 					allParseErrs = append(allParseErrs, coverage.ParseErrorEntry{File: f, Type: "io", Message: err.Error()})
 					continue
 				}
-				result := parser.ParseSpec(string(data))
+				result := parseCLI(data)
 				if result.OK {
 					specs = append(specs, *result.Value)
 					filesByID[result.Value.ID] = doctorFile(f, root)
@@ -3438,7 +3448,7 @@ func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterio
 			case "TypeScript / JavaScript":
 				fmt.Printf("    // @spec %s\n", spec.ID)
 				fmt.Printf("    // @ac %s\n", acID)
-				fmt.Printf("    it('%s: %s', () => {\n", acID, targetAC.Description)
+				fmt.Printf("    it('%s/%s', () => {\n", spec.ID, acID)
 				fmt.Printf("      // test implementation\n")
 				fmt.Printf("    });\n")
 			default: // Go / generic
@@ -3446,7 +3456,9 @@ func explainDetailMode(spec *schema.SpecAST, targetAC *schema.AcceptanceCriterio
 				fmt.Printf("    // @ac %s\n", acID)
 				funcName := "Test" + toCamelCase(spec.ID) + "_" + strings.ReplaceAll(acID, "-", "")
 				fmt.Printf("    func %s(t *testing.T) {\n", funcName)
-				fmt.Printf("        // %s\n", targetAC.Description)
+				fmt.Printf("        t.Run(%q, func(t *testing.T) {\n", spec.ID+"/"+acID)
+				fmt.Println("            // test implementation")
+				fmt.Println("        })")
 				fmt.Printf("    }\n")
 			}
 			fmt.Println()
@@ -3703,12 +3715,13 @@ Example (coverage kind):
   specter diff coverage baseline-coverage.json current-coverage.json`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			v1, err := readSpecAtRef(args[0])
+			warned := make(map[string]bool)
+			v1, err := readSpecAtRef(args[0], warned)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "error reading %s: %v\n", args[0], err)
 				return errSilent
 			}
-			v2, err := readSpecAtRef(args[1])
+			v2, err := readSpecAtRef(args[1], warned)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "error reading %s: %v\n", args[1], err)
 				return errSilent
@@ -3732,6 +3745,9 @@ Example (coverage kind):
 			fmt.Printf("spec %s %s → %s [%s]\n", d.SpecID, d.OldVersion, d.NewVersion, d.Class)
 			fmt.Println()
 
+			if d.OldTier != d.NewTier {
+				fmt.Printf("  ~tier: %d → %d\n", d.OldTier, d.NewTier)
+			}
 			for _, c := range d.ACChanges {
 				switch c.Kind {
 				case "added":
@@ -3761,7 +3777,12 @@ Example (coverage kind):
 				case "removed":
 					fmt.Printf("  -%s: %s\n", c.ID, c.Description)
 				case "changed":
-					fmt.Printf("  ~%s: %s → %s\n", c.ID, c.OldDesc, c.Description)
+					if c.OldDesc != c.Description {
+						fmt.Printf("  ~%s: %s → %s\n", c.ID, c.OldDesc, c.Description)
+					}
+					if c.OldEnforcement != c.NewEnforcement {
+						fmt.Printf("  ~%s: enforcement: %s → %s\n", c.ID, c.OldEnforcement, c.NewEnforcement)
+					}
 				}
 			}
 			for _, dc := range d.DepChanges {
@@ -3876,7 +3897,7 @@ func readCoverageReportFromFile(path string) (*coverage.CoverageReport, error) {
 
 // readSpecAtRef reads and parses a spec from disk or from a git ref.
 // The argument format is path[@ref]. If no @ref, reads from disk.
-func readSpecAtRef(arg string) (*schema.SpecAST, error) {
+func readSpecAtRef(arg string, warned map[string]bool) (*schema.SpecAST, error) {
 	// Split on the last '@' to get path and ref
 	path, ref := arg, ""
 	if idx := strings.LastIndex(arg, "@"); idx > 0 {
@@ -3904,6 +3925,12 @@ func readSpecAtRef(arg string) (*schema.SpecAST, error) {
 	pr := parser.ParseSpec(string(content))
 	if !pr.OK {
 		return nil, fmt.Errorf("parse failed: %v", pr.Errors)
+	}
+	for _, msg := range pr.Warnings {
+		if !warned[msg] {
+			printParseWarnings([]string{msg})
+			warned[msg] = true
+		}
 	}
 	return pr.Value, nil
 }

@@ -18,7 +18,7 @@ To start a new brief: copy [`TEMPLATE.md`](TEMPLATE.md) to `SSRB-NNN.md` (the nu
 | [104](SSRB-104.md) | Retire `settings.strictness` for `settings.annotation` | ACCEPT | 2026-08-19 |
 | [105](SSRB-105.md) | Retire the manifest `registry` section | ACCEPT | 2026-08-22 |
 | [106](SSRB-106.md) | Settle the three inert tier mechanisms | ACCEPT | 2026-08-22 |
-| [107](SSRB-107.md) | Keep, replace, or retire `constraint.validation` | Retirement: ACCEPT. Evidence policy: shipped in v0.16.0. Typed examples: bounded design proposed in section 6.1. Maintainer decision pending. | 2026-11-29 (evidence), 2026-12-11 (retirement) |
+| [107](SSRB-107.md) | Keep, replace, or retire `constraint.validation` | Retirement: ACCEPT. Evidence policy: shipped in v0.16.0. Typed examples: ACCEPT integer bounds in section 6.1 to catch contradictions before they reach tests. Implementation pending. | 2026-11-29 (evidence), 2026-12-11 (retirement), 2026-12-14 (integer bounds) |
 | [157](SSRB-157.md) | Revision identity for test results | ACCEPT (design only). Opt-in capture per run. | 2026-12-16 |
 
 ## Status legend

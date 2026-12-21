@@ -15,7 +15,7 @@ New to Specter? Open the built-in walkthrough directly in VS Code:
 It covers install, generating specs from your code, closing gaps with AI, annotating tests, and locking coverage into CI, all without leaving the editor.
 
 Prefer a written guide?
-- **[QuickStart](https://github.com/Hanalyx/specter/blob/main/specter/docs/QUICKSTART.md).** 5-minute path: install, specs, tests, CI
+- **[Quick start](https://github.com/Hanalyx/specter/blob/main/specter/README.md#quick-start).** Run one spec and test through the pipeline.
 - **[Getting Started](https://github.com/Hanalyx/specter/blob/main/specter/docs/GETTING_STARTED.md).** Full walkthrough with AI prompts at every step
 
 ---
@@ -199,7 +199,7 @@ The command is idempotent, running it again when the path is already set tells y
 
 ## Links
 
-- [QuickStart](https://github.com/Hanalyx/specter/blob/main/specter/docs/QUICKSTART.md), zero to working pipeline in 5 minutes
+- [Quick start](https://github.com/Hanalyx/specter/blob/main/specter/README.md#quick-start) with one spec and one test
 - [Getting Started](https://github.com/Hanalyx/specter/blob/main/specter/docs/GETTING_STARTED.md), full walkthrough from zero specs to 100% coverage
 - [AI Prompts](https://github.com/Hanalyx/specter/blob/main/specter/docs/AI_PROMPTS.md), ready-to-use prompts for every stage of the SDD loop
 - [CLI Reference](https://github.com/Hanalyx/specter/blob/main/specter/docs/CLI_REFERENCE.md)

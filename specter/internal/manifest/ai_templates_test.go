@@ -170,6 +170,7 @@ func gateProblems(body string) []string {
 		"specter ingest --go-test",
 		"specter coverage --strict",
 		"Exit 0 is the gate",
+		"Exit 10 also applies to any change to `tier` or effective `enforcement`.",
 	}
 	for _, r := range required {
 		if !strings.Contains(body, r) {

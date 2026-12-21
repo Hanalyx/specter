@@ -197,7 +197,7 @@ selector to check the whole workspace.
 |--------|-------------|
 | `--json` | Output diagnostics as JSON. |
 | `--tier <n>` | Override the tier enforcement level for all specs (1, 2, or 3). |
-| `--strict` | Promote warning and info diagnostics to errors. Also configurable via `settings.strict` in `specter.yaml`, which on this command does exactly the same thing. Neither runs the test-annotation scan; that is `--test`. |
+| `--strict` | Promote warnings and info diagnostics to errors. The same rule applies to `settings.strict`. `structural_conflict` and satisfied or inapplicable comparisons stay informational. `unreachable_annotation_unknown` stays a warning. Use `--test` to scan annotations. Under `annotation` strictness the scan suppresses `unreachable_annotation` before promotion. |
 | `--test`, `-t` | Cross-reference test-file `@spec` / `@ac` annotations and forecast reachability. Default discovery includes `*.test.tsx` and `test_*.py`. Explicit test globs replace the defaults. |
 | `--concrete` | Report acceptance criteria carrying neither `inputs` nor `expected_output`. Opt-in: both fields are optional in the schema, so a criterion without them is valid and the rule does not run unless asked. `--strict` does not enable it. |
 
@@ -205,6 +205,7 @@ selector to check the whole workspace.
 
 | Diagnostic | Severity by tier | Description |
 |------------|-----------------|-------------|
+| `example_comparison` | info or error at every tier | Compare a cited example with [integer bounds](SPEC_SCHEMA_REFERENCE.md#integer-comparisons). |
 | `orphan_constraint` | T1=error, T2=warning, T3=info | A constraint is not referenced by any acceptance criterion. Individual constraints may override severity via `constraint.enforcement`. |
 | `structural_conflict` | info, always | An upstream constraint requires something a downstream AC handles as absent. **Advisory since v0.15**: it never fails a build, `--strict` does not raise it, and `constraint.enforcement` does not override it. Detection binds the absence expression to the required subject rather than testing whether both appear in the same sentence. It still cannot separate a contradiction from a criterion testing the constraint being enforced, because those differ only in the outcome verb, which is why it is advisory. |
 | `draft_spec` | warning | A spec has `status: draft`. Emitted only when `settings.warn_on_draft` is set. |
@@ -215,7 +216,7 @@ selector to check the whole workspace.
 | `domain_tier_conflict` | warning, error under `--strict` | A spec's declared `tier:` disagrees with the `tier` its `domains.<name>` entry asserts. The declared tier governs and the domain tier resolves nothing. Appears in `--json` as well as text. |
 | `unknown_spec_ref` | error (under `--test`) | A test annotates `@spec <id>` but no spec with that ID was parsed. Emitted only under `--test`. |
 | `unknown_ac_ref` | error (under `--test`) | A test annotates `@ac AC-NN` but the spec has no AC with that ID. Emitted only under `--test`. |
-| `unreachable_annotation` | by `settings.strictness`: annotation→suppressed, threshold→warning, zero-tolerance→error. `--strict` promotes it to error | No supported static route selects the exact source spec/AC pair for the enclosing test. The message names file:line, the source AC and that pair; it does not claim a test ran or promise that adding script output resolves it. Per-file off-switch: `// @reachable manual` (`# @reachable manual` for Python). Added in v0.13.0. |
+| `unreachable_annotation` | by `settings.strictness`: annotation→suppressed, threshold→warning, zero-tolerance→error. `--strict` promotes the threshold warning to error | No supported static route selects the exact source spec/AC pair for the enclosing test. The message names file:line, the source AC and that pair; it does not claim a test ran or promise that adding script output resolves it. Per-file off-switch: `// @reachable manual` (`# @reachable manual` for Python). Added in v0.13.0. |
 | `annotation_conflict` | warning | The manifest declares both `settings.strictness` and a `settings.annotation` block. The block takes precedence and the strictness value is ignored. Emitted by `check`, `coverage` and `sync`. The exit code is unchanged by it. |
 | `dependency_coverage` | warning | Reported by `coverage` and `sync` about a spec whose dependency is itself below threshold. |
 | `unreachable_annotation_unknown` | warning (regardless of strictness) | Static reachability cannot be determined. Names, output routes or test registration may exceed the supported forecast. The message retains file:line and the source AC without assigning an exact cause. This can persist after actual ingest selects the pair; never fails a gate. Same off-switch suppresses it. Added in v0.13.0. |
@@ -233,12 +234,27 @@ warn [tier_conflict] spec-payments: spec "spec-payments" declares tier: 2 but sp
 1 error(s), 1 warning(s), 0 info
 
 $ specter check --strict
-# Warnings and info are treated as errors, so this exits 1. Two kinds are
-# exempt and keep their own severity: structural_conflict, and
-# unreachable_annotation_unknown.
+# This example exits 1. Strict mode promotes the warning.
 ```
 
-**Exit codes:** `0` = no errors. `1` = one or more errors. Warnings do not fail a run, and under `--strict` they become errors and do, with two exceptions: `structural_conflict` and `unreachable_annotation_unknown` keep their own severity under `--strict`, so a run carrying only those still exits `0`.
+**Exit codes.** A run without errors exits 0. A run with errors exits 1.
+Strict mode promotes warnings and info to errors except for
+`structural_conflict`, `unreachable_annotation_unknown` and
+`example_comparison`. Those kinds retain their severity.
+
+**Example checks.** Run `specter check page-size:AC-01 --json` on the
+[page size example](SPEC_SCHEMA_REFERENCE.md#integer-comparisons). The
+`example_comparison` diagnostic reports the target, bounds, observed value
+and status. Both `satisfied` and `inapplicable` are informational. A
+`violated` or `unevaluable` example fails the check. An omitted required
+outcome is unevaluable.
+
+Workspace and spec checks also report `no_applicable_examples` as an error
+when nobody cites a comparison or every citation has a different outcome.
+A single-criterion check omits this aggregate result. The same findings
+appear in `sync`. Errors stop normal sync at the check phase with exit 1.
+A satisfied comparison still needs separate test evidence. In VS Code, use
+the related location in Problems to open the constraint in the resolved spec.
 
 ---
 
@@ -1040,10 +1056,17 @@ Future cycles add more kinds (e.g., `ingest`, `check`) under the same `specter d
 
 | Class | Meaning |
 |-------|---------|
-| `breaking` | An AC or constraint removed, or a criterion's contract changed: its `inputs`, `expected_output`, `error_cases`, `references_constraints`, `priority` or `approval_gate`. Requires a MAJOR version bump. |
-| `additive` | New ACs or constraints added. Requires a MINOR version bump. |
-| `patch` | Wording-only changes that don't alter meaning. PATCH version bump. |
+| `breaking` | Removing an AC or constraint, changing the spec tier or effective constraint enforcement, or changing an AC's `inputs`, `expected_output`, `error_cases`, `references_constraints`, `priority` or `approval_gate` requires a MAJOR version bump. |
+| `additive` | Adding an AC or constraint requires a MINOR version bump. |
+| `patch` | Description edits and changes between an omitted default and the same explicit severity count as a PATCH. |
 | `unchanged` | No changes detected. |
+
+Breaking changes take precedence. Stricter and weaker policies both trigger
+exit 10 with `--exit-code`. Without the flag, a successful comparison exits 0.
+
+When a constraint omits `enforcement`, tiers 1, 2 and 3 default to `error`,
+`warning` and `info`, respectively. At tier 2, setting an omitted value to
+`warning` alone is a patch. Setting it to `error` or `info` is breaking.
 
 **A criterion changes in two ways and the report says which.** When the
 description changed, the line shows the transition. When only the contract
@@ -1201,28 +1224,58 @@ exits 0 and returns all five empty buckets.
 
 ### `specter ingest`
 
-Convert CI-native test output (JUnit XML, `go test -json`) into `.specter-results.json`, the file `specter coverage --strict` reads to demote annotated-but-failing ACs. Added in v0.10.
+Convert CI-native test output (Jest JSON, JUnit XML, `go test -json`) into `.specter-results.json`, the file `specter coverage --strict` reads to demote annotated-but-failing ACs. Added in v0.10.
 
 **Synopsis:**
 
 ```
-specter ingest [--junit <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose] [--json]
+specter ingest [--junit <path>] [--jest-json <path>] [--go-test <path>] [--stream <name>] [--output <path>] [--verbose] [--json]
 specter ingest --merge <path> [--merge <path>...] [--output <path>] [--json]
 ```
 
-Pass one or more runner files with `--junit` or `--go-test`, or pass results files with `--merge`. All three flags accept repeated paths and glob patterns. Quote each glob to let Specter expand it.
+Pass one or more runner files with `--junit`, `--jest-json` or `--go-test`, or pass results files with `--merge`. All four flags accept repeated paths and glob patterns. Quote each glob to let Specter expand it.
 
 **Options:**
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--junit <path>` | none | JUnit XML file (vitest, jest, pytest, playwright). Accepts glob patterns; may be repeated. |
+| `--jest-json <path>` | none | Native Jest 30 JSON up to 16 MiB per report. Accepts repeated paths and globs. |
 | `--go-test <path>` | none | Newline-delimited JSON from `go test -json`. Accepts glob patterns; may be repeated. |
 | `--json` | off | Write the contribution report to stdout as JSON. |
 | `--output <path>` | `.specter-results.json` | Where to write the merged results. |
 | `--verbose` | none | Emit one stderr line per dropped testcase (testcases without a recognizable `(spec_id, ac_id)` annotation). Successful runner ingestion prints the summary even without this flag. |
 | `--stream <name>` | none | Label every entry this run produces with a stream name, and record what the run observed in a top-level `streams` block. Any non-empty name is valid; an empty one is refused. Omit the flag for an unlabeled file, which reads as the `default` stream and is byte-identical to what earlier versions wrote. |
-| `--merge <path>` | none | Build the output from the named results files alone. May be repeated. Cannot be combined with `--junit`, `--go-test` or `--stream`. |
+| `--merge <path>` | none | Build the output from the named results files alone. May be repeated. Cannot be combined with `--junit`, `--jest-json`, `--go-test` or `--stream`. |
+
+**Native Jest input.** Use Jest 30 (tested with 30.5.2). This Bash example
+assumes the project runs Jest through npm test and uses the default results
+path in a clean CI workspace. A failed test still counts as evidence. Keep
+the runner exit even when ingest succeeds.
+
+```bash
+set -eu
+out=$(mktemp -d)
+runner=0
+npm test -- --json --outputFile="$out/jest.json" || runner=$?
+ingest=0
+specter ingest --jest-json "$out/jest.json" --json || ingest=$?
+if [ "$runner" -ne 0 ]; then exit "$runner"; fi
+if [ "$ingest" -ne 0 ]; then exit "$ingest"; fi
+specter coverage --strict
+```
+
+Jest writes the input file. Specter's `--json` prints the contribution report.
+An assertion title takes precedence over its enclosing suite names. Pending,
+skipped, disabled and todo assertions count as skipped. A failed assertion
+wins over a pass for the same pair in the same stream. A runtime suite error
+or interrupted report stops ingestion. Never use an old results file after
+an error. The report alone cannot identify the tested revision.
+
+Existing JUnit users can keep `--junit`. Specter's own release gate still
+requires a fresh `vscode-extension/junit.xml` from its Jest reporter. It
+checks that report independently before accepting evidence. Keep the reporter
+for that workflow.
 
 **`--stream` and `--merge` are how a project splits evidence across jobs.** One
 invocation writes one stream, because a CI job knows its own name and nothing
@@ -1240,7 +1293,7 @@ even when extraction finds nothing. Merge carries forward the rows its inputs
 declare. With
 `--json`, every runner input reports `zero_test_event_packages` on stdout,
 even in an unlabeled run. This counts Go packages for which the runner
-reported a terminal package event and no test events. JUnit inputs report
+reported a terminal package event and no test events. JUnit and Jest inputs report
 zero. A nonzero count can mean a build failed, all tests were filtered out,
 or the package had no tests.
 
@@ -1259,11 +1312,11 @@ already been written and keeps its contents.
 
 In **runner** mode, `inputs` has one row per file occurrence. It keeps
 argument order and expands each glob in place. Each row gives the expanded
-`file`, its `kind` (`junit` or `go-test`) and these counts:
+`file`, its `kind` (`junit`, `jest-json` or `go-test`) and these counts:
 
 | Field | What it counts |
 |-------|----------------|
-| `scanned` | JUnit test cases or completed Go tests in this input. |
+| `scanned` | Jest assertions, JUnit test cases or completed Go tests in this input. |
 | `extracted` | Distinct `(spec_id, ac_id)` pairs selected from this input. |
 | `dropped` | Scanned cases that supplied no pair. |
 
@@ -1310,7 +1363,7 @@ a zeroed coverage `summary`, `spec_candidates_count: 0` and `stop_reason`.
 Read `stop_reason.kind` for the category and `stop_reason.message` for the cause.
 Missing input flags, conflicting flags, an empty stream name or a malformed
 glob give `invalid_flag`. An unmatched glob, a missing or unreadable input,
-malformed JUnit XML or merge JSON, or an oversized merge input gives
+invalid Jest JSON, malformed JUnit XML or merge JSON, or an oversized merge input gives
 `unmet_precondition`. A refused merge or a failed results-file write also gives
 `unmet_precondition`. The Go reader skips malformed JSON lines. For example,
 `specter ingest --json` exits 1 with `invalid_flag`. If validation refuses

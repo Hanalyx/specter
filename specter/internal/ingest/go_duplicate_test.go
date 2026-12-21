@@ -186,14 +186,63 @@ func TestGoDuplicateContextPrecedence(t *testing.T) {
 	}
 }
 
+type goTransportCase struct {
+	ID, Context, Text string
+	Expected          struct{ Pairs [][2]string }
+}
+
+// Keep repeated pass events and reverse traversal at the consumer boundary.
+// The pure grammar suite compares all pairs in both orders independently.
+func goNameConsumer(t *testing.T, c goTransportCase) {
+	t.Helper()
+	var previous []byte
+	for invocation := 0; invocation < 2; invocation++ {
+		data, err := json.Marshal(map[string]string{"Action": "pass", "Package": "contract", "Test": c.Text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		results, scanned, dropped, err := ParseGoTestStats(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scanned != 1 {
+			t.Fatalf("scanned = %d; want 1", scanned)
+		}
+		wantCount := 0
+		if len(c.Expected.Pairs) > 0 {
+			wantCount = 1
+		}
+		if len(results) != wantCount {
+			t.Errorf("invocation %d, name %q: results = %+v; want %d selected pair(s) from %v", invocation+1, c.Text, results, wantCount, c.Expected.Pairs)
+		}
+		if len(results) > 0 && wantCount > 0 {
+			want := c.Expected.Pairs[0]
+			got := results[0]
+			if got.SpecID != want[0] || got.ACID != want[1] || got.Name != c.Text || got.Status != StatusPassed {
+				t.Errorf("invocation %d: got %+v; want pair %v, raw name %q and passed status", invocation+1, got, want, c.Text)
+			}
+		}
+		if wantCount == 0 && (len(dropped) != 1 || dropped[0] != c.Text) {
+			t.Errorf("dropped = %q; want raw name %q", dropped, c.Text)
+		}
+		actual, err := json.Marshal(struct {
+			Results []TestResult
+			Scanned int
+			Dropped []string
+		}{results, scanned, dropped})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if invocation > 0 && !bytes.Equal(previous, actual) {
+			t.Errorf("repeated invocation changed output: %s then %s", previous, actual)
+		}
+		previous = actual
+	}
+}
+
 // @ac AC-28
 func TestGoDuplicateCorpus(t *testing.T) {
-	var corpus struct {
-		Cases []struct {
-			ID, Context, Text string
-			Expected          struct{ Pairs [][2]string }
-		}
-	}
+	var corpus struct{ Cases []goTransportCase }
 	data, err := os.ReadFile("../../testdata/annotation/contract.json")
 	if err != nil {
 		t.Fatal(err)
@@ -208,6 +257,7 @@ func TestGoDuplicateCorpus(t *testing.T) {
 		}
 		count++
 		t.Run("spec-ingest/AC-28/"+tc.ID, func(t *testing.T) {
+			goNameConsumer(t, tc)
 			var want []TestResult
 			var drops []string
 			if len(tc.Expected.Pairs) > 0 {
@@ -222,6 +272,14 @@ func TestGoDuplicateCorpus(t *testing.T) {
 	if count == 0 {
 		t.Error("no go-name corpus cases")
 	}
+	t.Run("spec-ingest/AC-28/reverse order", func(t *testing.T) {
+		for i := len(corpus.Cases) - 1; i >= 0; i-- {
+			tc := corpus.Cases[i]
+			if tc.Context == "go-name" {
+				t.Run(tc.ID, func(t *testing.T) { goNameConsumer(t, tc) })
+			}
+		}
+	})
 }
 
 // @ac AC-29

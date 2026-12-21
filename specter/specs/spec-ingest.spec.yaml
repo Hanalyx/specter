@@ -1,6 +1,6 @@
 spec:
   id: spec-ingest
-  version: "8.8.0"
+  version: "8.10.0"
   status: approved
   tier: 1
 
@@ -8,7 +8,7 @@ spec:
     system: Specter toolchain
     feature: Test-results ingestion for CI-gated coverage
     description: >
-      Consumes CI-native test output formats (JUnit XML, go test -json) and
+      Consumes CI-native test output formats (JUnit XML, Jest JSON, go test -json) and
       writes .specter-results.json in the shape spec-coverage already reads.
       Keeps JUnit flavor parsing out of spec-coverage's hot path so the
       coverage pipeline stays fast and deterministic. The two-stage pipeline
@@ -22,7 +22,7 @@ spec:
       - "spec-coverage.spec.yaml"
     assumptions:
       - "Test names or classnames carry spec-id/AC-id or spec-id:AC-id pairs, OR runner output contains comment-marked @spec and @ac records"
-      - "Test runners emit JUnit XML or go test -json"
+      - "Test runners emit JUnit XML, Jest JSON or go test -json"
 
   objective:
     summary: >
@@ -33,6 +33,7 @@ spec:
     scope:
       includes:
         - "Parse JUnit XML from vitest, jest, pytest, playwright"
+        - "Parse native Jest 30 JSON reports"
         - "Parse go test -json newline-delimited output"
         - "Extract spec_id and ac_id from test names, classnames, or embedded comments"
         - "Map test result to status enum: passed | failed | skipped | errored"
@@ -278,7 +279,7 @@ spec:
     - id: C-22
       description: >-
         On successful runner-file ingestion without --stream, ingest MUST build one
-        summary per expanded input occurrence with file (the expanded path), kind (junit or go-test), scanned
+        summary per expanded input occurrence with file (the expanded path), kind (junit, jest-json or go-test), scanned
         (test cases counted by that file's parser) and extracted (distinct criterion
         pairs extracted within that file under C-08, before combining files).
         A pair also present in another input counts for each file that supplied it.
@@ -321,7 +322,7 @@ spec:
         For runners, totals is an object with integer scanned, extracted and dropped
         equal to the three numbers on the C-09 line. inputs lists every expanded file
         occurrence in argument order, expanding each glob in place under C-11. Each
-        row carries file, kind ("junit" or "go-test"), scanned, extracted, dropped,
+        row carries file, kind ("junit", "jest-json" or "go-test"), scanned, extracted, dropped,
         extracted_tests, dropped_tests and zero_test_event_packages. Count distinct
         (spec_id, ac_id) pairs within that occurrence for extracted. Count distinct
         pairs across inputs for totals.extracted. Per-input values can sum to more
@@ -395,6 +396,23 @@ spec:
         and coverage --strict exited 0 after a failed runner. spec-coverage C-19 and C-33
         already treat errored as not passed and rank it worst, so the results format and
         coverage do not change.
+
+    - id: C-25
+      description: >-
+        Ingest MUST accept repeated --jest-json paths and globs for native Jest 30
+        reports, alone or with other runners and --stream. Reject --merge with
+        this input. Keep --json as the output switch and use kind jest-json.
+        Count each assertion once. Select from the title then the ordered
+        ancestor titles joined by " > " as for jest-junit. Use fullName for
+        reporting. Map passed and failed directly, and pending, skipped,
+        disabled and todo to skipped. Apply C-08 across inputs within a stream.
+        Refuse malformed, incomplete, interrupted and inconsistent reports,
+        unknown statuses, runtime suite errors and suite failures without a
+        failed assertion before writing any output. A failed test is evidence.
+        A failed runner without usable results cannot certify a passing run.
+        Limit each native report to 16 MiB to bound memory use.
+      type: technical
+      enforcement: error
 
   depends_on:
     - spec_id: spec-coverage
@@ -1597,7 +1615,71 @@ spec:
       references_constraints: [C-01, C-03, C-21]
       priority: critical
 
+    - id: AC-58
+      description: >-
+        Keep Go duplicate suffixes out of generic JUnit names and body
+        markers. Verify the added spec-annotation AC-15 inputs separately
+        from the frozen 164 constructions in AC-25.
+      inputs:
+        corpus: testdata/annotation/contract.json
+        name: "go-context-ac15-name supplies user-create/AC-03#01"
+        body: 'go-context-ac15-body supplies // @spec user-create#01 followed by // @ac AC-03#01 on the next line'
+        runs: >-
+          Use one passing record per call. Try the name as a Go Test,
+          a JUnit name and a JUnit classname. Pair the JUnit name with
+          fallback-class/AC-04 and a valid body, then try the valid body
+          alone with the invalid name or classname. The valid body emits
+          // @spec fallback-body and // @ac AC-05 on separate lines.
+          Try the corpus body alone and before the valid body in Go Output
+          and JUnit system-out. Use Plain for any missing test name.
+      expected_output:
+        scanned_each: 1
+        go_test: [[user-create, AC-03]]
+        junit_name_or_classname_alone: "Drop the original testcase name with no result."
+        junit_classname_before_body: [[fallback-class, AC-04]]
+        junit_body_fallback: [[fallback-body, AC-05]]
+        invalid_body_each: "Drop Plain with no result."
+        invalid_then_valid_body_each: [[fallback-body, AC-05]]
+        selected_each: "One passed result with the raw test name and no drops."
+      references_constraints: [C-03, C-12]
+      priority: high
+
+    - id: AC-59
+      description: "Read native Jest outcomes and report each input in argument order."
+      inputs:
+        command: "ingest --jest-json run.json --go-test one.jsonl --stream ci --json"
+        assertions: "A nested parcel/AC-01 pass and failure, a title parcel/AC-02 pending, a parcel/AC-03 todo and a plain pass. Go passes parcel/AC-01."
+      expected_output:
+        jest_row: {kind: jest-json, scanned: 5, extracted: 3, dropped: 1}
+        outcomes_in_ci: {AC-01: failed, AC-02: skipped, AC-03: skipped}
+        exit_code: 0
+      references_constraints: [C-08, C-23, C-25]
+      priority: high
+
+    - id: AC-60
+      description: "Reject unusable Jest evidence before replacing an existing output."
+      inputs:
+        command: "ingest --jest-json broken.json --output old.json --json"
+        variants: "Truncated JSON, missing tests, runtime suite failure, interruption, count mismatch, unknown status, oversized input and use with --merge."
+      expected_output:
+        exit_code: 1
+        output: "old.json stays unchanged. The JSON refusal explains why the input failed."
+      references_constraints: [C-15, C-25]
+      priority: high
+
   changelog:
+    - version: "8.10.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Read native Jest JSON and reject incomplete evidence under C-25 and AC-59 through AC-60."
+
+
+    - version: "8.9.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "AC-58 checks Go suffix isolation and fallback in JUnit and Go records."
     - version: "8.8.0"
       date: "2026-12-16"
       author: specter-team

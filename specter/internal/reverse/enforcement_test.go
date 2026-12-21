@@ -102,3 +102,24 @@ func TestMatch(t *testing.T) {
 		}
 	})
 }
+
+// @ac AC-31
+func TestReverseOperandDescriptions(t *testing.T) {
+	t.Run("spec-reverse/AC-31/exact operations", func(t *testing.T) {
+		files := makeGoFiles("package main\ntype Person struct {\nAge int `validate:\"gt=17,gte=17\"`\n}\n", "")
+		got := Reverse(ReverseInput{Files: files, Date: "2026-12-20"}, []Adapter{&GoAdapter{}})
+		if len(got.Specs) == 0 {
+			t.Fatal("missing draft")
+		}
+		raw := got.Specs[0].YAML
+		if strings.Contains(raw, "validation:") || !strings.Contains(raw, "Age MUST be greater than 17") || !strings.Contains(raw, "Age MUST be at least 17") {
+			t.Errorf("draft: %s", raw)
+		}
+		for _, tc := range []struct{ rule, value string }{{"min_length", "8"}, {"enum", "red green"}, {"oneof", "red green"}} {
+			desc := buildConstraintDescription(ExtractedConstraint{Field: "color", Rule: tc.rule, Value: tc.value})
+			if !strings.Contains(desc, "color") || !strings.Contains(desc, tc.value) {
+				t.Errorf("incomplete description %s", desc)
+			}
+		}
+	})
+}

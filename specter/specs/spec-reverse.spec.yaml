@@ -1,6 +1,6 @@
 spec:
   id: spec-reverse
-  version: "1.8.3"
+  version: "1.9.0"
   status: draft
   tier: 2
 
@@ -149,6 +149,12 @@ spec:
 
     - id: C-19
       description: "The placeholder acceptance criterion synthesized when extraction found none MUST NOT carry `gap: true`. `gap` asserts that a constraint has no covering assertion. The placeholder is not about a constraint; it exists only because the schema requires `minItems: 1`, and flagging it makes a statement about the extractor finding nothing indistinguishable from a measured finding. C-13 counts criteria with `gap: true`, so the placeholder inflates that count: `go-chi/chi` reported `0 constraints, 21 gaps`, which cannot be read as a gap count at all. C-13's definition is unchanged; the placeholder simply stops qualifying."
+      type: technical
+      enforcement: error
+
+    - id: C-20
+      description: >-
+        Reverse MUST omit constraint.validation from new drafts. It MUST retain extracted fields, exact operations and operands in descriptions so strict and inclusive bounds remain distinct. Gap detection still uses extracted fields.
       type: technical
       enforcement: error
 
@@ -480,12 +486,29 @@ spec:
       references_constraints: ["C-14"]
       priority: high
 
+    - id: AC-31
+      description: "Keep operands and exact source operations in generated descriptions."
+      inputs:
+        scenario: >-
+          Generate a Go draft for Age with gt=17 and gte=17. Compare Python min_length=8 and an enum operand.
+      expected_output:
+        result: >-
+          The draft has no validation key. Age descriptions distinguish greater than 17 from at least 17. The length description includes the field and 8. Enum values survive.
+      references_constraints: [C-20]
+      priority: high
+
   depends_on:
     - spec_id: spec-parse
       version_range: "^1.0.0"
       relationship: requires
 
   changelog:
+    - version: "1.9.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Keep operands and exact source operations in generated descriptions. See C-20 and AC-31."
+
     - version: "1.8.3"
       date: "2026-11-30"
       author: "specter-team"

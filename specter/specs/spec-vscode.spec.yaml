@@ -1,6 +1,6 @@
 spec:
   id: spec-vscode
-  version: "14.2.0"
+  version: "14.3.0"
   status: draft
   tier: 2
 
@@ -338,7 +338,7 @@ spec:
         code path in the parser assigns that field. A check diagnostic carries
         `kind`, `severity`, `message`, and the spec id on every diagnostic,
         carries `constraint_id`, `constraint_type`, and `details` only when
-        non-empty, and carries no position of any kind. `change_type` was in
+        non-empty. Only example comparisons supply optional line and constraint_line positions under C-45. `change_type` was in
         this list until 2026-08-27 and no longer exists: `spec-check` 2.0.0
         retracted version-change classification, so no check diagnostic can
         carry it.
@@ -988,6 +988,12 @@ spec:
         Only an explicit Run Linked Tests action in a trusted workspace may
         request test execution. Cancellation, reading a target, checking it,
         measuring coverage and ordinary scoped Sync must never start tests.
+      type: technical
+      enforcement: error
+
+    - id: C-45
+      description: >-
+        MUST show CLI example_comparison results at the example key or relevant declaration with a link to the cited constraint in that spec. Preserve the CLI verdict in workspace and scoped reports. Never navigate using a guessed path when the spec file is unresolved.
       type: technical
       enforcement: error
 
@@ -2140,16 +2146,13 @@ spec:
 
     - id: AC-66
       description: >-
-        A check diagnostic produces a diagnostic at the start of the file, not
-        a `NaN` range. Check diagnostics carry no position of any kind and no
-        file: the CLI emits `kind`, `severity`, `message`, and the spec id on
-        every one, and the optional fields are all descriptive. The resulting
+        An orphan constraint finding has no position or file. Place it at the start of the file. The resulting
         range starts at line 0, character 0 and ends at line 0, character
         `Number.MAX_SAFE_INTEGER`, all four numbers finite, and the severity
         maps to error. This is the check-side mirror of AC-64 and is the
         criterion that fails if the declared but never-emitted `line` field is
         read. Amended at 1.10.0: the end was unstated at 1.9.0 and
-        a test chose `0` for it. A check diagnostic carries no position, so its
+        a test chose `0` for it. This orphan finding carries no position, so its
         range is a placeholder either way, and it takes the same end as the
         other two sites rather than a third shape of its own.
       inputs:
@@ -2180,7 +2183,7 @@ spec:
         `code` is declared on `SpecterParseError`, because the CLI names the
         corresponding fields `column` and `type`. `line` is not declared as
         required on either interface, because the CLI omits it on every schema
-        error and emits no position at all on a check diagnostic. And
+        error and on check diagnostics other than example comparisons. And
         `message` is declared on both, because the CLI emits it on every
         error and every diagnostic. The scan stops at names the CLI emits
         under no name at all, which is why it does not assert on `specID` or
@@ -2322,7 +2325,7 @@ spec:
         `undefined` on the first returned diagnostic. Three fail today.
         `specID` fails because the CLI emits `spec_id` and the check path does
         no key conversion, unlike the coverage path. `file` and `line` fail
-        because a check diagnostic carries neither in any form. Any correct
+        because this fixture has neither field. Any correct
         fix passes: converting the document's keys, renaming the declared
         members to the names the CLI uses, or
         marking a member optional. The contract is that the declaration and
@@ -4069,6 +4072,17 @@ spec:
       references_constraints: [C-05, C-30]
       priority: high
 
+    - id: AC-124
+      description: "Navigate from comparison findings to the cited constraint."
+      inputs:
+        scenario: >-
+          Workspace and scoped check or sync report observed 22 at line 14, maximum 20 at constraint line 6. Repeat with an omitted key and an unresolved spec.
+      expected_output:
+        result: >-
+          The same message and severity appear. The marker uses the supplied line and links to line 6. With a missing key, use the declaration. An unresolved path has no link.
+      references_constraints: [C-45]
+      priority: high
+
   depends_on:
     - spec_id: spec-annotation
       version_range: "^1.0.0"
@@ -4090,6 +4104,12 @@ spec:
       relationship: requires
 
   changelog:
+    - version: "14.3.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Navigate from comparison findings to the cited constraint. See C-45 and AC-124."
+
     - version: "14.2.0"
       date: "2026-12-16"
       author: "specter-team"

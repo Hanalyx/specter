@@ -162,7 +162,7 @@ func TestDiff_ParseRefSyntax(t *testing.T) {
 		defer func() { _ = os.Chdir(orig) }()
 
 		// Reading HEAD (latest commit) should give V2
-		ast, err := readSpecAtRef("spec.yaml@HEAD")
+		ast, err := readSpecAtRef("spec.yaml@HEAD", make(map[string]bool))
 		if err != nil {
 			t.Fatalf("readSpecAtRef failed: %v", err)
 		}
@@ -171,7 +171,7 @@ func TestDiff_ParseRefSyntax(t *testing.T) {
 		}
 
 		// Reading HEAD~1 (first commit) should give V1
-		astOld, err := readSpecAtRef("spec.yaml@HEAD~1")
+		astOld, err := readSpecAtRef("spec.yaml@HEAD~1", make(map[string]bool))
 		if err != nil {
 			t.Fatalf("readSpecAtRef(HEAD~1) failed: %v", err)
 		}

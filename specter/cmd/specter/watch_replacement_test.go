@@ -135,21 +135,23 @@ func testWatchTransition(t *testing.T, before, after watchEntry, schedule string
 
 // @ac AC-03
 func TestWatchFolderReplacedByFile(t *testing.T) {
-	dir := selectionWorkspace(t, parcelPythonTest)
-	const group = "tests/group"
-	writeRawFile(t, dir, group+"/test_parcel.py", surfaceRead(t, filepath.Join(dir, parcelPythonTest)))
-	surfaceRemove(t, dir, parcelPythonTest)
-	out := filepath.Join(t.TempDir(), "moved")
-	w := startSurfaceWatch(t, dir)
-	w.expect(1, watchFraction("PASS", 3))
-	due := time.Now().Add(500 * time.Millisecond)
-	if err := os.Rename(filepath.Join(dir, group), out); err != nil {
-		t.Fatal(err)
-	}
-	writeRawFile(t, dir, group, "placeholder")
-	w.expectBefore(2, watchFraction("FAIL", 0), due)
-	w.quiet(2)
-	w.stop()
+	t.Run("spec-watch/AC-03/selected directory replaced by a file", func(t *testing.T) {
+		dir := selectionWorkspace(t, parcelPythonTest)
+		const group = "tests/group"
+		writeRawFile(t, dir, group+"/test_parcel.py", surfaceRead(t, filepath.Join(dir, parcelPythonTest)))
+		surfaceRemove(t, dir, parcelPythonTest)
+		out := filepath.Join(t.TempDir(), "moved")
+		w := startSurfaceWatch(t, dir)
+		w.expect(1, watchFraction("PASS", 3))
+		due := time.Now().Add(500 * time.Millisecond)
+		if err := os.Rename(filepath.Join(dir, group), out); err != nil {
+			t.Fatal(err)
+		}
+		writeRawFile(t, dir, group, "placeholder")
+		w.expectBefore(2, watchFraction("FAIL", 0), due)
+		w.quiet(2)
+		w.stop()
+	})
 }
 
 // @ac AC-03

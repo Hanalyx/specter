@@ -2,7 +2,7 @@
 
 This guide takes you from **zero specs to full coverage**, step by step, with every command, every AI prompt, and a complete VS Code workspace walkthrough.
 
-If you just want to see it work in 5 minutes, start with the [QuickStart](QUICKSTART.md) instead.
+For one runnable example, start with the [quick start](../README.md#quick-start).
 
 ---
 
@@ -515,9 +515,9 @@ Once `specter sync` passes locally, add it to your CI pipeline. This is the gate
 
 **GitHub Actions (composite action, pinned version, preferred):**
 ```yaml
-- uses: Hanalyx/specter/specter/.github/actions/specter-sync@v0.16.2
+- uses: Hanalyx/specter/specter/.github/actions/specter-sync@v0.17.0
   with:
-    version: 0.16.2
+    version: 0.17.0
 ```
 
 The action lives in the `specter/` subdirectory of the `Hanalyx/specter` repository, so the path
@@ -536,7 +536,7 @@ v0.15.3 do not run that check.
     set -euo pipefail
     case "${{ runner.os }}" in Linux) OS=linux ;; macOS) OS=darwin ;; *) echo "Unsupported OS: ${{ runner.os }}. Linux and macOS only." >&2; exit 1 ;; esac
     case "${{ runner.arch }}" in X64) ARCH=amd64 ;; ARM64) ARCH=arm64 ;; esac
-    VERSION=0.16.2   # pin a version; don't rely on "latest" in CI
+    VERSION=0.17.0   # pin a version; don't rely on "latest" in CI
     FILE="specter_${VERSION}_${OS}_${ARCH}.tar.gz"
     BASE="https://github.com/Hanalyx/specter/releases/download/v${VERSION}"
     curl -fsSLO "${BASE}/${FILE}"
@@ -596,7 +596,7 @@ Flag any issues. If it looks good, say so and I'll promote it.
 
 ## Reference
 
-- **[QuickStart](QUICKSTART.md)**: 5-minute path if you just want to see it work
+- [Quick start](../README.md#quick-start) with one spec and one test
 - **[Spec Schema Reference](SPEC_SCHEMA_REFERENCE.md)**: every field, type, and validation rule
 - **[CLI Reference](CLI_REFERENCE.md)**: all commands and flags
 - **[AI Prompts](AI_PROMPTS.md)**: ready-to-use prompts for the full SDD loop

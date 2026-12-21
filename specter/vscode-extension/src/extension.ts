@@ -25,7 +25,7 @@ import {
   downloadChecksums,
   isBinaryFile,
 } from './binaryDiscovery';
-import { checksByFile, buildDiagnostics, buildCoverageParseDiagnostics, DiagnosticReplacer } from './diagnostics';
+import { checksByFile, scopedComparisons, buildDiagnostics, buildCoverageParseDiagnostics, DiagnosticReplacer } from './diagnostics';
 import { matchRemovedFieldDiagnostic, isLineSafeToDelete } from './quickFix';
 import {
   buildSpecCompletions,
@@ -786,7 +786,7 @@ function pushCoverageParseDiagnostics(
   // AC-54: paths were normalized against the owning folder on intake.
   const grouped = buildCoverageParseDiagnostics(parseErrors);
   replacer.replaceCoverage(new Map(grouped.map(({ file, diagnostics }) =>
-    [resolveWorkspacePath(file), diagnostics.map(toVscodeDiagnostic)],
+    [resolveWorkspacePath(file), diagnostics.map(d => toVscodeDiagnostic(d))],
   )));
 }
 
@@ -1257,8 +1257,8 @@ function registerDiagnosticHooks(ctx: vscode.ExtensionContext): void {
         );
         replacer.replaceOnSave(
           doc.uri.fsPath,
-          parsed.map(toVscodeDiagnostic),
-          new Map(Array.from(checked, ([file, list]) => [file, list.map(toVscodeDiagnostic)])),
+          parsed.map(d => toVscodeDiagnostic(d)),
+          new Map(Array.from(checked, ([file, list]) => [file, list.map(d => toVscodeDiagnostic(d, file))])),
         );
 
         // AC-55: whole-report refresh for the saved file's folder — the
@@ -1522,6 +1522,14 @@ function registerSelectedCommands(ctx: vscode.ExtensionContext): void {
       }
       out.appendLine(`${result.exitCode === 0 ? 'Completed' : 'Failed'} (exit code ${result.exitCode})`);
       out.appendLine(JSON.stringify(result.document, null, 2));
+      if (action === 'check' || action === 'sync' || action === 'syncRun') {
+        const spec = selector.split(':')[0];
+        const grouped = checksByFile(scopedComparisons(result.document, spec),
+          coverageReports.get(target.folderKey)?.entries ?? [], path.join(target.client.cliCwd, 'specter.yaml'));
+        diagnosticReplacers.get(target.folderKey)?.replaceScoped(
+          new Map(Array.from(grouped, ([file, list]) => [file, list.map(d => toVscodeDiagnostic(d, file))])),
+        );
+      }
     } catch (error) {
       if (request === latest) out.appendLine(`Request failed: ${JSON.stringify(error instanceof Error ? error.message : String(error))}`);
     }
@@ -2052,7 +2060,7 @@ function toVscodeCompletion(item: ReturnType<typeof buildSpecCompletions>[0]): v
   return ci;
 }
 
-function toVscodeDiagnostic(d: ReturnType<typeof buildDiagnostics>[0]): vscode.Diagnostic {
+function toVscodeDiagnostic(d: ReturnType<typeof buildDiagnostics>[0], file?: string): vscode.Diagnostic {
   const range = new vscode.Range(
     d.range.start.line, d.range.start.character,
     d.range.end.line, d.range.end.character,
@@ -2064,6 +2072,11 @@ function toVscodeDiagnostic(d: ReturnType<typeof buildDiagnostics>[0]): vscode.D
     : vscode.DiagnosticSeverity.Information;
   const diag = new vscode.Diagnostic(range, d.message, severity);
   diag.source = d.source;
+  if (file && d.relatedConstraint) {
+    const { id, line } = d.relatedConstraint;
+    const location = new vscode.Location(vscode.Uri.file(file), new vscode.Position(line, 0));
+    diag.relatedInformation = [new vscode.DiagnosticRelatedInformation(location, `Constraint ${id}`)];
+  }
   return diag;
 }
 

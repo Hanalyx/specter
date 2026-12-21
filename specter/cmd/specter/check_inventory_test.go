@@ -143,6 +143,7 @@ func TestCheckDiagnosticInventory(t *testing.T) {
 			t.Fatal("empty diagnostic inventory")
 		}
 		t.Log("production kinds", slices.Sorted(maps.Keys(missing)))
+		checkInventoryRun(t, missing, writeCheckParityWorkspace(t, "demo", boundsSpec("maximum: 20", "expected_output: {y: 22}")), "")
 		checkInventoryRun(t, missing, strictWorkspace(t), "")
 		dir := diagnosticOrderWorkspace(t)
 		writeRawFile(t, dir, "known_test.go", "package sample\n// @spec alpha\n// @ac AC-01\nfunc TestQuiet(t *testing.T) {}\n")
