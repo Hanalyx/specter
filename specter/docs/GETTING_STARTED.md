@@ -2,7 +2,7 @@
 
 This guide takes you from **zero specs to full coverage**, step by step, with every command, every AI prompt, and a complete VS Code workspace walkthrough.
 
-If you just want to see it work in 5 minutes, start with the [QuickStart](QUICKSTART.md) instead.
+For one runnable example, start with the [quick start](../README.md#quick-start).
 
 ---
 
@@ -596,7 +596,7 @@ Flag any issues. If it looks good, say so and I'll promote it.
 
 ## Reference
 
-- **[QuickStart](QUICKSTART.md)**: 5-minute path if you just want to see it work
+- [Quick start](../README.md#quick-start) with one spec and one test
 - **[Spec Schema Reference](SPEC_SCHEMA_REFERENCE.md)**: every field, type, and validation rule
 - **[CLI Reference](CLI_REFERENCE.md)**: all commands and flags
 - **[AI Prompts](AI_PROMPTS.md)**: ready-to-use prompts for the full SDD loop
