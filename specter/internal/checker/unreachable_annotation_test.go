@@ -343,7 +343,7 @@ def test_valid_input(client):
 		testFiles := map[string]string{
 			"test_bar.py": `# @spec foo-spec
 # @ac AC-02
-def test_other_input(client):
+def test_other_input():
     assert True
 `,
 		}

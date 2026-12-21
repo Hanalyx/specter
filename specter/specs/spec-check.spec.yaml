@@ -1,6 +1,6 @@
 spec:
   id: spec-check
-  version: "9.7.0"
+  version: "9.8.0"
   status: approved
   tier: 1
 
@@ -262,6 +262,11 @@ spec:
         JUnit classname pair, so their static classname input is empty; the
         classname fallback describes the shared selection policy, not a guessed
         classname derived from a filename.
+        A pytest parameter ID can carry a pair. A test that requests a fixture
+        may get its IDs from conftest.py. The checker MUST report unknown
+        for a parametrized declaration or a test with arguments beyond a
+        method receiver. It MUST NOT execute pytest or load fixture code.
+        Registration under match/case, while, try or with also stays unknown.
         Python source attribution recognizes existing test functions; their names
         supply no name pair. No Python body route is statically supported.
         TS/JS and Python ordinary single/double-quoted literals MUST decode
@@ -282,7 +287,7 @@ spec:
         source can thus produce different ingest selections. Actual JUnit ingest
         still selects from testcase name, classname and testcase system-out;
         suite output and system-err do not become testcase body evidence.
-        A no-output test, inert assignment or ordinary assertion with no
+        A supported no-output test, inert assignment or ordinary assertion with no
         material helper argument remains a definite negative. No reporter API
         or Python name support is introduced.
         Go body streams remain supported for straight-line literal emission
@@ -571,10 +576,10 @@ spec:
       priority: high
 
     - id: AC-15
-      description: "Python: a test that prints `// @spec foo-spec` and `// @ac AC-01` to stdout has unknown static transport. A pytest capture option is not an input to this checker. A Python test declaring source comments only (no runtime prints) is unreachable — the supported Python function-name projection supplies no pair. Runtime parameter IDs may carry a pair, but projecting them is outside this contract."
+      description: "Python: a test that prints `// @spec foo-spec` and `// @ac AC-01` to stdout has unknown static transport. A pytest capture option is not an input to this checker. A plain, parameterless Python test declaring source comments only (no runtime prints) is unreachable — the supported Python function-name projection supplies no pair. Runtime parameter IDs may carry a pair, but projecting them is outside this contract."
       inputs:
         body_transport_unknown: "Python test function body: print('// @spec foo-spec'); print('// @ac AC-01')"
-        unreachable: "Python test with source `# @ac AC-01` comment only, no print calls"
+        unreachable: "Parameterless Python test with source `# @ac AC-01` comment only, no print calls"
       expected_output:
         body_case_unknown_warnings: 1
         body_case_unreachable_diagnostics: 0
@@ -2565,7 +2570,27 @@ spec:
       references_constraints: [C-14, C-25, C-28]
       priority: high
 
+    - id: AC-97
+      description: "Keep uncertain Python runner names and registrations out of the definite error path."
+      inputs:
+        command: "check --test in text and JSON under zero-tolerance"
+        source: "test_demo.py declares demo/AC-01 above a test with only pass in its body."
+        variants: "pytest.mark.parametrize with a parameter ID, a fixture argument from conftest.py, or a definition under match/case, while, try or with."
+        control: "A plain parameterless test follows a dedented block."
+      expected_output:
+        variants: "One unreachable_annotation_unknown warning at the annotation line and exit 0."
+        control: "One unreachable_annotation error and exit 1."
+      references_constraints: [C-10, C-23]
+      priority: high
+
   changelog:
+    - version: "9.8.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Cover pytest parameter IDs, fixture arguments and conditional registration under C-23 and AC-97."
+
+
     - version: "9.7.0"
       date: "2026-12-16"
       author: specter-team
