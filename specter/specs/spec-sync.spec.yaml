@@ -1,6 +1,6 @@
 spec:
   id: spec-sync
-  version: "3.5.0"
+  version: "3.6.0"
   status: approved
   tier: 2
 
@@ -193,6 +193,12 @@ spec:
         the manifest strictness, target selection and promotion rules of spec-check
         C-07, C-09 and C-10. Report forecasts in text and in the JSON diagnostics
         array when present. A coverage override MUST NOT change this check.
+      type: technical
+      enforcement: error
+
+    - id: C-20
+      description: >-
+        MUST render the checker’s example_comparison findings in text and JSON for workspace, spec and AC sync. Errors stop normal sync at check with exit 1. Informational results cannot supply test evidence or change the coverage verdict.
       type: technical
       enforcement: error
 
@@ -705,7 +711,24 @@ spec:
       references_constraints: [C-19, C-16]
       priority: high
 
+    - id: AC-37
+      description: "Preserve example comparison results across sync scopes."
+      inputs:
+        scenario: >-
+          Sync a spec with maximum 20 and observed 22, then 20. Repeat at each scope with no test evidence.
+      expected_output:
+        result: >-
+          The violation exits 1 in check with the same diagnostic as check. The satisfied result reaches coverage and has no passing runtime evidence.
+      references_constraints: [C-20]
+      priority: high
+
   changelog:
+    - version: "3.6.0"
+      date: "2026-12-20"
+      author: specter-team
+      type: minor
+      description: "Preserve example comparison results across sync scopes. See C-20 and AC-37."
+
     - version: "3.5.0"
       date: "2026-12-16"
       author: specter-team

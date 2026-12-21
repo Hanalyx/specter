@@ -45,9 +45,10 @@ func (e ParseError) Error() string {
 
 // ParseResult holds the outcome of parsing a spec.
 type ParseResult struct {
-	OK     bool            `json:"ok"`
-	Value  *schema.SpecAST `json:"value,omitempty"`
-	Errors []ParseError    `json:"errors,omitempty"`
+	Warnings []string        `json:"warnings,omitempty"`
+	OK       bool            `json:"ok"`
+	Value    *schema.SpecAST `json:"value,omitempty"`
+	Errors   []ParseError    `json:"errors,omitempty"`
 }
 
 var compiledSchema *jsonschema.Schema
@@ -172,12 +173,30 @@ func ParseSpec(yamlContent string) ParseResult {
 	// actually exists in this spec. That's a parse-level structural error —
 	// same class as "id doesn't match its pattern" — so we catch it here
 	// rather than waiting for specter check downstream.
-	if xrefErrors := validateReferencedConstraints(&doc.Spec); len(xrefErrors) > 0 {
+	xrefErrors := validateReferencedConstraints(&doc.Spec)
+	xrefErrors = append(xrefErrors, exactBounds(source.Content[0], &doc.Spec)...)
+	for i, c := range doc.Spec.Constraints {
+		if b := c.Comparison; b != nil && b.Minimum != nil && b.Maximum != nil && *b.Minimum > *b.Maximum {
+			xrefErrors = append(xrefErrors, ParseError{Path: fmt.Sprintf("spec.constraints[%d].comparison", i), Type: "validation", Message: "minimum must not exceed maximum"})
+		}
+	}
+	if len(xrefErrors) > 0 {
+		sortParseErrors(xrefErrors)
 		return ParseResult{OK: false, Errors: xrefErrors}
 	}
 
 	recordIDLines(source.Content[0], &doc.Spec)
-	return ParseResult{OK: true, Value: &doc.Spec}
+	result := ParseResult{OK: true, Value: &doc.Spec}
+	for _, c := range doc.Spec.Constraints {
+		if v := c.Validation; v != nil {
+			operand, err := json.Marshal(v.Value)
+			if err != nil {
+				return ParseResult{Errors: []ParseError{{Type: "validation", Path: c.ID + ".validation.value", Message: "expected a JSON operand"}}}
+			}
+			result.Warnings = append(result.Warnings, fmt.Sprintf("%s %s: constraint.validation deprecated, removed in v1.0.0. Preserve field %q, rule %q and value %s in the description before deleting validation. Check the source for exact units and strictness.", doc.Spec.ID, c.ID, v.Field, v.Rule, operand))
+		}
+	}
+	return result
 }
 
 // validateReferencedConstraints asserts every AC's references_constraints

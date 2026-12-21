@@ -63,9 +63,7 @@ export function buildDiagnostics(input: BuildDiagnosticsInput): ExtensionDiagnos
       severity: diag.severity,
       source: 'specter',
       message: diag.message,
-      // A check diagnostic carries no position, so every one lands at the
-      // start of the file the caller attached it to.
-      range: rangeAtLine(undefined),
+      range: rangeAtLine(diag.kind === 'example_comparison' && validLine(diag.line) ? diag.line : undefined),
     });
   }
 
@@ -135,6 +133,13 @@ export interface DiagnosticStore<T> {
 export class DiagnosticReplacer<T = unknown> {
   private readonly parsed = new Map<string, T[]>();
   private checked = new Map<string, T[]>();
+  private scoped = new Map<string, T[]>();
+
+  replaceScoped(next: Map<string, T[]>): void {
+    const changed = new Set([...this.scoped.keys(), ...next.keys()]);
+    this.scoped = next;
+    for (const file of changed) this.publish(file);
+  }
 
   private coverage = new Map<string, T[]>();
 
@@ -155,7 +160,8 @@ export class DiagnosticReplacer<T = unknown> {
   }
 
   replaceOnSave(uri: string, parsed: T[], checked: Map<string, T[]>): void {
-    const changed = new Set([uri, ...this.checked.keys(), ...checked.keys()]);
+    const changed = new Set([uri, ...this.checked.keys(), ...checked.keys(), ...this.scoped.keys()]);
+    this.scoped.clear();
     this.setParse(uri, parsed);
     this.checked = checked;
     for (const file of changed) this.publish(file);
@@ -164,6 +170,7 @@ export class DiagnosticReplacer<T = unknown> {
   remove(uri: string): void {
     this.parsed.delete(uri);
     this.checked.delete(uri);
+    this.scoped.delete(uri);
     this.coverage.delete(uri);
     this.store.delete(uri);
   }
@@ -180,7 +187,11 @@ export class DiagnosticReplacer<T = unknown> {
     const parsed = (this.parsed.get(uri) ?? []).filter(
       error => !coverage.some(other => this.sameParseError(error, other)),
     );
-    const diagnostics = [...parsed, ...(this.checked.get(uri) ?? []), ...coverage];
+    const checked = this.checked.get(uri) ?? [];
+    const selected = (this.scoped.get(uri) ?? []).filter(
+      item => !checked.some(other => this.sameParseError(item, other)),
+    );
+    const diagnostics = [...parsed, ...checked, ...selected, ...coverage];
     if (diagnostics.length) this.store.set(uri, diagnostics);
     else this.store.delete(uri);
   }
@@ -202,7 +213,12 @@ export function checksByFile(
     const target = file || manifest;
     const batch = grouped.get(target) ?? [];
     const [diagnostic] = buildDiagnostics({ parseErrors: [], checkDiagnostics: [finding] });
-    if (!file) diagnostic.message = `[Unresolved spec: ${finding.specID}] ${diagnostic.message}`;
+    if (!file) {
+      diagnostic.message = `[Unresolved spec: ${finding.specID}] ${diagnostic.message}`;
+      diagnostic.range = rangeAtLine(undefined);
+    } else if (finding.kind === 'example_comparison' && finding.constraintID && validLine(finding.constraintLine)) {
+      diagnostic.relatedConstraint = { id: finding.constraintID, line: finding.constraintLine - 1 };
+    }
     batch.push(diagnostic);
     grouped.set(target, batch);
   }
@@ -214,3 +230,21 @@ export function checksByFile(
 // #-commented spec files never match — to scope a per-spec coverage run
 // the CLI never supported. The on-save hook now refreshes the saved
 // file's folder report wholesale; see extension.ts.
+
+function validLine(line: unknown): line is number {
+  return typeof line === 'number' && Number.isSafeInteger(line) && line > 0;
+}
+
+// Scoped reports retain CLI field names. Never use a path from a finding.
+export function scopedComparisons(doc: Record<string, unknown>, specID: string): SpecterCheckDiagnostic[] {
+  if (!Array.isArray(doc.diagnostics)) return [];
+  const results: SpecterCheckDiagnostic[] = [];
+  for (const row of doc.diagnostics) {
+    if (row?.kind !== 'example_comparison' || row.spec_id !== specID ||
+        typeof row.message !== 'string' || typeof row.constraint_id !== 'string' ||
+        (row.severity !== 'info' && row.severity !== 'error')) continue;
+    results.push({ kind: row.kind, severity: row.severity, message: row.message,
+      specID, constraintID: row.constraint_id, line: row.line, constraintLine: row.constraint_line });
+  }
+  return results;
+}

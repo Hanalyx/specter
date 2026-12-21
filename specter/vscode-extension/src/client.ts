@@ -483,6 +483,7 @@ const FIELD_MAP: Record<string, string> = {
  * the CLI already names it the way the extension reads it.
  */
 const CHECK_FIELD_MAP: Record<string, string> = {
+  constraint_line: 'constraintLine',
   spec_id: 'specID',
   constraint_id: 'constraintID',
   constraint_type: 'constraintType',

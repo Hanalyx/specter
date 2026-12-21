@@ -4,14 +4,14 @@
 |---|---|
 | Per-constraint evidence policy | ACCEPT. Shipped in v0.16.0. |
 | Retirement of `constraint.validation` | ACCEPT. Warn starting in v0.17.0 and remove in v1.0.0. |
-| Typed comparisons on criterion examples | Pending maintainer decision on the integer-bound design in section 6.1. |
+| Typed comparisons on criterion examples | ACCEPT. Section 6.1 covers integer bounds only. Implementation is pending. |
 
-Decided: 2026-11-29 for the evidence policy and 2026-12-11 for validation retirement.
+Decided: 2026-11-29 for the evidence policy, 2026-12-11 for validation retirement and 2026-12-14 for integer bounds.
 Source: design review of `constraint.validation` before the schema lock
 
 ## 1. Request
 
-Decide whether to keep, replace, or retire the optional `constraint.validation` object before the schema lock. The owner wants authors to be able to require or waive verification evidence with an optional boolean named `evidence_required`. An explicit waiver must carry a reason in `evidence_waiver_reason`. The field ships only with a report that reads it. A separate proposal would let a checker compare a criterion's example with a constraint it cites. The two serve different decisions and can coexist.
+Decide whether to keep, replace, or retire the optional `constraint.validation` object before the schema lock. The owner wants authors to be able to require or waive verification evidence with an optional boolean named `evidence_required`. An explicit waiver must carry a reason in `evidence_waiver_reason`. The field ships only with a report that reads it. A separate design lets a checker compare a criterion's example with a constraint it cites. The two serve different decisions and can coexist.
 
 ## 2. Origin
 
@@ -146,9 +146,10 @@ For example, waiving runtime evidence for C-02's maximum of 20 would still leave
 
 **Retire the object.** Authors can state observable obligations in constraints and link focused criteria to them. A criterion can describe evidence such as a byte count in a warning or a read that must never occur. This approach relies on review to catch contradictions in examples.
 
-### 6.1 Proposed first scope for typed examples
+### 6.1 Integer bounds for typed examples
 
-**Maintainer disposition pending.** The proposal checks whether a written
+**Approved design.** The shipped checker does not yet compare examples.
+The rule will check whether a written
 example agrees with an integer bound it cites. A developer or coding assistant
 can correct a contradictory example before it becomes a test expectation.
 The comparison applies only when the author declares `comparison` on a
@@ -274,20 +275,17 @@ ID on that constraint-level diagnostic. A selected rejection reports only its
 own inapplicable result. An undeclared outcome already has an error and cannot
 establish that every citing AC is inapplicable.
 
-**Decision requested.** Approve this scope for a separate implementation
-story, request a revision, or defer it. The recommendation is to defer coding
-until a reviewer supplies a real cited example with a bad expected value and
-identifies the correction the diagnostic would prompt. This proposal assigns
-no release date. On approval, amend `spec-parse`, `spec-check` and `spec-sync`,
-the embedded JSON Schema and Go types, the checker diagnostics, the CLI
-reference and the schema reference. Add parser, CLI and sync fixtures for the
+**Implementation scope.** Update `spec-parse`, `spec-check`, `spec-sync` and
+`spec-vscode`, the embedded JSON Schema and Go types, the checker diagnostics,
+and the CLI and schema references. Show the same findings in VS Code and
+the CLI. Add parser, editor, CLI and sync fixtures for the
 table, a spec without comparisons, an unscoped rule applied to both outcomes,
 and single-AC selection. Keep the existing coverage and recorded results
 unchanged when an example satisfies a bound.
 
 ### 6.2 Deferred comparison forms
 
-The integer-bound proposal defers nested keys, conditions on other fields,
+The integer-bound design defers nested keys, conditions on other fields,
 exact scalar equality and field-to-field comparisons. The examples below
 explain why those cases need separate designs. The rating examples have the
 same successful outcome. A title with no reviews has a null rating. A title with
@@ -383,7 +381,12 @@ The maintainer accepts the evidence policy in section 6. Ship the fields with or
 
 Exercise one constraint through omission, a waiver with its reason, and required evidence. An undated gated criterion appears as a missing approval in all three states. A missing run appears as a gap only when evidence is required. Each edit preserves the ordinary coverage verdict and exit code. For a required constraint with no citing criterion, the report lists one missing item with `kind: citation` and omits its `ac_id`.
 
-The maintainer has not decided the integer-bound proposal in section 6.1. Record the disposition and rationale here and in the index when decided. Section 6.2 defers the two-success rating case.
+On 2026-12-14 the maintainer approved the opt-in integer bounds in section 6.1.
+A coding assistant can copy a wrong expected value into both a test and the
+code it checks. The test can then pass even when the example exceeds a cited
+limit. Showing the value and the limit together lets the author correct the
+example or revisit the requirement. A matching example supplies no evidence
+that the code ran. The comparison forms in section 6.2 remain deferred.
 
 ### 7.1 Retirement of `constraint.validation`
 
@@ -418,7 +421,7 @@ Authors can lose detail the object holds alone. Python `Field(min_length=8)` pro
 
 ## 8. Reconsideration triggers
 
-- An adopter provides a spec where a typed example check catches a meaningful error and identifies who acts on the diagnostic.
+- An adopter supplies an example that needs a comparison from section 6.2 and explains which correction the diagnostic would prompt.
 - A consumer demonstrates a decision it makes from the current validation object and supplies a fixture for compatibility review.
 - A trial report using existing criterion links and results shows which evidence a reviewer can identify and which obligations still need a separate observation.
 

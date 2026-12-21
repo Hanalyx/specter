@@ -16,6 +16,7 @@ import (
 
 // CheckDiagnostic represents an issue found during type-checking.
 type CheckDiagnostic struct {
+	*ExampleFinding
 	// Internal ownership for scoped checks. Preserve the workspace diagnostic JSON.
 	subject        Target
 	Kind           string `json:"kind"`
@@ -88,6 +89,7 @@ type CheckOptions struct {
 // Enumerated here and nowhere else. Adding a kind is an amendment to C-07, not
 // a local choice at a call site.
 var nonPromotable = map[string]bool{
+	"example_comparison":             true,
 	"structural_conflict":            true,
 	"unreachable_annotation_unknown": true,
 }
@@ -185,6 +187,7 @@ func CheckSpecs(graph *resolver.SpecGraph, opts *CheckOptions) *CheckResult {
 			spec.Tier = opts.TierOverride
 		}
 		diagnostics = append(diagnostics, checkOrphanConstraints(&spec)...)
+		diagnostics = append(diagnostics, checkExamples(&spec, opts.Target)...)
 	}
 
 	// Rule 2: Structural conflicts (AC-03)

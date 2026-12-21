@@ -13,6 +13,7 @@
 - [Context Object](#context-object)
 - [Objective Object](#objective-object)
 - [Constraint Object](#constraint-object)
+- [Integer comparisons](#integer-comparisons)
 - [Constraint Validation Object](#constraint-validation-object)
 - [Acceptance Criterion Object](#acceptance-criterion-object)
 - [Error Case Object](#error-case-object)
@@ -165,6 +166,7 @@ A constraint is an **inviolable rule** -- a hard boundary on the solution space.
 | `enforcement` | No | `string` | Enum: `error`, `warning`, `info` | Overrides the tier-based default severity of an **orphan-constraint** diagnostic about this constraint. Omit to use the tier default (T1=error, T2=warning, T3=info). It does **not** affect `structural_conflict`, which is always `info` since v0.15: that diagnostic is a lexical heuristic and this field says how strictly a constraint binds the system, not how far to trust a text match. |
 | `evidence_required` | No | `boolean` | Omit to leave the policy undeclared. | Set to `true` to require evidence or `false` to waive it. The constraint keeps its stated force in all three cases. |
 | `evidence_waiver_reason` | Only for an explicit `false` | `string` | Must contain at least one character outside Unicode White_Space. | Give the author's reason for the waiver. Omit this field when the policy is true or undeclared. |
+| `comparison` | No | [Integer comparisons](#integer-comparisons) | Inclusive bounds | Check one top-level key in each applicable example. |
 | `validation` | No | [Constraint Validation](#constraint-validation-object) | Rule metadata | The parser checks its shape. No command applies the rule to example values. |
 
 ```yaml
@@ -195,9 +197,76 @@ Run `specter coverage --constraints` to see each policy and its linked records. 
 
 ---
 
+## Integer comparisons
+
+Use `comparison` to check a written example against a constraint it cites.
+For example, a successful operation may return at most 20 items.
+
+| Field | Required | Type | Values | Description |
+|---|---|---|---|---|
+| `target` | Yes | Object | Source and key | Identifies one example value. |
+| `target.source` | Yes | String | `inputs` or `expected_output` | Selects the example map. |
+| `target.key` | Yes | String | Nonblank | Literal top-level key. |
+| `type` | Yes | String | `integer` | Checks whole numbers without coercion. |
+| `minimum` | Conditional | Integer | Signed 64-bit | Inclusive lower bound. Required without a maximum. |
+| `maximum` | Conditional | Integer | Signed 64-bit | Inclusive upper bound. Required without a minimum. |
+| `applies_to` | No | String | `success` or `rejection` | Limit the comparison to one explicit outcome. |
+
+```yaml
+spec:
+  id: page-size
+  version: "1.0.0"
+  status: draft
+  tier: 2
+  context: {system: catalog}
+  objective: {summary: "Limit the number of items on a page."}
+  constraints:
+    - id: C-01
+      description: "A successful response MUST contain at most 20 items."
+      comparison:
+        target: {source: expected_output, key: count}
+        type: integer
+        minimum: 0
+        maximum: 20
+        applies_to: success
+  acceptance_criteria:
+    - id: AC-01
+      description: "A full page has 20 items."
+      outcome: success
+      expected_output: {count: 20}
+      references_constraints: [C-01]
+```
+
+Choose `inputs` or `expected_output` as the source. The key is literal.
+A dot never descends into a nested object. Supply at least one inclusive
+bound, `minimum` or `maximum`, in the signed 64-bit integer range. The
+minimum cannot exceed the maximum. Only `type: integer` is supported.
+
+Omit `applies_to` to check every citing criterion. Otherwise set it to
+`success` or `rejection`. Each citing criterion then needs an `outcome`.
+A different outcome makes that comparison inapplicable. No command guesses
+an outcome from a status code or converts a legacy rule into a comparison.
+
+Use a unique ID for each constraint with a comparison. Specter rejects a
+duplicate ID because a citation cannot choose which rule to apply.
+
+The example accepts 20, 20.0 and 2e1. It treats 20.0000000000000001 as
+a fraction even when a floating-point conversion would round it to 20. A value of 22 violates the bound.
+A missing key, null, the string "20" and 20.5 are unevaluable. Checking
+the example supplies no runtime evidence and cannot raise coverage.
+
 ## Constraint Validation Object
 
-Use this object to record a rule on a constraint. The parser checks the declaration’s shape, including the rule name. No command applies the rule to example values. For example, a minimum of 8 here does not make `specter check` reject a citing example with a value of 3.
+**Deprecated in v0.17.0.** Remove this object before v1.0.0. For each affected
+constraint, `specter parse` prints a warning on stderr. The JSON output retains
+the object. A warning alone leaves the exit code at 0.
+
+Move the field, exact operation and operand into the description. Check the
+source for units and strictness. For example, `gt=17` excludes 17 and `gte=17`
+includes it. Older drafts can record either as `min`. New `specter reverse`
+drafts omit the object. Do not infer an example key from a source field.
+
+The parser checks the declaration’s shape, including the rule name. No command applies the rule to example values. For example, a minimum of 8 here does not make `specter check` reject a citing example with a value of 3.
 
 | Field | Required | Type | Description |
 |---|---|---|---|
@@ -222,6 +291,7 @@ An acceptance criterion (AC) is a **testable condition** that defines "done." Ea
 |---|---|---|---|---|
 | `id` | **Yes** | `string` | Regex: `^AC-\d{2,}$` (e.g., `AC-01`, `AC-02`, `AC-10`) | Unique AC ID within this spec. |
 | `description` | **Yes** | `string` | -- | Human-readable description of the expected behavior. |
+| `outcome` | Conditional | `string` | `success` or `rejection` | Required by check when a cited comparison declares `applies_to`. |
 | `inputs` | No | `object` | Free-form (additionalProperties: true) | Input values or conditions that trigger this behavior. |
 | `expected_output` | No | `object` | Free-form (additionalProperties: true) | What should happen when the inputs are provided. |
 | `error_cases` | No | `array` of [Error Case](#error-case-object) | -- | Error conditions and their expected handling. |
