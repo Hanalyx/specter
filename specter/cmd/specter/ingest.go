@@ -30,9 +30,9 @@ type runnerInputSummary struct {
 
 // Expand each occurrence into adjacent report rows, including repeated paths.
 func expandRunnerInputs(patterns []runnerInput) ([]runnerInputSummary, error) {
-	// Keep the existing precedence when both flag kinds have invalid globs.
+	// Keep the existing precedence when multiple flag kinds have invalid globs.
 	matches := make([][]string, len(patterns))
-	for _, kind := range []string{"junit", "go-test"} {
+	for _, kind := range []string{"junit", "go-test", "jest-json"} {
 		for i, pattern := range patterns {
 			if pattern.Kind != kind {
 				continue
@@ -64,15 +64,16 @@ func ingestCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "ingest",
-		Short: "Convert CI test results (JUnit XML, go test -json) into .specter-results.json",
+		Short: "Convert CI test results (JUnit XML, go test -json, Jest JSON) into .specter-results.json",
 		Long: `Consumes a test runner's output and writes .specter-results.json that
 specter coverage --strict reads to determine pass/fail per AC.
 
 Flavors:
   --junit <path>      JUnit XML (vitest, jest, pytest, playwright)
   --go-test <path>    go test -json newline-delimited output
+  --jest-json <path>  Jest 30 JSON from --json --outputFile
 
-Both flags accept glob patterns and can be repeated. All matched files
+All runner flags accept glob patterns and can be repeated. All matched files
 are merged into one output via the worst-status-wins rule.
 
 Diagnostics:
@@ -97,6 +98,9 @@ Diagnostics:
 				if cmd.Flags().Changed("go-test") {
 					conflicts = append(conflicts, "--go-test")
 				}
+				if cmd.Flags().Changed("jest-json") {
+					conflicts = append(conflicts, "--jest-json")
+				}
 				if cmd.Flags().Changed("stream") {
 					conflicts = append(conflicts, "--stream")
 				}
@@ -111,7 +115,7 @@ Diagnostics:
 			}
 
 			if len(runnerPatterns) == 0 {
-				return refuseCoverage(jsonOutput, false, coverage.StopInvalidFlag, "at least one of --junit, --go-test or --merge is required")
+				return refuseCoverage(jsonOutput, false, coverage.StopInvalidFlag, "at least one of --junit, --go-test, --jest-json or --merge is required")
 			}
 			// C-14: an empty name is refused, so a producer that meant to name
 			// a stream learns it from the run rather than from a coverage
@@ -141,22 +145,33 @@ Diagnostics:
 
 			// Fill each file's row in place. Reading JUnit first preserves the
 			// existing parse-error and verbose drop order across runner kinds.
-			for _, kind := range []string{"junit", "go-test"} {
+			for _, kind := range []string{"junit", "go-test", "jest-json"} {
 				for i := range summaries {
 					input := &summaries[i]
 					if input.Kind != kind {
 						continue
 					}
-					data, err := os.ReadFile(input.File)
+					var data []byte
+					if kind == "jest-json" {
+						data, err = readBoundedRegularFile(input.File, ingest.MaxResultsFileBytes)
+						if err != nil {
+							err = fmt.Errorf("jest-json: %w", err)
+						}
+					} else {
+						data, err = os.ReadFile(input.File)
+					}
 					if err != nil {
 						return refuseCoverage(jsonOutput, false, coverage.StopUnmetPrecondition, fmt.Sprintf("read %s: %v", input.File, err))
 					}
 
 					var file ingest.RunnerFile
-					if kind == "junit" {
+					switch kind {
+					case "jest-json":
+						file, err = ingest.ReadJestCases(data)
+					case "junit":
 						file, err = ingest.ReadJUnitCases(data)
 						junitSuffixDrops = append(junitSuffixDrops, ingest.JUnitDuplicateSuffixDrops(file.DroppedTests)...)
-					} else {
+					case "go-test":
 						file, err = ingest.ReadGoTestCases(data)
 						interrupted = append(interrupted, file.Interrupted...)
 					}
@@ -264,6 +279,7 @@ Diagnostics:
 		})
 	}
 	addRunnerFlag("junit", "JUnit XML `path` (vitest, jest, pytest, playwright). Accepts glob patterns; may be repeated.")
+	addRunnerFlag("jest-json", "Jest 30 JSON `path` from --json --outputFile. Accepts glob patterns and repeated paths.")
 	addRunnerFlag("go-test", "Output `path` from go test -json. Accepts glob patterns; may be repeated.")
 	cmd.Flags().StringVar(&outputPath, "output", "", "Output path (default: .specter-results.json)")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Report input contributions as JSON on stdout")
