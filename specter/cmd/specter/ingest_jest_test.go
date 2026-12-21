@@ -63,8 +63,18 @@ func TestNativeJest(t *testing.T) {
 func TestRejectNativeJest(t *testing.T) {
 	t.Run("spec-ingest/AC-60/invalid evidence", func(t *testing.T) {
 		dir := contributionWorkspace(t)
+		skippedPass := `{"success":true,"wasInterrupted":false,"numRuntimeErrorTestSuites":0,
+"numFailedTestSuites":0,"numTotalTestSuites":1,"numTotalTests":1,"numFailedTests":0,
+"testResults":[{"status":"pending","assertionResults":[
+ {"ancestorTitles":[],"title":"parcel/AC-01","fullName":"parcel/AC-01","status":"passed"}
+]}]}`
 		for name, body := range map[string]string{
-			"truncated": jestFixture[:len(jestFixture)-1], "empty": "{}",
+			"pending passing": skippedPass,
+			"passed count":    strings.Replace(jestFixture, `"numTotalTests":5`, `"numTotalTests":5,"numPassedTests":4`, 1),
+			"pending count":   strings.Replace(jestFixture, `"numTotalTests":5`, `"numTotalTests":5,"numPendingTests":0`, 1),
+			"todo count":      strings.Replace(jestFixture, `"numTotalTests":5`, `"numTotalTests":5,"numTodoTests":3`, 1),
+			"suite count":     strings.Replace(jestFixture, `"numTotalTests":5`, `"numTotalTests":5,"numPassedTestSuites":1`, 1),
+			"truncated":       jestFixture[:len(jestFixture)-1], "empty": "{}",
 			"runtime":     strings.Replace(jestFixture, "TestSuites\":0", "TestSuites\":1", 1),
 			"interrupted": strings.Replace(jestFixture, "Interrupted\":false", "Interrupted\":true", 1),
 			"count":       strings.Replace(jestFixture, "TotalTests\":5", "TotalTests\":4", 1),
