@@ -21,6 +21,9 @@ func TestPytestRegistration(t *testing.T) {
 			{"try", "try:\n    def test_demo(): pass\nexcept Exception: pass", false},
 			{"with", "with context():\n    def test_demo(): pass", false},
 			{"plain", "match mode:\n    case _: pass\n# @pytest.mark.parametrize\ndef test_demo(): pass", true},
+			{"plain multiline", "def test_demo(\n    # no arguments\n): pass", true},
+			{"fixture multiline", "def test_demo(\n    client,\n): pass", false},
+			{"nested receiver", "class TestSuite:\n    class Nested: pass\n    def test_demo(self,): pass", true},
 			{"method", "class TestSuite:\n    def test_demo(self): pass", true},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
