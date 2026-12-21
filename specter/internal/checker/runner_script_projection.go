@@ -498,21 +498,37 @@ var pyParametrize = regexp.MustCompile(`^@(?:\w+\.)*parametrize\s*\(`)
 
 // Pytest can add IDs via an indirect decorator or a fixture supplied by
 // conftest.py. Do not infer a literal runner name from the def alone.
-func pyDynamicArguments(code string, method bool) bool {
+func pyDynamicArguments(code string, continuation []string, method bool) bool {
 	_, tail, _ := strings.Cut(code, "(")
-	args, _, closed := strings.Cut(tail, ")")
-	if !closed {
-		return true
+	// Only an empty list or a lone receiver is statically safe.
+	// Ignore blank lines and comments between signature tokens.
+	receiver := false
+	for {
+		args, _, closed := strings.Cut(tail, ")")
+		args = strings.TrimSpace(args)
+		if args != "" {
+			name := strings.TrimSpace(strings.TrimSuffix(args, ","))
+			if !method || receiver || (name != "self" && name != "cls") {
+				return true
+			}
+			receiver = true
+		}
+		if closed {
+			return false
+		}
+		if len(continuation) == 0 {
+			return true
+		}
+		tail = maskPythonData(continuation[0])
+		continuation = continuation[1:]
 	}
-	args = strings.TrimSpace(args)
-	return args != "" && !(method && (args == "self" || args == "cls"))
 }
 
 // Test definitions inside control or function suites have unsupported registration.
 func pyRegistrationConditional(d *pyTestDef, lines []string) bool {
 	var controls []int
 	parameterized := -1
-	classIndent := -1
+	var classes []int
 	var inBacktick, inDouble, inSingle bool
 	for i := 0; i < d.headerLine && i < len(lines); i++ {
 		line := lines[i]
@@ -529,17 +545,17 @@ func pyRegistrationConditional(d *pyTestDef, lines []string) bool {
 		for len(controls) > 0 && indent <= controls[len(controls)-1] {
 			controls = controls[:len(controls)-1]
 		}
-		if indent <= classIndent {
-			classIndent = -1
+		for len(classes) > 0 && indent <= classes[len(classes)-1] {
+			classes = classes[:len(classes)-1]
 		}
 		if i == d.headerLine-1 {
-			return len(controls) > 0 || parameterized == indent || pyDynamicArguments(code, classIndent >= 0)
+			return len(controls) > 0 || parameterized == indent || pyDynamicArguments(code, lines[i+1:], len(classes) > 0)
 		}
 		if pyParametrize.MatchString(code) {
 			parameterized = indent
 		}
 		if strings.HasPrefix(code, "class ") {
-			classIndent = indent
+			classes = append(classes, indent)
 			if parameterized == indent {
 				controls = append(controls, indent)
 			}
