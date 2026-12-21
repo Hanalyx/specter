@@ -37,9 +37,14 @@ Use a new output directory outside discovery. Examples for matching projects:
   `specter ingest --go-test "$out/tests.json" --output "$out/results.json"`.
 - pytest: `python -m pytest --junitxml="$out/tests.xml"`. Import pytest in
   the test. Inspect the testcase name in the XML.
-- Jest or Vitest: use the project's test script with its JUnit reporter.
-  Confirm the actual XML path. Console output can be omitted or suite-wide.
-  Native Jest JSON is not Go JSON. Do not install a reporter without scope.
+- For Jest 30 with Specter 0.17.0, a test script that invokes Jest can run
+  `npm test -- --json --outputFile="$out/jest.json"`. Save the runner exit
+  even if the next command succeeds. Run
+  `specter ingest --jest-json "$out/jest.json" --output "$out/results.json"`.
+  Choose one report per run to avoid counting the same evidence twice.
+- For Vitest, older Specter versions or projects that require JUnit, use
+  the project's existing JUnit reporter. Confirm the actual XML path.
+  Do not install a reporter without permission.
 - For XML use `specter ingest --junit "$out/tests.xml" --output "$out/results.json"`.
   Inspect the extracted ID pairs and statuses. A zero exit alone cannot
   confirm that any target was extracted. Keep failed and skipped entries.

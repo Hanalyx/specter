@@ -7,7 +7,9 @@ Do not run project scripts or change files."
 
 The [portable skill](../skills/specter/SKILL.md) is version 1.0.0. Use the
 skills/specter directory under specter/ in a reviewed Hanalyx/specter checkout.
-Record the source commit with `git rev-parse HEAD`. It targets the 0.16.2 CLI.
+Record the source commit with `git rev-parse HEAD`. This guide targets Specter 0.17.0.
+For older versions, check each command in local help. Specter 0.16.2
+requires JUnit for Jest and misses policy changes in spec diffs.
 Installing the skill does not install Specter or change the test runner.
 
 ## Choose one location

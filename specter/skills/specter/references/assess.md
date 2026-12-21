@@ -3,7 +3,7 @@
 For assessment only, read files. Skip installs, builds, test runs, project
 scripts and edits. Do not run a binary from the checkout to identify it.
 Use a trusted CLI on the system path. Report the resolved path, version and
-help for the commands you need. This guide targets Specter 0.16.2. Check
+help for the commands you need. This guide targets Specter 0.17.0. Check
 each flag and target form in local help on other versions. If an option is
 absent, report the limit and offer a supported alternative or an upgrade.
 

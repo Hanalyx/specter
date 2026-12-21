@@ -6,6 +6,10 @@ This changelog covers the Specter CLI and VS Code extension. Add user-visible ch
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-21
+
+The CLI and VS Code extension both move to v0.17.0. The extension selects CLI versions from 0.17.0 up to but excluding 0.18.0 by default. An explicit `specter.binaryPath` overrides this range.
+
 ### Action required
 
 - `specter diff --exit-code` exits 10 for any change to tier or effective constraint enforcement. Review both stricter and weaker policies before accepting the change. (spec-diff C-15, AC-22 through AC-26) ([#219](https://github.com/Hanalyx/specter/pull/219))
