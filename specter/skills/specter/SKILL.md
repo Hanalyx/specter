@@ -19,7 +19,7 @@ needed for the request.
 
 - [Setup](references/setup.md) covers the CLI, manifest, AI guides and CI.
 - [Authoring](references/author.md) covers intent, examples and a test-first change.
-- [Runners](references/runners.md) covers source links, Go JSON and JUnit.
+- [Runners](references/runners.md) covers source links, Go JSON, Jest JSON and JUnit.
 - [Verification](references/verify.md) covers scope and the evidence report.
 - [Diagnosis](references/diagnose.md) covers failures and recovery.
 

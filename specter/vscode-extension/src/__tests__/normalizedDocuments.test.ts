@@ -493,8 +493,8 @@ const makeClient = () =>
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-74
 describe('C-31 parse --json for a spec that passes validation', () => {
+  // @ac AC-74
   it('[spec-vscode/AC-74] the returned document carries errors as an empty array', async () => {
     // Precondition, not an assertion about the code: the fixture really is the
     // shape a clean parse produces, which is `null` rather than `[]`.
@@ -532,8 +532,8 @@ describe('C-31 parse --json for a spec that passes validation', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-75
 describe('C-31 coverage --json with three null array fields and three absent', () => {
+  // @ac AC-75
   it('[spec-vscode/AC-75] all six array fields the constraint names come back as empty arrays', async () => {
     // Preconditions. Three null and three absent are different inputs, and the
     // document has to carry both branches for one criterion to cover both.
@@ -904,8 +904,8 @@ function stdoutConvertingCalls(fn: ts.Node): ts.CallExpression[] {
 }
 
 // @spec spec-vscode
-// @ac AC-76
 describe('C-31 the single point where stdout becomes a document', () => {
+  // @ac AC-76
   it('[spec-vscode/AC-76] every --json invocation in client.ts hands stdout to the same one callee', () => {
     const src = fs.readFileSync(CLIENT_PATH, 'utf-8');
     const sf = ts.createSourceFile(CLIENT_PATH, src, ts.ScriptTarget.ES2020, true);
@@ -994,8 +994,8 @@ describe('C-31 the single point where stdout becomes a document', () => {
 const CONVERTED_SNAKE_KEYS = ['spec_id', 'constraint_id', 'constraint_type'];
 
 // @spec spec-vscode
-// @ac AC-77
 describe('C-32 the check document keys the client converts', () => {
+  // @ac AC-77
   it('[spec-vscode/AC-77] all three keys arrive under their camelCase names and none survives in snake case', async () => {
     // Precondition: the fixture really does carry all three keys the map names.
     const raw = JSON.parse(CHECK_DOC_THREE_CONVERTIBLE_KEYS);
@@ -1181,8 +1181,8 @@ describe('C-32 the check document keys the client converts', () => {
 // ---------------------------------------------------------------------------
 
 // @spec spec-vscode
-// @ac AC-78
 describe('C-32 a coverage parse error carrying a line', () => {
+  // @ac AC-78
   it('[spec-vscode/AC-78] a YAML syntax error highlights the line the CLI reported, to the end of it', () => {
     const err = JSON.parse(COVERAGE_PARSE_ERROR_WITH_LINE);
     // The line is present and the column is absent. The CLI emits `line` on a

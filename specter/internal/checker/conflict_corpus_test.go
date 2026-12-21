@@ -153,9 +153,14 @@ func TestConflictCorpus_MatchesRecordedBehavior(t *testing.T) {
 // measured together and the numbers recorded, which is what this asserts.
 //
 // These are not aspirational. They are what ships, and they are the argument
-// for C-15 making the diagnostic advisory: a check wrong on six of seven
+// for C-15 making the diagnostic advisory: a check wrong on five of nine
 // non-conflicts cannot be a gate.
 func TestConflictCorpus_AccuracyIsRecorded(t *testing.T) {
+	t.Run("spec-check/AC-03/required email absent downstream", func(t *testing.T) {
+		if !detectorFires(conflictCase{constraint: "email MUST be required", criterion: "Process checkout when email is absent"}) {
+			t.Error("missing structural_conflict for a downstream criterion that accepts an absent required field")
+		}
+	})
 	t.Run("spec-check/AC-44/accuracy is measured on three corpora and recorded", func(t *testing.T) {
 		var detected, missed int
 		for _, c := range trueConflicts {

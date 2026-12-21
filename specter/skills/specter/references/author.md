@@ -22,8 +22,10 @@ Separate observed behavior from agreed intent. Surface conflicts for review.
 5. Compare existing specs with their saved originals, for example
    `specter diff /path/to/before.spec.yaml specs/orders.spec.yaml --exit-code`.
    Exit 10 needs human review. On any other error inspect stderr. Read the
-   full file diff even on exit 0. Specter 0.16.2 misses tier and enforcement
-   changes. Always review policy and wording. Review new files in full.
+   full file diff even on exit 0. Specter 0.17.0 flags tier and effective
+   enforcement changes in either direction. Spelling out the same default
+   leaves the policy unchanged. Specter 0.16.2 misses these policy changes.
+   Always review policy and wording. Review new files in full.
 
 Use the verification report. Include changed paths, commands, red and green
 evidence and any outstanding decision. Do not claim approval for a draft.
