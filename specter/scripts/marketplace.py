@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare, check, publish or verify one Specter Marketplace package."""
 import argparse
+import gzip
 import hashlib
 import json
 import re
@@ -138,7 +139,15 @@ def download_digest(version):
     url = ("https://marketplace.visualstudio.com/_apis/public/gallery/publishers/"
            f"Hanalyx/vsextensions/specter-vscode/{version}/vspackage")
     with urllib.request.urlopen(url, timeout=45) as response:
-        return hashlib.sha256(response.read()).hexdigest()
+        encoding = response.headers.get("Content-Encoding", "identity").lower()
+        require(encoding in ("identity", "gzip"), "Unsupported Marketplace content encoding")
+        # urllib leaves the HTTP gzip wrapper intact. Hash the actual VSIX.
+        stream = gzip.GzipFile(fileobj=response, mode="rb") if encoding == "gzip" else response
+        checksum = hashlib.sha256()
+        with stream:
+            for chunk in iter(lambda: stream.read(65536), b""):
+                checksum.update(chunk)
+        return checksum.hexdigest()
 
 
 def verify(version, kind, expected):
