@@ -288,7 +288,7 @@
     "eslint": "^10.16.0",
     "jest": "^30.5.2",
     "jest-junit": "^17.0.0",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "^6.0.3"
   },
   "overrides": {
